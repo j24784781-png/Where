@@ -7,6 +7,7 @@ against its source.
 
 | GTA app release | Free editor inside | Source (tag or commit) | Checked |
 |---|---|---|---|
+| v2.1.5 | 2.1.5 | tag `source-2.1.5` | built from it |
 | v2.1.4 | 2.1.4 | tag `source-2.1.4` | built from it |
 | v2.1.3 | 2.1.3 | tag `source-2.1.3` | built from it |
 | v2.1.2 | 2.1.2 | tag `source-2.1.2` | built from it |

@@ -10,7 +10,7 @@
 
 ### Edit your GTA VI story-mode save on PS5. No jailbreak. Free.
 
-[![Editor](https://img.shields.io/badge/editor-2.1.4-ff4f9a?style=for-the-badge)](#-everything-in-the-tool)
+[![Editor](https://img.shields.io/badge/editor-2.1.5-ff4f9a?style=for-the-badge)](#-everything-in-the-tool)
 [![App](https://img.shields.io/github/v/release/jazzbuzz/astraxo-gta6-save-editor?style=for-the-badge&label=app&color=7b5cff)](https://github.com/jazzbuzz/astraxo-gta6-save-editor/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/jazzbuzz/astraxo-gta6-save-editor/total?style=for-the-badge&label=downloads&color=2dd4bf)](https://github.com/jazzbuzz/astraxo-gta6-save-editor/releases)
 [![Discord](https://img.shields.io/badge/Discord-join-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/vmpcVMerAN)
@@ -31,6 +31,11 @@ Or use the green **Code** button: in that download, double-click **start.bat**. 
 </div>
 
 ---
+
+## 🆕 New in 2.1.5
+
+- 🧠 **Smart pairing**: when Velocity or GarlicSaves can't make the PS5 transfer key, the other one makes it by itself. A service that
+  just failed is tried last for a while, and the error says in plain words what each one said and what to do.
 
 ## 🆕 New in 2.1.4 (hotfix)
 

@@ -89,7 +89,7 @@ if community is not None and not MAC:
     community.REMEMBER_FILE = DATA / 'community_login.bin'     # 0.7.7b: the free edition remembers its sign-in (DPAPI)
 # GarlicTransfer（Electron）的用户数据目录
 GT_DIR = Path.home() / 'Library' / 'Application Support' / 'garlic-transfer' if MAC else Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
-VERSION = '2.1.4'
+VERSION = '2.1.5'
 PORT = int(os.environ.get('GSE_PORT', '46606'))
 if LINUX:      # 2026-12-10: where GarlicTransfer (Electron) keeps its data on Linux; the GT_DIR line above is Windows and macOS
     _xdg = os.environ.get('XDG_CONFIG_HOME') or ''     # 2026-12-12: a relative one counts as unset (XDG: it is not valid)
@@ -314,26 +314,122 @@ def note(msg):
     log(msg)
 
 
+# ---- 2.1.5 smart key source (the owner: "when they start pairing ... it will detect what they have and it will switch ...
+# It doesn't like get stuck ... a clear message for them in the logs ... memorize it to fix this errors ... automatically").
+# A PS5 transfer key (pairing, Refresh from PS5, upload) comes from the service picked first (the Velocity switch on:
+# Velocity, else GarlicSaves); when it fails, the other one makes it, in the time left (the first try never takes all of
+# it). Velocity needs no account, so it is always a second chance; GarlicSaves only with this PC's key. A service that
+# failed goes last for KEYSRC_PAUSE (kept in DATA\keysource.json, so a restart remembers it). When both fail, the task's
+# error says in plain words what each one said and what to do (KEYSRC['last'], _job_error), not "EOFError 0/40 bytes".
+KEYSRC_FILE = None                       # None: DATA\keysource.json of the data folder in use (tests move DATA)
+KEYSRC_PAUSE = 20 * 60                   # s: a failed service waits this long before it is asked first again
+KEYSRC_FIRST = 75                        # s: the first try's most, when there is a second service to ask
+KEYSRC = {'bad': None, 'last': None}     # bad: {'velocity' | 'garlic': [until, why]}; last: (job id, plain words)
+
+
+def _ks_file():
+    return KEYSRC_FILE or DATA / 'keysource.json'
+
+
+def _ks_bad():
+    if KEYSRC['bad'] is None:
+        try:
+            raw = json.loads(_ks_file().read_text('utf-8')).get('bad') or {}
+            KEYSRC['bad'] = {k: list(v)[:2] for k, v in raw.items() if k in ('velocity', 'garlic') and isinstance(v, list)}
+        except (OSError, ValueError, AttributeError, TypeError):
+            KEYSRC['bad'] = {}
+    now = time.time()
+    return {k: v for k, v in KEYSRC['bad'].items() if isinstance(v[0], (int, float)) and v[0] > now}
+
+
+def _ks_store(name, why=None):
+    bad = _ks_bad()
+    if why is None:
+        bad.pop(name, None)
+    else:
+        bad[name] = [time.time() + KEYSRC_PAUSE, str(why)[:200]]
+    KEYSRC['bad'] = bad
+    try:
+        DATA.mkdir(parents=True, exist_ok=True)
+        _ks_file().write_text(json.dumps({'bad': bad}), 'utf-8')
+    except OSError:
+        pass                                 # only memory: the next run starts fresh
+
+
+def _ks_words(name, exc):
+    """One plain line for what a service said."""
+    s = str(exc) or type(exc).__name__
+    low = s.lower()
+    if name == 'Velocity':
+        if 'certificate' in low:
+            return 'Velocity: this PC could not check its certificate'
+        if 'could not be reached' in low:
+            return 'Velocity could not be reached'
+        if 'in time' in low or 'timed out' in low:
+            return 'Velocity was too slow'
+        return 'Velocity: ' + s[:120]
+    if isinstance(exc, garlic.GarlicNoKey):
+        return 'no GarlicSaves key on this PC'
+    if key_refused(s):
+        return 'GarlicSaves refused your key (log in to GarlicSaves again)'
+    if isinstance(exc, garlic.GarlicRateLimited) or 'rate' in low or 'busy' in low or 'queue' in low:
+        return 'GarlicSaves is busy'
+    if 'could not be reached' in low or 'unreachable' in low or 'timed out' in low:
+        return 'GarlicSaves could not be reached'
+    return 'GarlicSaves: ' + s[:120]
+
+
 class _KeySource:
-    """The relay's key source (2.1.1): each PS5 transfer key from the service that works at that moment (svc())."""
+    """The relay's key source: each PS5 transfer key from the services in _ks_order(), the next one when one fails."""
     def need_key(self):
-        return svc().need_key()
+        return None if self.order() else svc().need_key()
+
+    @staticmethod
+    def order():
+        first = V if velocity_on() else G
+        srcs = [first, G if first is V else V]
+        bad = _ks_bad()
+        srcs.sort(key=lambda s: ('velocity' if s is V else 'garlic') in bad)      # stable: a recent failure goes last
+        # Velocity: when its switch is on, or as the second chance after this PC's GarlicSaves key failed; with no key and
+        # the switch off nothing is asked at all (the relay closes at once, as before: test_no_key)
+        on = velocity_on()
+        return [s for s in srcs if (s is V and (on or G.key)) or (s is G and G.key)]
 
     def derive(self, client_hex, server_hex, timeout=None, abort=None):
-        s = svc()
-        if s is not V:
-            return s.derive(client_hex, server_hex, timeout=timeout, abort=abort)
-        # 2.1.4 (the owner: "In case ... velocity didn't work ... let it switch to garlic and try garlic ... by itself"): a
-        # key Velocity could not make comes from GarlicSaves, when this PC has a GarlicSaves key and there is time left
-        t0 = time.monotonic()
-        try:
-            return V.derive(client_hex, server_hex, timeout=timeout, abort=abort)
-        except velocity.VelocityError as e:
+        srcs, t0, said = self.order(), time.monotonic(), []
+        for i, s in enumerate(srcs):
+            name, tag = ('Velocity', 'velocity') if s is V else ('GarlicSaves', 'garlic')
             left = None if timeout is None else timeout - (time.monotonic() - t0)
-            if not G.key or (abort is not None and abort()) or (left is not None and left < 3):
-                raise
-            log('Velocity did not make the transfer key (%s): GarlicSaves makes it instead' % str(e)[:140])
-            return G.derive(client_hex, server_hex, timeout=left, abort=abort)
+            if i and ((left is not None and left < 3) or (abort is not None and abort())):
+                break                            # too late for a second try: the PS5 would not wait
+            cap = left
+            if i + 1 < len(srcs):                # leave time for the next one
+                cap = KEYSRC_FIRST if left is None else min(left * 0.6, KEYSRC_FIRST)
+            try:
+                key = s.derive(client_hex, server_hex, timeout=cap, abort=abort)
+            except (velocity.VelocityError, garlic.GarlicError, garlic.GarlicNoKey, OSError, ValueError) as e:
+                said.append(_ks_words(name, e))
+                _ks_store(tag, str(e))
+                if abort is not None and abort():
+                    raise
+                if i + 1 < len(srcs):
+                    nxt = 'Velocity (free, no account)' if srcs[i + 1] is V else 'GarlicSaves'
+                    log('%s could not make the PS5 transfer key (%s): %s makes it instead' % (name, said[-1], nxt))
+                    continue
+                break
+            _ks_store(tag)
+            if i:
+                log('%s made the PS5 transfer key' % name)
+            return key
+        if not srcs:
+            said.append('no GarlicSaves key on this PC, and Velocity is not usable')
+        plain = 'No PS5 transfer key: ' + '; '.join(said or ['no service answered in time']) + '. ' + (
+            'Log in to GarlicSaves again, then press it again.' if any('refused your key' in x for x in said) else
+            'Wait a few minutes, then try again.')
+        with LOCK:
+            KEYSRC['last'] = (JOB['id'], plain)
+        log(plain)
+        raise garlic.GarlicError(plain)
 
 
 def relay():
@@ -785,6 +881,9 @@ def _job_error(code, detail, exc):
         return {'code': 'key_rejected', 'detail': KEY_MSG}
     if code == 'garlic_unreachable' and detail and garlic_down_now():   # 1.0.1: no key came (Upload, Download): GarlicSaves down?
         return {'code': 'garlic_down', 'detail': ''}
+    last = KEYSRC['last']
+    if last and last[0] == JOB['id'] and code in ('pair_failed', 'upload_failed', 'download_failed', 'transfer_failed', 'refresh_failed'):
+        detail = last[1]                            # 2.1.5: what the key services said, in plain words
     out = {'code': code, 'detail': detail[:300]}
     if isinstance(getattr(exc, 'car', None), dict):   # 1.2.7 (plan I4): {key, name, reason} of the car that refused the Prepare
         out['car'] = exc.car
@@ -9694,6 +9793,11 @@ def news_seen():
 # What's new: a popup after each update, once. Owner's rule: every update gets notes here; keep them short and organised,
 # only what users notice (no technical details). Newest version first; the popup shows the versions since the last one seen.
 WHATS_NEW = {
+    '2.1.5': [   # 2026-12-18 (the owner: "smart way when they start pairing ... not stuck ... clear message ... memorize")
+        ('Improved', 'Smart pairing: when Velocity or GarlicSaves cannot make the PS5 transfer key, the other one makes it by itself.'),
+        ('Improved', 'A service that just failed is tried last for 20 minutes, so pairing does not wait for the same failure again.'),
+        ('Fixed', 'When no transfer key comes, the error says what each service said and what to do, not "EOFError 0/40 bytes".'),
+    ],
     '2.1.4': [   # 2026-12-18 hotfix (the owner: "release it fast as a hotfix now"): Velocity's certificate, GarlicSaves by itself
         ('Fixed', 'Velocity: "certificate has expired" on some PCs is fixed. The editor checks the certificate with its own up-to-date list.'),
         ('Improved', 'When Velocity cannot make the PS5 transfer key, GarlicSaves makes it by itself. No switch to touch.'),
