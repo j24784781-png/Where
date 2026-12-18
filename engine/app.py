@@ -89,7 +89,7 @@ if community is not None and not MAC:
     community.REMEMBER_FILE = DATA / 'community_login.bin'     # 0.7.7b: the free edition remembers its sign-in (DPAPI)
 # GarlicTransfer（Electron）的用户数据目录
 GT_DIR = Path.home() / 'Library' / 'Application Support' / 'garlic-transfer' if MAC else Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
-VERSION = '2.1.3'
+VERSION = '2.1.4'
 PORT = int(os.environ.get('GSE_PORT', '46606'))
 if LINUX:      # 2026-12-10: where GarlicTransfer (Electron) keeps its data on Linux; the GT_DIR line above is Windows and macOS
     _xdg = os.environ.get('XDG_CONFIG_HOME') or ''     # 2026-12-12: a relative one counts as unset (XDG: it is not valid)
@@ -278,7 +278,7 @@ def log(msg):
     with LOCK:
         JOB['log'].append({'t': round(time.time(), 1), 'm': str(msg)[:300]})
         del JOB['log'][:-200]
-        if 'invalid api key' in str(msg).lower():
+        if key_refused(msg):
             KEY_BAD['job'] = JOB['id']
 
 
@@ -320,7 +320,20 @@ class _KeySource:
         return svc().need_key()
 
     def derive(self, client_hex, server_hex, timeout=None, abort=None):
-        return svc().derive(client_hex, server_hex, timeout=timeout, abort=abort)
+        s = svc()
+        if s is not V:
+            return s.derive(client_hex, server_hex, timeout=timeout, abort=abort)
+        # 2.1.4 (the owner: "In case ... velocity didn't work ... let it switch to garlic and try garlic ... by itself"): a
+        # key Velocity could not make comes from GarlicSaves, when this PC has a GarlicSaves key and there is time left
+        t0 = time.monotonic()
+        try:
+            return V.derive(client_hex, server_hex, timeout=timeout, abort=abort)
+        except velocity.VelocityError as e:
+            left = None if timeout is None else timeout - (time.monotonic() - t0)
+            if not G.key or (abort is not None and abort()) or (left is not None and left < 3):
+                raise
+            log('Velocity did not make the transfer key (%s): GarlicSaves makes it instead' % str(e)[:140])
+            return G.derive(client_hex, server_hex, timeout=left, abort=abort)
 
 
 def relay():
@@ -454,6 +467,16 @@ class Fail(Exception):
 # When GarlicSaves refuses the key, jobs fail with misleading errors (pairing "TimeoutError", decrypt failures). Note it
 # in log() and report it plainly, with what to do.
 KEY_BAD = {'job': None}
+# 2.1.4: the words GarlicSaves uses when it refuses this PC's key (2026-12-18 a user: "API job creation is disabled for
+# this worker key" on every save; the download then ended in no_story_slot, "No story save found")
+KEY_REFUSED = ('invalid api key', 'api job creation is disabled', 'disabled for this worker key')
+
+
+def key_refused(text):
+    t = str(text or '').lower()
+    return any(w in t for w in KEY_REFUSED)
+
+
 KEY_MSG = ('GarlicSaves rejected this app’s key. Click "Log in to GarlicSaves" below and approve the code in the '
            'browser page that opens; then retry.')
 # 0.3.2: no shared GarlicSaves key any more (garlic.py). Without this PC's own key, every action that needs the PS5's
@@ -758,7 +781,7 @@ def garlic_login():
 def _job_error(code, detail, exc):
     if isinstance(exc, garlic.GarlicNoKey):         # a GarlicSaves call with no key on this PC: nothing was sent (0.3.2)
         return {'code': 'no_key', 'detail': NO_KEY_DETAIL}
-    if KEY_BAD['job'] == JOB['id'] or 'invalid api key' in str(exc).lower():
+    if KEY_BAD['job'] == JOB['id'] or key_refused(exc):
         return {'code': 'key_rejected', 'detail': KEY_MSG}
     if code == 'garlic_unreachable' and detail and garlic_down_now():   # 1.0.1: no key came (Upload, Download): GarlicSaves down?
         return {'code': 'garlic_down', 'detail': ''}
@@ -1650,7 +1673,7 @@ def unlock_slots(sess, todo):
         for group in groups:                        # one job at a time: GarlicSaves blocks bursts
             done.append((group, run(group)))
             kind, val = done[-1][1]
-            if kind == 'rate' or kind == 'failed' and 'invalid api key' in val.lower():
+            if kind == 'rate' or kind == 'failed' and key_refused(val):
                 break                               # slowed down again after the wait, or the key was refused: send nothing more
         groups, limited = [], False
         for group, (kind, val) in done:
@@ -1659,7 +1682,7 @@ def unlock_slots(sess, todo):
             elif kind == 'large' and len(group) > 1:
                 groups += [group[:len(group) // 2], group[len(group) // 2:]]
             elif kind in ('large', 'failed'):
-                if 'invalid api key' in val.lower():
+                if key_refused(val):
                     log('GarlicSaves: ' + val)          # shown as "GarlicSaves rejected this app's key"
                     raise Fail('download_failed', val)
                 if len(group) > 1:
@@ -9671,6 +9694,11 @@ def news_seen():
 # What's new: a popup after each update, once. Owner's rule: every update gets notes here; keep them short and organised,
 # only what users notice (no technical details). Newest version first; the popup shows the versions since the last one seen.
 WHATS_NEW = {
+    '2.1.4': [   # 2026-12-18 hotfix (the owner: "release it fast as a hotfix now"): Velocity's certificate, GarlicSaves by itself
+        ('Fixed', 'Velocity: "certificate has expired" on some PCs is fixed. The editor checks the certificate with its own up-to-date list.'),
+        ('Improved', 'When Velocity cannot make the PS5 transfer key, GarlicSaves makes it by itself. No switch to touch.'),
+        ('Fixed', 'When GarlicSaves turns off your key, the editor says so and asks you to log in again, not "No story save found".'),
+    ],
     '2.1.3': [   # 2026-12-18 (the owner): Bella + Build from IDs, item IDs, the Look builder fixes
         ('New', 'Look builder (Trial): Build from IDs. Paste the piece IDs of a character, even a whole message, and make your own NPC.'),
         ('New', 'Characters (Trial): Bella, the Jack of Hearts dancer, for Lucia. Credit: Mic Scripts (six.mics.dev).'),

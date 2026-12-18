@@ -26,6 +26,7 @@ import json
 import os
 import re
 import shutil
+import ssl
 import threading
 import time
 import urllib.error
@@ -103,7 +104,19 @@ class Velocity:
         self.saves_ok = False                    # True after Velocity unlocked a save: app.need_key lets a download go without GarlicSaves
         self._probe = None                       # (when, answer) of the last saves_open()
         handlers = [urllib.request.ProxyHandler({'http': self.proxy, 'https': self.proxy})] if self.proxy else []
-        self._open = urllib.request.build_opener(*handlers).open
+        # 2.1.4: users' PCs said "certificate verify failed: certificate has expired" for api.vty.dev (2026-12-18) while its
+        # chain is valid (Let's Encrypt YE2 -> Root YE -> ISRG Root X2 -> X1): an old Windows certificate list picks an expired
+        # path. So the first way in checks with the list shipped in the program (certifi), the second with Windows' own;
+        # the one that worked is kept. Both check certificates; none is ever turned off.
+        self._opens = []
+        try:
+            import certifi
+            self._opens.append(urllib.request.build_opener(*handlers, urllib.request.HTTPSHandler(
+                context=ssl.create_default_context(cafile=certifi.where()))).open)
+        except (ImportError, OSError, ssl.SSLError):
+            pass
+        self._opens.append(urllib.request.build_opener(*handlers).open)
+        self._open = self._opens[0]
 
     # ---- HTTP ----------------------------------------------------------------------------------------------------------
     def _call(self, method, path, body=None, token=None, headers=None, timeout=30, binary=False):
@@ -120,18 +133,26 @@ class Velocity:
                 data = json.dumps(body).encode('utf-8')
                 h['Content-Type'] = 'application/json'
         h.update(headers or {})
-        req = urllib.request.Request(self.base + path, data=data, headers=h, method=method)
-        try:
-            with self._open(req, timeout=timeout) as r:
-                return r.status, r.read()
-        except urllib.error.HTTPError as e:
+        order, last = [self._open] + [o for o in self._opens if o is not self._open], None
+        for i, opener in enumerate(order):
+            req = urllib.request.Request(self.base + path, data=data, headers=h, method=method)
             try:
-                return e.code, e.read()
-            except OSError:
-                return e.code, b''
-        except (urllib.error.URLError, OSError, ValueError) as e:
-            raise VelocityError('Velocity could not be reached (%s). Check the internet connection and try again.'
-                                % (getattr(e, 'reason', None) or type(e).__name__))
+                with opener(req, timeout=timeout) as r:
+                    self._open = opener
+                    return r.status, r.read()
+            except urllib.error.HTTPError as e:
+                self._open = opener
+                try:
+                    return e.code, e.read()
+                except OSError:
+                    return e.code, b''
+            except (urllib.error.URLError, OSError, ValueError) as e:
+                last = e
+                if isinstance(getattr(e, 'reason', None) or e, ssl.SSLCertVerificationError) and i + 1 < len(order):
+                    continue                    # the other certificate list (see __init__)
+                break
+        raise VelocityError('Velocity could not be reached (%s). Check the internet connection and try again.'
+                            % (getattr(last, 'reason', None) or type(last).__name__))
 
     @staticmethod
     def _json(raw):
