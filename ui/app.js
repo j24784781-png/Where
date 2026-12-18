@@ -2088,6 +2088,11 @@
   // is offline or a task runs (the engine says busy then). A change of the switch slides the knobs and flashes the card once
   // (vtyFlip: the class vty-flip for 1.2 s, the same on every redraw then, so the morph keeps its animation running), then
   // the card glows calmly.
+  // 2.1.8 (the owner: "users have to have an option only GarlicSaves if they want. If they don't want all of this automation"):
+  // the choice "GarlicSaves only" (#vty-only, garlicOnlyToggle, state.velocity.onlyGarlic) at the bottom of the big card: on,
+  // Velocity is off and never asked, not even when GarlicSaves fails; the small card says so. Velocity on turns it off and the
+  // reverse (the engine decides: velocity_request; the demo does the same).
+  // The owner: one short tip, always shown (#vty-tip, vtyTip): not working? try the other one (Velocity off for GarlicSaves, or on).
   let vtyWas = null, vtyAt = -1e9, vtyAge = -1;
   function vtyFlip() {                  // once per draw: ms since the switch changed, -1 when that is not new
     const on = state?.velocity ? state.velocity.on === true : null;
@@ -2100,19 +2105,20 @@
   function vtyCard() {
     const v = state?.velocity;
     if (!v || PHONE) return '';
-    const on = v.on === true, off = pending || offline || running();
-    return `<div class="vty-mini${on ? ' on' : ''}${vtyFx()}" id="vty"><div class="vty-mini-row"><button type="button" class="vty-mini-switch" id="vty-switch" data-action="velocityToggle" aria-pressed="${on}" ${off ? 'disabled' : ''}><span class="vty-track" aria-hidden="true"><span class="vty-knob"></span></span><span class="vty-mini-name">${esc(t('vtyTitle'))}</span></button><span class="vty-mini-trial">${esc(t('vtyTrial'))}</span></div><small class="muted">${esc(t(on ? 'vtyOn' : 'vtyOff'))}</small></div>`;
+    const on = v.on === true, og = v.onlyGarlic === true && !on, off = pending || offline || running();
+    return `<div class="vty-mini${on ? ' on' : ''}${og ? ' only' : ''}${vtyFx()}" id="vty"><div class="vty-mini-row"><button type="button" class="vty-mini-switch" id="vty-switch" data-action="velocityToggle" aria-pressed="${on}" ${off ? 'disabled' : ''}><span class="vty-track" aria-hidden="true"><span class="vty-knob"></span></span><span class="vty-mini-name">${esc(t('vtyTitle'))}</span></button><span class="vty-mini-trial">${esc(t('vtyTrial'))}</span></div><small class="muted">${esc(t(on ? 'vtyOn' : og ? 'vtyOnlyMini' : 'vtyOff'))}</small></div>`;
   }
   function vtyHero() {
     const v = state?.velocity;
     if (!v || PHONE) return '';
-    const on = v.on === true, off = pending || offline || running();
+    const on = v.on === true, og = v.onlyGarlic === true && !on, off = pending || offline || running();
     const fact = (cls, ico, key) => `<li class="${cls}">${icon(ico)}<span>${esc(t(key))}</span></li>`;
-    return `<section class="vty-hero${on ? ' on' : ''}${vtyFx()}" id="vty-hero" aria-labelledby="vty-hero-title"><i class="vty-ring" aria-hidden="true"></i><span class="vty-badge" aria-hidden="true">${icon('bolt')}</span>`
+    return `<section class="vty-hero${on ? ' on' : ''}${og ? ' only' : ''}${vtyFx()}" id="vty-hero" aria-labelledby="vty-hero-title"><i class="vty-ring" aria-hidden="true"></i><span class="vty-badge" aria-hidden="true">${icon('bolt')}</span>`
       + `<div class="vty-copy"><h2 class="vty-title" id="vty-hero-title"><span class="vty-name">Velocity</span><em class="trial-chip">${esc(t('vtyTrial'))}</em><span class="vty-site mono">vty.dev</span></h2><p class="vty-lead">${esc(t('vtyHeroLead'))}</p>`
-      + `<ul class="vty-facts">${fact('vty-does', 'check', 'vtyHeroDoes')}${fact('vty-stays', 'key', 'vtyHeroStays')}</ul></div>`
+      + `<ul class="vty-facts">${fact('vty-does', 'check', 'vtyHeroDoes')}${fact('vty-stays', 'key', 'vtyHeroStays')}</ul><p class="vty-tip" id="vty-tip">${esc(t('vtyTip'))}</p></div>`
       + `<div class="vty-act"><button type="button" class="vty-big" id="vty-hero-switch" data-action="velocityToggle" aria-pressed="${on}" aria-describedby="vty-hero-state" ${off ? 'disabled' : ''}><span class="vty-track" aria-hidden="true"><span class="vty-knob">${icon('bolt')}</span></span><span class="vty-big-name">${esc(t('vtyTitle'))}</span></button>`
-      + `<p class="vty-state" id="vty-hero-state"><span class="dot" aria-hidden="true"></span>${esc(t(on ? 'vtyHeroOn' : 'vtyHeroOff'))}</p></div></section>`;
+      + `<p class="vty-state" id="vty-hero-state"><span class="dot" aria-hidden="true"></span>${esc(t(on ? 'vtyHeroOn' : 'vtyHeroOff'))}</p></div>`
+      + `<div class="vty-only-row"><button type="button" class="vty-only" id="vty-only" data-action="garlicOnlyToggle" aria-pressed="${og}" ${off ? 'disabled' : ''}><span class="vty-box" aria-hidden="true">${icon('check')}</span><span class="vty-only-words"><b>${esc(t('vtyOnly'))}</b><small>${esc(t('vtyOnlySub'))}</small></span></button></div></section>`;
   }
   function garlicCard() {
     // the key's state only: getting a key happens in the key card on the page (keyCard)
@@ -6964,7 +6970,7 @@
   // Save Doctor: the scan has shown long enough (on the page's one-second tick, demo too)
   function docTick() { if (doc.data && !doc.revealed && !doc.loading && Date.now() - doc.at >= DOC_MIN) { doc.revealed = true; doc.shownAt = Date.now(); render(); } }
   function mockAction(action, body = {}) {
-    if (action === 'velocity') { state.velocity = {on:body.on === true}; render(); return; }   // 2.1.1 Trial: the Velocity switch
+    if (action === 'velocity') { state.velocity = 'onlyGarlic' in body ? {on:false,onlyGarlic:body.onlyGarlic === true} : {on:body.on === true,onlyGarlic:body.on !== true && state.velocity?.onlyGarlic === true}; render(); return; }   // 2.1.1 Trial: the Velocity switch; 2.1.8 GarlicSaves only (one turns the other off, as the engine does)
     if (action === 'forget_account') { state.accounts = (state.accounts || []).filter(a=>a.owner !== body.owner); render(); return; }
     const map = {discover:'connect',console:'pair',pair:'pair_waiting_console',download:'connecting',refresh_users:'connecting',patch:'patching',swap:'patching',swap_many:'patching',upload:'preparing',restore:'restore',account:'edit'};
     if (action === 'network') { localError = null; dismissedError = errorKey(); state.network = {ok:true,proxy:false}; render(); return; }
@@ -7422,6 +7428,7 @@
     if (action === 'chooseAccount') { void perform('choose_account',{owner:el.dataset.owner}); return; }
     if (action === 'garlicLogin') { void startLogin(); return; }
     if (action === 'velocityToggle') { void perform('velocity', {on:state?.velocity?.on !== true}); return; }   // 2.1.1 Trial
+    if (action === 'garlicOnlyToggle') { void perform('velocity', {onlyGarlic:state?.velocity?.onlyGarlic !== true}); return; }   // 2.1.8 GarlicSaves only
     if (action === 'garlicSite') { void openGarlicSite(); return; }
     if (action === 'openDiscord') { void openDiscord(); return; }
     if (action === 'keyReopen') { void reopenLogin(); return; }

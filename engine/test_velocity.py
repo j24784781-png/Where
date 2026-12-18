@@ -398,7 +398,7 @@ def app_checks(api, tmp):
         check(e == 'no_key', 'I: off and no GarlicSaves key: no_key as before')
         app.V.base = api.base                       # the stand-in, never the real api.vty.dev (velocity_set checks it is reachable)
         app.velocity_set(True)
-        check(json.loads(app.VELOCITY_FILE.read_text('utf-8')) == {'on': True} and app.velocity_on(), 'I: the switch on: velocity.json {"on": true}')
+        check(json.loads(app.VELOCITY_FILE.read_text('utf-8')) == {'on': True, 'only_garlic': False} and app.velocity_on(), 'I: the switch on: velocity.json {"on": true, "only_garlic": false}')
         check(app.svc() is app.V, 'I: ... Velocity works now (svc)')
         app.V.saves_ok = False
         try:
@@ -484,7 +484,12 @@ def app_checks(api, tmp):
         finally:
             app.G.encrypt, app.G.decrypt_many = real_enc, real_dec
         st = app.public_state() if hasattr(app, 'public_state') else {}
-        check(st.get('velocity') == {'on': True}, 'I: the page sees the switch (state.velocity)', st.get('velocity'))
+        check(st.get('velocity') == {'on': True, 'onlyGarlic': False}, 'I: the page sees the switch (state.velocity)', st.get('velocity'))
+        app.velocity_request({'onlyGarlic': True})
+        st = app.public_state()
+        check(st.get('velocity') == {'on': False, 'onlyGarlic': True} and app.svc() is app.G, 'I: 2.1.8 GarlicSaves only: the page sees it (state.velocity.onlyGarlic), Velocity off', st.get('velocity'))
+        app.velocity_request({'on': True})
+        check(app.public_state().get('velocity') == {'on': True, 'onlyGarlic': False}, 'I: 2.1.8 ... and Velocity on turns it off again')
         app.velocity_set(False)
         check(app.velocity_on() is False and app.svc() is app.G and str(app._unlocked('n', 'f')).endswith('f-n'), 'I: off again: GarlicSaves, its cache as before')
         app.JOB['status'] = 'running'
@@ -505,7 +510,7 @@ def app_checks(api, tmp):
             app.sg_switch(True)
         except app.Fail as x:
             e = x.code
-        check(app.BRIDGE_OK is False and st.get('sg') is None and app.bridge_on() is False and e == 'bad_request' and st.get('velocity') == {'on': False},
+        check(app.BRIDGE_OK is False and st.get('sg') is None and app.bridge_on() is False and e == 'bad_request' and st.get('velocity') == {'on': False, 'onlyGarlic': False},
               'I: this build has no Free key: no switch (state.sg None), off even with an old sg_bridge.json that says on, refused; the Velocity switch is there',
               (app.BRIDGE_OK, st.get('sg'), e, st.get('velocity')))
         # ... and the last download, when the Free key made it, is not opened again (it could go back only through Save Garage)

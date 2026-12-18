@@ -93,7 +93,7 @@ if community is not None and not MAC:
     community.REMEMBER_FILE = DATA / 'community_login.bin'     # 0.7.7b: the free edition remembers its sign-in (DPAPI)
 # GarlicTransfer（Electron）的用户数据目录
 GT_DIR = Path.home() / 'Library' / 'Application Support' / 'garlic-transfer' if MAC else Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
-VERSION = '2.1.6'
+VERSION = '2.1.7'
 PORT = int(os.environ.get('GSE_PORT', '46606'))
 if LINUX:      # 2026-12-10: where GarlicTransfer (Electron) keeps its data on Linux; the GT_DIR line above is Windows and macOS
     _xdg = os.environ.get('XDG_CONFIG_HOME') or ''     # 2026-12-12: a relative one counts as unset (XDG: it is not valid)
@@ -208,11 +208,26 @@ VELOCITY_FILE = DATA / 'velocity.json'
 NO_SIDE = shutil.ignore_patterns(velocity.SIDE_DIR)
 
 
-def velocity_on():
+# 2.1.8 "GarlicSaves only" (the owner: "users have to have an option only GarlicSaves if they want. If they don't want all of
+# this automation"): velocity.json {"on": false, "only_garlic": true}. Then Velocity is off and never asked, not even as the
+# second chance of _KeySource (order() gives GarlicSaves only, no slow-down hand-over): the PS5 transfer keys come from
+# GarlicSaves as before 2.1.4, and a GarlicSaves failure is GarlicSaves' own error. Velocity on turns it off, and the reverse
+# (velocity_set). An older file without the field: off (the smart order). Both true (a file edited by hand): GarlicSaves only.
+def _velocity_cfg():
     try:
-        return json.loads(VELOCITY_FILE.read_text('utf-8')).get('on') is True
-    except (OSError, ValueError, AttributeError):
-        return False
+        v = json.loads(VELOCITY_FILE.read_text('utf-8'))
+        return v if isinstance(v, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def garlic_only():
+    return _velocity_cfg().get('only_garlic') is True
+
+
+def velocity_on():
+    v = _velocity_cfg()
+    return v.get('on') is True and v.get('only_garlic') is not True
 
 
 def svc():
@@ -327,6 +342,7 @@ def note(msg):
 # error says in plain words what each one said and what to do (KEYSRC['last'], _job_error), not "EOFError 0/40 bytes".
 KEYSRC_FILE = None                       # None: DATA\keysource.json of the data folder in use (tests move DATA)
 KEYSRC_PAUSE = 20 * 60                   # s: a failed service waits this long before it is asked first again
+KEYSRC_SLOW = 5                          # s: a GarlicSaves slow-down this long or longer: Velocity takes over (2.1.7)
 KEYSRC_FIRST = 75                        # s: the first try's most, when there is a second service to ask
 KEYSRC = {'bad': None, 'last': None}     # bad: {'velocity' | 'garlic': [until, why]}; last: (job id, plain words)
 
@@ -390,6 +406,8 @@ class _KeySource:
 
     @staticmethod
     def order():
+        if garlic_only():                        # 2.1.8: GarlicSaves only: Velocity is never asked, also not as a second chance
+            return [G] if G.key else []
         first = V if velocity_on() else G
         srcs = [first, G if first is V else V]
         bad = _ks_bad()
@@ -401,6 +419,7 @@ class _KeySource:
 
     def derive(self, client_hex, server_hex, timeout=None, abort=None):
         srcs, t0, said = self.order(), time.monotonic(), []
+        only, failed = garlic_only(), None        # 2.1.8 GarlicSaves only: its own error goes on, as before 2.1.4
         for i, s in enumerate(srcs):
             name, tag = ('Velocity', 'velocity') if s is V else ('GarlicSaves', 'garlic')
             left = None if timeout is None else timeout - (time.monotonic() - t0)
@@ -409,10 +428,28 @@ class _KeySource:
             cap = left
             if i + 1 < len(srcs):                # leave time for the next one
                 cap = KEYSRC_FIRST if left is None else min(left * 0.6, KEYSRC_FIRST)
+            # 2.1.7 (a user's upload waited 60 s and more for "GarlicSaves asked this PC to slow down", the owner: "U said
+            # everything automated"): while Velocity comes next, a slow-down from GarlicSaves ends GarlicSaves' try at once
+            # and Velocity makes the key, instead of the PS5 waiting (and giving up)
+            slowed = []
+            stop = abort
+            if s is G and i + 1 < len(srcs) and srcs[i + 1] is V:
+                stop = lambda: bool(slowed) or (abort is not None and abort())
+            was_wait = G.on_wait
+            if stop is not abort:
+                def on_wait(seconds, _was=was_wait):
+                    if seconds and seconds >= KEYSRC_SLOW:
+                        slowed.append(seconds)
+                    elif _was:
+                        _was(seconds)
+                G.on_wait = on_wait
             try:
-                key = s.derive(client_hex, server_hex, timeout=cap, abort=abort)
+                key = s.derive(client_hex, server_hex, timeout=cap, abort=stop)
             except (velocity.VelocityError, garlic.GarlicError, garlic.GarlicNoKey, OSError, ValueError) as e:
+                if slowed and not (abort is not None and abort()):
+                    e = garlic.GarlicRateLimited('GarlicSaves asked this PC to slow down (%d s)' % slowed[0], slowed[0])
                 said.append(_ks_words(name, e))
+                failed = e
                 _ks_store(tag, str(e))
                 if abort is not None and abort():
                     raise
@@ -421,18 +458,25 @@ class _KeySource:
                     log('%s could not make the PS5 transfer key (%s): %s makes it instead' % (name, said[-1], nxt))
                     continue
                 break
+            finally:
+                if stop is not abort:
+                    G.on_wait = was_wait
+                    if was_wait:
+                        was_wait(0)                  # the page's countdown, if one began, ends
             _ks_store(tag)
             if i:
                 log('%s made the PS5 transfer key' % name)
             return key
         if not srcs:
-            said.append('no GarlicSaves key on this PC, and Velocity is not usable')
+            said.append('no GarlicSaves key on this PC' + (' (GarlicSaves only is on)' if only else ', and Velocity is not usable'))
         plain = 'No PS5 transfer key: ' + '; '.join(said or ['no service answered in time']) + '. ' + (
             'Log in to GarlicSaves again, then press it again.' if any('refused your key' in x for x in said) else
             'Wait a few minutes, then try again.')
         with LOCK:
             KEYSRC['last'] = (JOB['id'], plain)
         log(plain)
+        if only and failed is not None:
+            raise failed                         # GarlicSaves' own error (key refused, busy, ...), as before 2.1.4
         raise garlic.GarlicError(plain)
 
 
@@ -7155,22 +7199,44 @@ def sg_setup_view():
     return v
 
 
-def velocity_set(on):
+def velocity_request(body):
+    """POST /api/velocity: exactly one of {"on": true | false} (the Velocity switch) or {"onlyGarlic": true | false} (2.1.8,
+    the GarlicSaves only choice). The page is not trusted: any other body is bad_request and changes nothing."""
+    if not isinstance(body, dict) or len(body) != 1 or not isinstance(next(iter(body.values())), bool) \
+            or next(iter(body)) not in ('on', 'onlyGarlic'):
+        raise Fail('bad_request', 'velocity: send {"on": true|false} or {"onlyGarlic": true|false}')
+    if 'onlyGarlic' in body:
+        velocity_set(False, only_garlic=body['onlyGarlic'])
+    else:
+        velocity_set(body['on'])
+
+
+def velocity_set(on, only_garlic=None):
     """POST /api/velocity {on} (2.1.1 Trial): the Velocity switch. Refused while a task runs ('busy'). On turns the Free key
     (the Save Garage bridge) off first: the two are never on together. A download made while the other service was on keeps
-    its saves as that service unlocked them: with Velocity on, such a save is locked only after a new download (RELOCK)."""
+    its saves as that service unlocked them: with Velocity on, such a save is locked only after a new download (RELOCK).
+    2.1.8 only_garlic (POST {onlyGarlic}): True turns GarlicSaves only on and Velocity off; False turns it off (the smart order,
+    Velocity stays off). None (the Velocity switch): on turns GarlicSaves only off; off keeps it as it is."""
     with LOCK:
         if JOB['status'] == 'running':
             raise Fail('busy')
+    if only_garlic is None:
+        on, only = bool(on), (False if on else garlic_only())
+    else:
+        on, only = False, bool(only_garlic)
     if on and BRIDGE_OK and (bridge_on() or SG_SETUP['step'] not in (None, 'error')):
         sg_switch(False)
     with LOCK:
         if JOB['status'] == 'running':
             raise Fail('busy')
         DATA.mkdir(parents=True, exist_ok=True)
-        VELOCITY_FILE.write_text(json.dumps({'on': bool(on)}), 'utf-8')
+        VELOCITY_FILE.write_text(json.dumps({'on': on, 'only_garlic': only}), 'utf-8')
         STATE['network'] = None                 # the page asks again which service answers (check_network)
-    log('Velocity (Trial): %s' % ('on: Velocity makes the transfer keys and unlocks and locks the saves' if on else 'off: GarlicSaves as before'))
+    if only_garlic is None:
+        log('Velocity (Trial): %s' % ('on: Velocity makes the transfer keys and unlocks and locks the saves' if on else 'off: GarlicSaves as before'))
+    else:
+        log('GarlicSaves only: %s' % ('on: GarlicSaves makes every PS5 transfer key, Velocity is never asked' if only
+                                       else 'off: Velocity is the second chance again when GarlicSaves fails'))
     threading.Thread(target=_velocity_net, daemon=True).start()
 
 
@@ -7203,7 +7269,7 @@ def sg_switch(on, again=False):
         with LOCK:
             if JOB['status'] == 'running':
                 raise Fail('busy')
-            VELOCITY_FILE.write_text(json.dumps({'on': False}), 'utf-8')
+            VELOCITY_FILE.write_text(json.dumps({'on': False, 'only_garlic': False}), 'utf-8')
         log('Velocity (Trial): off (the free key is on)')
     with LOCK:
         if SG_SETUP['step'] not in (None, 'error'):
@@ -9151,7 +9217,7 @@ def public_state():
         s['job'] = json.loads(json.dumps(JOB)); s['job']['log'] = s['job']['log'][-40:]
         s['titles'] = GTA_TITLES
         s['garlic'] = {'hasKey': bool(CFG.get('workerKey')), 'login': dict(LOGIN)}
-        s['velocity'] = {'on': velocity_on()}                      # 2.1.1 Trial: the Velocity switch
+        s['velocity'] = {'on': velocity_on(), 'onlyGarlic': garlic_only()}   # 2.1.1 Trial: the Velocity switch; 2.1.8 GarlicSaves only
         s['outfitNames'] = outfit_names()
         s['version'] = VERSION
         s['host'] = 'astraxo' if AXO_TOKEN else 'standalone'
@@ -9432,8 +9498,8 @@ class H(BaseHTTPRequestHandler):
                 self._send(200, {'ok': True})
                 threading.Thread(target=lambda: (time.sleep(0.3), kill_proc(), os._exit(0)), daemon=True).start()
                 return
-            if path == '/api/velocity':           # 2.1.1 Trial: the Velocity switch (velocity_set)
-                velocity_set(isinstance(body, dict) and body.get('on') is True)
+            if path == '/api/velocity':           # 2.1.1 Trial: the Velocity switch; 2.1.8 GarlicSaves only (velocity_request)
+                velocity_request(body)
                 return self._send(200, public_state())
             if path == '/api/sg_bridge':          # 2026-12-14 Trial: the Save Garage bridge on or off (2026-12-17: the Free key switch)
                 sg_switch(isinstance(body, dict) and body.get('on') is True)
@@ -9806,6 +9872,11 @@ def news_seen():
 # What's new: a popup after each update, once. Owner's rule: every update gets notes here; keep them short and organised,
 # only what users notice (no technical details). Newest version first; the popup shows the versions since the last one seen.
 WHATS_NEW = {
+    '2.1.7': [   # 2026-12-18 (the owner: "U said everything automated"): a GarlicSaves slow-down goes to Velocity at once
+        ('Improved', 'When GarlicSaves asks the PC to slow down, Velocity makes the PS5 transfer key at once, so uploads and pairing do not wait.'),
+        ('New', 'GarlicSaves only: a choice in the Velocity card for those who want no Velocity and no automatic switch.'),
+        ('Improved', 'The Velocity card says what to try when one service does not work for you: switch to the other one.'),
+    ],
     '2.1.6': [   # 2026-12-18 (the owner): Save Garage 1.64.0 lists, the vehicle update, Help & errors, the key chip
         ('Improved', 'Save Garage 1.64.0 lists: 11,139 clothing IDs known, 11 new dancer faces, and Use anyway for unknown IDs. Credit: NotHGM.'),
         ('New', 'Help & errors: every error in plain words, PS5 error codes and network tips, with a search and an error code lookup.'),

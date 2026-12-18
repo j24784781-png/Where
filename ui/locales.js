@@ -1977,3 +1977,19 @@ for (const [id,copy] of [
   ["fr",{vtyHeroLead:"Clés de transfert PS5 gratuites. Sans compte.",vtyHeroDoes:"Activé : pas besoin de clé GarlicSaves pour l’association, l’actualisation depuis la PS5 et l’envoi. Velocity crée ces clés.",vtyHeroStays:"Pour l’instant, GarlicSaves déverrouille et verrouille toujours vos sauvegardes.",vtyHeroOn:"Activé",vtyHeroOff:"Désactivé"}],
   ["ru",{vtyHeroLead:"Бесплатные ключи передачи PS5. Без аккаунта.",vtyHeroDoes:"Когда включено: для сопряжения, обновления с PS5 и загрузки ключ GarlicSaves не нужен. Эти ключи делает Velocity.",vtyHeroStays:"Сохранения пока по-прежнему разблокирует и блокирует GarlicSaves.",vtyHeroOn:"Включено",vtyHeroOff:"Выключено"}]
 ]) Object.assign(window.UI_COPY[id],copy);
+
+// 2.1.8 "GarlicSaves only" in the big Velocity card (vtyHero, #vty-only) and its line in the small one (vtyCard): Velocity is
+// never used, also not as the automatic second chance. vtyTip (the owner): the card's always-shown tip to try the other
+// service. Short and plain. Every language, so no key is missing.
+for (const [id,copy] of [
+  ["en",{vtyOnly:"GarlicSaves only",vtyOnlySub:"Never use Velocity, no automatic switch.",vtyOnlyMini:"GarlicSaves only: Velocity is never used, not even when GarlicSaves fails.",vtyTip:"Not working? Try the other one: turn Velocity off to use GarlicSaves, or back on."}],
+  ["zh",{vtyOnly:"仅用 GarlicSaves",vtyOnlySub:"从不使用 Velocity，不自动切换。",vtyOnlyMini:"仅用 GarlicSaves：从不使用 Velocity，GarlicSaves 出错时也不用。",vtyTip:"用不了？换另一个试试：关闭 Velocity 改用 GarlicSaves，或者重新打开。"}],
+  ["zh-TW",{vtyOnly:"只用 GarlicSaves",vtyOnlySub:"永不使用 Velocity，不自動切換。",vtyOnlyMini:"只用 GarlicSaves：永不使用 Velocity，GarlicSaves 出錯時也不用。",vtyTip:"用不了？換另一個試試：關閉 Velocity 改用 GarlicSaves，或者重新開啟。"}],
+  ["ja",{vtyOnly:"GarlicSaves のみ",vtyOnlySub:"Velocity を使わず、自動で切り替えません。",vtyOnlyMini:"GarlicSaves のみ：Velocity は使いません。GarlicSaves が失敗しても使いません。",vtyTip:"うまくいかない？もう一方を試して：Velocity をオフにして GarlicSaves を使うか、またオンにしてください。"}],
+  ["ko",{vtyOnly:"GarlicSaves만 사용",vtyOnlySub:"Velocity를 쓰지 않고, 자동으로 바꾸지 않아요.",vtyOnlyMini:"GarlicSaves만 사용: Velocity는 쓰지 않아요. GarlicSaves가 실패해도 쓰지 않아요.",vtyTip:"안 되나요? 다른 쪽을 써 보세요: Velocity를 끄고 GarlicSaves를 쓰거나, 다시 켜세요."}],
+  ["es",{vtyOnly:"Solo GarlicSaves",vtyOnlySub:"Nunca usar Velocity, sin cambio automático.",vtyOnlyMini:"Solo GarlicSaves: Velocity nunca se usa, ni siquiera si GarlicSaves falla.",vtyTip:"¿No funciona? Prueba el otro: desactiva Velocity para usar GarlicSaves, o vuelve a activarlo."}],
+  ["pt-BR",{vtyOnly:"Só GarlicSaves",vtyOnlySub:"Nunca usar o Velocity, sem troca automática.",vtyOnlyMini:"Só GarlicSaves: o Velocity nunca é usado, nem quando o GarlicSaves falha.",vtyTip:"Não funciona? Tente o outro: desligue o Velocity para usar o GarlicSaves, ou ligue de novo."}],
+  ["de",{vtyOnly:"Nur GarlicSaves",vtyOnlySub:"Velocity nie nutzen, kein automatischer Wechsel.",vtyOnlyMini:"Nur GarlicSaves: Velocity wird nie genutzt, auch nicht, wenn GarlicSaves scheitert.",vtyTip:"Klappt es nicht? Probier das andere: Schalte Velocity aus, um GarlicSaves zu nutzen, oder wieder an."}],
+  ["fr",{vtyOnly:"GarlicSaves uniquement",vtyOnlySub:"Ne jamais utiliser Velocity, pas de bascule automatique.",vtyOnlyMini:"GarlicSaves uniquement : Velocity n’est jamais utilisé, même si GarlicSaves échoue.",vtyTip:"Ça ne marche pas ? Essayez l’autre : désactivez Velocity pour utiliser GarlicSaves, ou réactivez-le."}],
+  ["ru",{vtyOnly:"Только GarlicSaves",vtyOnlySub:"Никогда не использовать Velocity, без автопереключения.",vtyOnlyMini:"Только GarlicSaves: Velocity не используется никогда, даже если GarlicSaves не сработал.",vtyTip:"Не работает? Попробуйте другой: выключите Velocity, чтобы использовать GarlicSaves, или включите снова."}]
+]) Object.assign(window.UI_COPY[id],copy);

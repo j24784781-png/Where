@@ -11246,7 +11246,16 @@ async function velocityCardChecks() {
   { const UI = createHarness().sandbox.UI_COPY, EN = UI.en;
     const bad = LANGS.flatMap(l=>KEYS.concat(['vtyTitle','vtyTrial','vtyOn','vtyOff']).filter(k=>typeof UI[l][k] !== 'string' || !UI[l][k].trim() || /\{\w+\}|undefined/.test(UI[l][k]) || (l !== 'en' && KEYS.includes(k) && UI[l][k] === EN[k])).map(k=>l + ':' + k));
     check(!bad.length && EN.vtyHeroDoes.includes('GarlicSaves key') && EN.vtyHeroStays.includes('GarlicSaves') && LANGS.every(l=>UI[l].vtyHeroDoes.includes('GarlicSaves') && UI[l].vtyHeroDoes.includes('Velocity') && UI[l].vtyHeroStays.includes('GarlicSaves')),
-      'Velocity card: its words in all 10 languages (what it does when on, what GarlicSaves still does, On and Off), each its own: ' + bad); }
+      'Velocity card: its words in all 10 languages (what it does when on, what GarlicSaves still does, On and Off), each its own: ' + bad);
+    // 2.1.8 GarlicSaves only: its words, each language its own, short; the name GarlicSaves in the title and the small card's line, Velocity in the two that say "never"
+    const OK = ['vtyOnly','vtyOnlySub','vtyOnlyMini'], bad2 = LANGS.flatMap(l=>OK.filter(k=>typeof UI[l][k] !== 'string' || !UI[l][k].trim() || /\{\w+\}|undefined/.test(UI[l][k]) || (l !== 'en' && UI[l][k] === EN[k])
+      || (k !== 'vtyOnlySub' && !UI[l][k].includes('GarlicSaves')) || (k !== 'vtyOnly' && !UI[l][k].includes('Velocity')) || UI[l][k].length > (k === 'vtyOnly' ? 30 : k === 'vtyOnlySub' ? 70 : 100)).map(k=>l + ':' + k));
+    check(!bad2.length && EN.vtyOnly === 'GarlicSaves only' && /never/i.test(EN.vtyOnlySub) && /automatic/i.test(EN.vtyOnlySub),
+      'GarlicSaves only (2.1.8): its words in all 10 languages, short, each its own ("GarlicSaves only", "Never use Velocity, no automatic switch"): ' + bad2);
+    // the owner: one short tip, always in the card: not working? try the other one (Velocity off for GarlicSaves, or back on)
+    const bad3 = LANGS.filter(l=>typeof UI[l].vtyTip !== 'string' || !UI[l].vtyTip.trim() || /\{\w+\}|undefined/.test(UI[l].vtyTip) || (l !== 'en' && UI[l].vtyTip === EN.vtyTip)
+      || !UI[l].vtyTip.includes('Velocity') || !UI[l].vtyTip.includes('GarlicSaves') || UI[l].vtyTip.length > 110);
+    check(!bad3.length && /not working/i.test(EN.vtyTip) && /other/.test(EN.vtyTip), 'Velocity card tip: its words in all 10 languages, short, each its own, naming Velocity and GarlicSaves: ' + bad3); }
   const h = createHarness(), Q = s => h.root.querySelector(s), EN = h.sandbox.UI_COPY.en;
   const hero = () => Q('#vty-hero'), big = () => Q('#vty-hero-switch'), side = () => Q('#vty-switch');
   const same = () => big() && side() && big().attrs['aria-pressed'] === side().attrs['aria-pressed'] && big().disabled === side().disabled;
@@ -11275,14 +11284,46 @@ async function velocityCardChecks() {
       h.click('#vty-hero-switch'); }
     h.language('en');
     check(!bad.length, 'Velocity card: in all 10 languages its words, Off and On, and the switch works: ' + bad); }
+  // 2.1.8 GarlicSaves only: a tick box at the bottom of the big card; on, Velocity is off (both switches) and the small card
+  // says so; Velocity on turns it off, and the reverse (the demo does as the engine does)
+  { const only = () => Q('#vty-only'), og = () => only()?.attrs['aria-pressed'] === 'true';
+    h.scenario('key_connect');
+    check(only() && only().tagName === 'BUTTON' && only().attrs.type === 'button' && only().closest('#vty-hero') && only().dataset.action === 'garlicOnlyToggle' && !og() && !only().disabled
+      && say(only()).includes(EN.vtyOnly) && say(only()).includes(EN.vtyOnlySub) && !cls(hero()).includes('only') && !hero().querySelector('[role="switch"]'),
+      'GarlicSaves only (demo): a real button in the big Velocity card, off by default, with its sub-line: ' + say(only()));
+    h.click('#vty-only');
+    check(og() && big().attrs['aria-pressed'] === 'false' && side().attrs['aria-pressed'] === 'false' && cls(hero()).includes('only') && !cls(hero()).includes('on') && say(Q('#vty-hero-state')) === EN.vtyHeroOff
+      && say(Q('#vty')).includes(EN.vtyOnlyMini) && cls(Q('#vty')).includes('only') && h.fetches.length === 0,
+      'GarlicSaves only (demo): ticked: Velocity Off in both switches, the small card says "GarlicSaves only"');
+    h.click('#vty-hero-switch');
+    check(!og() && big().attrs['aria-pressed'] === 'true' && side().attrs['aria-pressed'] === 'true' && !cls(hero()).includes('only') && say(Q('#vty')).includes(EN.vtyOn) && !say(Q('#vty')).includes(EN.vtyOnlyMini),
+      'GarlicSaves only (demo): Velocity on turns it off');
+    h.click('#vty-only');
+    check(og() && big().attrs['aria-pressed'] === 'false' && side().attrs['aria-pressed'] === 'false' && say(Q('#vty')).includes(EN.vtyOnlyMini), 'GarlicSaves only (demo): ticked again turns Velocity off');
+    h.click('#vty-switch');
+    check(!og() && big().attrs['aria-pressed'] === 'true' && side().attrs['aria-pressed'] === 'true', 'GarlicSaves only (demo): the small switch on turns it off too (the two switches stay in step)');
+    h.click('#vty-switch'); h.click('#vty-only'); h.click('#vty-only');
+    check(!og() && big().attrs['aria-pressed'] === 'false' && side().attrs['aria-pressed'] === 'false' && say(Q('#vty')).includes(EN.vtyOff), 'GarlicSaves only (demo): unticked: the smart order again, Velocity still Off');
+    const bad = [];
+    for (const l of LANGS) { h.language(l); h.scenario('download'); const C = h.sandbox.UI_COPY[l];
+      if (!only() || !say(only()).includes(C.vtyOnly) || !say(only()).includes(C.vtyOnlySub) || og()) { bad.push(l + ':card'); continue; }
+      if (!(Q('#vty-tip')?.closest('#vty-hero') && say(Q('#vty-tip')) === C.vtyTip)) bad.push(l + ':tip');
+      h.click('#vty-only');
+      if (!og() || !say(Q('#vty')).includes(C.vtyOnlyMini) || big().attrs['aria-pressed'] !== 'false' || /undefined|\{\w+\}/.test(say(hero()) + say(Q('#vty')))) bad.push(l + ':on');
+      if (!(Q('#vty-tip')?.closest('#vty-hero') && say(Q('#vty-tip')) === C.vtyTip)) bad.push(l + ':tip-only');
+      h.click('#vty-hero-switch');
+      if (!(Q('#vty-tip')?.closest('#vty-hero') && say(Q('#vty-tip')) === C.vtyTip)) bad.push(l + ':tip-velocity-on');
+      h.click('#vty-hero-switch'); }
+    h.language('en');
+    check(!bad.length, 'GarlicSaves only: in the card in all 10 languages, and the small card says so when ticked; the tip ("Not working? Try the other one") in the card in every language, with Velocity off, GarlicSaves only and Velocity on: ' + bad); }
   h.scenario('pair_waiting_console');
-  check(!hero() && side() && side().disabled, 'Velocity: while a task runs the card steps aside and the small switch is off (the engine says busy then)');
+  check(!hero() && !Q('#vty-only') && side() && side().disabled, 'Velocity: while a task runs the card steps aside and the small switch is off (the engine says busy then)');
   { const ph = createHarness(true, new Map(), false, '&phone=1'), bad = [];
-    for (const id of ['connect','pair','download']) { ph.scenario(id); if (ph.root.querySelector('#vty-hero') || ph.root.querySelector('#vty-switch') || !ph.root.querySelector('#screen-title')) bad.push(id); }
+    for (const id of ['connect','pair','download']) { ph.scenario(id); if (ph.root.querySelector('#vty-hero') || ph.root.querySelector('#vty-switch') || ph.root.querySelector('#vty-only') || !ph.root.querySelector('#screen-title')) bad.push(id); }
     check(!bad.length, 'Velocity: not on the phone (the PC\'s switch): no card, no switch, the pages as before: ' + bad); }
   // with the engine: one click sends /api/velocity {on}; while it waits both switches are off; then both show what came back
   { let S = null, release = null;
-    const t = await ozServer('pair', {live:false, state:st=>{ S = st; st.garlic = {hasKey:false, login:{status:null}}; }, answer:{velocity:b=>new Promise(res=>{ release = () => { S.velocity = {on:b.on === true}; res(JSON.parse(JSON.stringify(S))); }; })}});
+    const t = await ozServer('pair', {live:false, state:st=>{ S = st; st.garlic = {hasKey:false, login:{status:null}}; }, answer:{velocity:b=>new Promise(res=>{ release = () => { S.velocity = 'onlyGarlic' in b ? {on:false, onlyGarlic:b.onlyGarlic === true} : {on:b.on === true, onlyGarlic:b.on !== true && S.velocity?.onlyGarlic === true}; res(JSON.parse(JSON.stringify(S))); }; })}});
     const q = s => t.r.root.querySelector(s);
     check(q('#vty-hero') && q('#vty-hero-switch').attrs['aria-pressed'] === 'false' && !q('#vty-hero-switch').disabled && !q('#vty-switch').disabled && q('[data-action="pair"]').disabled, 'Velocity card (engine): on the Pair page of a PC with no key, Off, both switches on hand, Start pairing waits for the key');
     t.r.click('#vty-hero-switch'); await t.settle();
@@ -11292,8 +11333,21 @@ async function velocityCardChecks() {
       && !q('[data-action="pair"]').disabled, 'Velocity card (engine): the answer turns both switches on, the card green; Start pairing needs no GarlicSaves key now');
     t.r.click('#vty-switch'); await t.settle(); release(); await t.settle();
     check(JSON.stringify(t.last('velocity')) === '{"on":false}' && q('#vty-hero-switch').attrs['aria-pressed'] === 'false' && q('#vty-switch').attrs['aria-pressed'] === 'false' && !cls(q('#vty-hero')).includes('on'),
-      'Velocity card (engine): the small switch sends {"on":false}, and the card says Off again'); }
-  console.log('PASS: 2.1.2 the Velocity card (Trial): on top of Connect, Pair and Download on the PC, above the key card; what it is and does; one switch with the left menu\'s; /api/velocity; off while pending or a task runs; 10 languages; not on the phone.');
+      'Velocity card (engine): the small switch sends {"on":false}, and the card says Off again');
+    // 2.1.8 GarlicSaves only: one click sends /api/velocity {"onlyGarlic":true} (nothing else); while it waits all three are off
+    t.r.click('#vty-only'); await t.settle();
+    check(JSON.stringify(t.last('velocity')) === '{"onlyGarlic":true}' && q('#vty-only').disabled && q('#vty-hero-switch').disabled && q('#vty-switch').disabled,
+      'GarlicSaves only (engine): one click sends /api/velocity {"onlyGarlic":true}; while it waits the choice and both switches are off');
+    release(); await t.settle();
+    check(q('#vty-only').attrs['aria-pressed'] === 'true' && q('#vty-hero-switch').attrs['aria-pressed'] === 'false' && q('#vty-switch').attrs['aria-pressed'] === 'false' && !q('#vty-only').disabled
+      && say(q('#vty')).includes(EN.vtyOnlyMini) && q('[data-action="pair"]').disabled, 'GarlicSaves only (engine): the answer ticks it, Velocity Off in both switches; Start pairing waits for the GarlicSaves key again');
+    t.r.click('#vty-hero-switch'); await t.settle(); release(); await t.settle();
+    check(JSON.stringify(t.last('velocity')) === '{"on":true}' && q('#vty-only').attrs['aria-pressed'] === 'false' && q('#vty-switch').attrs['aria-pressed'] === 'true',
+      'GarlicSaves only (engine): the Velocity switch sends {"on":true}; the answer unticks GarlicSaves only');
+    t.r.click('#vty-only'); await t.settle(); release(); await t.settle(); t.r.click('#vty-only'); await t.settle(); release(); await t.settle();
+    check(JSON.stringify(t.last('velocity')) === '{"onlyGarlic":false}' && q('#vty-only').attrs['aria-pressed'] === 'false' && q('#vty-hero-switch').attrs['aria-pressed'] === 'false',
+      'GarlicSaves only (engine): unticked sends {"onlyGarlic":false}; Velocity stays Off'); }
+  console.log('PASS: 2.1.2 the Velocity card (Trial): on top of Connect, Pair and Download on the PC, above the key card; what it is and does; one switch with the left menu\'s; /api/velocity; off while pending or a task runs; 10 languages; not on the phone; 2.1.8 the GarlicSaves only choice.');
 }
 async function ozServer(scene, {live = true, cat = ()=>{}, state = ()=>{}, answer = {}, more = []} = {}) {
   const flush = () => new Promise(resolve=>setImmediate(resolve)), settle = async (n = 8) => { for (let i = 0; i < n; i++) await flush(); }, copy = x => JSON.parse(JSON.stringify(x));

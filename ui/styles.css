@@ -4073,6 +4073,24 @@ html.phone .swx-cur-text span{max-width:180px}
 .vty-hero.vty-flip.on{animation:vtyPop .5s var(--ease-spring)}
 @keyframes vtyFlash{0%{opacity:0}15%{opacity:1}100%{opacity:0}}
 @keyframes vtyPop{40%{transform:scale(1.012)}}
+/* 2.1.8 "GarlicSaves only": a tick box under the card (aria-pressed); on, the card calms down: no inviting pulse, a faint frame */
+.vty-only-row{grid-column:2/-1;display:flex;padding-top:10px;border-top:1px solid rgba(255,255,255,.08)}
+.vty-only{display:inline-flex;align-items:center;gap:10px;max-width:100%;padding:6px 14px 6px 8px;border:1px solid var(--line-2);border-radius:var(--r-md);background:rgba(8,4,22,.4);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.vty-only:hover:not(:disabled){border-color:rgba(255,200,87,.55);background-color:rgba(255,200,87,.06)}
+.vty-only:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+.vty-only:disabled{cursor:not-allowed;opacity:.55}
+.vty-box{display:grid;place-items:center;flex:0 0 auto;width:20px;height:20px;border-radius:6px;border:1.5px solid var(--line-2);background:var(--tile-2)}
+.vty-box .ico{width:14px;height:14px;stroke-width:3;opacity:0;transform:scale(.5);transition:opacity .15s,transform .2s var(--ease-spring)}
+.vty-only[aria-pressed="true"]{border-color:rgba(255,200,87,.55)}
+.vty-only[aria-pressed="true"] .vty-box{background:var(--amber);border-color:var(--amber);color:#1A1000}
+.vty-only[aria-pressed="true"] .vty-box .ico{opacity:1;transform:none}
+.vty-only-words{display:grid;gap:1px;min-width:0}
+.vty-only-words b{font-size:13.5px;font-weight:700}
+.vty-only-words small{font-size:12px;line-height:1.35;color:var(--muted)}
+.vty-tip{margin-top:8px;font-size:12.5px;line-height:1.4;color:var(--muted)}
+.vty-hero.only .vty-big .vty-track{animation:none}
+.vty-hero.only .vty-ring{opacity:.35}
+.vty-mini.only>small{color:var(--ink-2)}
 /* a narrow page (a 900 px window): the switch and its state in one row under the words */
 @container content (max-width:759px){
   .vty-hero{grid-template-columns:auto minmax(0,1fr);gap:10px 16px;padding:16px 18px}
@@ -4081,8 +4099,9 @@ html.phone .swx-cur-text span{max-width:180px}
   .vty-title{font-size:24px}
   .vty-act{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;padding-top:12px;border-top:1px solid var(--line)}
   .vty-big{display:flex;align-items:center;gap:12px;padding:8px 14px}
+  .vty-only-row{grid-column:1/-1}
 }
 @media (max-height:700px){.vty-hero{padding:14px 20px}.vty-lead{margin-top:4px}.vty-facts{margin-top:6px}}
-@media (prefers-reduced-motion:reduce){.vty-ring,.vty-badge .ico,.vty-big .vty-track,.vty-hero,.vty-hero::after,.vty-knob{animation:none!important}.vty-big{transition:none}}
+@media (prefers-reduced-motion:reduce){.vty-ring,.vty-badge .ico,.vty-big .vty-track,.vty-hero,.vty-hero::after,.vty-knob{animation:none!important}.vty-big{transition:none}.vty-box .ico{transition:none}}
 @media (forced-colors:active){.vty-ring,.vty-hero::after{display:none}.vty-hero{border:1px solid CanvasText}.vty-name{-webkit-text-fill-color:CanvasText;background:none;filter:none}
   .vty-track{border-color:ButtonText}.vty-knob{forced-color-adjust:none;background:ButtonText}[aria-pressed="true"]>.vty-track{outline:2px solid Highlight}[aria-pressed="true"]>.vty-track>.vty-knob{background:Highlight}}
