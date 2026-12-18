@@ -2932,7 +2932,8 @@ def patch(b, changes, policy=None):
                 raise SaveError('playas_unknown')
             want_looks.append({'inv': it['inv'], 'look': ch['look'], 'clothes': ch.get('clothes', True), 'own': ch.get('own'),
                                'here': ch.get('here', True), 'rest': ch.get('rest'),        # rest: own_looks.py
-                               **({'shape': ch['shape']} if body else {})})
+                               **({'shape': ch['shape']} if body else {}),
+                               **({'npc': ch.get('npc')} if ch.get('look') == 'npc' else {})})   # 2.1.3 Build from IDs (characters.py)
             continue
         if it['kind'] == 'medals':               # 2026-12-05 Trial: all 42 or nothing, on the finished save (neon_medals)
             if ch['newValue'] not in (it['value'], it['max']):

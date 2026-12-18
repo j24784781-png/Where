@@ -1491,10 +1491,11 @@ def main():
     words = C.re.compile('nud|naked|porn|dick|fap|douche|sugar|strip|sexy |gay|whore|slut|hooker|escort|fuck|cock|pussy|tits|boobs|penis|orgy|fetish|bdsm|milf|lesb', C.re.I)
     gay = {k for k in CL.PRESETS if C.re.search(r'\bGay\b', CL.PRESETS[k]['name'])}         # the game's mark for these people, not shown
     check(len(gay) == 5 and not gay & left and not [x for x in looks if C.re.search('gay', x['name'], C.re.I)], 'the mark "Gay" is on no card, and the looks are there', gay)
-    # 2026-12-16: new_looks.py adds 26 looks of its own to his table (the alien, the monsters, 15 story people): his are the rest
+    # 2026-12-16: new_looks.py adds 26 looks of its own to his table (the alien, the monsters, 15 story people): his are the rest;
+    # 2.1.3: and Bella, the Jack of Hearts dancer (Mic Scripts' pieces, tools/gen_new_looks.py MIC)
     new = {k for k, p in CL.PRESETS.items() if p.get('new')}
-    check(len(new) == 26 and new == {(x[0], x[1]) for x in NL.D.NEW} and {(C.WHO[x['inv']], x['id']) for x in looks} >= new,
-          'the 26 new looks are in the table and on the cards')
+    check(len(new) == 27 and new == {(x[0], x[1]) for x in NL.D.NEW} and {(C.WHO[x['inv']], x['id']) for x in looks} >= new,
+          'the 27 new looks are in the table and on the cards')
     check(left and all(words.search(CL.PRESETS[k]['name'] + ' ') for k in left) and len(left) + len(looks) - len(new) + 2 == len(CL.PRESETS) - len(new) == 1311, 'every look of Save Garage 1.61.0 is there but the nudists and the sexual or rude names', (len(left), len(looks)))
     check(not [x['name'] for x in looks if words.search(x['name'] + ' ') or C.re.search(r'[()#]', x['name'])], 'no card has such a name, or a mark of the game’s own')
     check(len({(x['inv'], x['name'].lower()) for x in looks}) == len(looks) == len(by) == len({x['id'] for x in looks}), 'no two looks of a character have the same name, no two looks the same id')

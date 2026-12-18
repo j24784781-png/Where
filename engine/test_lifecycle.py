@@ -1618,7 +1618,7 @@ def t16_frozen_data(exe):
     k = rep.get('looks') or [0, 0, 0, 0]
     # 2.0.0: 1272 = Save Garage's 1246 offered looks + the 26 new looks of engine/new_looks.py (the alien, the demons, the farm
     # monster, the ghosts, Mr. Mangrove, the merman and 15 story people; branch f200-swaps)
-    check(k[:3] == [1272, 1272, 4] and k[3] > 1000, 'T16 and the looks of Characters, Niko Bellic too (1.2.3), and the 26 new ones (2.0.0)', k)
+    check(k[:3] == [1273, 1273, 4] and k[3] > 1000, 'T16 and the looks of Characters, Niko Bellic too (1.2.3), and the 26 new ones (2.0.0) and Bella (2.1.3)', k)
     c = [str(x).lower() for x in rep.get('curl') or ['', '', '']]
     check(c[0].startswith(str(other).lower()) and c[1] == c[2] and c[1].endswith('system32\\curl.exe'),
           'T16 with another curl first in PATH the exe uses Windows\' own for GarlicSaves (1.2.1)', rep.get('curl'))

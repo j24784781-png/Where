@@ -29,7 +29,7 @@
   const OC = window.OutfitCatalog, CATS = OC?.CATS || ['all'], FAV = 'astra.outfit.favs';
   // what belongs to one save: another save (reset) starts it again
   const blank = () => ({data:[null, null], cata:[null, null], sel:['now', 'now'], hist:[[], []], redo:[[], []], pick:[new Map(), new Map()], checks:new Map(), run:null, hide:[new Set(), new Set()], strict:new Set(),
-    paste:{text:'', busy:false, res:null}, msg:null, say:null, place:null, pop:null, menu:'', cols:'', peek:'', lit3d:'', cmp:false, left:[], copied:null});
+    paste:{text:'', busy:false, res:null}, msg:null, say:null, place:null, pop:null, menu:'', cols:'', peek:'', lit3d:'', cmp:false, left:[], copied:null, idbox:{text:'', busy:false, run:null, res:null}});
   const S = {n:0, cat:'all', sub:'', q:'', col:'', fam:'', group:'', owned:false, costume:false, favOn:false, every:false, tray:'', page:1, adv:false, how:false, notes:false, big:false, want:null, seek:null, wish:'', then:'', forSave:null, h:null, root:null,
     stage:null, stage3d:null, el3d:null, failed3d:false, key3d:'', hid3d:'', names3d:new Map(), miss3d:[], sim3d:[], bad3d:[], thumbs:new Map(), seen3d:null, favs:null, keys:false,
     box:new Map(), bare:new Set(), lit:null, bar:null, barSize:null, head:null, sur:false, ...blank()};
@@ -490,6 +490,23 @@
       return [{id, code:id && vOf(h, c.n, id)?.why || '', text:plain ? '' : raw.replace(/\b([0-9a-f]{8})\b/g, (m, p)=>{ const i = info(h, c.n, p); return noName(i) ? m : `${i.name} (${p})`; })}];
     }
   }
+  // 2026-12-18 the demo's answers to an item ID (engine/item_id.py's shape): a piece of its own outfits; real ids of
+  // six.mics.dev's list no card has (never seen in a save, the place from its kind), one whose place nothing tells, the other
+  // body's; a weapon, a car, a template id; anything else nobody knows
+  const DEMO_ID = {'5dd5e66d':{why:'not_clothing', kind:'weapon', name:'Kozlov KZ-59'}, '8777ee43':{why:'not_clothing', kind:'vehicle'}, 'e3edf7ce':{why:'unknown_id'},
+    '0de52704':{who:0, name:'Zip hoodie', slot:'106d71ba', place:'top', cat:'tops', sub:'hoodies'}, '0003458d':{who:0, name:'Logger Boots', slot:'85fc2386', place:'feet', cat:'shoes', sub:'boots'},
+    '9300b144':{who:1, name:'Gilet Biker', slot:'f3d6b88d', place:'top', cat:'tops', sub:'gilets'}, 'd933d1f4':{who:0, name:'Anklet S Chain', slot:null}};
+  function demoId(h, b) {
+    const n = b?.who === 1 ? 1 : 0, p = idOf(b?.id), x = DEMO_ID[p.id], piece = S.data[n]?.d?.pieces?.[p.id];
+    const no = {id:p.id || null, ok:false, why:null, kind:null, name:null, tone:null, pic:null, slot:null, place:null, cat:null, sub:null, state:null, allow:false, seen:false, made:null, guess:false, trial:true};
+    if (p.bad) return {...no, why:p.bad};
+    if (x?.why) return {...no, ...x};
+    if (x && x.who !== n) return {...no, why:'other_body', made:WHO_KEY[x.who], name:x.name};
+    if (x) { const {who, ...y} = x, at = {...no, ...y, kind:'piece', why:'unverified_garment', state:BASE, place:y.place || 'extras', cat:y.cat || 'other', sub:y.sub || 'more', made:WHO_KEY[who]};
+      return y.slot ? {...at, ok:true, allow:true, guess:true} : {...at, why:'no_slot'}; }
+    if (piece) return {...no, ok:true, kind:'piece', why:piece.why || null, seen:true, name:piece.name, slot:piece.slot || null, place:piece.place || 'extras', cat:piece.cat || 'other', sub:piece.sub || 'more', pic:piece.pic || null, state:piece.state || BASE, made:WHO_KEY[n]};
+    return h.demo(1 - n)?.tiles?.some(t=>t.v.some(v=>v.id === p.id)) ? {...no, why:'other_body', made:WHO_KEY[1 - n]} : {...no, why:'unknown_id'};
+  }
   const faults = (h, n, slot) => { const x = h.oedit[n].get(slot), c = x && S.checks.get(n + slot); return c && c.sig === JSON.stringify(x) ? c : null; };
   // a check still runs for an outfit in the changes: the page's Prepare changes waits for it (busy). Before the page drew
   // the editor (no host yet) every running check counts
@@ -500,14 +517,17 @@
   }
   // the demo (?mock=1) has no engine: the same answers for its made-up pieces
   function demo(h, route, b) {
+    if (route === 'outfit_item_id') return demoId(h, b);
     if (route === 'outfit_editor_check') {
       const [who, e] = Object.entries(b.edit)[0], [slot, x] = Object.entries(e.slots)[0], m = WHO_KEY.indexOf(who), p = (x?.kits || []).find(([id])=>/^un(owned|verified)_/.test(vOf(h, m, id)?.why || '') && !x.allowUnwritten);
       return {problems:{[who]:{[slot]:[]}}, refused:p ? {code:vOf(h, m, p[0]).why, piece:p[0], who, slot, text:''} : null}; }
     const n = b.who === 1 ? 1 : 0;
     if (route === 'share_kits_code') { const code = `SG1-${n ? 'J' : 'L'}-${b.kits.map(k=>k[0]).join('')}`; return {code, length:code.length}; }
-    const text = String(b.text || ''), c = /\bSG1-([LJ])-([0-9a-f]{8,480})/i.exec(text), p = /\b0x([0-9a-f]{8})\b/i.exec(text), st = id => vOf(h, n, id)?.state || BASE;
+    const text = String(b.text || ''), c = /\bSG1-([LJ])-([0-9a-f]{8,480})/i.exec(text), p = /\b0x([0-9a-f]{8})\b/i.exec(text) || /^\s*([0-9a-f]{8})\s*$/i.exec(text), st = id => vOf(h, n, id)?.state || BASE;
     if (c) { const m = /j/i.test(c[1]) ? 1 : 0, kits = c[2].toLowerCase().match(/.{8}/g).map(id=>[id, st(id)]); return {kind:'outfit', who:m, other:m !== n, name:'Outfit', pieces:kits.length, target:{kits, label:GENERIC, flag:0, allow:false}, left:[], notes:[], problems:[]}; }
-    if (p) return {kind:'piece', id:p[1].toLowerCase(), name:info(h, n, p[1].toLowerCase()).name, who:[WHO_KEY[n]], state:st(p[1].toLowerCase()), why:null};
+    if (p) { const id = p[1].toLowerCase(), q = demoId(h, {who:n, id});   // 2026-12-18: checked as the engine checks it (item_id)
+      if (vOf(h, n, id)) return {kind:'piece', id, name:info(h, n, id).name, who:[WHO_KEY[n]], state:st(id), why:null, ok:true, what:'card', allow:false, seen:true};
+      return {...q, kind:'piece', what:q.kind, who:[q.why === 'other_body' && q.made ? q.made : WHO_KEY[n]], state:q.ok ? q.state : null}; }
     throw {code:text.trim() ? 'share_not_code' : 'share_empty', detail:''};
   }
 
@@ -580,6 +600,10 @@
     if (r?.kind === 'vehicle') { bad(h.t('ostIsCar')); return; }
     const piece = r?.kind === 'piece', for_ = piece ? (Array.isArray(r.who) && r.who.length && !r.who.some(w=>nOf(w) === n) ? nOf(r.who[0]) : n) : r?.other ? nOf(r.who) : n;
     if (for_ !== n && for_ >= 0) { codeSay(h, {kind:'ask', go:for_, text:h.tv(piece ? 'ostPieceOf' : 'ostOther', {who:h.who[for_]})}); return; }
+    // 2026-12-18 (Trial; the lead: the same check as "Add clothing by item ID"): one piece's number the engine refuses is said in
+    // that box's words and nothing changes; one no save showed waits for "Add anyway · Trial", under the same warning
+    if (piece && r.ok === false) { bad(idWhy(h, n, {...r, kind:r.what})); return; }
+    if (piece && r.ok === true && r.allow === true && r.seen === false && HEX8.test(r.id || '') && HEX8.test(r.state || '')) { codeSay(h, {kind:'warn', text:h.t('ostIdUnseen'), anyway:{...r}, n, sel, src:text}); return; }
     const good = k => Array.isArray(k) && HEX8.test(k[0]) && HEX8.test(k[1]), kits = piece ? [] : (r?.target?.kits || []).filter(good).map(k=>[k[0], k[1]]);
     if (piece ? !HEX8.test(r.id) : !kits.length) { const p = (Array.isArray(r?.problems) ? r.problems : []).find(x=>h.t('ostWhy_' + x)); bad(p && !r?.left?.length ? why(h, n, p) : h.t('ostNothingFits'), {left:r?.left}); return; }
     const left = S.paste.text.trim() === text ? '' : S.paste.text;   // what was typed meanwhile stays
@@ -587,6 +611,7 @@
     tap(h, ()=>{
       if (piece) {
         const x = index(h, n).get(r.id), name = x?.t.name || String(r.name || r.id), on = ids(h, n).includes(r.id);
+        if (!x && r.ok === true) byId(d, r);   // 2026-12-18: a piece no card has goes in as the ID box puts it (its place, Allow)
         if (!put(h, n, r.id, HEX8.test(r.state || '') ? r.state : x?.v.state || BASE, info(h, n, r.id).slot)) { S.paste = {...S.paste, text:on ? left : S.paste.text, res:{kind:on ? 'tip' : 'bad', text:no() || h.t('ostNothingFits')}}; return; }
         S.pop = {id:r.id, at:Date.now()}; S.paste = {text:left, busy:false, res:{kind:'ok', text:h.tv('ostPutOn', {name, place:placeText(h, d, to)})}};
       } else {
@@ -617,6 +642,139 @@
     if (f.size > 65536) { codeSay(h, {kind:'bad', text:h.t('shcErr_share_too_long')}); return; }
     leave(); const at = S.paste, text = await f.text().catch(()=>''); if (S.paste !== at) return;
     S.paste = {text:String(text).trim(), busy:false, res:null}; await apply(h);
+  }
+
+  // ---- add clothing by item ID (2026-12-18, Trial; the owner: "Yes, do that"; a user: "The item id bro like we used to") --
+  // Save Garage (by NotHGM) has a box for it ("Clothing item ID"). Users find a piece on GTA VI Explorer (six.mics.dev, by Mic:
+  // its clothes pages list "Item ids (save files)") and paste its id; Mic's list is not copied into the page. Find shows what
+  // the id is before anything changes; Add puts it into the outfit the way a picked card goes in. A card's id is that card
+  // (Create's own data: Add is a tap on its colour, ostPut). Any other id is the engine's to say (POST /api/outfit_item_id,
+  // engine/item_id.py, read only): a piece it knows goes in as a piece of Create's own 'pieces' does (its state and place;
+  // one that needs "Allow" only with a known place, and one no save showed only after the warning, marked in Review); a
+  // weapon, a car, hair, a piece of the other body or an id nobody knows is refused in words and nothing changes. The Outfit
+  // editor's own check and Prepare's write decide what is saved, as for every piece.
+  const ID_TEXT = /^(?:0[xX])?([0-9a-fA-F]{8})$/;
+  // the typed text -> {id} (8 hex, small letters) or {bad: id_empty | id_format | id_zero}; 0x or not, any case, spaces trimmed
+  function idOf(text) {
+    const t = String(text ?? '').trim(), m = ID_TEXT.exec(t);
+    if (!t) return {bad:'id_empty'};
+    if (!m) return {bad:'id_format'};
+    const id = m[1].toLowerCase();
+    return id === NONE ? {bad:'id_zero'} : {id};
+  }
+  const drawId = h => { const d = ready(h); if (d) draw(h, [['#ost-idbox', idBox(h, S.n, d)]]); };
+  // the engine's answer, only in the shape the page can use: anything else is no answer
+  const idGood = (r, id) => !!r && typeof r === 'object' && !r.error && r.id === id && typeof r.ok === 'boolean' && (r.why === null || typeof r.why === 'string')
+    && (!r.ok || (HEX8.test(r.state || '') && (r.slot === null || HEX8.test(r.slot || '')) && typeof r.allow === 'boolean'));
+  async function idFind(h) {
+    const n = S.n, d = ready(h), B = S.idbox;
+    if (!d || B.busy) return;
+    const p = idOf(B.text), say = res => { S.idbox = {...S.idbox, busy:false, run:null, res}; drawId(h); };
+    if (p.bad) { say({bad:p.bad}); h.find('#ost-id-in')?.focus?.(); return; }
+    if (index(h, n).has(p.id)) { say({id:p.id, card:true}); return; }   // a card: Create's own data says everything
+    const me = {}, sel = h.selected(), mine = S.data[n];
+    S.idbox = {...B, busy:true, run:me, res:null}; drawId(h);
+    let r; try { r = await ask(h, 'outfit_item_id', {slot:sel, who:n, id:p.id}); } catch (e) { r = {error:e}; }
+    if (S.idbox.run !== me) return;
+    if (h.selected() !== sel || S.data[n] !== mine || S.n !== n) { S.idbox = {...S.idbox, busy:false, run:null}; return; }   // another save or character: it says nothing
+    say(idGood(r, p.id) ? {...r, id:p.id} : {id:p.id, fail:String(r?.error?.detail || r?.error?.code || '')});
+  }
+  // what the preview shows of the piece: the card's own, or the engine's piece as info() shows a piece
+  function idInfo(h, n, r) {
+    if (r.card) return info(h, n, r.id);
+    return {id:r.id, name:r.name || `Piece ${r.id}`, tone:r.tone || null, slot:r.slot || null, place:r.place || 'extras', cat:OC.place({cat:r.cat || 'other', sub:r.sub || 'more'}).cat,
+      sub:r.sub || 'more', lay:null, pic:r.pic || null, sg:false, code:null, v:null, t:null};
+  }
+  function idWhy(h, n, r) {
+    if (r.why === 'not_clothing') return h.tv('ostIdNot', {what:h.t('ostIdKind_' + r.kind) || h.t('ostIdKind_item')});
+    if (r.why === 'other_body') { const m = nOf(r.made); return h.tv('ostIdOther', {who:h.who[m >= 0 && m !== n ? m : 1 - n], now:h.who[n]}); }
+    if (r.why === 'unknown_id') return h.t('ostIdUnknown');
+    if (r.why === 'no_slot') return h.t('ostIdNoSlot');
+    if (r.why === 'id_empty' || r.why === 'id_format' || r.why === 'id_zero') return h.t({id_empty:'ostIdEmpty', id_format:'ostIdFormat', id_zero:'ostIdZero'}[r.why]);
+    return why(h, n, r.why || 'other');
+  }
+  function idRes(h, n) {
+    const B = S.idbox, r = B.res, wrap = (cls, html) => `<div class="ost-idres${cls ? ' ' + cls : ''}" id="ost-idres" role="status">${html}</div>`;
+    if (B.busy) return wrap('busy', `<span class="ost-idres-t">${h.esc(h.t('ostIdLooking'))}</span>`);
+    if (!r) return wrap('', '');
+    const line = (cls, ic, text) => `<p class="ost-idres-l ${cls}">${h.icon(ic)}<span>${h.esc(text)}</span></p>`;
+    if (r.bad) return wrap('bad', line('bad', 'alert', h.t({id_empty:'ostIdEmpty', id_zero:'ostIdZero'}[r.bad] || 'ostIdFormat')));
+    if (r.fail !== undefined) return wrap('bad', line('bad', 'alert', h.t('ostIdFail')) + (r.fail ? `<small class="ost-idres-d">${h.esc(r.fail)}</small>` : ''));
+    const card = !!r.card, x = card ? index(h, n).get(r.id) : null, ok = card || r.ok === true, code = '0x' + r.id.toUpperCase();
+    if (card && !x) return wrap('', '');   // no card of that id any more (it was another list): nothing to show
+    const i = idInfo(h, n, r);
+    // its name (a piece the game has no name for: its kind, as the list of what is on says it); refused without a name: the id
+    const named = !noName(i), name = card ? [i.name, i.own || i.tone].filter(Boolean).join(' · ') : named ? i.name : ok ? kindText(h, i) : code;
+    const allow = card ? !!x.v.allow : ok && r.allow === true, unseen = !card && allow && r.seen === false, off = h.blocked();
+    const head = `<div class="ost-idres-h">${ok || r.pic ? `<span class="ost-look-pic">${pict(h, n, i)}</span>` : ''}<span class="ost-idres-n"><b${name === code ? ' class="mono"' : ''}>${h.esc(name)}</b>`
+      + (ok || named ? `<small><span class="mono">${h.esc(code)}</span>${ok ? ` · ${h.esc(h.t(card ? 'ostIdCard' : 'ostIdKnown'))}` : ''}</small>` : '')
+      + (ok ? `<small>${h.esc(h.tv('ostIdSlot', {place:[h.t('ostPlace_' + (i.place || 'extras')) || i.place, kindText(h, i)].filter(Boolean).join(' · ')}))}${r.guess ? ' ' + h.esc(h.t('ostIdGuess')) : ''}</small>` : '')
+      + (card ? leftTag(h, x.v) : '') + `</span></div>`;
+    if (!ok) return wrap('bad', head + line('bad', 'alert', idWhy(h, n, r)));
+    const w = card ? x.v.why : r.why, notes = (w && !allow ? line('warn', 'alert', why(h, n, w)) : '') + (unseen ? line('warn', 'alert', h.t('ostIdUnseen')) : allow ? line('info', 'sparkle', h.t('ostIdCostume')) : '');   // a reason the check will give: said first
+    const label = unseen ? `${h.t('ostIdAddAnyway')} · ${h.t('trialTag')}` : allow ? `${h.t('ostIdAdd')} · ${h.t('trialTag')}` : h.t('ostIdAdd');
+    return wrap(unseen ? 'warn' : 'ok', head + notes + `<span class="ost-idres-b">${h.button(label, 'ostIdAdd', unseen ? 'ghost small-btn ost-id-go' : 'primary small-btn ost-id-go', off)}</span>`);
+  }
+  // the box, above the clothes: the id, Find, where ids are found (the page's credit links open the user's browser), the answer
+  function idBox(h, n) {
+    const B = S.idbox, off = h.blocked();
+    return `<section class="ost-idbox" id="ost-idbox" aria-labelledby="ost-id-h"><div class="ost-idbox-h"><b id="ost-id-h">${glyph('code')}${h.esc(h.t('ostIdTitle'))}</b><em class="trial-chip">${h.esc(h.t('trialTag'))}</em>`
+      + `<button type="button" class="tt-src ost-idbox-link" data-action="openCredit" data-kind="g" data-id="mics">${h.esc(h.t('ostIdLink'))}${h.icon('share')}</button></div>`
+      + `<div class="ost-idbox-in"><input id="ost-id-in" type="text" maxlength="40" placeholder="0x54C397B0" aria-label="${h.esc(h.t('ostIdLabel'))}" aria-describedby="ost-id-tip" autocomplete="off" spellcheck="false" value="${h.esc(B.text)}" ${off ? 'disabled' : ''}>`
+      + h.button(B.busy ? h.t('ostIdLooking') : h.t('ostIdFind'), 'ostIdFind', 'ghost small-btn', off || B.busy) + `</div>`
+      + `<small class="ost-idbox-tip" id="ost-id-tip">${h.esc(h.t('ostIdTip'))}</small>${idRes(h, n)}</section>`;
+  }
+  // Add: a card as a tap on its colour; the engine's piece as a piece of Create's own (d.pieces: info() and the costume rule
+  // read it there), then put() at its place. Done: the box empties, the answer line says what went on (and, for a piece no
+  // save showed, to keep the backup)
+  function idAdd(h) {
+    const n = S.n, d = ready(h), r = S.idbox.res;
+    if (!d || !r?.id || S.idbox.busy || h.blocked() || !(r.card || r.ok === true)) return;
+    const id = r.id, x = index(h, n).get(id);
+    let unseen = false;
+    if (x) action('ostPut', {dataset:{id}, getAttribute:()=>'ost-swatch'}, h);   // a card: exactly a tap on its colour dot
+    else if (!r.card) {
+      const p = byId(d, r);
+      unseen = r.allow === true && r.seen === false;
+      tap(h, ()=>{
+        if (ids(h, n).includes(id)) tell(n, 'info', h=>h.tv('ostSayAlready', {name:nameOf(h, n, id)}), [], {pic:id});
+        else if (put(h, n, id, r.state, p.slot)) S.pop = {id, at:Date.now()};
+      }, [id]);
+    }
+    if (!ids(h, n).includes(id)) return;   // not put on (the list is full, the hidden place ...): the box keeps it, the line says why
+    if (unseen && S.say?.n === n && S.say.kind === 'on') { S.say.body = [...(S.say.body || []), h=>h.t('ostIdSayUnseen')]; drawSay(h); }
+    S.idbox = {text:'', busy:false, run:null, res:null}; drawId(h);
+  }
+  // a piece no card has, as the engine said it (/api/outfit_item_id, or a pasted number: /api/share_apply): one of Create's own
+  // pieces from now on (d.pieces: info() and the costume rule read it there; its row says Trial when no save showed it)
+  function byId(d, r) {
+    const P = d.pieces || (d.pieces = {}), had = P[r.id] || {};
+    P[r.id] = {...had, name:had.name || r.name || `Piece ${r.id}`, tone:had.tone ?? r.tone ?? null, rgb:had.rgb ?? null, slot:had.slot || r.slot || null,
+      place:had.slot ? had.place : r.place || 'extras', cat:had.cat || r.cat || 'other', sub:had.sub || r.sub || 'more', pic:had.pic || r.pic || null,
+      why:r.why || null, state:r.state, ...(r.allow ? {allow:true} : {}), byId:true, seen:r.seen !== false};
+    return P[r.id];
+  }
+  // 2026-12-18: "Add anyway · Trial" under a pasted piece no save showed: it goes in as the ID box's Add puts it (Allow, its
+  // place), only for the save, character and text it was asked for
+  function codeAnyway(h) {
+    const n = S.n, d = ready(h), R = S.paste.res, r = R?.anyway, to = target(h, n);
+    if (!d || !r || h.blocked() || S.paste.busy || R.n !== n || R.sel !== h.selected() || S.paste.text.trim() !== R.src || !to) return;
+    const p = byId(d, r), name = String(r.name || r.id);
+    tap(h, ()=>{
+      if (ids(h, n).includes(r.id)) { tell(n, 'info', h=>h.tv('ostSayAlready', {name:nameOf(h, n, r.id)}), [], {pic:r.id}); S.paste = {text:'', busy:false, res:null}; return; }
+      if (!put(h, n, r.id, r.state, p.slot)) { const no = S.say?.n === n && S.say.kind !== 'on' ? [S.say.head, ...S.say.body].filter(Boolean).map(f=>f(h)).join(' ') : ''; S.paste = {...S.paste, res:{kind:'bad', text:no || h.t('ostNothingFits')}}; return; }
+      S.pop = {id:r.id, at:Date.now()}; S.paste = {text:'', busy:false, res:{kind:'ok', text:h.tv('ostPutOn', {name, place:placeText(h, d, to)})}};
+    }, [r.id]);
+    if (ids(h, n).includes(r.id) && S.say?.n === n && S.say.kind === 'on') { S.say.body = [...(S.say.body || []), h=>h.t('ostIdSayUnseen')]; drawSay(h); }
+  }
+  // a piece added by item ID that no save showed: its row in the list says Trial (its title, why)
+  const idTag = (h, n, id) => { const p = S.data[n]?.d?.pieces?.[id]; return p?.byId && p.seen === false ? `<span class="tag trial" title="${h.esc(h.t('ostIdUnseen'))}">${h.esc(h.t('trialTag'))}</span>` : ''; };
+  // Review: how many pieces added by item ID that no save showed the outfits of character n hold
+  function unseen(n) {
+    const P = S.data[n]?.d?.pieces, H = S.h, out = new Set();
+    if (!P || !H) return 0;
+    for (const [, x] of H.oedit[n]) for (const [id] of x?.kits || []) if (P[id]?.byId && P[id].seen === false) out.add(id);
+    return out.size;
   }
 
   // ---- pictures -----------------------------------------------------------------------------------------------------------
@@ -804,6 +962,7 @@
     root.addEventListener('load', here((e, el)=>fit(el)), true);
     root.addEventListener('keydown', here((e, el)=>{
       if (e.key === 'Enter' && el.id === 'ost-code-in') { e.preventDefault(); void apply(S.h); return; }
+      if (e.key === 'Enter' && el.id === 'ost-id-in') { e.preventDefault(); void idFind(S.h); return; }   // 2026-12-18: Find
       const tab = el.closest?.('.ost-tab');
       if (tab && /^(Arrow(Up|Down|Left|Right)|Home|End)$/.test(e.key)) {   // the categories: one stop for Tab, the arrows move along them
         const all = [...tab.parentNode.querySelectorAll('.ost-tab')], i = all.indexOf(tab), j = e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : (i + (/Up|Left/.test(e.key) ? -1 : 1) + all.length) % all.length;
@@ -873,7 +1032,7 @@
     const leftOut_ = Array.isArray(R?.left) && R.left.length ? `<p>${h.esc(h.t('ostLeft'))}</p><ul>${R.left.slice(0, 60).map(x=>`<li><b>${h.esc(bareName(x?.name) ? h.tv('ostBareId', {id:String(x?.id || '?')}) : x.name)}</b> ${h.esc(why(h, n, String(x?.why || '')))}</li>`).join('')}</ul>` : '';
     const notes = (Array.isArray(R?.notes) ? R.notes : []).filter(k=>h.t('ostNote_' + k)).map(k=>`<p>${h.esc(h.t('ostNote_' + k))}</p>`).join('');
     const many = R?.file ? `<p class="ost-filemany"><span>${h.esc(h.t('ostFileMany'))}</span>${R.file.list.slice(0, 24).map((x, i)=>i === R.file.at ? '' : `<button type="button" class="bx-chip" data-action="ostFilePick" data-i="${i}" ${off ? 'disabled' : ''}>${h.esc([x?.name || 'Outfit', h.who[nOf(x?.who)] || ''].filter(Boolean).join(' · '))} <small>${Number(x?.pieces) || 0}</small></button>`).join('')}</p>` : '';
-    const res = !R ? '' : `<div class="ost-res ${R.kind}" role="status">${h.icon({ok:'check', ask:'user', tip:'info'}[R.kind] || 'alert')}<div><b>${h.esc(R.text)}</b>${leftOut_}${notes}${many}</div>${R.kind === 'ask' ? h.button(h.tv('ostOtherGo', {who:h.who[R.go]}), 'ostOtherGo', 'primary small-btn', off, `data-who="${R.go}"`) : ''}<button type="button" class="ost-x" data-action="ostResX" aria-label="${h.esc(h.t('ostClose'))}">${h.icon('x')}</button></div>`;
+    const res = !R ? '' : `<div class="ost-res ${R.kind}" role="status">${h.icon({ok:'check', ask:'user', tip:'info'}[R.kind] || 'alert')}<div><b>${h.esc(R.text)}</b>${leftOut_}${notes}${many}</div>${R.kind === 'ask' ? h.button(h.tv('ostOtherGo', {who:h.who[R.go]}), 'ostOtherGo', 'primary small-btn', off, `data-who="${R.go}"`) : ''}${R.anyway ? h.button(`${h.t('ostIdAddAnyway')} · ${h.t('trialTag')}`, 'ostCodeAnyway', 'ghost small-btn', off) : ''}<button type="button" class="ost-x" data-action="ostResX" aria-label="${h.esc(h.t('ostClose'))}">${h.icon('x')}</button></div>`;
     return `<div class="ost-code" id="ost-code"><div class="ost-code-in">${glyph('code')}<input id="ost-code-in" type="text" maxlength="70000" placeholder="${h.esc(h.tv('ozPaste'))}" aria-label="${h.esc(h.tv('ozPaste'))}" autocomplete="off" spellcheck="false" value="${h.esc(P.text)}" ${off ? 'disabled' : ''}><label class="ost-file" title="${h.esc(h.t('ostFile'))}">${h.icon('folder')}<input id="ost-file" type="file" accept=".txt,.json,.code,text/plain,application/json" aria-label="${h.esc(h.t('ostFile'))}" ${off ? 'disabled' : ''}></label></div>`
       + h.button(P.busy ? h.t('ostChecking') : where, 'ostApply', 'primary small-btn ost-apply', off || P.busy || !to) + `${res}</div>`;
   }
@@ -984,7 +1143,7 @@
       return part.length ? `<section class="ost-group">${head(name, styles(of.length))}${grid(part.map(t=>card(h, n, t, on)).join(''))}</section>` : ''; }).join('');
     return wrap(top + (groups ? groups + more(found.reduce((a, x)=>a + x[1].length, 0) - shown) : none()) + hidden);
   }
-  function picker(h, n, d) { const V = view(h, n, d); return `<div class="ost-pick"><div class="ost-pickin">${areas(h, n, V)}${main(h, n, d, V)}</div></div>`; }
+  function picker(h, n, d) { const V = view(h, n, d); return `<div class="ost-pick">${idBox(h, n)}<div class="ost-pickin">${areas(h, n, V)}${main(h, n, d, V)}</div></div>`; }
   // what is in the outfit. 2026-12-11 (the owner: "i see couple of things there?"): named pieces first, those the game has no
   // name for in one line that opens (by kind when none has a name). 2026-12-16: the whole row opens what can be done with the
   // piece (its colours, how it is worn, where it is in the catalog, its code); the eye and the x stay on the row
@@ -1004,7 +1163,7 @@
     const b = (action, x, label, ic, cls = '', more = '') => `<button type="button" class="ost-x ${cls}" data-action="${action}" data-id="${h.esc(x.id)}" aria-label="${h.esc(label)}" title="${h.esc(label)}" ${more}>${ic}</button>`;
     const row = x => { const no = noName(x), hid = S.hide[n].has(x.id), open = S.menu === x.id, nm = nameOf(h, n, x.id);
       return `<li class="ost-look-row${no ? ' bare' : ''}${popped(x.id) ? ' pop' : ''}${hid ? ' hid' : ''}${open ? ' open' : ''}" data-id="${h.esc(x.id)}"><button type="button" class="ost-row-hit" data-action="ostMenu" data-id="${h.esc(x.id)}" aria-expanded="${open}" aria-label="${h.esc(h.tv('ostMoreFor', {name:nm}))}" title="${h.esc(h.tv('ostMoreFor', {name:nm}))}"></button>`
-        + `<span class="ost-look-pic">${pict(h, n, x)}</span><span class="ost-look-t"><b>${h.esc(no ? kindText(h, x) : x.name)}</b><small${x.own ? ' class="own"' : ''}>${isNew(x) ? `<em class="ost-new">${h.esc(h.t('ostNew'))}</em>` : ''}${h.esc(no ? h.tv('ostBareId', {id:x.id}) : text(x))}</small>${leftTag(h, x.v)}</span>`   // 2026-12-12: its tag under the name, so the buttons keep their line
+        + `<span class="ost-look-pic">${pict(h, n, x)}</span><span class="ost-look-t"><b>${h.esc(no ? kindText(h, x) : x.name)}</b><small${x.own ? ' class="own"' : ''}>${isNew(x) ? `<em class="ost-new">${h.esc(h.t('ostNew'))}</em>` : ''}${h.esc(no ? h.tv('ostBareId', {id:x.id}) : text(x))}</small>${leftTag(h, x.v)}${idTag(h, n, x.id)}</span>`   // 2026-12-12: its tag under the name, so the buttons keep their line
         + (eye ? b('ostEye', x, h.tv(hid ? 'ostEyeShow' : 'ostEyeHide', {name:nm}), hid ? h.icon('eyeoff') : glyph('eye'), hid ? 'lit' : '', `aria-pressed="${hid}"`) : '')
         + b('ostDel', x, h.tv('ostRemove', {name:nm}), h.icon('x'), 'del', off ? 'disabled' : '')
         + (open ? rowMenu(h, n, x, off) : '') + `</li>`; };
@@ -1147,7 +1306,7 @@
     const n = who === 1 ? 1 : 0; if (n !== S.n && !S.seek) turn(n);
     return page(h);
   }
-  function turn(n) { leave(); stopThumbs(); S.n = n; S.say = null; S.page = 1; S.cols = S.menu = S.peek = ''; S.place = null; S.cmp = false; S.sur = false; }
+  function turn(n) { leave(); stopThumbs(); S.n = n; S.say = null; S.page = 1; S.cols = S.menu = S.peek = ''; S.place = null; S.cmp = false; S.sur = false; S.idbox = {text:S.idbox.text, busy:false, run:null, res:null}; }   // the item ID's answer was for the other character
   // 2026-12-11: another page's "Change it": the editor on character n (0 Lucia, 1 Jason) with one outfit, id as
   // /api/outfit_studio names it: 'worn', 's<place>' (that outfit is picked), 'n<k>', 'b<id>', 'p<i>' (it goes into a free
   // place). Only a wish: the caller draws, the draw does it (wanted), once the clothes are there. It goes with the save it was
@@ -1306,6 +1465,9 @@
         draw(h, [['#ost-look', lookPanel(h, n, d)], ...pickParts(h)]); return true;
       }
       case 'ostApply': void apply(h); return true;
+      case 'ostIdFind': void idFind(h); return true;   // 2026-12-18 (Trial): Add clothing by item ID
+      case 'ostIdAdd': idAdd(h); return true;
+      case 'ostCodeAnyway': codeAnyway(h); return true;   // a pasted piece no save showed, after its warning
       case 'ostOtherGo': void applyOther(h, Number(el.dataset.who)); return true;
       case 'ostFilePick': { const f = S.paste.res?.file; if (f) { S.paste.text = f.text; void apply(h, Number(el.dataset.i)); } return true; }   // another outfit of the same file
       case 'ostResX': S.paste.res = null; if (d) draw(h, [['#ost-code', codeLine(h, n, d)]]); return true;
@@ -1316,6 +1478,11 @@
   }
   function input(el, h) {
     if (el?.id === 'ost-code-in') { S.paste.text = String(el.value || '').slice(0, 70000); return true; }   // kept here: a redraw writes it back
+    if (el?.id === 'ost-id-in') {   // 2026-12-18: the item ID; another one: the answer about the old one goes (the box itself stays)
+      S.idbox.text = String(el.value || '').slice(0, 40);
+      if (S.idbox.res && !S.idbox.busy) { S.idbox.res = null; const r = h.find('#ost-idres'); if (r) r.outerHTML = idRes(h, S.n); }   // no redraw: the typing goes on
+      return true;
+    }
     if (el?.id !== 'ost-q') return true;
     S.q = String(el.value || '').slice(0, 40); S.page = 1; S.cols = S.peek = ''; stopThumbs(); S.then = 'top'; draw(h, ready(h) ? pickParts(h) : null);
     const i = h.find('#ost-q'); if (i && i !== document.activeElement) { i.focus?.(); i.setSelectionRange?.(i.value.length, i.value.length); }
@@ -1332,9 +1499,9 @@
   function reset() { stopThumbs(); Object.assign(S, blank()); S.then = ''; S.page = 1; S.bare.clear(); }
   // 2026-12-11 review (page-logic-3): the save was read again (a new revision after a download, another PSN user): its data is
   // asked again when the editor draws; the page emptied its changes with it, so the checks and the undo steps go too
-  function reload() { S.data = [null, null]; S.cata = [null, null]; S.checks = new Map(); S.run = null; S.hist = [[], []]; S.redo = [[], []]; S.place = null; S.say = null; S.paste = {text:S.paste.text, busy:false, res:null}; }
+  function reload() { S.data = [null, null]; S.cata = [null, null]; S.checks = new Map(); S.run = null; S.hist = [[], []]; S.redo = [[], []]; S.place = null; S.say = null; S.paste = {text:S.paste.text, busy:false, res:null}; S.idbox = {text:S.idbox.text, busy:false, run:null, res:null}; }
   // 2026-12-11 (third review, N3): "Undo all" (the bar's, or My wardrobe's for one character) ends Create's steps. Its Undo is off
   // then and never brings back what "Undo all" took away (an "Empty" is a Remove tick, which the steps' own check can't see)
   function forget(n) { for (const k of n === 0 || n === 1 ? [n] : [0, 1]) { S.hist[k] = []; S.redo[k] = []; if (S.place?.n === k) S.place = null; } }
-  window.OutfitStudio = Object.freeze({embed, show, paste, find, action, input, change, after, reset, reload, blocked:()=>S.h ? blockedOutfits(S.h) : [], busy:()=>!!S.paste.run || checking(S.h), leave, forget, _state:S, _look:n=>S.h && S.data[n]?.d ? ids(S.h, n) : []});
+  window.OutfitStudio = Object.freeze({embed, show, paste, find, action, input, change, after, reset, reload, blocked:()=>S.h ? blockedOutfits(S.h) : [], busy:()=>!!S.paste.run || checking(S.h), leave, forget, unseen, _state:S, _look:n=>S.h && S.data[n]?.d ? ids(S.h, n) : []});
 })();

@@ -100,7 +100,8 @@ def part1():
         print('(VIce Studio’s list is not on this PC: the generated file is not made again here)')
     recs = N.records()
     check(len(recs) == len(D.DRAW_SHA) == 206 and all(r.startswith(b'{') for r in recs.values()), 'The 206 drawing records are whole, each with its checksum')
-    check(len(D.NEW) == 26 and len({x[1] for x in D.NEW}) == 26, '26 new looks, each id once')
+    check(len(D.NEW) == 27 and len({x[1] for x in D.NEW}) == 27 and D.NEW[-1][1] == 'bella',
+          '27 new looks, each id once: 26 of VIce Studio and Bella of Mic Scripts (2.1.3), the last')
     looks = {(x['inv'], x['id']): x for x in C.looks()}
     every = {k for (w, i), p in CL.PRESETS.items() if (C.WHO.index(w), i) in C._OURS for g in (*CL.GROUPS, 'outfit', 'worn') for k, _ in p.get(g) or ()}
     check(not every & CHILD, 'No look the page offers has the head of a child', sorted(every & CHILD))
@@ -127,7 +128,7 @@ def part1():
           'A body of its own: the alien and three demons, each with a switch for it, as clothes nobody has tried', own_body)
     check(all(looks[(1, i)]['body'] is False for i in ('ghost', 'ghost_2', 'ghost_3', 'kent_paul')) and 'extraterrestrial' in (looks[(1, 'alien')].get('aka') or '').lower(),
           'The ghosts and Kent Paul are a face and hair; the alien can be found by other words too')
-    check([x[1] for x in C._TABLE[33:59]] == [x[1] for x in D.NEW] and len(C._TABLE) == len({x[:2] for x in C._TABLE}) and all(C._TABLE[k][1] == C._TABLE[k][2] for k in range(33, 59)),
+    check([x[1] for x in C._TABLE[33:60]] == [x[1] for x in D.NEW] and len(C._TABLE) == len({x[:2] for x in C._TABLE}) and all(C._TABLE[k][1] == C._TABLE[k][2] for k in range(33, 60)),
           'Every look once in the table; the new ones after the first 33, by their own ids')
 
 

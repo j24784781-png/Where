@@ -3,9 +3,11 @@
 # version of Save Garage: assets/native-story-npcs.json (which pieces a character has, what each piece is, and the drawing
 # records, made by VIce from the game's files). The looks that are put right here are the ones of Save Garage 1.61.0 by NotHGM
 # (https://github.com/NotHGM/save-garage). Both GPL-3.0; see NOTICE.md and NOTICE-SaveGarage. Which characters, the names on the
-# cards, the search words and the shades of the barber are Astra XO's own.
+# cards, the search words and the shades of the barber are Astra XO's own. The pieces of Bella (the last row of NEW) are Mic
+# Scripts' reading of the game's files (GTA VI Explorer, https://six.mics.dev), used with their permission (MIC_SOURCE).
 """The data of engine/new_looks.py (Characters, Trial). A list of pieces is a text: 'kit' or 'kit.state', one space between.
-NEW: the new looks, (who, id, name, search words, kind, the game's model, a body of its own, face, hair, body, clothes).
+NEW: the new looks, (who, id, name, search words, kind, the game's model, a body of its own, face, hair, body, clothes); the
+last ones are Mic Scripts' (MIC_SOURCE), the others VIce Studio's.
 FIXED: {'who/id' of a look of Save Garage's: (pieces that go out, pieces that come in)}; which of the three groups a piece is in
 comes from its role. SHADE: {'who/id': the barber's hair colour that comes closest to the character's own}; OWN_SHADES: the
 characters' own hair colour kits that the shade takes the place of. ROW: the shade for the barber's entry alone, for looks of
@@ -15,6 +17,7 @@ DRAW_Z: drawing records, each the exact text of VIce's file, joined by a newline
 each, by kit, in the order of the text. OLD_HEADS: {second head that a look had before: that look}."""
 SOURCE = 'VIce Studio by Loomirr, GPL-3.0, assets/native-story-npcs.json (2026-12-16)'
 SOURCE_SHA = 'fdaa33cd9910d430053f18ca31133fbf9eb3dcc8797bdec171ad60b8a9411e11'
+MIC_SOURCE = 'Mic Scripts, GTA VI Explorer (https://six.mics.dev), their Discord #six-questions (2026-12-18): bella'
 NEW = (
     ('jason', 'alien', 'Alien', 'UFO ET extraterrestrial extraterrestre alienígena Außerirdischer инопланетянин 外星人 宇宙人 エイリアン 외계인', 'monster', 'css_ufoara_m_00', True, '7e7874b5 fa69cb5e 09bb6d05 bf43d9dd', '8e45b3e6.612d31ea', '3c8adc48 e204425c', ''),
     ('jason', 'demon_boss', 'Demon Boss', 'devil hell monster zombie demonio demônio démon Dämon демон 恶魔 惡魔 悪魔 악마', 'monster', 'npc_d692374c', True, 'c0563895 8441b308', '8e45b3e6.612d31ea', '4c7d69cb 14a61829', ''),
@@ -42,6 +45,7 @@ NEW = (
     ('jason', 'nate', 'Nate', 'Nate Bozer', 'story', 'cs_nate_bozer', False, 'bf43d9dd 75cdc97b 5a4101dc 9bb292b4 73c1edb8 95ca904f 9975aab3 b2697397 1b951e9f 7038e8d9 a4933eb8 d25ad695 ff9a373b', '776b20b8 72c83830 20fdbba2 5c92b3ba ea3bc69c 38c92bd2 77fa5683 ca00e972', '2bf65238 2199dbd1', ''),
     ('lucia', 'raina', 'Raina', 'Raina Koleva', 'story', 'cs_raina_koleva', False, 'adb206b7 fc6a578e 3806c28f 9a20772d dc8c5595 ed030e9a 063b68f5 95326503 4d39bc7a', '776b20b8 72c83830 33b76c1a 4f65bc5c afa8b4c2', '806b7d17 2d338191', ''),
     ('lucia', 'shanese', 'Shanese', '', 'story', 'cs_shanese', False, 'e872dd1b 057f4685 adb206b7 9a20772d ed030e9a dc8c5595 2d21998a 4f132716', '776b20b8 72c83830 cb112b33 69e79daa', 'd16402d4 19c25032', ''),
+    ('lucia', 'bella', 'Bella, Jack of Hearts dancer', 'Jack of Hearts JoH dancer stripper bailarina danseuse Tänzerin танцовщица 舞者 ダンサー 댄서', 'story', '0xb26357cb', False, 'a392aad2 9489247f 9a20772d adb206b7 59ba7f9e 6fc9c623 f9b17643 e77a427d', '9e2dd625 103632d5 72c83830 f9eb6d74', '6675a3a8 06bed6f8 3fb179c9 62edb869 0a4780c5 bc186131 55bc168d 53f9a174 8418f394 4f49ac80 01f83d44 78dbdd55 e2cf81e3 3c70ef3c a5ae809c e98904df 39ea9a83', '7ed2fc44 1b02918e d6744d94 57a36742 932b8c0a.ed8cf9c6 2e08e739.c259c4d2 fd95910d 59ccbec6'),
 )
 FIXED = {
     'jason/abe_gonzales': ('', '5397e557'),
@@ -349,7 +353,7 @@ SHADE = {
     'e49d6de7': 'jason/ped_e042b5c7',
     'e82dc9f9': 'jason/ped_f339bc9d jason/s_m_x_pg_stripclubdelights_00 lucia/deputy_preci lucia/ped_6b83f5f4 lucia/ped_7c70f358 lucia/ped_972a6409 lucia/s_f_x_bv_policeambient_00 lucia/s_f_x_vb_policedispatch_00 lucia/s_f_x_wb_oomph_00 lucia/scarlet_sun',
     'f1739e53': 'jason/ped_5f736995',
-    'f9eb6d74': 'jason/jeremy jason/ped_000e021d jason/ped_0d14e774 jason/ped_1c11564e jason/ped_5f08afb9 jason/ped_6effcb44 jason/ped_c7df1949 jason/ped_ebe266b4 jason/pooch jason/s_m_x_aa_hotelstaffmid_00 jason/s_m_x_aa_junkyardstaffrural_00 jason/tal_dj_sj lucia/bailey lucia/g_f_m_finalchapter_00 lucia/hammerlady lucia/influencer_python lucia/ped_285f1e2b lucia/ped_708499aa lucia/ped_73a079d7 lucia/ped_7f22a59c lucia/ped_9a13ed3b lucia/ped_b070bbb8 lucia/ped_c79f507b lucia/ped_df548b31 lucia/pricilla_pace lucia/s_f_x_aa_pollodiablostaff_00 lucia/s_f_x_kl_barnaclebeauties_00 lucia/swamp_witch',
+    'f9eb6d74': 'jason/jeremy jason/ped_000e021d jason/ped_0d14e774 jason/ped_1c11564e jason/ped_5f08afb9 jason/ped_6effcb44 jason/ped_c7df1949 jason/ped_ebe266b4 jason/pooch jason/s_m_x_aa_hotelstaffmid_00 jason/s_m_x_aa_junkyardstaffrural_00 jason/tal_dj_sj lucia/bailey lucia/bella lucia/g_f_m_finalchapter_00 lucia/hammerlady lucia/influencer_python lucia/ped_285f1e2b lucia/ped_708499aa lucia/ped_73a079d7 lucia/ped_7f22a59c lucia/ped_9a13ed3b lucia/ped_b070bbb8 lucia/ped_c79f507b lucia/ped_df548b31 lucia/pricilla_pace lucia/s_f_x_aa_pollodiablostaff_00 lucia/s_f_x_kl_barnaclebeauties_00 lucia/swamp_witch',
     'fc48b3fd': 'jason/bud jason/chris_cranford jason/erjon jason/naked_john jason/ped_11f19ca7 jason/ped_69c27d50 jason/ped_d63cb0ec jason/ped_ebb07c89 jason/ped_fcfbab00 jason/phil_cassidy jason/rob_car_salesman jason/s_m_x_aa_bouncerlow_00 jason/s_m_x_aa_delicafe_00 jason/s_m_x_aa_farmworkerrural_00 jason/s_m_x_aa_navycombat_00 jason/s_m_x_aa_wildernessranger_00 jason/s_m_x_ct_crosstowncutz_00 jason/s_m_x_kl_tattoopatron_00 jason/s_m_x_lx_policedispatch_00 jason/s_m_x_vd_policeairporttacticallight_00 jason/s_m_x_yh_gymstaffhigh_00 lucia/a_f_x_aa_activewear_sport_mixed_mid_00 lucia/a_f_x_aa_hiphop_casual_mixed_mid_00 lucia/cellerica_lauren lucia/ped_256ebabd lucia/ped_74481676 lucia/ped_a6f55436 lucia/ped_cea7ed4a lucia/ped_dabe1a27 lucia/s_f_x_aa_countryclubstaffbar_00 lucia/s_f_x_aa_emt_00 lucia/s_f_x_aa_gymstaffcasual_00 lucia/s_f_x_aa_homeslice_00 lucia/s_f_x_aa_marinaattendantformal_00 lucia/s_f_x_aa_shopkeeperfleamarket_00 lucia/s_f_x_aa_yachtcaptainmid_00 lucia/s_f_x_ab_policedispatch_00 lucia/s_f_x_ca_policeambient_00',
     'fc93c855': 'lucia/ped_b01c0fa2',
 }

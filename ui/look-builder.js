@@ -58,7 +58,9 @@
     noHair:'The hair of this save can’t be changed here.',
     show3d:'Show {who} in 3D', ask3d:'The 3D figure downloads its models from savegarage.dev.', failed3d:'The 3D figure could not be shown here.', figHelp:'{who}: drag to turn, wheel to zoom.',
     tatBare:'Clothes are off the figure while you pick tattoos. They stay in your look.', tatUnder:'Tattoos under clothes can’t be seen.',
-    no3d:'Not on the figure: {list}', faceNo3d:'{name}: not on the figure yet', saved:'Saved in My looks (on this PC only).', mineNone:'No saved looks yet. Press Save this look.',
+    no3d:'Not on the figure: {list}', noModel:'No 3D model for this one yet. It still goes into your save.', no3dTag:'no 3D yet',
+    noTone:'Colour not on the figure: {list}', sameColours:'Its colours look the same on the figure. In the game they differ.',
+    moreJason:'More on Jason: the alien, demons, ghosts, Mr. Mangrove and the merman', toJason:'Switch to Jason', saved:'Saved in My looks (on this PC only).', mineNone:'No saved looks yet. Press Save this look.',
     use:'Use', del:'Delete', close:'Close', ideasHead:'Wild ideas', ideasNote:'A monster or an alien with clothes of a theme. Press one, then change what you like.',
     lookNoBad:'No ready-made look {n} for {who}. Try another number.', lookNoOk:'Look {n}: {name}.',
     putHead:'Put this look in your save', putNote:'Then press {button} and upload, as always.', putIn:'Goes in your save', putWarn:'Good to know',
@@ -91,13 +93,15 @@
   const SEC_OF = {hats:'headgear', masks:'headgear', glasses:'headgear', tops:'tops', jackets:'tops', full:'tops', bottoms:'legs', shoes:'legs', gloves:'hands', jewellery:'hands', gear:'gear'};
   const SECTIONS = ['head', 'headgear', 'tops', 'legs', 'hands', 'gear', 'skin', 'npc', 'bodies'];
   const SEC_ICON = {head:'user', headgear:'cap', tops:'shirt', legs:'trousers', hands:'glove', gear:'shield', skin:'edit', npc:'users', bodies:'sparkle'};
-  const blank = () => ({face:'', dressed:false, hair:{}, parts:{}, sets:{tattoos:[], skin:[]}, ink:{add:[], off:[]}, wear:[]});
+  const blank = () => ({face:'', dressed:false, hair:{}, parts:{}, sets:{tattoos:[], skin:[]}, ink:{add:[], off:[]}, wear:[], npc:null});   // 2.1.3 npc: face 'npc' (Build from IDs)
   const S = {n:0, slot:'hair', q:'', filt:'all', more:0, look:[blank(), blank()], locks:[new Set(), new Set()], hist:[[], []], redo:[[], []], put:[{}, {}],
     wear:[null, null], lp:null, lpWait:null, msg:null, busy:false, pop:'', h:null, st:null, el3d:null, failed3d:false, key3d:'', spin:false, cam:'full', board:null, card:'',
-    npc:[null, null], npcAsk:[false, false], favs:null, mine:null, nonstop:0, thumbs:new Map(), t3busy:false, lookNo:'', miss3d:[], missInk:[], keyInk:'', names:new Map(), costume:false};
+    npc:[null, null], npcAsk:[false, false], favs:null, mine:null, nonstop:0, thumbs:new Map(), t3busy:false, lookNo:'', miss3d:[], missInk:[], keyInk:'', names:new Map(), costume:false,
+    untoned:[], ids:{text:'', busy:false, res:null, error:'', name:'', n:0}, npcs:null, npcCode:'', npcMsg:null, npcShow:0};   // 2.1.3 Build from IDs, My NPCs
   function reset() {
     stopNonstop(); S.look = [blank(), blank()]; S.locks = [new Set(), new Set()]; S.hist = [[], []]; S.redo = [[], []]; S.put = [{}, {}];
     S.wear = [null, null]; S.lp = null; S.lpWait = null; S.msg = null; S.busy = false; S.pop = ''; S.q = ''; S.more = 0; S.lookNo = '';
+    S.ids = {...S.ids, busy:false, res:null, error:''}; S.npcMsg = null;
   }
 
   // ---- storage (this PC only) ------------------------------------------------------------------------------------------------
@@ -175,10 +179,12 @@
     const S3 = window.Stage3D;
     if (S.npc[n] || S.npcAsk[n] || !S3?.npcLooks || !on3dNow()) return S.npc[n];
     S.npcAsk[n] = true;
-    S3.npcLooks(WHO_KEY[n]).then(m=>{ S.npc[n] = m instanceof Map ? m : new Map(); if (S.h && onPage(S.h)) paint(S.h); }, ()=>{ S.npc[n] = new Map(); });
+    S3.npcLooks(WHO_KEY[n]).then(m=>{ S.npc[n] = m && typeof m.has === 'function' ? m : new Map(); if (S.h && onPage(S.h)) paint(S.h); }, ()=>{ S.npc[n] = new Map(); });
     return null;
   }
   const npcHas = (n, id) => !!npcMap(n)?.has(id);
+  // a look the figure can't show: known only while 3D is on and its list of models is read (never a guess before that)
+  const noModel = (n, id) => !!id && on3dNow() && !!npcMap(n) && !npcHas(n, id);
 
   // ---- the catalogue: sections, slots, cards -----------------------------------------------------------------------------------
   const okIds = v => !!v && HEX8.test(v.id) && HEX8.test(v.state || '');
@@ -225,7 +231,7 @@
   function cards(h, n, s) {
     const L0 = S.look[n], b = barber(h), e = h.esc;
     if (s.kind === 'look') return looks(h, n).filter(l=>(s.key === 'monster') === isMonster(l)).map(l=>({key:'ch:' + l.id, name:l.name, find:`${l.name} ${l.aka || ''} ${l.kind}`, on:L0.face === l.id, act:'lkbLook',
-      data:`data-id="${e(l.id)}"`, fav:'ch:' + l.id, l, look:l.id, tag:l.seen && ['ps5', 'saves', 'players'].includes(l.seen) ? '✓' : ''}));
+      data:`data-id="${e(l.id)}"`, fav:'ch:' + l.id, l, look:l.id, tag:l.seen && ['ps5', 'saves', 'players'].includes(l.seen) ? '✓' : '', no3d:noModel(n, l.id)}));
     if (s.kind === 'hair') {
       const hp = HAIR_PARTS.find(x=>x[0] === s.key), cur = L0.hair[s.key];
       const bb = bbOffer(b, n, s.bb).map(o=>({key:'bb:' + o.id, name:o.name, find:o.name, on:cur?.src === 'bb' && cur.id === o.id, act:'lkbHair', data:`data-slot="${s.key}" data-src="bb" data-id="${e(o.id)}"`,
@@ -310,7 +316,276 @@
   const wornOf = (h, n, t) => S.look[n].wear.find(([id])=>t.v.some(v=>v.id === id)) || null;
   const tileOf = (h, n, id) => { const x = C(h, n)?.map.get(id); return x && canV(x.v) ? x : null; };
   // a face drops what it brings itself: hair, beard, brows, lashes and the sets of other characters
-  const faceOn = (l, id) => { l.face = id; if (id) { l.hair = {}; l.parts = {}; l.sets = {tattoos:[], skin:[]}; } };
+  const faceOn = (l, id) => { l.face = id; if (id) { l.hair = {}; l.parts = {}; l.sets = {tattoos:[], skin:[]}; } if (id !== 'npc') l.npc = null; };   // ('npc': an NPC from IDs, its pieces in l.npc)
+
+  // ---- 2.1.3 Build from IDs (Trial; the owner: "people can add easily stuff ... build their own like [NPC] ... with the hashes").
+  // Paste a list of piece IDs (a whole message is fine): the engine reads it (POST /api/npc_ids, engine/npc_ids.py; the demo:
+  // SaveDemoNpcIds) and sorts every piece into Face, Hair, Body, Skin, Tattoos and Clothes, with what is known of it. A list that IS a
+  // look of the cards goes in as that card; any other goes in as "my NPC": the draft's face 'npc' with its pieces, which "Put in my
+  // save" hands to Characters (CharactersTab.npc): the same writer as the cards, which checks every piece again. My NPCs keep them on
+  // this PC (axo.lookBuilder.npcs.v1), each with a code to share (AXNPC1-, below). Its words are in the ten languages here.
+  const NPC_KEY = 'axo.lookBuilder.npcs.v1', NPC_MOST = 40, NPC_GROUPS = ['face', 'hair', 'body', 'outfit'], NPC_MAX = {face:64, hair:64, body:64, outfit:24};
+  const NPC_CATS = ['face', 'hair', 'body', 'skin', 'tattoos', 'clothes'];
+  const NPC_COPY = {
+    en:{ids:'Build from IDs', idsNote:'Paste the piece IDs of a character, as players share them (a whole message is fine). Each ID goes into its part: Face, Hair, Body, Skin, Tattoos or Clothes.',
+      idsFind:'How to find IDs:', byMic:'by Mic', idsPaste:'Paste IDs here, like 0x9E2DD625', idsRead:'Read the IDs', idsReading:'Reading…', idsNone:'No ID found. An ID has 8 letters and numbers, like 0x9E2DD625.',
+      idsFailed:'The IDs could not be read.', idsSum:'{ok} of {all} IDs can go in for {who}.', c_face:'Face', c_hair:'Hair', c_body:'Body', c_skin:'Skin', c_tattoos:'Tattoos', c_clothes:'Clothes', c_out:'Can’t use',
+      known:'Known: {list}', own:'{who}’s own', game:'In the game’s data', never:'Never seen in a look', wear:'Clothes',
+      why_unknown:'Not known here: it stays out', why_other:'Made for {other}', why_item:'Not a body or clothes piece', why_shop:'Sold in shops: use the Tattoo editor', why_state:'A state no look uses',
+      why_child:'Not offered', why_private:'Not offered', why_deco:'Part of the piece before it', why_many:'Too many pieces', why_whole:'Only as its own card in Characters',
+      match:'This is {name}.', near:'Closest look: {name} ({p}% of its pieces).', useCard:'Use {name}', useNpc:'Use as my NPC', npcName:'NPC name', npcDefault:'My NPC',
+      p_no_head:'Add a head (Face) to make an NPC.', p_own_head:'This is {who}’s own face. Add another character’s head.', p_two_heads:'Two heads: keep one.', p_two_eyes:'Two pairs of eyes: keep one.',
+      p_two_hair:'Two hairstyles: keep one.', p_half_body:'Hands and feet go together.', p_many:'Too many pieces.',
+      npcRow:'NPC from IDs', npcTag:'{n} pieces · goes in your save', putNpc:'the NPC {name}', npcFig:'The figure shows {who} with the NPC’s clothes. Face, hair and body show only in the game.',
+      npcWarn:'Nobody has tried this NPC in the game yet. Keep a backup of your save.', myNpcs:'My NPCs', npcSave:'Save in My NPCs', npcSaved:'Saved in My NPCs (on this PC only).',
+      npcNone:'No NPCs yet. Build one from IDs.', npcCopy:'Copy code', npcCopied:'Code copied. Share it with friends.', npcAdd:'Add a code', npcCodePh:'Paste an NPC code (AXNPC1-…)',
+      npcCodeBad:'This is not an NPC code.', npcCodeTypo:'This code has a typo.', npcAdded:'Added to My NPCs.', npcFor:'For {who}', trial:'Trial',
+      r_head:'Head', r_eyes:'Eyes', r_eyecaps:'Eye caps', r_teeth:'Teeth', r_brows:'Brows', r_lashes:'Lashes', r_hair:'Hairstyle', r_haircolour:'Hair colour', r_hands:'Hands', r_feet:'Feet', r_build:'Build', r_shape:'Body shape', r_complexion:'Skin tone', r_overlay:'Skin detail', r_decal:'Make-up or mark', r_skinset:'Skin', r_bodydecal:'Body mark', r_tattoo:'Tattoo', r_garment:'Clothes'},
+    zh:{ids:'用 ID 制作', idsNote:'粘贴一个角色的部件 ID，就像玩家分享的那样（整条消息也可以）。每个 ID 会放进它的部分：脸、头发、身体、皮肤、纹身或衣服。',
+      idsFind:'去哪里找 ID：', byMic:'Mic 制作', idsPaste:'在这里粘贴 ID，例如 0x9E2DD625', idsRead:'读取 ID', idsReading:'正在读取…', idsNone:'没有找到 ID。ID 有 8 个字母和数字，例如 0x9E2DD625。',
+      idsFailed:'无法读取这些 ID。', idsSum:'{all} 个 ID 中有 {ok} 个可以用在 {who} 身上。', c_face:'脸', c_hair:'头发', c_body:'身体', c_skin:'皮肤', c_tattoos:'纹身', c_clothes:'衣服', c_out:'不能用',
+      known:'已知：{list}', own:'{who} 自己的', game:'在游戏数据里', never:'没有在任何外观里见过', wear:'衣服',
+      why_unknown:'这里不认识：不放进去', why_other:'为 {other} 制作', why_item:'不是身体或衣服部件', why_shop:'商店有卖：请用纹身编辑器', why_state:'没有外观用这个状态',
+      why_child:'不提供', why_private:'不提供', why_deco:'属于前一个部件', why_many:'部件太多', why_whole:'只能用角色里它自己的卡片',
+      match:'这就是 {name}。', near:'最接近的外观：{name}（有它 {p}% 的部件）。', useCard:'使用 {name}', useNpc:'作为我的 NPC 使用', npcName:'NPC 名字', npcDefault:'我的 NPC',
+      p_no_head:'加一个头（脸）才能做 NPC。', p_own_head:'这是 {who} 自己的脸。请加入其他角色的头。', p_two_heads:'有两个头：留一个。', p_two_eyes:'有两双眼睛：留一双。',
+      p_two_hair:'有两个发型：留一个。', p_half_body:'手和脚要一起。', p_many:'部件太多。',
+      npcRow:'用 ID 制作的 NPC', npcTag:'{n} 个部件 · 放进你的存档', putNpc:'NPC {name}', npcFig:'人物显示 {who} 穿着 NPC 的衣服。脸、头发和身体只在游戏里显示。',
+      npcWarn:'还没有人在游戏里试过这个 NPC。请保留存档备份。', myNpcs:'我的 NPC', npcSave:'保存到我的 NPC', npcSaved:'已保存到我的 NPC（只在这台电脑上）。',
+      npcNone:'还没有 NPC。用 ID 制作一个。', npcCopy:'复制代码', npcCopied:'代码已复制。分享给朋友吧。', npcAdd:'添加代码', npcCodePh:'粘贴 NPC 代码（AXNPC1-…）',
+      npcCodeBad:'这不是 NPC 代码。', npcCodeTypo:'这个代码有错字。', npcAdded:'已添加到我的 NPC。', npcFor:'给 {who}', trial:'试用',
+      r_head:'头部', r_eyes:'眼睛', r_eyecaps:'眼部', r_teeth:'牙齿', r_brows:'眉毛', r_lashes:'睫毛', r_hair:'发型', r_haircolour:'发色', r_hands:'手', r_feet:'脚', r_build:'体格', r_shape:'身体形状', r_complexion:'肤色', r_overlay:'皮肤细节', r_decal:'妆容或痕迹', r_skinset:'皮肤', r_bodydecal:'身体痕迹', r_tattoo:'纹身', r_garment:'衣服'},
+    'zh-TW':{ids:'用 ID 製作', idsNote:'貼上一個角色的部件 ID，就像玩家分享的那樣（整則訊息也可以）。每個 ID 會放進它的部分：臉、頭髮、身體、皮膚、刺青或衣服。',
+      idsFind:'去哪裡找 ID：', byMic:'Mic 製作', idsPaste:'在這裡貼上 ID，例如 0x9E2DD625', idsRead:'讀取 ID', idsReading:'正在讀取…', idsNone:'沒有找到 ID。ID 有 8 個字母和數字，例如 0x9E2DD625。',
+      idsFailed:'無法讀取這些 ID。', idsSum:'{all} 個 ID 中有 {ok} 個可以用在 {who} 身上。', c_face:'臉', c_hair:'頭髮', c_body:'身體', c_skin:'皮膚', c_tattoos:'刺青', c_clothes:'衣服', c_out:'不能用',
+      known:'已知：{list}', own:'{who} 自己的', game:'在遊戲資料裡', never:'沒有在任何外觀裡見過', wear:'衣服',
+      why_unknown:'這裡不認識：不放進去', why_other:'為 {other} 製作', why_item:'不是身體或衣服部件', why_shop:'商店有賣：請用刺青編輯器', why_state:'沒有外觀用這個狀態',
+      why_child:'不提供', why_private:'不提供', why_deco:'屬於前一個部件', why_many:'部件太多', why_whole:'只能用角色裡它自己的卡片',
+      match:'這就是 {name}。', near:'最接近的外觀：{name}（有它 {p}% 的部件）。', useCard:'使用 {name}', useNpc:'作為我的 NPC 使用', npcName:'NPC 名字', npcDefault:'我的 NPC',
+      p_no_head:'加一個頭（臉）才能做 NPC。', p_own_head:'這是 {who} 自己的臉。請加入其他角色的頭。', p_two_heads:'有兩個頭：留一個。', p_two_eyes:'有兩雙眼睛：留一雙。',
+      p_two_hair:'有兩個髮型：留一個。', p_half_body:'手和腳要一起。', p_many:'部件太多。',
+      npcRow:'用 ID 製作的 NPC', npcTag:'{n} 個部件 · 放進你的存檔', putNpc:'NPC {name}', npcFig:'人物顯示 {who} 穿著 NPC 的衣服。臉、頭髮和身體只在遊戲裡顯示。',
+      npcWarn:'還沒有人在遊戲裡試過這個 NPC。請保留存檔備份。', myNpcs:'我的 NPC', npcSave:'儲存到我的 NPC', npcSaved:'已儲存到我的 NPC（只在這台電腦上）。',
+      npcNone:'還沒有 NPC。用 ID 製作一個。', npcCopy:'複製代碼', npcCopied:'代碼已複製。分享給朋友吧。', npcAdd:'加入代碼', npcCodePh:'貼上 NPC 代碼（AXNPC1-…）',
+      npcCodeBad:'這不是 NPC 代碼。', npcCodeTypo:'這個代碼有錯字。', npcAdded:'已加入我的 NPC。', npcFor:'給 {who}', trial:'試用',
+      r_head:'頭部', r_eyes:'眼睛', r_eyecaps:'眼部', r_teeth:'牙齒', r_brows:'眉毛', r_lashes:'睫毛', r_hair:'髮型', r_haircolour:'髮色', r_hands:'手', r_feet:'腳', r_build:'體格', r_shape:'身體形狀', r_complexion:'膚色', r_overlay:'皮膚細節', r_decal:'妝容或痕跡', r_skinset:'皮膚', r_bodydecal:'身體痕跡', r_tattoo:'刺青', r_garment:'衣服'},
+    ja:{ids:'ID から作る', idsNote:'キャラクターのパーツ ID を貼り付けます。プレイヤーが共有する形のままで大丈夫です（メッセージ全体も OK）。各 ID は顔、髪、体、肌、タトゥー、服に分けられます。',
+      idsFind:'ID の探し方：', byMic:'Mic 作', idsPaste:'ここに ID を貼り付け（例：0x9E2DD625）', idsRead:'ID を読む', idsReading:'読み込み中…', idsNone:'ID が見つかりません。ID は 0x9E2DD625 のような 8 文字の英数字です。',
+      idsFailed:'ID を読めませんでした。', idsSum:'{all} 個の ID のうち {ok} 個を {who} に使えます。', c_face:'顔', c_hair:'髪', c_body:'体', c_skin:'肌', c_tattoos:'タトゥー', c_clothes:'服', c_out:'使えない',
+      known:'既知：{list}', own:'{who} 自身のもの', game:'ゲームのデータにある', never:'どのルックにもない', wear:'服',
+      why_unknown:'ここでは不明：入れません', why_other:'{other} 用', why_item:'体や服のパーツではありません', why_shop:'店で売っています：タトゥーエディターで', why_state:'どのルックも使わない状態',
+      why_child:'対象外', why_private:'対象外', why_deco:'前のパーツの一部', why_many:'パーツが多すぎます', why_whole:'キャラクターの自分のカードでのみ使えます',
+      match:'これは {name} です。', near:'いちばん近いルック：{name}（パーツの {p}%）。', useCard:'{name} を使う', useNpc:'自分の NPC として使う', npcName:'NPC の名前', npcDefault:'自分の NPC',
+      p_no_head:'NPC にするには頭（顔）を入れてください。', p_own_head:'これは {who} 自身の顔です。ほかのキャラクターの頭を入れてください。', p_two_heads:'頭が 2 つあります：1 つにしてください。', p_two_eyes:'目が 2 組あります：1 組にしてください。',
+      p_two_hair:'髪型が 2 つあります：1 つにしてください。', p_half_body:'手と足はセットです。', p_many:'パーツが多すぎます。',
+      npcRow:'ID から作った NPC', npcTag:'パーツ {n} 個 · セーブに入ります', putNpc:'NPC {name}', npcFig:'人形は NPC の服を着た {who} を表示します。顔、髪、体はゲームの中でだけ表示されます。',
+      npcWarn:'この NPC はまだ誰もゲームで試していません。セーブのバックアップを残してください。', myNpcs:'自分の NPC', npcSave:'自分の NPC に保存', npcSaved:'自分の NPC に保存しました（この PC だけ）。',
+      npcNone:'NPC はまだありません。ID から作ってください。', npcCopy:'コードをコピー', npcCopied:'コードをコピーしました。友だちと共有できます。', npcAdd:'コードを追加', npcCodePh:'NPC コードを貼り付け（AXNPC1-…）',
+      npcCodeBad:'NPC コードではありません。', npcCodeTypo:'このコードには打ち間違いがあります。', npcAdded:'自分の NPC に追加しました。', npcFor:'{who} 用', trial:'お試し',
+      r_head:'頭', r_eyes:'目', r_eyecaps:'目のパーツ', r_teeth:'歯', r_brows:'眉', r_lashes:'まつげ', r_hair:'髪型', r_haircolour:'髪の色', r_hands:'手', r_feet:'足', r_build:'体格', r_shape:'体の形', r_complexion:'肌の色', r_overlay:'肌の細部', r_decal:'メイクや跡', r_skinset:'肌', r_bodydecal:'体の跡', r_tattoo:'タトゥー', r_garment:'服'},
+    ko:{ids:'ID로 만들기', idsNote:'캐릭터의 부품 ID를 붙여 넣으세요. 플레이어가 공유한 그대로 괜찮아요(메시지 전체도 돼요). 각 ID는 얼굴, 머리, 몸, 피부, 문신, 옷으로 나뉘어요.',
+      idsFind:'ID 찾는 곳:', byMic:'Mic 제작', idsPaste:'여기에 ID를 붙여 넣으세요 (예: 0x9E2DD625)', idsRead:'ID 읽기', idsReading:'읽는 중…', idsNone:'ID를 찾지 못했어요. ID는 0x9E2DD625처럼 글자와 숫자 8개예요.',
+      idsFailed:'ID를 읽을 수 없어요.', idsSum:'ID {all}개 중 {ok}개를 {who}에게 쓸 수 있어요.', c_face:'얼굴', c_hair:'머리', c_body:'몸', c_skin:'피부', c_tattoos:'문신', c_clothes:'옷', c_out:'쓸 수 없음',
+      known:'알려짐: {list}', own:'{who} 본인 것', game:'게임 데이터에 있음', never:'어떤 룩에도 없음', wear:'옷',
+      why_unknown:'여기서 모름: 넣지 않아요', why_other:'{other}용', why_item:'몸이나 옷 부품이 아니에요', why_shop:'상점에서 팔아요: 문신 편집기를 쓰세요', why_state:'어떤 룩도 쓰지 않는 상태',
+      why_child:'제공 안 함', why_private:'제공 안 함', why_deco:'앞 부품의 일부', why_many:'부품이 너무 많아요', why_whole:'캐릭터의 자기 카드로만 쓸 수 있어요',
+      match:'이건 {name}예요.', near:'가장 가까운 룩: {name} (부품의 {p}%).', useCard:'{name} 사용', useNpc:'내 NPC로 사용', npcName:'NPC 이름', npcDefault:'내 NPC',
+      p_no_head:'NPC를 만들려면 머리(얼굴)를 넣으세요.', p_own_head:'{who} 본인의 얼굴이에요. 다른 캐릭터의 머리를 넣으세요.', p_two_heads:'머리가 두 개예요: 하나만 남기세요.', p_two_eyes:'눈이 두 쌍이에요: 한 쌍만 남기세요.',
+      p_two_hair:'헤어스타일이 두 개예요: 하나만 남기세요.', p_half_body:'손과 발은 함께 가요.', p_many:'부품이 너무 많아요.',
+      npcRow:'ID로 만든 NPC', npcTag:'부품 {n}개 · 세이브에 들어가요', putNpc:'NPC {name}', npcFig:'인형은 NPC의 옷을 입은 {who}를 보여 줘요. 얼굴, 머리, 몸은 게임에서만 보여요.',
+      npcWarn:'아직 아무도 이 NPC를 게임에서 해 보지 않았어요. 세이브 백업을 남겨 두세요.', myNpcs:'내 NPC', npcSave:'내 NPC에 저장', npcSaved:'내 NPC에 저장했어요 (이 PC에만).',
+      npcNone:'아직 NPC가 없어요. ID로 하나 만들어 보세요.', npcCopy:'코드 복사', npcCopied:'코드를 복사했어요. 친구와 공유하세요.', npcAdd:'코드 추가', npcCodePh:'NPC 코드를 붙여 넣으세요 (AXNPC1-…)',
+      npcCodeBad:'NPC 코드가 아니에요.', npcCodeTypo:'이 코드에 오타가 있어요.', npcAdded:'내 NPC에 추가했어요.', npcFor:'{who}용', trial:'시험판',
+      r_head:'머리', r_eyes:'눈', r_eyecaps:'눈 부품', r_teeth:'치아', r_brows:'눈썹', r_lashes:'속눈썹', r_hair:'헤어스타일', r_haircolour:'머리 색', r_hands:'손', r_feet:'발', r_build:'체격', r_shape:'몸 모양', r_complexion:'피부색', r_overlay:'피부 디테일', r_decal:'메이크업이나 자국', r_skinset:'피부', r_bodydecal:'몸 자국', r_tattoo:'문신', r_garment:'옷'},
+    es:{ids:'Crear con IDs', idsNote:'Pega los IDs de las piezas de un personaje, tal como los comparten los jugadores (un mensaje entero vale). Cada ID va a su parte: Cara, Pelo, Cuerpo, Piel, Tatuajes o Ropa.',
+      idsFind:'Dónde encontrar IDs:', byMic:'de Mic', idsPaste:'Pega aquí los IDs, como 0x9E2DD625', idsRead:'Leer los IDs', idsReading:'Leyendo…', idsNone:'No hay ningún ID. Un ID tiene 8 letras y números, como 0x9E2DD625.',
+      idsFailed:'No se pudieron leer los IDs.', idsSum:'{ok} de {all} IDs pueden ir en {who}.', c_face:'Cara', c_hair:'Pelo', c_body:'Cuerpo', c_skin:'Piel', c_tattoos:'Tatuajes', c_clothes:'Ropa', c_out:'No se puede usar',
+      known:'Conocido: {list}', own:'Propio de {who}', game:'En los datos del juego', never:'No visto en ningún look', wear:'Ropa',
+      why_unknown:'No se conoce aquí: se queda fuera', why_other:'Hecho para {other}', why_item:'No es una pieza de cuerpo ni de ropa', why_shop:'Se vende en tiendas: usa el editor de tatuajes', why_state:'Un estado que ningún look usa',
+      why_child:'No disponible', why_private:'No disponible', why_deco:'Parte de la pieza anterior', why_many:'Demasiadas piezas', why_whole:'Solo con su propia tarjeta en Personajes',
+      match:'Es {name}.', near:'Look más parecido: {name} ({p}% de sus piezas).', useCard:'Usar {name}', useNpc:'Usar como mi NPC', npcName:'Nombre del NPC', npcDefault:'Mi NPC',
+      p_no_head:'Añade una cabeza (Cara) para hacer un NPC.', p_own_head:'Es la cara de {who}. Añade la cabeza de otro personaje.', p_two_heads:'Dos cabezas: deja una.', p_two_eyes:'Dos pares de ojos: deja uno.',
+      p_two_hair:'Dos peinados: deja uno.', p_half_body:'Manos y pies van juntos.', p_many:'Demasiadas piezas.',
+      npcRow:'NPC hecho con IDs', npcTag:'{n} piezas · va en tu partida', putNpc:'el NPC {name}', npcFig:'La figura muestra a {who} con la ropa del NPC. La cara, el pelo y el cuerpo solo se ven en el juego.',
+      npcWarn:'Nadie ha probado aún este NPC en el juego. Guarda una copia de tu partida.', myNpcs:'Mis NPC', npcSave:'Guardar en Mis NPC', npcSaved:'Guardado en Mis NPC (solo en este PC).',
+      npcNone:'Aún no hay NPC. Crea uno con IDs.', npcCopy:'Copiar código', npcCopied:'Código copiado. Compártelo con tus amigos.', npcAdd:'Añadir un código', npcCodePh:'Pega un código de NPC (AXNPC1-…)',
+      npcCodeBad:'No es un código de NPC.', npcCodeTypo:'Este código tiene un error.', npcAdded:'Añadido a Mis NPC.', npcFor:'Para {who}', trial:'Prueba',
+      r_head:'Cabeza', r_eyes:'Ojos', r_eyecaps:'Párpados', r_teeth:'Dientes', r_brows:'Cejas', r_lashes:'Pestañas', r_hair:'Peinado', r_haircolour:'Color de pelo', r_hands:'Manos', r_feet:'Pies', r_build:'Complexión', r_shape:'Forma del cuerpo', r_complexion:'Tono de piel', r_overlay:'Detalle de piel', r_decal:'Maquillaje o marca', r_skinset:'Piel', r_bodydecal:'Marca del cuerpo', r_tattoo:'Tatuaje', r_garment:'Ropa'},
+    'pt-BR':{ids:'Criar com IDs', idsNote:'Cole os IDs das peças de um personagem, do jeito que os jogadores compartilham (uma mensagem inteira serve). Cada ID vai para a sua parte: Rosto, Cabelo, Corpo, Pele, Tatuagens ou Roupas.',
+      idsFind:'Onde achar IDs:', byMic:'do Mic', idsPaste:'Cole os IDs aqui, como 0x9E2DD625', idsRead:'Ler os IDs', idsReading:'Lendo…', idsNone:'Nenhum ID encontrado. Um ID tem 8 letras e números, como 0x9E2DD625.',
+      idsFailed:'Não deu para ler os IDs.', idsSum:'{ok} de {all} IDs podem ir em {who}.', c_face:'Rosto', c_hair:'Cabelo', c_body:'Corpo', c_skin:'Pele', c_tattoos:'Tatuagens', c_clothes:'Roupas', c_out:'Não dá para usar',
+      known:'Conhecido: {list}', own:'Da própria {who}', game:'Nos dados do jogo', never:'Nunca visto em um visual', wear:'Roupas',
+      why_unknown:'Não é conhecido aqui: fica de fora', why_other:'Feito para {other}', why_item:'Não é peça de corpo nem de roupa', why_shop:'Vendido em lojas: use o editor de tatuagens', why_state:'Um estado que nenhum visual usa',
+      why_child:'Não oferecido', why_private:'Não oferecido', why_deco:'Parte da peça anterior', why_many:'Peças demais', why_whole:'Só com o próprio cartão em Personagens',
+      match:'É {name}.', near:'Visual mais parecido: {name} ({p}% das peças).', useCard:'Usar {name}', useNpc:'Usar como meu NPC', npcName:'Nome do NPC', npcDefault:'Meu NPC',
+      p_no_head:'Adicione uma cabeça (Rosto) para fazer um NPC.', p_own_head:'É o rosto de {who}. Adicione a cabeça de outro personagem.', p_two_heads:'Duas cabeças: deixe uma.', p_two_eyes:'Dois pares de olhos: deixe um.',
+      p_two_hair:'Dois penteados: deixe um.', p_half_body:'Mãos e pés vão juntos.', p_many:'Peças demais.',
+      npcRow:'NPC feito com IDs', npcTag:'{n} peças · vai no seu save', putNpc:'o NPC {name}', npcFig:'A figura mostra {who} com as roupas do NPC. Rosto, cabelo e corpo só aparecem no jogo.',
+      npcWarn:'Ninguém testou este NPC no jogo ainda. Guarde um backup do seu save.', myNpcs:'Meus NPCs', npcSave:'Salvar em Meus NPCs', npcSaved:'Salvo em Meus NPCs (só neste PC).',
+      npcNone:'Ainda não há NPCs. Crie um com IDs.', npcCopy:'Copiar código', npcCopied:'Código copiado. Compartilhe com os amigos.', npcAdd:'Adicionar um código', npcCodePh:'Cole um código de NPC (AXNPC1-…)',
+      npcCodeBad:'Isto não é um código de NPC.', npcCodeTypo:'Este código tem um erro de digitação.', npcAdded:'Adicionado a Meus NPCs.', npcFor:'Para {who}', trial:'Teste',
+      r_head:'Cabeça', r_eyes:'Olhos', r_eyecaps:'Pálpebras', r_teeth:'Dentes', r_brows:'Sobrancelhas', r_lashes:'Cílios', r_hair:'Penteado', r_haircolour:'Cor do cabelo', r_hands:'Mãos', r_feet:'Pés', r_build:'Porte', r_shape:'Forma do corpo', r_complexion:'Tom de pele', r_overlay:'Detalhe da pele', r_decal:'Maquiagem ou marca', r_skinset:'Pele', r_bodydecal:'Marca no corpo', r_tattoo:'Tatuagem', r_garment:'Roupas'},
+    de:{ids:'Aus IDs bauen', idsNote:'Füge die Teile-IDs eines Charakters ein, so wie Spieler sie teilen (eine ganze Nachricht geht auch). Jede ID kommt in ihren Teil: Gesicht, Haare, Körper, Haut, Tattoos oder Kleidung.',
+      idsFind:'Wo es IDs gibt:', byMic:'von Mic', idsPaste:'IDs hier einfügen, z. B. 0x9E2DD625', idsRead:'IDs lesen', idsReading:'Wird gelesen…', idsNone:'Keine ID gefunden. Eine ID hat 8 Buchstaben und Ziffern, z. B. 0x9E2DD625.',
+      idsFailed:'Die IDs konnten nicht gelesen werden.', idsSum:'{ok} von {all} IDs passen zu {who}.', c_face:'Gesicht', c_hair:'Haare', c_body:'Körper', c_skin:'Haut', c_tattoos:'Tattoos', c_clothes:'Kleidung', c_out:'Nicht nutzbar',
+      known:'Bekannt: {list}', own:'Von {who} selbst', game:'In den Daten des Spiels', never:'In keinem Look gesehen', wear:'Kleidung',
+      why_unknown:'Hier unbekannt: bleibt draußen', why_other:'Für {other} gemacht', why_item:'Kein Körper- oder Kleidungsteil', why_shop:'Im Laden zu kaufen: nimm den Tattoo-Editor', why_state:'Ein Zustand, den kein Look nutzt',
+      why_child:'Nicht angeboten', why_private:'Nicht angeboten', why_deco:'Teil des Teils davor', why_many:'Zu viele Teile', why_whole:'Nur mit seiner eigenen Karte in Charaktere',
+      match:'Das ist {name}.', near:'Ähnlichster Look: {name} ({p} % seiner Teile).', useCard:'{name} nehmen', useNpc:'Als meinen NPC nehmen', npcName:'Name des NPC', npcDefault:'Mein NPC',
+      p_no_head:'Füge einen Kopf (Gesicht) hinzu, um einen NPC zu bauen.', p_own_head:'Das ist das eigene Gesicht von {who}. Füge den Kopf eines anderen Charakters hinzu.', p_two_heads:'Zwei Köpfe: behalte einen.', p_two_eyes:'Zwei Paar Augen: behalte eins.',
+      p_two_hair:'Zwei Frisuren: behalte eine.', p_half_body:'Hände und Füße gehören zusammen.', p_many:'Zu viele Teile.',
+      npcRow:'NPC aus IDs', npcTag:'{n} Teile · kommt in deinen Spielstand', putNpc:'den NPC {name}', npcFig:'Die Figur zeigt {who} mit der Kleidung des NPC. Gesicht, Haare und Körper zeigen sich nur im Spiel.',
+      npcWarn:'Diesen NPC hat noch niemand im Spiel probiert. Behalte eine Sicherung deines Spielstands.', myNpcs:'Meine NPCs', npcSave:'In Meine NPCs speichern', npcSaved:'In Meine NPCs gespeichert (nur auf diesem PC).',
+      npcNone:'Noch keine NPCs. Bau einen aus IDs.', npcCopy:'Code kopieren', npcCopied:'Code kopiert. Teile ihn mit Freunden.', npcAdd:'Code hinzufügen', npcCodePh:'NPC-Code einfügen (AXNPC1-…)',
+      npcCodeBad:'Das ist kein NPC-Code.', npcCodeTypo:'Dieser Code hat einen Tippfehler.', npcAdded:'Zu Meine NPCs hinzugefügt.', npcFor:'Für {who}', trial:'Test',
+      r_head:'Kopf', r_eyes:'Augen', r_eyecaps:'Augenlider', r_teeth:'Zähne', r_brows:'Augenbrauen', r_lashes:'Wimpern', r_hair:'Frisur', r_haircolour:'Haarfarbe', r_hands:'Hände', r_feet:'Füße', r_build:'Statur', r_shape:'Körperform', r_complexion:'Hautton', r_overlay:'Hautdetail', r_decal:'Make-up oder Mal', r_skinset:'Haut', r_bodydecal:'Körpermal', r_tattoo:'Tätowierung', r_garment:'Kleidung'},
+    fr:{ids:'Créer avec des ID', idsNote:'Collez les ID des pièces d’un personnage, tels que les joueurs les partagent (un message entier convient). Chaque ID va dans sa partie : Visage, Cheveux, Corps, Peau, Tatouages ou Vêtements.',
+      idsFind:'Où trouver des ID :', byMic:'par Mic', idsPaste:'Collez les ID ici, comme 0x9E2DD625', idsRead:'Lire les ID', idsReading:'Lecture…', idsNone:'Aucun ID trouvé. Un ID a 8 lettres et chiffres, comme 0x9E2DD625.',
+      idsFailed:'Les ID n’ont pas pu être lus.', idsSum:'{ok} ID sur {all} peuvent aller sur {who}.', c_face:'Visage', c_hair:'Cheveux', c_body:'Corps', c_skin:'Peau', c_tattoos:'Tatouages', c_clothes:'Vêtements', c_out:'Inutilisable',
+      known:'Connu : {list}', own:'À {who}', game:'Dans les données du jeu', never:'Jamais vu dans un look', wear:'Vêtements',
+      why_unknown:'Inconnu ici : reste dehors', why_other:'Fait pour {other}', why_item:'Pas une pièce de corps ni de vêtement', why_shop:'Vendu en boutique : utilisez l’éditeur de tatouages', why_state:'Un état qu’aucun look n’utilise',
+      why_child:'Non proposé', why_private:'Non proposé', why_deco:'Partie de la pièce d’avant', why_many:'Trop de pièces', why_whole:'Seulement avec sa propre carte dans Personnages',
+      match:'C’est {name}.', near:'Look le plus proche : {name} ({p} % de ses pièces).', useCard:'Prendre {name}', useNpc:'Prendre comme mon PNJ', npcName:'Nom du PNJ', npcDefault:'Mon PNJ',
+      p_no_head:'Ajoutez une tête (Visage) pour faire un PNJ.', p_own_head:'C’est le visage de {who}. Ajoutez la tête d’un autre personnage.', p_two_heads:'Deux têtes : gardez-en une.', p_two_eyes:'Deux paires d’yeux : gardez-en une.',
+      p_two_hair:'Deux coiffures : gardez-en une.', p_half_body:'Les mains et les pieds vont ensemble.', p_many:'Trop de pièces.',
+      npcRow:'PNJ fait d’ID', npcTag:'{n} pièces · va dans votre sauvegarde', putNpc:'le PNJ {name}', npcFig:'La figurine montre {who} avec les vêtements du PNJ. Le visage, les cheveux et le corps ne se voient qu’en jeu.',
+      npcWarn:'Personne n’a encore essayé ce PNJ en jeu. Gardez une copie de votre sauvegarde.', myNpcs:'Mes PNJ', npcSave:'Enregistrer dans Mes PNJ', npcSaved:'Enregistré dans Mes PNJ (sur ce PC seulement).',
+      npcNone:'Pas encore de PNJ. Créez-en un avec des ID.', npcCopy:'Copier le code', npcCopied:'Code copié. Partagez-le avec vos amis.', npcAdd:'Ajouter un code', npcCodePh:'Collez un code de PNJ (AXNPC1-…)',
+      npcCodeBad:'Ce n’est pas un code de PNJ.', npcCodeTypo:'Ce code contient une faute.', npcAdded:'Ajouté à Mes PNJ.', npcFor:'Pour {who}', trial:'Essai',
+      r_head:'Tête', r_eyes:'Yeux', r_eyecaps:'Paupières', r_teeth:'Dents', r_brows:'Sourcils', r_lashes:'Cils', r_hair:'Coiffure', r_haircolour:'Couleur des cheveux', r_hands:'Mains', r_feet:'Pieds', r_build:'Carrure', r_shape:'Forme du corps', r_complexion:'Teint', r_overlay:'Détail de peau', r_decal:'Maquillage ou marque', r_skinset:'Peau', r_bodydecal:'Marque du corps', r_tattoo:'Tatouage', r_garment:'Vêtements'},
+    ru:{ids:'Собрать из ID', idsNote:'Вставьте ID деталей персонажа так, как ими делятся игроки (можно целое сообщение). Каждый ID попадёт в свою часть: лицо, волосы, тело, кожа, тату или одежда.',
+      idsFind:'Где найти ID:', byMic:'от Mic', idsPaste:'Вставьте ID сюда, например 0x9E2DD625', idsRead:'Прочитать ID', idsReading:'Читаем…', idsNone:'ID не найдено. ID — это 8 букв и цифр, например 0x9E2DD625.',
+      idsFailed:'Не удалось прочитать ID.', idsSum:'Для {who} подходит {ok} из {all} ID.', c_face:'Лицо', c_hair:'Волосы', c_body:'Тело', c_skin:'Кожа', c_tattoos:'Тату', c_clothes:'Одежда', c_out:'Нельзя использовать',
+      known:'Известно: {list}', own:'Своё у {who}', game:'Есть в данных игры', never:'Не встречалось ни в одном образе', wear:'Одежда',
+      why_unknown:'Здесь неизвестно: не добавляется', why_other:'Сделано для {other}', why_item:'Не деталь тела или одежды', why_shop:'Продаётся в магазинах: используйте редактор тату', why_state:'Состояние, которое не использует ни один образ',
+      why_child:'Не предлагается', why_private:'Не предлагается', why_deco:'Часть предыдущей детали', why_many:'Слишком много деталей', why_whole:'Только своей карточкой в «Персонажах»',
+      match:'Это {name}.', near:'Самый похожий образ: {name} ({p}% его деталей).', useCard:'Взять {name}', useNpc:'Сделать моим NPC', npcName:'Имя NPC', npcDefault:'Мой NPC',
+      p_no_head:'Добавьте голову (лицо), чтобы сделать NPC.', p_own_head:'Это собственное лицо {who}. Добавьте голову другого персонажа.', p_two_heads:'Две головы: оставьте одну.', p_two_eyes:'Две пары глаз: оставьте одну.',
+      p_two_hair:'Две причёски: оставьте одну.', p_half_body:'Руки и ноги идут вместе.', p_many:'Слишком много деталей.',
+      npcRow:'NPC из ID', npcTag:'Деталей: {n} · попадёт в сохранение', putNpc:'NPC {name}', npcFig:'Фигура показывает {who} в одежде NPC. Лицо, волосы и тело видны только в игре.',
+      npcWarn:'Этот NPC ещё никто не пробовал в игре. Сохраните копию своего сохранения.', myNpcs:'Мои NPC', npcSave:'Сохранить в «Мои NPC»', npcSaved:'Сохранено в «Мои NPC» (только на этом ПК).',
+      npcNone:'Пока нет NPC. Соберите его из ID.', npcCopy:'Копировать код', npcCopied:'Код скопирован. Поделитесь им с друзьями.', npcAdd:'Добавить код', npcCodePh:'Вставьте код NPC (AXNPC1-…)',
+      npcCodeBad:'Это не код NPC.', npcCodeTypo:'В этом коде опечатка.', npcAdded:'Добавлено в «Мои NPC».', npcFor:'Для {who}', trial:'Проба',
+      r_head:'Голова', r_eyes:'Глаза', r_eyecaps:'Веки', r_teeth:'Зубы', r_brows:'Брови', r_lashes:'Ресницы', r_hair:'Причёска', r_haircolour:'Цвет волос', r_hands:'Руки', r_feet:'Ступни', r_build:'Телосложение', r_shape:'Форма тела', r_complexion:'Тон кожи', r_overlay:'Деталь кожи', r_decal:'Макияж или отметина', r_skinset:'Кожа', r_bodydecal:'Отметина на теле', r_tattoo:'Тату', r_garment:'Одежда'}};
+  const nw = (h, k, o) => fill((NPC_COPY[h?.lang?.()] || NPC_COPY.en)[k] ?? NPC_COPY.en[k] ?? k, o || {});
+  // a look of ids as the draft keeps it, checked: {name, face, hair, body, outfit: [[id, state]]}, or null
+  function cleanNpc(v) {
+    if (!v || typeof v !== 'object') return null;
+    const out = {name:String(v.name ?? '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40)};
+    for (const g of NPC_GROUPS) {
+      const l = Array.isArray(v[g]) ? v[g] : [];
+      if (l.length > NPC_MAX[g] || !l.every(k=>Array.isArray(k) && k.length === 2 && HEX8.test(k[0]) && HEX8.test(k[1]))) return null;
+      out[g] = l.map(k=>[k[0], k[1]]);
+    }
+    const names = v.names && typeof v.names === 'object' ? Object.entries(v.names).filter(([k, x])=>HEX8.test(k) && typeof x === 'string' && x.length <= 60).slice(0, NPC_MAX.outfit) : [];
+    if (names.length) out.names = Object.fromEntries(names);   // (the clothes' names, for the figure's words only: never sent)
+    return out.face.length ? out : null;
+  }
+  const npcCount = v => v ? v.face.length + v.hair.length + v.body.length + v.outfit.length : 0;
+  const npcs = () => S.npcs || (S.npcs = (store.get(NPC_KEY, []) || []).map(x=>x && (x.who === 0 || x.who === 1) ? {...x, npc:cleanNpc(x.npc)} : null).filter(x=>x && x.npc).slice(0, NPC_MOST));
+  function npcKeep(n, v, dressed) {                 // into My NPCs, the newest first; the same NPC twice is kept once
+    const same = (a, b) => JSON.stringify([a.name, ...NPC_GROUPS.map(g=>a[g])]) === JSON.stringify([b.name, ...NPC_GROUPS.map(g=>b[g])]);   // (names of clothes aside)
+    const at = Date.now(), M = npcs().filter(x=>!(x.who === n && same(x.npc, v)));
+    M.unshift({who:n, at, dressed:!!dressed, npc:v}); S.npcs = M.slice(0, NPC_MOST); store.set(NPC_KEY, S.npcs);
+  }
+
+  // AXNPC1: an NPC as one line of text, made and read here (as the AXBODY1 body codes of ui/body-code.js). After the prefix: bits,
+  // the highest first, 5 at a time in Crockford's base 32 (no I, L, O or U; small letters are the same), in groups of 4 with '-':
+  //   2 for whom (1 Lucia, 2 Jason)   1 a name follows   1 with its clothes
+  //   for face, hair, body and clothes: 7 how many, then for each piece 32 its id, 1 a state follows (else base), 32 the state
+  //   name: 5 its length in UTF-8 bytes less one (1…32), then the bytes; zeros to a full character; 15 a check sum (CRC-15)
+  // A pasted text is only ever matched and counted, never run and never shown as HTML; the engine checks every piece again.
+  const ABC = '0123456789ABCDEFGHJKMNPQRSTVWXYZ', CODE_MAX = 4000;
+  // UTF-8 without TextEncoder (the page's tests run without it, as ui/qr.js): a name of at most 32 bytes, never half a character
+  const utf8 = t => { let out = []; for (const ch of String(t)) { const b = Array.from(unescape(encodeURIComponent(ch)), c=>c.charCodeAt(0)); if (out.length + b.length > 32) break; out = out.concat(b); } return out; };
+  const fromUtf8 = b => decodeURIComponent(escape(String.fromCharCode(...b)));   // throws on bytes that are no UTF-8
+  function crc15(bits) { let c = 0x7fff; for (const x of bits) { const t = ((c >> 14) & 1) ^ x; c = (c << 1) & 0x7fff; if (t) c ^= 0x4599; } return c; }
+  function npcMake(n, v, dressed) {
+    const b = [], put = (x, k) => { for (let i = k - 1; i >= 0; i--) b.push(Math.floor(x / 2 ** i) % 2); };
+    const name = utf8(v.name || '');
+    put(n + 1, 2); put(name.length ? 1 : 0, 1); put(dressed ? 1 : 0, 1);
+    for (const g of NPC_GROUPS) { put(v[g].length, 7); for (const [id, st] of v[g]) { put(parseInt(id, 16), 32); put(st === BASE ? 0 : 1, 1); if (st !== BASE) put(parseInt(st, 16), 32); } }
+    if (name.length) { put(name.length - 1, 5); for (const x of name) put(x, 8); }
+    while (b.length % 5) b.push(0);
+    put(crc15(b), 15);
+    let t = '';
+    for (let i = 0; i < b.length; i += 5) t += ABC[b[i] * 16 + b[i + 1] * 8 + b[i + 2] * 4 + b[i + 3] * 2 + b[i + 4]];
+    return 'AXNPC1-' + t.match(/.{1,4}/g).join('-');
+  }
+  function npcRead(text) {                          // {who, dressed, npc} or {error: 'none' | 'typo' | 'bad'}
+    const m = /AXNPC(\d{1,3})-([0-9A-Za-z-]+)/.exec(String(text ?? '').slice(0, CODE_MAX));
+    if (!m) return {error:/AXNPC/i.test(String(text ?? '')) ? 'bad' : 'none'};
+    if (m[1] !== '1') return {error:'bad'};
+    const t = m[2].toUpperCase().replace(/-/g, '').replace(/O/g, '0').replace(/[IL]/g, '1'), bits = [];
+    for (const ch of t) { const v = ABC.indexOf(ch); if (v < 0) return {error:'bad'}; for (let i = 4; i >= 0; i--) bits.push((v >> i) & 1); }
+    if (bits.length < 15 + 30) return {error:'bad'};
+    const body = bits.slice(0, -15); let at = 0;
+    const get = k => { if (at + k > body.length) throw new RangeError('short'); let v = 0; while (k--) v = v * 2 + body[at++]; return v; };
+    if (bits.slice(-15).reduce((v, x)=>v * 2 + x, 0) !== crc15(body)) return {error:'typo'};
+    try {
+      const who = get(2), named = get(1), dressed = get(1), v = {name:''};
+      if (who !== 1 && who !== 2) return {error:'bad'};
+      for (const g of NPC_GROUPS) { const k = get(7); v[g] = []; for (let i = 0; i < k; i++) { const id = get(32).toString(16).padStart(8, '0'); v[g].push([id, get(1) ? get(32).toString(16).padStart(8, '0') : BASE]); } }
+      if (named) { const u = []; for (let i = get(5) + 1; i > 0; i--) u.push(get(8)); v.name = fromUtf8(u); }
+      while (at < body.length) if (body.length - at >= 5 || get(1)) return {error:'bad'};
+      const npc = cleanNpc(v);
+      return npc ? {who:who - 1, dressed:!!dressed, npc} : {error:'bad'};
+    } catch { return {error:'bad'}; }
+  }
+
+  // the panel: the pasted text, what the engine read, the match, Use / Use as my NPC
+  function idsPop(h, n, head) {
+    const e = h.esc, X = S.ids, R = X.res && X.n === n ? X.res : null, off = h.blocked(), who = w(WHO_KEY[n]), other = w(WHO_KEY[1 - n]);
+    let out = head(nw(h, 'ids')) + `<p class="lkb-popnote"><em class="trial-chip">${e(nw(h, 'trial'))}</em> ${e(nw(h, 'idsNote'))}</p>`
+      + `<p class="lkb-popnote lkb-idsfind">${e(nw(h, 'idsFind'))} <button type="button" class="lkb-link" id="lkb-ids-site" data-action="openCredit" data-kind="i" data-id="mics">six.mics.dev</button> (${e(nw(h, 'byMic'))})</p>`
+      + `<p class="lkb-popnote">${e(nw(h, 'npcFor', {who}))}</p><textarea id="lkb-ids-text" class="lkb-idstext" rows="5" maxlength="20000" spellcheck="false" placeholder="${e(nw(h, 'idsPaste'))}" aria-label="${e(nw(h, 'idsPaste'))}">${e(X.text)}</textarea>`
+      + `<div class="lkb-cardrow"><button type="button" class="btn primary" id="lkb-ids-read" data-action="lkbIdsRead"${X.busy || !X.text.trim() ? ' disabled' : ''}>${h.icon(X.busy ? 'refresh' : 'check')}<span>${e(X.busy ? nw(h, 'idsReading') : nw(h, 'idsRead'))}</span></button></div>`;
+    if (X.error && X.n === n) out += `<p class="lkb-msg bad" id="lkb-ids-msg" role="alert">${e(X.error)}</p>`;
+    if (!R) return out;
+    const P = R.pieces || [], ok = P.filter(x=>x.ok), m = R.match, probs = R.problems || [];
+    out += `<p class="lkb-ids-sum" id="lkb-ids-sum" role="status">${e(nw(h, 'idsSum', {ok:ok.length, all:P.length, who}))}</p>`;
+    if (m && (m.same || m.share >= 0.5)) {
+      const l = lookOf(h, n, m.id);
+      out += `<div class="lkb-ids-match" id="lkb-ids-match"><p>${e(m.same ? nw(h, 'match', {name:m.name}) : nw(h, 'near', {name:m.name, p:Math.round(m.share * 100)}))}</p>`
+        + (l ? `<button type="button" class="lkb-btn" id="lkb-ids-card" data-action="lkbIdsCard"${off ? ' disabled' : ''}>${facePic(h, n, l)}<span>${e(nw(h, 'useCard', {name:m.name}))}</span></button>` : '') + `</div>`;
+    }
+    if (probs.length) out += `<ul class="lkb-warnlist" id="lkb-ids-probs">${probs.map(c=>`<li>${e(nw(h, 'p_' + c, {who}))}</li>`).join('')}</ul>`;
+    else if (!m?.same) out += `<div class="lkb-ids-npc"><label class="lkb-idsname"><span>${e(nw(h, 'npcName'))}</span><input id="lkb-ids-name" maxlength="40" autocomplete="off" value="${e(X.name)}" placeholder="${e(nw(h, 'npcDefault'))}"></label>`
+      + `<button type="button" class="btn primary" id="lkb-ids-npc" data-action="lkbIdsNpc"${off ? ' disabled' : ''}>${h.icon('user')}<span>${e(nw(h, 'useNpc'))}</span></button></div>`;
+    const mark = x => x.why ? nw(h, 'why_' + x.why, {other}) : x.seen === 'looks' && x.by?.length ? nw(h, 'known', {list:x.by.join(', ') + (x.more ? ` +${x.more}` : '')})
+      : x.seen === 'own' ? nw(h, 'own', {who}) : x.seen === 'clothes' ? nw(h, 'wear') : x.seen === 'game' ? nw(h, 'game') : nw(h, 'never');
+    const role = x => x.role && NPC_COPY.en['r_' + x.role] ? nw(h, 'r_' + x.role) : '';
+    const label = x => x.cat === 'clothes' && ADULT.test(x.name || '') ? nw(h, 'wear') : x.name || role(x);   // (nothing 18+ by name, as the shelf)
+    const row = x => `<li class="lkb-idrow${x.ok ? ' ok' : ' no'}"><code>${e(x.id)}${x.state && x.state !== BASE ? '·' + e(x.state) : ''}</code><span>${e(label(x))}</span><small class="${x.ok && !x.seen ? 'never' : ''}">${e(mark(x))}</small></li>`;
+    for (const c of NPC_CATS) { const L = P.filter(x=>x.cat === c && x.ok); if (L.length) out += `<h4>${e(nw(h, 'c_' + c))} <small>(${L.length})</small></h4><ul class="lkb-idlist" id="lkb-ids-${c}">${L.map(row).join('')}</ul>`; }
+    const no = P.filter(x=>!x.ok);
+    if (no.length) out += `<h4>${e(nw(h, 'c_out'))} <small>(${no.length})</small></h4><ul class="lkb-idlist" id="lkb-ids-out">${no.map(row).join('')}</ul>`;
+    return out;
+  }
+  // My NPCs, under My looks: Use, Copy code, Delete; Add a code
+  function npcsPop(h, n) {
+    const e = h.esc, M = npcs().filter(x=>x.who === n), off = h.blocked();
+    return `<h4 class="lkb-npch">${e(nw(h, 'myNpcs'))}</h4>` + (M.length ? `<div class="lkb-cards">${M.map(x=>`<div class="lkb-card"><strong>${e(x.npc.name || nw(h, 'npcDefault'))}</strong><small>${e(nw(h, 'npcTag', {n:npcCount(x.npc)}))}</small>`
+      + `<div class="lkb-cardrow"><button type="button" class="lkb-btn small" data-action="lkbNpcUse" data-at="${x.at}"${off ? ' disabled' : ''}>${e(w('use'))}</button><button type="button" class="lkb-btn small" data-action="lkbNpcCode" data-at="${x.at}">${e(nw(h, 'npcCopy'))}</button>`
+      + `<button type="button" class="lkb-btn small" data-action="lkbNpcDel" data-at="${x.at}" aria-label="${e(w('del') + ': ' + x.npc.name)}">${e(w('del'))}</button></div></div>`).join('')}</div>`
+      : `<p class="lkb-popnote">${e(nw(h, 'npcNone'))}</p>`)
+      + (() => { const x = M.find(y=>y.at === S.npcShow); return x ? `<textarea class="lkb-npccode" id="lkb-npc-out" readonly rows="3" aria-label="${e(nw(h, 'npcCopy') + ': ' + x.npc.name)}">${e(npcMake(x.who, x.npc, x.dressed))}</textarea>` : ''; })()
+      + `<div class="lkb-npcadd"><input id="lkb-npc-code" maxlength="4000" autocomplete="off" spellcheck="false" placeholder="${e(nw(h, 'npcCodePh'))}" aria-label="${e(nw(h, 'npcAdd'))}" value="${e(S.npcCode)}">`
+      + `<button type="button" class="lkb-btn" id="lkb-npc-add" data-action="lkbNpcAdd">${e(nw(h, 'npcAdd'))}</button></div>`
+      + (S.npcMsg && S.npcMsg.n === n ? `<p class="lkb-msg ${S.npcMsg.kind}" id="lkb-npc-msg" role="${S.npcMsg.kind === 'bad' ? 'alert' : 'status'}">${e(S.npcMsg.text)}</p>` : '');
+  }
+  async function idsRead(h) {
+    const n = S.n, X = S.ids, text = X.text, sel = h.selected();
+    X.busy = true; X.error = ''; X.res = null; X.n = n; paint(h);
+    try {
+      const r = h.MOCK ? window.SaveDemoNpcIds?.(WHO_KEY[n], text) : await h.request('npc_ids', {who:WHO_KEY[n], text});
+      if (S.n !== n || h.selected() !== sel) { X.busy = false; return; }
+      if (!r || !Array.isArray(r.pieces)) throw new Error('no answer');
+      X.res = r.pieces.length ? r : null; X.error = r.pieces.length ? '' : nw(h, 'idsNone');
+    } catch { X.error = nw(h, 'idsFailed'); }
+    X.busy = false; if (onPage(h)) paint(h);
+  }
+
 
   // ---- drawing ---------------------------------------------------------------------------------------------------------------
   function pane(h) {
@@ -332,13 +607,14 @@
     return `<header class="lkb-bar"><h2 class="lkb-title">${h.icon('sparkle')}<span>${e(w('name'))}</span><em class="trial-chip">${e(h.trial())}</em></h2>`
       + `<div class="lkb-segs" role="group" aria-label="${e(w('name'))}">${who(0)}${who(1)}</div>`
       + b('lkb-fromnow', 'lkbFromNow', w('fromNow'), 'refresh', '', off ? ' disabled' : '')
+      + b('lkb-ids', 'lkbIds', nw(h, 'ids'), 'edit', ' lkb-idsbtn', off ? ' disabled' : '')   // 2.1.3 Build from IDs (Trial)
       + `<span class="lkb-grow"></span>`
       + b('lkb-surprise', 'lkbSurprise', w('surprise'), 'sparkle', '', off ? ' disabled' : '')
       + b('lkb-nonstop', 'lkbNonstop', w('nonstop'), '', S.nonstop ? ' on' : '', ` aria-pressed="${!!S.nonstop}"${off ? ' disabled' : ''}`)
       + b('lkb-ideas', 'lkbIdeas', w('ideas'), '', '', off ? ' disabled' : '')
       + `<button type="button" class="lkb-btn" id="lkb-mine" data-action="lkbMine">${h.icon('folder')}<span>${e(w('mine'))}</span>${mineN ? `<b class="lkb-badge">${mineN}</b>` : ''}</button>`
       + `<span class="lkb-lookno" title="${e(w('lookNoHelp'))}"><input id="lkb-lookno" type="number" min="1" inputmode="numeric" placeholder="${e(w('lookNo'))}" aria-label="${e(w('lookNoHelp'))}" value="${e(S.lookNo)}"><button type="button" class="lkb-btn" id="lkb-lookgo" data-action="lkbLookNo"${off ? ' disabled' : ''}>${e(w('go'))}</button></span>`
-      + b('lkb-photo', 'lkbPhoto', w('photo'), 'camera', '', use3d(h) ? '' : ' disabled')
+      + b('lkb-photo', 'lkbPhoto', w('photo'), 'camera', '', use3d(h) && !noModel(n, S.look[n].face) ? '' : ' disabled')   // no photo of a figure that can't show the look
       + `<button type="button" class="btn primary lkb-make" id="lkb-make" data-action="lkbMake"${off || S.busy ? ' disabled' : ''}>${h.icon('check')}<span>${e(w('put'))}</span></button></header>`;
   }
   function rail(h, n, all) {
@@ -368,13 +644,15 @@
     else if (!q && s?.kind === 'hair' && bbChar(barber(h), n)?.problem) note = w('noHair');
     const list = shelfList(h, n, s), shown = list.slice(0, SHOW + S.more), left = list.length - shown.length;
     if (!list.length && !note) note = S.filt === 'fav' ? w('noneFav') : q ? w('noneQ', {q}) : w('nothingHere', {who:w(WHO_KEY[n])});
+    const jason = !q && n === 0 && s?.key === 'monster' && looks(h, 1).some(isMonster)
+      ? `<div class="lkb-morejason" id="lkb-morejason"><span>${e(w('moreJason'))}</span><button type="button" class="lkb-btn small" id="lkb-tojason" data-action="lkbWho" data-who="1">${h.face(1)}<span>${e(w('toJason'))}</span></button></div>` : '';
     if (left > 0) more = `<button type="button" class="lkb-btn lkb-more" id="lkb-more" data-action="lkbMore">${e(w('more', {n:left}))}</button>`;
     const inkNote = shown.some(c=>c.tat) ? `<p class="lkb-note">${s?.kind === 'tat' && !q ? e(window.BodyPage?.words?.(h, 'btSpot') || '') + ' ' : ''}${tatLink(h)}</p>` : '';
     return `<input type="search" id="lkb-q" class="lkb-q" value="${e(S.q)}" placeholder="${e(w('search'))}" aria-label="${e(w('search'))}" autocomplete="off">`
       + `<div class="lkb-chips" role="group">${chip('all', w('all'))}${chip('fav', w('favs'))}${on3dNow() ? chip('fig', w('fig')) : ''}`
       + `<button type="button" class="lkb-chip lkb-cos${S.costume ? ' on' : ''}" id="lkb-f-cos" data-action="lkbCostume" aria-pressed="${S.costume}" title="${e(w('costumeHelp'))}">✦ ${e(w('costume'))}</button></div>`
       + (S.costume ? `<p class="lkb-note">${e(w('costumeHelp'))}</p>` : '')
-      + `<h3 class="lkb-shelf-h">${e(title)} <small>(${list.length})</small></h3>${note ? `<p class="lkb-note" role="status">${e(note)}</p>` : ''}${inkNote}`
+      + `<h3 class="lkb-shelf-h">${e(title)} <small>(${list.length})</small></h3>${jason}${note ? `<p class="lkb-note" role="status">${e(note)}</p>` : ''}${inkNote}`
       + `<div class="lkb-grid" id="lkb-grid">${shown.map(c=>tile(h, n, c, c.slot)).join('')}</div>${more}`;
   }
   function tile(h, n, c, s) {
@@ -383,13 +661,16 @@
     return `<div class="lkb-tile${c.on ? ' chosen' : ''}${c.now ? ' now' : ''}"><button type="button" class="lkb-pick" id="lkb-c-${e(c.key.replace(/[^a-z0-9_-]/gi, '-'))}" data-action="${c.act}" ${c.data} aria-pressed="${!!c.on}"${dis ? ' disabled' : ''} title="${e(c.name)}">`
       + `<span class="lkb-art">${art(h, n, c, ico)}</span><small>${e(c.name)}</small></button>`
       + `<button type="button" class="lkb-heart${fav ? ' on' : ''}" data-action="lkbFav" data-key="${e(fk)}" aria-pressed="${fav}" title="${e(w(fav ? 'favDel' : 'favAdd'))}" aria-label="${e(w(fav ? 'favDel' : 'favAdd') + ': ' + c.name)}">${star(fav)}</button>`
-      + `${c.badge ? `<span class="lkb-versions">${e(c.badge)}</span>` : ''}${c.costume ? `<span class="lkb-costume" title="${e(w('tagCostume'))}">✦</span>` : ''}${c.tag ? `<span class="lkb-seen" title="${e(c.tag)}">${e(c.tag)}</span>` : ''}</div>`;
+      + `${c.badge ? `<span class="lkb-versions">${e(c.badge)}</span>` : ''}${c.costume ? `<span class="lkb-costume" title="${e(w('tagCostume'))}">✦</span>` : ''}${c.tag ? `<span class="lkb-seen" title="${e(c.tag)}">${e(c.tag)}</span>` : ''}`
+      + `${c.no3d ? `<span class="lkb-no3d" title="${e(w('noModel'))}">${e(w('no3dTag'))}</span>` : ''}</div>`;
   }
 
   // ---- Your look ---------------------------------------------------------------------------------------------------------------
   function rows(h, n) {
     const look = S.look[n], X = C(h, n), b = barber(h), out = [];
-    if (look.face) { const l = lookOf(h, n, look.face); out.push({lock:'face', slot:isMonster(l) ? w('s_monster') : w('s_face'), name:l?.name || look.face, pic:l ? facePic(h, n, l) : '', act:'lkbOffLook', data:'', tag:w('tagFace'), dress:!!l?.clothes, fav:'ch:' + look.face}); }
+    if (look.face === 'npc' && look.npc) out.push({lock:'face', slot:nw(h, 'npcRow'), name:look.npc.name || nw(h, 'npcDefault'), pic:`<span class="lkb-face lkb-npcface"><b>${h.esc(letters(look.npc.name || 'NPC'))}</b></span>`, act:'lkbOffLook', data:'',
+      tag:nw(h, 'npcTag', {n:npcCount(look.npc)}), dress:look.npc.outfit.length > 0, fav:'npc:' + (look.npc.name || '')});   // 2.1.3 an NPC from IDs
+    else if (look.face) { const l = lookOf(h, n, look.face); out.push({lock:'face', slot:isMonster(l) ? w('s_monster') : w('s_face'), name:l?.name || look.face, pic:l ? facePic(h, n, l) : '', act:'lkbOffLook', data:'', tag:w('tagFace'), dress:!!l?.clothes, fav:'ch:' + look.face}); }
     for (const [slot, kind] of HAIR_PARTS) {
       const cur = look.hair[slot]; if (!cur) continue;
       if (cur.src === 'bb') { const o = bbOffer(b, n, kind).find(x=>x.id === cur.id); out.push({lock:slot, slot:w('s_' + slot), name:o?.name || cur.id, pic:o && h.hairPic && (o.pic || o.alike?.length) ? h.hairPic(o, kind) : '', t3:o?.model || '', act:'lkbOffHair', data:`data-slot="${slot}"`, tag:w('tagSave'), fav:`bb:${kind}:${cur.id}`}); }
@@ -403,9 +684,21 @@
       const x = X?.map.get(id), vs = x ? x.t.v.filter(canV) : [], k = vs.findIndex(v=>v.id === id);
       out.push({lock:'w:' + (x?.t.k || id), slot:x ? (x.t.npc ? catName(h, n, X.place(x.t).cat) : subName(h, n, x.t)) : w('other'), name:x?.t.name || id, pic:x ? wearPic(h, n, x.t, x.v) : '', t3:x?.v.item3d || id,
         act:'lkbOffWear', data:`data-id="${h.esc(id)}"`, tag:x?.v.allow || x?.t.npc ? w('tagCostume') : w('tagSave'), fav:'w:' + (x?.t.k || x?.t.name || id),
-        step:vs.length > 1 ? {k, total:vs.length, act:'lkbStyle', data:`data-id="${h.esc(id)}"`} : null, sw:vs.length > 1 ? vs : null, id});
+        step:vs.length > 1 ? {k, total:vs.length, act:'lkbStyle', data:`data-id="${h.esc(id)}"`} : null, sw:vs.length > 1 ? vs : null, id, same3d:vs.length > 1 && sameOnFigure(n, vs)});
     }
     return out;
+  }
+  // 2.1.3 (the owner: "I'm changing colors. Nothing is working"): a colour on the figure is its own model, or the same model in its
+  // own colour (Stage3D.look3d). A piece whose colours (or styles) all have one model file and one colour looks the same on the
+  // figure whichever is picked: its row says so, so the page never shows a change the figure does not make. Known only while
+  // 3D is on and the figure's list of models is read (never a guess before that)
+  function sameOnFigure(n, vs) {
+    const L = window.Stage3D?.look3d;
+    if (!on3dNow() || typeof L !== 'function') return false;
+    const all = vs.map(v=>L(WHO_KEY[n], v.item3d || v.id));
+    if (all.some(x=>x === undefined)) return false;
+    const got = all.filter(Boolean), one = x=>x.file + '|' + (Array.isArray(x.tint) ? x.tint.join(',') : '');
+    return got.length > 1 && got.every(x=>one(x) === one(got[0]));
   }
   function build(h, n) {
     const e = h.esc, R = rows(h, n), off = h.blocked(), look = S.look[n];
@@ -414,7 +707,8 @@
       const stepper = r.step ? `<div class="lkb-step"><button type="button" class="lkb-arrow" data-action="${r.step.act}" data-dir="-1" ${r.step.data} aria-label="${e(w('prev'))}"${off ? ' disabled' : ''}>‹</button><span>${e(w('style', {k:r.step.k + 1, n:r.step.total}))}</span><button type="button" class="lkb-arrow" data-action="${r.step.act}" data-dir="1" ${r.step.data} aria-label="${e(w('next'))}"${off ? ' disabled' : ''}>›</button></div>` : '';
       const sw = r.sw ? `<div class="lkb-swatches" role="group" aria-label="${e(r.name)}">${r.sw.slice(0, 24).map((v, i)=>`<button type="button" class="lkb-sw${v.id === r.id ? ' on' : ''}" data-action="lkbTone" data-id="${e(r.id)}" data-to="${e(v.id)}" aria-pressed="${v.id === r.id}" title="${e(v.tone || w('colour', {k:i + 1, n:r.sw.length}))}" aria-label="${e(v.tone || w('colour', {k:i + 1, n:r.sw.length}))}" style="--sw:${swatch(v)}"${off ? ' disabled' : ''}></button>`).join('')}</div>` : '';
       const dress = r.dress ? `<label class="lkb-dress"><input type="checkbox" id="lkb-dress" data-action="lkbDress"${look.dressed ? ' checked' : ''}${off ? ' disabled' : ''}><span>${e(w('dressed'))}</span></label>` : '';
-      return `<li class="lkb-row"><span class="lkb-rart">${r.pic || art(h, n, {t3:r.t3}, 'hanger')}</span><div class="lkb-rtext"><div class="lkb-rslot">${e(r.slot)}</div><div class="lkb-rname">${e(r.name)}</div>${stepper}${sw}${dress}<span class="lkb-tag">${e(r.tag)}</span></div>`
+      const same = r.same3d ? `<span class="lkb-tag lkb-same3d">${e(w('sameColours'))}</span>` : '';
+      return `<li class="lkb-row"><span class="lkb-rart">${r.pic || art(h, n, {t3:r.t3}, 'hanger')}</span><div class="lkb-rtext"><div class="lkb-rslot">${e(r.slot)}</div><div class="lkb-rname">${e(r.name)}</div>${stepper}${sw}${same}${dress}<span class="lkb-tag">${e(r.tag)}</span></div>`
         + `<div class="lkb-acts"><button type="button" class="lkb-lock${locked ? ' on' : ''}" data-action="lkbLock" data-key="${e(r.lock)}" aria-pressed="${locked}" title="${e(w(locked ? 'unlock' : 'lock'))}" aria-label="${e(w(locked ? 'unlock' : 'lock') + ': ' + r.name)}">${locked ? '🔒' : '🔓'}</button>`
         + `<button type="button" class="lkb-x" data-action="${r.act}" ${r.data} title="${e(w('take'))}" aria-label="${e(w('take') + ': ' + r.name)}"${off ? ' disabled' : ''}>×</button>`
         + `<button type="button" class="lkb-heart small${fav ? ' on' : ''}" data-action="lkbFav" data-key="${e(fk)}" aria-pressed="${fav}" aria-label="${e(w(fav ? 'favDel' : 'favAdd') + ': ' + r.name)}">${star(fav)}</button></div></li>`;
@@ -451,6 +745,7 @@
   function pieces(h, n, bare = false) {
     const X = C(h, n), b = barber(h), look = S.look[n], out = [];
     for (const [id, state] of bare ? [] : look.wear) { const x = X?.map.get(id); out.push({item:x?.v.item3d || id, code:x?.v.code || null, slot:x?.t.slot || null, place:x?.t.place || 'extras', name:x?.t.name || id, pic:x?.v.pic || null, state}); }
+    if (!bare && look.face === 'npc' && look.dressed && look.npc) for (const [id, state] of look.npc.outfit) { const x = X?.map.get(id); out.push({item:x?.v.item3d || id, code:x?.v.code || null, slot:x?.t.slot || null, place:x?.t.place || 'extras', name:x?.t.name || look.npc.names?.[id] || id, pic:x?.v.pic || null, state}); }   // 2.1.3
     if (!look.face) for (const [slot, kind] of HAIR_PARTS) {
       const cur = look.hair[slot]; if (cur?.src === 'lp') continue;
       const id = cur?.id || bbNow(b, n, kind), o = id && bbOffer(b, n, kind).find(x=>x.id === id), m = o?.model || null;
@@ -458,16 +753,31 @@
     }
     return out.slice(0, MAX_LOOK);
   }
+  // 2.1.3 (the owner: "I'm changing colors. Nothing is working"): the hair and beard colour picked here, on the figure's hair (Stage3D
+  // setLook's tones): the barber's swatch of that colour, a root tone and a tip tone (the same colours as the dots). Mine (none
+  // picked) and a face: the hair as its model has it
+  function tones(h, n) {
+    const look = S.look[n], b = barber(h);
+    const sw = id => { const s = (b?.data?.swatches?.[id] || []).filter(c=>/^#[0-9a-f]{6}$/i.test(c || '')); return s.length ? [s[0], s[1] || null] : null; };
+    if (look.face || !b?.data) return {hair:null, beard:null};
+    return {hair:look.hair.colour ? sw(look.hair.colour) : null, beard:n === 1 && look.hair.beardColour ? sw(look.hair.beardColour) : null};
+  }
   function stage(h, n) {
     const e = h.esc, look = S.look[n], l = lookOf(h, n, look.face), on = use3d(h);
     const cams = CAMS.map(c=>`<button type="button" class="lkb-cam${S.cam === c ? ' on' : ''}" id="lkb-cam-${c}" data-action="lkbCam" data-cam="${c}" aria-pressed="${S.cam === c}"${on ? '' : ' disabled'}>${e(w('cam_' + c))}</button>`).join('')
       + `<button type="button" class="lkb-cam${S.spin ? ' on' : ''}" id="lkb-cam-spin" data-action="lkbSpin" aria-pressed="${S.spin}"${on ? '' : ' disabled'}>${e(w('cam_spin'))}</button>`;
-    const chip = l ? `<div class="lkb-facechip">${facePic(h, n, l)}<span><strong>${e(l.name)}</strong>${on && npcMap(n) && !npcHas(n, l.id) ? `<small>${e(w('faceNo3d', {name:l.name}))}</small>` : ''}</span></div>` : '';
+    const none = !!l && on && noModel(n, l.id);
+    const chip = l && !none ? `<div class="lkb-facechip">${facePic(h, n, l)}<span><strong>${e(l.name)}</strong></span></div>`
+      : look.face === 'npc' && look.npc ? `<div class="lkb-facechip"><span class="lkb-face lkb-npcface"><b>${e(letters(look.npc.name || 'NPC'))}</b></span><span><strong>${e(look.npc.name || nw(h, 'npcDefault'))}</strong><small>${e(nw(h, 'npcRow'))}</small></span></div>` : '';   // 2.1.3
+    const noCard = none ? `<div class="lkb-nomodel" id="lkb-nomodel" role="status"><div class="lkb-nm-card"><span class="lkb-nm-pic">${facePic(h, n, l)}</span>`
+      + `<strong class="lkb-nm-name">${e(l.name)}</strong><span class="lkb-nm-kind">${e(isMonster(l) ? w('s_monster') : w('s_face'))}</span><p>${e(w('noModel'))}</p></div></div>` : '';
     const gone = [...S.miss3d, ...S.missInk.map(id=>window.BodyTattoos?.name(h, n, id) || id)];
     const under = !look.wear.length ? '' : atParlour() ? w('tatBare') : figInk(h, n).length ? w('tatUnder') : '';
-    const lines = [under, gone.length ? w('no3d', {list:gone.slice(0, 5).join(', ') + (gone.length > 5 ? ` +${gone.length - 5}` : '')}) : ''].filter(Boolean);
+    const lines = [under, look.face === 'npc' ? nw(h, 'npcFig', {who:w(WHO_KEY[n])}) : '', gone.length ? w('no3d', {list:gone.slice(0, 5).join(', ') + (gone.length > 5 ? ` +${gone.length - 5}` : '')}) : '',
+      S.untoned.length ? w('noTone', {list:S.untoned.slice(0, 3).join(', ')}) : ''].filter(Boolean);
     const miss = on && lines.length ? `<p class="lkb-miss" id="lkb-miss" role="status">${lines.map(e).join('<br>')}</p>` : '';
-    if (on) return `<div class="lkb-stage d3"><div class="lkb-stage-host" id="lkb-stage-host" data-who="${WHO_KEY[n]}" title="${e(w('figHelp', {who:w(WHO_KEY[n])}))}"></div>${chip}${miss}<div class="lkb-views" role="group" aria-label="${e(w('cam_full'))}">${cams}</div></div>`;
+    if (on) return `<div class="lkb-stage d3${none ? ' nomodel' : ''}"><div class="lkb-stage-host" id="lkb-stage-host" data-who="${WHO_KEY[n]}" title="${e(w('figHelp', {who:w(WHO_KEY[n])}))}"></div>${chip}${noCard}${none ? '' : miss}`
+      + `${none ? '' : `<div class="lkb-views" role="group" aria-label="${e(w('cam_full'))}">${cams}</div>`}</div>`;
     const W3 = window.Stage3D?.words?.() || {};
     const card = `<div class="lkb-3d-card"><span class="lkb-3d-face">${h.face(n)}</span><strong>${e(w(WHO_KEY[n]))}</strong>${has3d() ? `<small>${e(S.failed3d ? W3.failed || w('failed3d') : W3.askNote ? fill(W3.askNote, {who:w(WHO_KEY[n])}) : w('ask3d'))}</small><button type="button" class="btn primary" id="lkb-3d-go" data-action="lkb3d">${e(S.failed3d ? w('retry') : w('show3d', {who:w(WHO_KEY[n])}))}</button>` : ''}</div>`;
     let flat = card; S.card = card;
@@ -490,15 +800,16 @@
         if (window.Stage3D.choice?.() == null) window.Stage3D.setEnabled(true);   // on here as in the Fitting room: kept like a click
         S.st = window.Stage3D.create({tier:'face', notes:false, ink:{load:()=>import('./stage3d-ink.js'), url:id=>(S.h || h).tatUrl(id)}});
         S.st.on?.('failed', ()=>{ S.failed3d = true; drop3d(); (S.h || h).render(); });
-        S.st.on?.('ready', d=>{ const H = S.h || h; S.miss3d = (d?.missing || []).map(m=>S.names.get(m?.item || m) || String(m?.item || m)); if (onPage(H)) paint(H); });
+        S.st.on?.('ready', d=>{ const H = S.h || h; S.miss3d = (d?.missing || []).map(m=>S.names.get(m?.item || m) || String(m?.item || m));
+          S.untoned = (d?.untoned || []).map(id=>S.names.get(id) || String(id)); if (onPage(H)) paint(H); });
         // tattoos the figure has no room for (a body part holds a few); one without a picture says so in Your look
         S.st.on?.('ink', d=>{ const H = S.h || h, more = d?.who === WHO_KEY[S.n] ? d.more || [] : []; if (more.join() === S.missInk.join()) return; S.missInk = more; if (onPage(H)) paint(H); });
         S.el3d = document.createElement('div'); S.el3d.className = 'lkb-3d'; S.st.mount(S.el3d);
       }
       if (S.el3d && S.el3d.parentNode !== host) host.appendChild(S.el3d);
-      const n = S.n, list = pieces(h, n, atParlour()), face = S.look[n].face, npc = face && npcHas(n, face) ? face : '';
-      const key = WHO_KEY[n] + '|' + npc + '|' + list.map(p=>p.item + ':' + p.state).join(',');
-      if (key !== S.key3d) { S.key3d = key; S.names = new Map(list.map(p=>[p.item, p.name])); S.miss3d = []; void S.st.setLook(WHO_KEY[n], list.map(({place, name, pic, ...p})=>p), {npc}); }
+      const n = S.n, list = pieces(h, n, atParlour()), face = S.look[n].face, npc = face && npcHas(n, face) ? face : '', tone = tones(h, n);
+      const key = WHO_KEY[n] + '|' + npc + '|' + list.map(p=>p.item + ':' + p.state).join(',') + '|' + JSON.stringify(tone);
+      if (key !== S.key3d) { S.key3d = key; S.names = new Map(list.map(p=>[p.item, p.name])); S.miss3d = []; S.untoned = []; void S.st.setLook(WHO_KEY[n], list.map(({place, name, pic, ...p})=>p), {npc, tones:tone}); }
       const ink = figInk(h, n), inkKey = WHO_KEY[n] + '|' + ink.map(x=>x.id).join();
       if (inkKey !== S.keyInk) { S.keyInk = inkKey; void S.st.setInk?.(WHO_KEY[n], ink); }
     } catch { S.failed3d = true; drop3d(); h.render(); return; }
@@ -539,7 +850,10 @@
       body = head(w('ideasHead')) + `<p class="lkb-popnote">${e(w('ideasNote'))}</p><div class="lkb-cards">${list.map((x, i)=>`<button type="button" class="lkb-card" id="lkb-idea-${i}" data-action="lkbIdea" data-i="${i}"${h.blocked() ? ' disabled' : ''}>${facePic(h, n, x.l)}<strong>${e(x.name)}</strong></button>`).join('') || `<p>${e(w('nothingHere', {who:w(WHO_KEY[n])}))}</p>`}</div>`;
     } else if (S.pop === 'mine') {
       const M = mine().filter(x=>x.who === n);
-      body = head(w('mine')) + (M.length ? `<div class="lkb-cards">${M.map(x=>`<div class="lkb-card"><strong>${e(x.name)}</strong><small>${e(summary(x.look))}</small><div class="lkb-cardrow"><button type="button" class="lkb-btn small" data-action="lkbUse" data-at="${x.at}"${h.blocked() ? ' disabled' : ''}>${e(w('use'))}</button><button type="button" class="lkb-btn small" data-action="lkbDel" data-at="${x.at}" aria-label="${e(w('del') + ': ' + x.name)}">${e(w('del'))}</button></div></div>`).join('')}</div>` : `<p class="lkb-popnote">${e(w('mineNone'))}</p>`);
+      body = head(w('mine')) + (M.length ? `<div class="lkb-cards">${M.map(x=>`<div class="lkb-card"><strong>${e(x.name)}</strong><small>${e(summary(x.look))}</small><div class="lkb-cardrow"><button type="button" class="lkb-btn small" data-action="lkbUse" data-at="${x.at}"${h.blocked() ? ' disabled' : ''}>${e(w('use'))}</button><button type="button" class="lkb-btn small" data-action="lkbDel" data-at="${x.at}" aria-label="${e(w('del') + ': ' + x.name)}">${e(w('del'))}</button></div></div>`).join('')}</div>` : `<p class="lkb-popnote">${e(w('mineNone'))}</p>`)
+        + npcsPop(h, n);   // 2.1.3 My NPCs
+    } else if (S.pop === 'ids') {
+      body = idsPop(h, n, head);
     } else if (S.pop === 'help') {
       body = head(w('helpHead')) + `<ol class="lkb-helplist">${['help1', 'help2', 'help3', 'help4', 'help5'].map(k=>`<li>${e(w(k))}</li>`).join('')}</ol>`;
     } else if (S.pop === 'put') {
@@ -562,6 +876,7 @@
   function plan(h, n) {
     const look = S.look[n], out = [], l = lookOf(h, n, look.face);
     if (l) out.push(w('putFace', {name:l.name}) + (look.dressed && l.clothes ? ` (${w('putDress')})` : ''));
+    if (look.face === 'npc' && look.npc) out.push(nw(h, 'putNpc', {name:look.npc.name || nw(h, 'npcDefault')}) + (look.dressed && look.npc.outfit.length ? ` (${w('putDress')})` : ''));   // 2.1.3
     if (!look.face) {
       if (HAIR_PARTS.some(([slot, , tone])=>look.hair[slot]?.src === 'bb' || (tone && look.hair[tone]))) out.push(w('putHair'));
       const parts = HAIR_PARTS.filter(([slot])=>look.hair[slot]?.src === 'lp').length + look.sets.tattoos.length + look.sets.skin.length;
@@ -575,6 +890,7 @@
   function warnings(h, n) {
     const look = S.look[n], X = C(h, n), out = [w('w_trial')];
     if (look.face) out.push(w('w_face'));
+    if (look.face === 'npc') out[0] = nw(h, 'npcWarn');   // 2.1.3: the same note, said of the NPC
     const most = Math.max(h.tats?.()?.data?.seenMost || 17, tatList(h, n).filter(x=>x.worn).length);
     if (tatPicks(h, n).add.length && window.BodyTattoos.after(inkHost(h, n), n).length > most) out.push(h.tv('ttMany', {most}));
     if (look.wear.length) {
@@ -632,7 +948,8 @@
     if (h.blocked()) return say('bad', w('wait'));
     if (!plan(h, n).length) return say('bad', w('nothing'));
     const ch = h.ch?.(), tap = id => ch.click('chPick', {dataset:{who:String(n), look:id}});
-    if (look.face && (!ch || !lookOf(h, n, look.face))) return say('bad', w('faceNo'));
+    const npc = look.face === 'npc' ? cleanNpc(look.npc) : null;   // 2.1.3 an NPC from IDs: Characters' own pick of it (ch.npc)
+    if (look.face && (!ch || (npc ? typeof ch.npc !== 'function' : !lookOf(h, n, look.face)))) return say('bad', w('faceNo'));
     S.busy = true; S.msg = null; paint(h);
     // 1. the clothes first (they can be refused): the Outfit editor's own check, then the Outfits page's rules for a place
     if (look.wear.length) {
@@ -667,7 +984,11 @@
     }
     // 2. a face, alien or monster: Characters' own pick (a click on its card) and its clothes switch; ours goes when the draft has none
     let bad = '';
-    if (look.face) {
+    if (npc) {
+      if (!ch.npc(n, {...npc, name:npc.name || nw(h, 'npcDefault'), dressed:!!look.dressed})) bad = w('faceNo');
+      else { P.look = 'npc'; done.push(nw(h, 'putNpc', {name:npc.name || nw(h, 'npcDefault')}) + (look.dressed && npc.outfit.length ? ` (${w('putDress')})` : '')); }
+    } else if (look.face) {
+      if (ch.pick(n) === 'npc') ch.npc(n, null);
       if (ch.pick(n) !== look.face) tap(look.face);
       if (ch.pick(n) !== look.face) bad = w('faceNo');
       else {
@@ -675,7 +996,7 @@
         if (l?.clothes) try { ch.toggled({dataset:{chClothes:String(n)}, checked:!!look.dressed}); } catch { /* the switch stays as it is */ }
         done.push(w('putFace', {name:l?.name || look.face}) + (look.dressed && l?.clothes ? ` (${w('putDress')})` : ''));
       }
-    } else if (ch && P.look && ch.pick(n) === P.look) { tap(P.look); P.look = ''; }
+    } else if (ch && P.look && ch.pick(n) === P.look) { if (P.look === 'npc') ch.npc(n, null); else tap(P.look); P.look = ''; }
     // 3. without a face: the barber's hair (only the kinds this page set: a pick of the Hair editor stays) and the parts of others
     if (!look.face) {
       P.hair ||= {}; let k = 0;
@@ -734,7 +1055,17 @@
       case 'lkbSpin': { const st = S.st?.stage; if (S.spin) stopSpin(); else { try { st?.spinStart?.(1); S.spin = typeof st?.spinStart === 'function'; } catch { S.spin = false; } } redraw(); return true; }
       case 'lkbPhoto': void photo(); return true;
       case 'lkbIdeas': S.pop = 'ideas'; redraw(); return true;
-      case 'lkbMine': S.pop = 'mine'; redraw(); return true;
+      case 'lkbMine': S.pop = 'mine'; S.npcMsg = null; redraw(); return true;
+      case 'lkbIds': S.pop = 'ids'; redraw(); return true;   // 2.1.3 Build from IDs
+      case 'lkbIdsRead': if (!S.ids.busy && S.ids.text.trim()) void idsRead(h); return true;
+      case 'lkbNpcCode': { const x = npcs().find(y=>String(y.at) === String(d.at)); if (!x) return true; S.npcShow = x.at;
+        try { void navigator.clipboard?.writeText?.(npcMake(x.who, x.npc, x.dressed))?.catch?.(()=>{}); } catch { /* the box shows it */ }
+        S.npcMsg = {n, kind:'ok', text:nw(h, 'npcCopied')}; redraw(); return true; }
+      case 'lkbNpcDel': S.npcs = npcs().filter(y=>String(y.at) !== String(d.at)); store.set(NPC_KEY, S.npcs); S.npcMsg = null; redraw(); return true;
+      case 'lkbNpcAdd': { const r = npcRead(S.npcCode);
+        if (r.error) S.npcMsg = {n, kind:'bad', text:nw(h, r.error === 'typo' ? 'npcCodeTypo' : 'npcCodeBad')};
+        else { npcKeep(r.who, r.npc, r.dressed); S.npcCode = ''; S.npcMsg = {n, kind:'ok', text:nw(h, 'npcAdded') + (r.who !== n ? ' ' + nw(h, 'npcFor', {who:w(WHO_KEY[r.who])}) : '')}; }
+        redraw(); return true; }
       case 'lkbHelp': S.pop = 'help'; redraw(); return true;
       case 'lkbMake': S.pop = 'put'; S.msg = null; redraw(); return true;
       case 'lkbClose': S.pop = ''; redraw(); return true;
@@ -753,12 +1084,20 @@
       case 'lkbLookNo': lookNumber(h); cam('full'); redraw(); return true;
       case 'lkbUse': { const x = mine().find(y=>String(y.at) === String(d.at) && y.who === n);
         if (x) step(l=>{ const v = x.look, ok = k => Array.isArray(k) && HEX8.test(k[0]) && HEX8.test(k[1]);
-          l.face = typeof v.face === 'string' ? v.face : ''; l.dressed = !!v.dressed; l.hair = v.hair && typeof v.hair === 'object' ? JSON.parse(JSON.stringify(v.hair)) : {}; l.parts = {};
+          l.face = typeof v.face === 'string' ? v.face : ''; l.dressed = !!v.dressed; l.npc = l.face === 'npc' ? cleanNpc(v.npc) : null; if (l.face === 'npc' && !l.npc) l.face = ''; l.hair = v.hair && typeof v.hair === 'object' ? JSON.parse(JSON.stringify(v.hair)) : {}; l.parts = {};
           l.sets = {tattoos:(v.sets?.tattoos || []).filter(x=>typeof x === 'string'), skin:(v.sets?.skin || []).filter(x=>typeof x === 'string')};
           l.ink = {add:(v.ink?.add || []).filter(x=>HEX8.test(x)), off:(v.ink?.off || []).filter(x=>HEX8.test(x))}; l.wear = (v.wear || []).filter(ok).slice(0, MAX_LOOK); });
         S.pop = ''; redraw(); return true; }
+      case 'lkbIdsCard': { const m = S.ids.res?.match, l = m && S.ids.n === n ? lookOf(h, n, m.id) : null; if (!l) return true;   // 2.1.3 the list is a card's
+        step(x=>{ faceOn(x, l.id); x.dressed = !!m.clothes && !!l.clothes; }); S.pop = ''; cam('full'); redraw(); return true; }
+      case 'lkbIdsNpc': { const R = S.ids.res, names = Object.fromEntries((R?.pieces || []).filter(x=>x.ok && x.cat === 'clothes' && x.name).map(x=>[x.id, ADULT.test(x.name) ? nw(h, 'r_garment') : x.name]));
+        const v = R && S.ids.n === n && !(R.problems || []).length ? cleanNpc({...R.npc, names, name:S.ids.name.trim() || nw(h, 'npcDefault')}) : null; if (!v) return true;
+        step(x=>{ faceOn(x, 'npc'); x.npc = v; x.dressed = v.outfit.length > 0; }); npcKeep(n, v, v.outfit.length > 0);
+        S.pop = ''; S.msg = {n, kind:'ok', text:nw(h, 'npcSaved')}; cam('full'); redraw(); return true; }
+      case 'lkbNpcUse': { const x = npcs().find(y=>String(y.at) === String(d.at) && y.who === n); if (!x) return true;
+        step(l=>{ faceOn(l, 'npc'); l.npc = JSON.parse(JSON.stringify(x.npc)); l.dressed = !!x.dressed; }); S.pop = ''; cam('full'); redraw(); return true; }
       case 'lkbLook': { const id = String(d.id || ''), l = lookOf(h, n, id); if (!l) return true; step(x=>{ faceOn(x, x.face === id ? '' : id); x.dressed = false; }); redraw(); return true; }
-      case 'lkbOffLook': step(x=>{ x.face = ''; x.dressed = false; }); redraw(); return true;
+      case 'lkbOffLook': step(x=>{ x.face = ''; x.dressed = false; x.npc = null; }); redraw(); return true;
       case 'lkbDress': step(x=>{ x.dressed = !!el.checked; }); redraw(); return true;
       case 'lkbHair': { const slot = String(d.slot || ''), src = d.src === 'lp' ? 'lp' : 'bb', id = String(d.id || ''), hp = HAIR_PARTS.find(x=>x[0] === slot);
         if (!hp || S.look[n].face || (src === 'bb' && !HEX8.test(id))) return true;
@@ -789,7 +1128,7 @@
       case 'lkbUndo': if (S.hist[n].length) { S.redo[n].push(JSON.stringify(S.look[n])); S.look[n] = JSON.parse(S.hist[n].pop()); S.msg = null; } redraw(); return true;
       case 'lkbRedo': if (S.redo[n].length) { S.hist[n].push(JSON.stringify(S.look[n])); S.look[n] = JSON.parse(S.redo[n].pop()); S.msg = null; } redraw(); return true;
       case 'lkbClear': { const lk = S.locks[n]; step(l=>{ const X = C(h, n);
-        if (!lk.has('face')) { l.face = ''; l.dressed = false; }
+        if (!lk.has('face')) { l.face = ''; l.dressed = false; l.npc = null; }
         for (const [slot, , tone] of HAIR_PARTS) if (!lk.has(slot)) { delete l.hair[slot]; if (tone) delete l.hair[tone]; }
         for (const kind of SET_KINDS) l.sets[kind] = l.sets[kind].filter(id=>lk.has('set:' + id));
         l.ink = {add:l.ink.add.filter(id=>lk.has('tt:' + id)), off:l.ink.off.filter(id=>lk.has('tt:' + id))};
@@ -801,7 +1140,10 @@
   function input(el, h) {
     if (el?.id === 'lkb-q') { S.q = String(el.value || '').slice(0, 60); S.more = 0; paint(h); return true; }
     if (el?.id === 'lkb-lookno') { S.lookNo = String(el.value || '').replace(/\D/g, '').slice(0, 5); return true; }
+    if (el?.id === 'lkb-ids-text') { const had = !!S.ids.text.trim(); S.ids.text = String(el.value || '').slice(0, 20000); if (had !== !!S.ids.text.trim()) paint(h); return true; }   // 2.1.3
+    if (el?.id === 'lkb-ids-name') { S.ids.name = String(el.value || '').slice(0, 40); return true; }
+    if (el?.id === 'lkb-npc-code') { S.npcCode = String(el.value || '').slice(0, 4000); return true; }
     return false;
   }
-  window.LookBuilder = Object.freeze({pane, after, action, input, reset, words:()=>EN, _state:S});
+  window.LookBuilder = Object.freeze({pane, after, action, input, reset, words:()=>EN, npcWords:()=>NPC_COPY, npcCode:Object.freeze({make:npcMake, read:npcRead}), _state:S});
 })();

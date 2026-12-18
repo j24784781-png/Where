@@ -137,6 +137,17 @@ better then him and more advanced! And fix every bug it have")
   entry's RPGData has a number from 0 to 1 and two counters that Save Garage calls sweat and dirt (CL.NK.FIELDS); in the 8 test
   saves they go from 0 to 0.93, so they change while one plays, and nothing shows what a written value would do in the game.
 
+BELLA AND BUILD FROM IDS (Trial, editor 2.1.3; the owner: "build their own like [NPC] ... with the hashes", "not a new editor")
+  * Bella, the Jack of Hearts dancer, is a look of new_looks_data.py like the others (tools/gen_new_looks.py MIC: Mic Scripts' reading
+    of the game's files). Her head is the base head of many street women, and one look of Save Garage's that this page leaves out has
+    it too: _faces tells the two apart by the share of each one's pieces the records hold (_SHARED), as his own reader does.
+  * A look built from ids (look NPC, 'npc' with its pieces: engine/npc_ids.py checks every one again, custom()) is written by the same
+    writer as the looks of the cards: _put_on's way for a look whose clothes nobody has seen work, with Save Garage's plan and extras
+    called for a look that is not in his table (_write_look: what his apply() does, with his read-back; test_npc_build.py compares
+    the two on real saves). Checked as every look (_check), but read as asked by what it holds (_npc_holds): no card says its name,
+    so read() names the look whose head it has, or 'mixed'. The way back is the same as for every look (the kept copy, else the
+    start look). A barber's hair or beard colour in it goes into the barber's row (npc_ids 'rows'); no sliders with it.
+
 Errors are play_as.PlayAsError with its codes ('layout' | 'unknown' | 'verify_failed'): money.patch and the page already know
 them, and the rules with saved outfits (playas_with_outfits, playas_look_on) are the same for every look.
 """
@@ -367,6 +378,7 @@ def look_kits(inv, now=None):
 
 
 SEEN = ('ps5', 'saves', 'players', 'one', 'part', '')        # what is known of a look, the best first
+NPC = 'npc'                                                  # 2.1.3: the look id of a look built from ids (module text, BUILD FROM IDS)
 
 
 # ---- BODY SLIDERS (module text) ----
@@ -633,12 +645,39 @@ _HEADS = tuple({x: i for n, i in _SG if n == inv for x, _ in _preset(inv, i)['fa
 _SECOND = ({}, {x: _OURS[(1, sg)] for x, sg in new_looks.D.OLD_HEADS.items()})
 
 
+def _shared(inv):
+    """2.1.3: the heads of our looks that a look of Save Garage's which this page leaves out (_NOT) has too (Bella's is the base head
+    of many street women, and his "Local Beach Pop Sexy" has it: tools/gen_new_looks.py SHARED): {head: [(that look's kits that are
+    not the character's own, our look's id or None for his)], ours first}. _faces tells them apart by the share of each one's kits
+    that the records hold, as his own reader does (charlooks.now): a save his look was written into still reads as another look."""
+    who, heads = WHO[inv], {}
+    for (w, sg), p in CL.PRESETS.items():
+        if w == who and sg != 'own' and (inv, sg) not in _OURS:
+            for x, _ in p['face']:
+                if x in _HEADS[inv] and _role(who, x) == 'head':
+                    heads.setdefault(x, []).append(p)
+    kits = lambda p: frozenset(k for g in CL.GROUPS for k, _ in p[g] if k not in CD.OWN[who])     # noqa: E731
+    return {x: [(kits(_preset(inv, _HEADS[inv][x])), _HEADS[inv][x])] + [(kits(p), None) for p in ps] for x, ps in heads.items()}
+
+
+_SHARED = (_shared(0), _shared(1))
+
+
+def _theirs(inv, x, kits):
+    """A head of _SHARED: whether the records (kits) hold more of a look of his (one our page leaves out) than of ours."""
+    share = [(len(ks & kits) / len(ks) if ks else 0.0, mine) for ks, mine in _SHARED[inv][x]]
+    top = max(s for s, _ in share)
+    return not any(mine for s, mine in share if s == top)
+
+
 def _faces(inv, kits):
     """(the looks whose head is among the kits, whether a head of her own is, whether another one is). Her own: from the
-    character's own data in the game and no look's here (the heads of the two story faces are in that data too)."""
+    character's own data in the game and no look's here (the heads of the two story faces are in that data too). A head that
+    a look of ours shares with one of Save Garage's that this page leaves out is the one of which the records hold more (_SHARED)."""
     heads = {x for x in kits if _role(WHO[inv], x) == 'head'}
     heads -= {x for x in heads if x in _SECOND[inv] and _SECOND[inv][x] in {_HEADS[inv].get(y) for y in heads - {x}}}
     rest = heads - set(_HEADS[inv])
+    rest |= {x for x in heads - rest if x in _SHARED[inv] and _theirs(inv, x, set(kits))}
     own = {x for x in rest if CD.OWN[WHO[inv]].get(x) == 'head'}
     return {_HEADS[inv][x] for x in heads - rest}, bool(own), bool(rest - own)
 
@@ -1202,6 +1241,83 @@ def _tidy(t, inv, p):
     return _write(t, s['li'], todo) if todo else t
 
 
+def _write_look(t, inv, p, parts=CL.GROUPS):
+    """2.1.3 BUILD FROM IDS: Save Garage's writer for a look that is not in his table, on the section t: what his apply() does with a
+    look of his table (charlooks.plan and charlooks.extras, his, unchanged: the records with a face, the outfit worn, the render
+    cache, the two pointers), and his read-back (the section parses to the old one with exactly the planned kit lists, worn record,
+    cache and pointers; the same plan again changes nothing). The barber's hairstyle row is _side's, as for every look (_charlooks
+    never takes his apply's own row either). test_npc_build.py compares it with his apply() for the looks of his table."""
+    who, ch = WHO[inv], ('preset', (p, list(parts)), None, None, None)
+    try:
+        found = CL.plan(t, who, ch)
+        more, info = CL.extras(t, who, ch)
+    except fl.FeatureError as e:
+        raise PlayAsError({'looks_layout': 'layout', 'no_look': 'layout', 'verify_failed': 'verify_failed'}.get(str(e), 'unknown'))
+    if not found and not more:
+        return t
+    t2 = t
+    for x, y, new in sorted([(x, y, CL._text(new)) for _sl, (x, y), _old, new in found] + more, key=lambda c: -c[0]):
+        t2 = t2[:x] + new + t2[y:]
+    try:
+        exp, got = json.loads(t), json.loads(t2)
+        want = {sl: new for sl, _, _, new in found}
+        if 'worn' in info:
+            want[CL.WORN] = info['worn']
+        e = next(x for x in exp[fl.CODE][fl.key(CL.LOOKS)][CL.K_OUTFITS] if x.get('$key') == '0x%08x' % CL.P.OUTFIT_KEY[who])
+        for r in e[CL.K_SAVED]:
+            if isinstance(r, dict) and r.get('$key') and int(r['$key'], 16) in want:
+                r[CL.K_KITS] = [{CL.K_KIT: {'$data': '0x' + k}, CL.K_STATE: {'$data': '0x' + st}} for k, st in want[int(r['$key'], 16)]]
+        if 'cache' in info:
+            e[CL.K_CACHE] = [json.loads(x) for x in info['cache']]
+        for k, v in info.get('ptr', {}).items():
+            e[k] = {'$data': '0x' + v}
+        if exp != got or CL.plan(t2, who, ch) or CL.extras(t2, who, ch)[0]:
+            raise PlayAsError('verify_failed')
+    except (ValueError, KeyError, StopIteration, TypeError, fl.FeatureError):
+        raise PlayAsError('verify_failed')
+    return t2
+
+
+def _npc_on(b, t, inv, p, clothes):
+    """A look built from ids on the section t, the way _put_on writes a look of the cards whose clothes nobody has seen work: its
+    clothes (when asked) into the outfit she wears, else her own outfit kept there; the look; the beard after the sliders."""
+    if clothes:
+        t = _dress(t, inv, _state(t, inv), p['outfit'])
+    elif p.get('worn'):
+        t = _wear(t, _state(t, inv))
+    return _tidy(_write_look(t, inv, p), inv, p)
+
+
+def _npc_one(b, t, w, s, line, off):
+    """_one for a look built from ids: on already as asked (the same write changes nothing), or the look that is on comes off first
+    (the kept copy, else the start look), then this one goes on."""
+    inv, p = w['inv'], w['p']
+    clothes = w['clothes'] = bool(w['clothes']) and bool(p['outfit'])
+    if _npc_on(b, t, inv, p, clothes) == t:
+        return t, None
+    new = off() if s['now'] != 'own' else t
+    out = _npc_on(b, new, inv, p, clothes)
+    return out, dict(line, name=p['name'], npc=p['id'], clothes=clothes,
+                     pieces=sum(len(p[g]) for g in CL.GROUPS) + (len(p['outfit']) if clothes else 0))
+
+
+def _npc_holds(s, w):
+    """The section's state s holds the look built from ids as asked (_check's "reads as asked" for it): every record with a face
+    holds each of its pieces with its state and no head but its own; with its clothes, the outfit worn holds them and is worn."""
+    p, who = w['p'], WHO[w['inv']]
+    mine = {(k, st) for g in CL.GROUPS for k, st in p[g]}
+    head = next(k for k, _ in p['face'] if _role(who, k) == 'head')
+    for k in s['faces']:
+        kits = set(map(tuple, s['kits'][k]))
+        if not mine <= kits or {x for x, _ in kits if _role(who, x) == 'head'} != {head}:
+            return False
+    if w['clothes']:
+        worn = {x for x, _ in s['kits'].get(PA.MAIN, [])}
+        if not {x for x, _ in p['outfit']} <= worn or PA._hash(s['ent'][PA.K_ACTIVE]) != PA.MAIN:
+            return False
+    return bool(s['faces'])
+
+
 def _beard_last(who, kits):
     """Jason's beard and its colour after the last kit of the body sliders in a look record. A player saw a beard vanish in the game
     when sliders came after it, and it stayed with them before it (Save Garage's issue 202); his looks bring face, hair and body in
@@ -1236,9 +1352,11 @@ def _kept(w):
     return dict(w['rest'], **more) if w['here'] else dict(more, **w['rest'])
 
 
-def _rows_of(inv, look, clothes=False):
+def _rows_of(inv, look, clothes=False, p=None):
     """{kind: item} of the barber's colour rows that a look brings (new_looks 'rows'); Mandy with her clothes is the block that the
-    owner tested and brings none."""
+    owner tested and brings none. p: a look built from ids (npc_ids.custom 'rows': a barber colour it holds)."""
+    if look == NPC:
+        return dict((p or {}).get('rows') or {})
     return {} if (inv, look) not in _SG or look == 'mandy' and clothes else _preset(inv, look).get('rows', {})
 
 
@@ -1267,7 +1385,7 @@ def _shades(txt, w, was, fell, kept, their=None):
     colours; with the own look those of this save's copy; and where a look's colour is still there that no look brings any more,
     the own one again: from what was kept, else as the own look's records say. Any other colour is the player's and stays."""
     inv, look = w['inv'], w['look']
-    want, mine = _rows_of(inv, look, w['clothes']), kept.get('shades', {})
+    want, mine = _rows_of(inv, look, w['clothes'], w.get('p')), kept.get('shades', {})
     theirs = {} if (fell or was) == look else their or {}    # the colours of the look that was on (_their_rows), not when it stays
     own_, out = None, {}
     for kind, now in CR.rows(txt[INV], WHO[inv]).items():
@@ -1300,7 +1418,7 @@ def _side(b, txt, w, was, fell=None, their=None):
         return txt[sec]
 
     if look != 'own':
-        p = _preset(inv, look)
+        p = w.get('p') or _preset(inv, look)                 # (2.1.3: a look built from ids is not in the table)
         # every look of Jason's with hair: his bald ones wear Jason's own shaved hair, and the bought hairstyle came back over it
         # (players; Save Garage 1.61.0 leaves the row for those and for the story face). A character without any hair wears one that
         # is not drawn ('hidden'): the barber's row of that very hairstyle goes out too, or it would be drawn
@@ -1327,7 +1445,7 @@ def _side(b, txt, w, was, fell=None, their=None):
         shades = _shades(txt, w, was, fell, kept, their)
         if shades:
             txt[INV] = CR.put(txt[INV], who, shades)
-    nk = CL.recipe_of(_preset(inv, look)) if look != 'own' else None
+    nk = CL.recipe_of(_preset(inv, look)) if look not in ('own', NPC) else None
     old = CL.recipe_of(_preset(inv, was)) if was not in ('own', 'mixed', look) else None
     if (nk or old and kept.get('director')) and text(DIRECTOR):
         owner = PA.PEDS[inv]
@@ -1374,6 +1492,8 @@ def _one(b, t, w):
         base = got or dict(line, look=None, name=NAME[inv], clothes=now['clothes'])
         return out, dict(base, body=sum(1 for v in pick.values() if v), sliders=len(pick), reset=w['shape'] == 'reset')
     off = ((lambda: _restore(t, inv, s, mine)) if mine else (lambda: _start(b, t, inv, copy, _kept(w))))
+    if look == NPC:                                          # 2.1.3 BUILD FROM IDS (module text)
+        return _npc_one(b, t, w, s, line, off)
     if look == 'own':
         if s['now'] == 'own' and (not mine or mark(mine) == mark(_look(s))):
             return t, None                                   # it is on already
@@ -1433,7 +1553,17 @@ def _wants(b, wants):
         if not isinstance(w, dict) or w.get('inv') not in (0, 1) or type(w['inv']) is not int \
                 or any(type(w.get(k, True)) is not bool for k in ('clothes', 'here')) or w.get('rest') and not rest_ok(w['rest'], w['inv']):
             raise PlayAsError('unknown')
-        look, shape = w.get('look'), w.get('shape')
+        look, shape, p = w.get('look'), w.get('shape'), None
+        if look == NPC:                                      # 2.1.3 BUILD FROM IDS: a look of the pieces sent, checked again there
+            import npc_ids
+            try:
+                p = npc_ids.custom(WHO[w['inv']], w.get('npc'))
+            except npc_ids.NpcError:
+                raise PlayAsError('unknown')
+            if shape is not None:                            # (the sliders go with a look of the cards, or alone)
+                raise PlayAsError('unknown')
+        elif w.get('npc') is not None:
+            raise PlayAsError('unknown')
         if shape is not None:                                # 1.2.6 BODY SLIDERS: his own check of a pick (_sliders), or 'reset'
             try:
                 shape = shape if shape == 'reset' else CL._sliders(WHO[w['inv']], shape)
@@ -1442,7 +1572,7 @@ def _wants(b, wants):
             if not isinstance(shape, (dict, str)) or isinstance(shape, dict) and not all(type(k) is str and type(v) is str for k, v in shape.items()):
                 raise PlayAsError('unknown')
         if look is None and shape is None or look is not None and not isinstance(look, str) \
-                or isinstance(look, str) and look != 'own' and (w['inv'], look) not in _SG or any(x['inv'] == w['inv'] for x in out):
+                or isinstance(look, str) and look not in ('own', NPC) and (w['inv'], look) not in _SG or any(x['inv'] == w['inv'] for x in out):
             raise PlayAsError('unknown')
         g, copy = game(b, w['inv']), w.get('own')
         if not g:
@@ -1450,7 +1580,7 @@ def _wants(b, wants):
         if not copy_ok(copy, w['inv']) or copy['game'] != g:
             copy = None
         out.append({'inv': w['inv'], 'look': look, 'clothes': w.get('clothes', True), 'own': copy, 'here': w.get('here', True),
-                    'rest': w.get('rest') or {}, 'shape': shape})
+                    'rest': w.get('rest') or {}, 'shape': shape, **({'p': p} if p else {})})
     return out
 
 
@@ -1467,7 +1597,7 @@ def _rest(x, y, may=()):
 
 
 def _niko(inv, *looks_):
-    return any(x not in ('own', 'mixed', None) and CL.recipe_of(_preset(inv, x)) for x in looks_)
+    return any(x not in ('own', 'mixed', None, NPC) and CL.recipe_of(_preset(inv, x)) for x in looks_)
 
 
 def _main_rows(invs, inv):
@@ -1501,7 +1631,7 @@ def _check_side(old, new, sec, wants, before):
         wa, wz = WM.rows(old, WHO[w['inv']]), WM.rows(new, WHO[w['inv']])
         if (wa is None) != (wz is None) or wa and [x[:2] for x in wa[1]] != [x[:2] for x in wz[1]] or w['look'] is None and wa != wz:
             return False                                     # the wardrobe: only worn marks, and only with a look
-        want = _rows_of(w['inv'], w['look'], w['clothes'])
+        want = _rows_of(w['inv'], w['look'], w['clothes'], w.get('p'))
         if w['look'] is None and c0 != c1 or any(len(x) == 1 and k in want and x != [want[k]] for k, x in c1.items()):
             return False
     return True
@@ -1532,9 +1662,13 @@ def _check(b, out, wants, before):
                     raise PlayAsError('verify_failed')
             mine[was['li']] = (PA.K_RECS,)                   # not the outfit worn's pointers, the cache or the times
             continue
-        dressed = w['look'] != 'own' and _dressed(w['inv'], w['look'], w['clothes'])
-        if s['now'] != w['look'] or dressed and not s['clothes'] or (was['li'], was['recs']) != (s['li'], s['recs']):
-            raise PlayAsError('verify_failed')               # it must read as asked
+        if w['look'] == NPC:                                 # 2.1.3: no card to read it as: it must hold what was asked (_npc_holds)
+            if not _npc_holds(s, w) or (was['li'], was['recs']) != (s['li'], s['recs']):
+                raise PlayAsError('verify_failed')
+        else:
+            dressed = w['look'] != 'own' and _dressed(w['inv'], w['look'], w['clothes'])
+            if s['now'] != w['look'] or dressed and not s['clothes'] or (was['li'], was['recs']) != (s['li'], s['recs']):
+                raise PlayAsError('verify_failed')           # it must read as asked
         if w.get('shape') is not None:                       # 1.2.6: the sliders asked for, in every record with a face
             pick = _pick(w['inv'], s['now'], w['shape'])
             if any(_shape_of(s['kits'][k]).get(x, '') != v for k in s['faces'] for x, v in pick.items()) \
@@ -1557,7 +1691,8 @@ def _check(b, out, wants, before):
 
 
 def apply(b, wants):
-    """b, [{'inv' (0 Lucia, 1 Jason), 'look' (a look's id, or 'own': the own look back), 'clothes' (with the look's clothes;
+    """b, [{'inv' (0 Lucia, 1 Jason), 'look' (a look's id, or 'own': the own look back, or NPC with 'npc': {'face', 'hair', 'body',
+    'outfit': [[id, state]], 'name'}: 2.1.3, a look built from ids, module text BUILD FROM IDS), 'clothes' (with the look's clothes;
     default True), 'own' (the kept copy, own(), or None), 'here' (it is this save slot's own copy; default True. False: of
     another slot, then only its face, hair and body are used), 'rest' (what own_looks.py kept of the other parts of this very
     save, where it has no own copy: rest()), 'shape' (1.2.6, module text BODY SLIDERS: {layer: kit or ''} or 'reset', with the

@@ -3594,6 +3594,7 @@ async function main() {
   await completionChecks();
   await inspectChecks();
   await outfitStudioChecks();
+  await itemIdChecks();   // 2026-12-18 Add clothing by item ID (Trial) in Create your outfit
   await stage3dStudioChecks();
   await carFamilyChecks();
   await trophyChecks();
@@ -3601,6 +3602,7 @@ async function main() {
   await bodyEditorChecks();   // 2026-12-16 the Body Editor (Trial): a category of its own with a 3D figure
   await lookTabsChecks();   // 2.0.2 Looks: Hair and Tattoos are the Body Editor's tabs; framed sub tabs, the intro, Create your outfit first
   await lookBuilderChecks();   // 2.0.1 the Look builder (Trial): a look piece by piece, handed to Characters, the Hair editor and the Outfit editor
+  await npcBuildChecks();   // 2.1.3 Bella and Build from IDs (Trial): a card, a pasted list of ids, my NPCs
   await shareCodesChecks();
   await sharePostChecks();   // 2026-12-16 Easy sharing (Trial): paste anything, Ctrl+V anywhere, Copy for Discord, Make a picture
   await outfitsPageChecks();
@@ -8825,6 +8827,208 @@ async function outfitStudioChecks() {
     await t.act('ostCopy'); check(now.join() === 'true,true,true' && copied === `SG1-L-${D.now.kits.length}` && t.msg().includes(EN.ostCodeCopied) && !!t.Q('#ost-save .ost-acts [data-action="ostEmpty"]'),'Outfit Studio 2: "Copy into a free place" copies what is worn now; Copy code copies the outfit\'s code and the answer line says so', now); }
   console.log('PASS: Outfit editor, the review of 0.8.9 kept: Wear it now never picks an unowned story piece or hideout watch (tags, message, button); an outfit with one is not ready and says why; late answers of another save are dropped; the page\'s switch and show().');
 }
+// 2026-12-18 Add clothing by item ID (Trial) in Create your outfit (ui/outfit-studio.js idBox; POST /api/outfit_item_id,
+// engine/item_id.py, engine/test_item_id.py). The box over the clothes in 10 languages, with its Trial chip and the link to
+// where ids are found (the page's credit links: the engine opens its own address, the page sends none); what is typed (8 hex
+// digits, 0x or not, any case, spaces around them trimmed) and what is refused before anything is asked (nothing typed, 7 or 9
+// digits, no hex, inner spaces, 0); a card's id goes on exactly as a tap on its colour; the engine's refusals in words with
+// nothing changed; a piece no save showed only after the warning, with Allow, a Trial tag in the list and a line in Review;
+// what Prepare sends; answers of another shape, of another character or of another save change nothing
+async function itemIdChecks() {
+  const flush = () => new Promise(resolve=>setImmediate(resolve));
+  const settle = async () => { for (let k = 0; k < 6; k++) await flush(); };
+  const deep = el => el ? el.textContent + ' ' + el.children.map(deep).join(' ') : '';
+  const say = el => deep(el).replace(/\s+/g, ' ').trim();
+  const has = (e, c) => String(e?.attrs.class || '').split(' ').includes(c);
+  const LANGS = ['en','zh','zh-TW','ja','ko','es','pt-BR','de','fr','ru'], GENERIC = 'cbe62f7c', BASE = '44e21c90';
+  const tvx = (s, v) => String(s).replace(/\{(\w+)\}/g, (m, k)=>k in v ? String(v[k]) : m), ph = s => [...String(s).matchAll(/\{(\w+)\}/g)].map(x=>x[1]).sort().join();
+  const SHARED = {ozPlace:'Place {n}', ozHidden:'Hidden by the game', ozFree:'Free place', ozWornTag:'Worn now', ozPaste:'Paste a code', ozUndo:'Undo'};
+  const studio = (h, t) => { for (const l of LANGS) for (const [k, v] of Object.entries(SHARED)) h.sandbox.UI_COPY[l][k] ||= v;
+    for (const f of STUDIO_JS) new vm.Script(fs.readFileSync(path.join(here,f),'utf8'),{filename:f}).runInContext(h.sandbox);
+    const own = h.sandbox.OutfitStudio; h.sandbox.OutfitStudio = {...own, embed:(x, w)=>{ t.host = x; return own.embed(x, w); }}; t.own = own; return h; };   // the host: what the page holds (oedit)
+  // a page in the demo (?mock=1), on Create with Lucia
+  const demo = async () => { const t = {}, h = studio(createHarness(), t); h.scenario('edit'); toOutfits(h, 'make'); await settle();
+    return Object.assign(t, {h, Q:s=>h.root.querySelector(s), QA:s=>h.root.querySelectorAll(s), look:(n = 0)=>t.own._look(n), S:t.own._state}); };
+  const ui = t => ({box:t.Q('#ost-idbox'), res:t.Q('#ost-idres'), add:t.Q('#ost-idres [data-action="ostIdAdd"]'), inp:t.Q('#ost-id-in')});
+  const find = async (t, text, enter = false) => { const i = t.Q('#ost-id-in'); i.value = text; t.h.dispatch('input', i); await flush();
+    if (enter) t.h.dispatch('keydown', t.Q('#ost-id-in'), {key:'Enter'}); else t.h.click('[data-action="ostIdFind"]'); await settle(); };
+  const staged = t => JSON.stringify([0, 1].map(n=>[...t.host.oedit[n]]));
+  const D = (await demo()).h.sandbox.SaveDemoOutfitStudio(0), cards = D.tiles.flatMap(t=>t.v.map(v=>({t, v})));
+  const C = cards.find(x=>!x.v.why && x.v.pic && x.t.slot && !D.now.kits.some(k=>k[0] === x.v.id));   // a card with a picture Lucia does not wear
+  const COPY = (await demo()).h.sandbox.UI_COPY, EN = COPY.en, KEYS = Object.keys(EN).filter(k=>/^ostId|^ostRevUnseen$/.test(k));
+
+  // ---- the words: all of them in the 10 languages, the same {placeholders}, the other languages' own
+  { const miss = LANGS.flatMap(l=>KEYS.filter(k=>typeof COPY[l][k] !== 'string' || !COPY[l][k].trim()).map(k=>l + ':' + k));
+    const odd = LANGS.flatMap(l=>KEYS.filter(k=>ph(COPY[l][k]) !== ph(EN[k])).map(k=>l + ':' + k)), same = LANGS.filter(l=>l !== 'en').flatMap(l=>KEYS.filter(k=>COPY[l][k] === EN[k]).map(k=>l + ':' + k));
+    check(KEYS.length === 31 && !miss.length && !odd.length && !same.length && EN.ostIdTip.includes('0x') && /not model or texture hashes/.test(EN.ostIdTip) && EN.ostIdLink === 'Find item IDs on six.mics.dev (by Mic)'
+      && EN.ostIdUnseen.startsWith('We have never seen this ID in a save.') && EN.ostIdUnseen.endsWith('Keep your backup.'),
+      'Add clothing by item ID: its 31 texts in all 10 languages, the same {placeholders}, each language its own words', [KEYS.length, miss.slice(0, 5), odd.slice(0, 5), same.slice(0, 5)]); }
+
+  // ---- the box: over the clothes in step 2, Trial, the field, Find, the tip, the link
+  { const t = await demo(), {box, inp, res} = ui(t), head = box?.querySelector('.ost-idbox-h'), link = box?.querySelector('[data-action="openCredit"]');
+    check(box && t.Q('.ost-sec2 .ost-pick #ost-idbox') && t.Q('.ost-pick').children[0] === box && head.querySelector('.trial-chip') && say(head.querySelector('.trial-chip')) === EN.trialTag && say(head).includes(EN.ostIdTitle)
+      && inp && inp.attrs['aria-label'] === EN.ostIdLabel && inp.attrs.placeholder === '0x54C397B0' && inp.attrs.maxlength === '40' && inp.attrs['aria-describedby'] === 'ost-id-tip' && t.Q('#ost-idbox [data-action="ostIdFind"]')
+      && say(t.Q('#ost-id-tip')) === EN.ostIdTip && link && link.attrs['data-kind'] === 'g' && link.attrs['data-id'] === 'mics' && !('href' in link.attrs) && say(link) === EN.ostIdLink && res && !res.children.length && !say(res),
+      'Add clothing by item ID: a box over the clothes in step 2 with its Trial chip, the field (its label, 0x54C397B0 as the example), Find, the tip and the link "Find item IDs on six.mics.dev (by Mic)"; nothing shown yet');
+    // the link: in the demo it says what would open; the page holds no web address for it
+    t.h.dispatch('click', link); await settle();
+    check(deep(t.h.doc.getElementById('toasts')).includes(tvx(EN.picCreditDemo, {credit:EN.ostIdLink})) && !/six\.mics\.dev\/clothes|https?:/.test(fs.readFileSync(path.join(here, 'outfit-studio.js'), 'utf8').match(/function idBox[\s\S]*?\n  }\n/)[0]),
+      'Add clothing by item ID: the link opens through the page\'s credit links (the demo says what would open; the box holds no address)');
+
+    // ---- typed text refused before anything is asked: nothing typed, 7 or 9 digits, no hex, inner spaces, a name, 0
+    const look0 = JSON.stringify(t.look()), was = staged(t), f0 = t.h.fetches.length, seen = [];
+    for (const [text, word] of [['', 'ostIdEmpty'], ['   ', 'ostIdEmpty'], ['54c397b', 'ostIdFormat'], ['0x54C397B', 'ostIdFormat'], ['54c397b00', 'ostIdFormat'], ['0x54c397b00', 'ostIdFormat'], ['zzzzzzzz', 'ostIdFormat'],
+      ['54c3 97b0', 'ostIdFormat'], ['0x 54c397b0', 'ostIdFormat'], ['garment_s01_hatcap', 'ostIdFormat'], ['0x00000000', 'ostIdZero'], ['00000000', 'ostIdZero']]) {
+      await find(t, text); const {res, add} = ui(t); seen.push([text, has(res, 'bad') && say(res) === EN[word] && !add]); }
+    check(seen.every(x=>x[1]) && JSON.stringify(t.look()) === look0 && staged(t) === was && t.h.fetches.length === f0,
+      'Add clothing by item ID: nothing typed, 7 or 9 digits, a letter that is no hex digit, a space inside, a name and 0x00000000 are refused in words before anything is asked; nothing changes', seen.filter(x=>!x[1]));
+
+    // ---- accepted: 8 hex digits, 0x or not, any case, spaces around them; a card shows itself (name, picture, body slot, id)
+    const ID = '0x' + C.v.id.toUpperCase(), forms = [C.v.id, C.v.id.toUpperCase(), '0x' + C.v.id, ID, '0X' + C.v.id, '  ' + ID + '  ', '\t' + C.v.id + '\n'], shown = [];
+    for (const [i, f] of forms.entries()) { await find(t, f, i === 3); const {res, add} = ui(t), im = res?.querySelector('image');
+      shown.push(has(res, 'ok') && say(res).includes(C.t.name) && say(res).includes(ID) && say(res).includes(EN.ostIdCard) && say(res).includes(tvx(EN.ostIdSlot, {place:''}).trim()) && say(res).includes(EN['ostPlace_' + C.t.place])
+        && !!im && String(im.attrs.href || '').includes(C.v.pic) && !!add && say(add) === EN.ostIdAdd); }
+    check(shown.every(Boolean) && JSON.stringify(t.look()) === look0 && staged(t) === was && t.h.fetches.length === f0,
+      'Add clothing by item ID: 8 hex digits with or without 0x, any case, spaces around them (Find or Enter) show the card: its name, picture, body slot and id, and Add; nothing changes before Add', shown);
+    // typing again takes the old answer away (the field stays)
+    { const i = t.Q('#ost-id-in'); i.value = C.v.id.slice(0, 7); t.h.dispatch('input', i); await flush(); }
+    check(t.S.idbox.res === null && t.S.idbox.text === C.v.id.slice(0, 7),'Add clothing by item ID: typing again takes the old answer away'); }
+
+  // ---- Add: a card's id goes on exactly as a tap on its colour dot (the same outfit, place and answer)
+  { const a = await demo(), b = await demo();
+    await find(a, '0x' + C.v.id.toUpperCase()); a.h.click('[data-action="ostIdAdd"]'); await settle();
+    b.h.click(`[data-action="ostCat"][data-cat="all"]`); await flush(); { const q = b.Q('#ost-q'); q.value = C.t.name; b.h.dispatch('input', q); await flush(); }
+    const dot = b.QA('.ost-swatch').find(e=>e.attrs['data-id'] === C.v.id) || b.QA('.ost-card-main').find(e=>e.attrs['data-id'] === C.v.id);
+    b.h.dispatch('click', dot); await settle();
+    const ida = staged(a), idb = staged(b);
+    check(a.look().includes(C.v.id) && ida === idb && JSON.stringify(a.look()) === JSON.stringify(b.look()) && a.S.sel[0] === b.S.sel[0] && JSON.parse(ida)[0].length === 1 && JSON.parse(ida)[0][0][1].kits.some(k=>k[0] === C.v.id && k[1] === C.v.state)
+      && say(a.Q('#ost-say')).includes(tvx(EN.ostSayOn, {name:C.t.name})) && !ui(a).inp.value && !ui(a).res.children.length,
+      'Add clothing by item ID: Add puts the card\'s piece into the outfit exactly as a tap on its colour does (the same outfit, place, state and answer line); the box empties', [ida, idb]);
+    // the same id again: it is on already, nothing changes
+    const twice = staged(a); await find(a, C.v.id); a.h.click('[data-action="ostIdAdd"]'); await settle();
+    check(staged(a) === twice && say(a.Q('#ost-say')).includes(tvx(EN.ostSayAlready, {name:C.t.name})),'Add clothing by item ID: an id that is on already changes nothing and says so'); }
+
+  // ---- the engine's answers in words (the demo's: engine/item_id.py's shape); nothing changes and there is no Add
+  { const t = await demo(), look0 = JSON.stringify(t.look()), was = staged(t), out = [];
+    for (const [id, text] of [['5dd5e66d', tvx(EN.ostIdNot, {what:EN.ostIdKind_weapon})], ['8777ee43', tvx(EN.ostIdNot, {what:EN.ostIdKind_vehicle})], ['e3edf7ce', EN.ostIdUnknown], ['deadbeef', EN.ostIdUnknown],
+      ['9300b144', tvx(EN.ostIdOther, {who:'Jason', now:'Lucia'})], ['d933d1f4', EN.ostIdNoSlot]]) {
+      await find(t, '0x' + id.toUpperCase()); const {res, add} = ui(t); out.push([id, has(res, 'bad') && say(res).includes(text) && say(res).includes('0x' + id.toUpperCase()) && !add]); }
+    check(out.every(x=>x[1]) && JSON.stringify(t.look()) === look0 && staged(t) === was,
+      'Add clothing by item ID: a weapon, a car, a template id, an id nobody knows, a piece of Jason\'s body and one whose place nothing tells are refused in words, with no Add; nothing changes', out.filter(x=>!x[1]));
+    await find(t, '5dd5e66d'); check(say(t.Q('#ost-idres')).includes('Kozlov KZ-59'),'Add clothing by item ID: a refused id shows its name where one is known');
+
+    // ---- a piece no save showed (six.mics.dev's list): the warning first, Add anyway · Trial, then Allow, a Trial tag, Review
+    await find(t, '0de52704'); const {res, add} = ui(t);
+    check(has(res, 'warn') && say(res).includes('Zip hoodie') && say(res).includes(EN.ostIdKnown) && say(res).includes(EN.ostIdUnseen) && say(res).includes(EN.ostIdGuess) && say(res).includes(EN.ostPlace_top)
+      && add && say(add) === `${EN.ostIdAddAnyway} · ${EN.trialTag}` && JSON.stringify(t.look()) === look0,
+      'Add clothing by item ID: a piece never seen in a save shows the warning ("We have never seen this ID in a save. ... Keep your backup.") and "Add anyway · Trial" before anything changes', say(res));
+    t.h.click('[data-action="ostIdAdd"]'); await settle();
+    const ed = JSON.parse(staged(t))[0], into = ed.find(([, x])=>x.kits.some(k=>k[0] === '0de52704')), row = t.QA('.ost-look-row').find(r=>r.attrs['data-id'] === '0de52704'), tag = row?.querySelector('.tag.trial');
+    check(t.look().includes('0de52704') && into && into[1].allow === true && into[1].kits.find(k=>k[0] === '0de52704')[1] === BASE && say(t.Q('#ost-say')).includes(tvx(EN.ostSayOn, {name:'Zip hoodie'}))
+      && say(t.Q('#ost-say')).includes(EN.ostIdSayUnseen) && say(t.Q('#ost-say')).includes(EN.ostSayCostume) && tag && tag.attrs.title === EN.ostIdUnseen && say(tag) === EN.trialTag
+      && deep(t.h.doc.getElementById('review-list')).includes(tvx(EN.ostRevUnseen, {n:1})) && t.own.unseen(0) === 1 && t.own.unseen(1) === 0 && !ui(t).inp.value,
+      'Add clothing by item ID: Add anyway puts it in with the outfit\'s Allow (Trial); the answer line and its row say it was never seen in a save, and Review counts it', [into, say(t.Q('#ost-say'))]);
+    // Undo takes it back as any tap
+    t.h.click('[data-action="ostUndo"]'); await settle();
+    check(!t.look().includes('0de52704') && t.own.unseen(0) === 0 && !deep(t.h.doc.getElementById('review-list')).includes(tvx(EN.ostRevUnseen, {n:1})),'Add clothing by item ID: Undo takes it back, and its Review line goes'); }
+
+  // ---- 2026-12-18 (the lead): the old "Paste a code" box checks one piece's number the same way (the engine's answer has ok,
+  // why, what, seen): refused in the ID box's words, nothing changes; the other body's offers that character as before; a
+  // piece no save showed waits under the same warning for "Add anyway · Trial", then goes in with Allow; a card as before
+  { const t = await demo(), look0 = JSON.stringify(t.look()), was = staged(t), out = [];
+    const paste = async text => { const i = t.Q('#ost-code-in'); i.value = text; t.h.dispatch('input', i); await flush(); t.h.click('[data-action="ostApply"]'); await settle(); }, res = () => t.Q('#ost-code .ost-res');
+    for (const [text, words] of [['0x5DD5E66D', tvx(EN.ostIdNot, {what:EN.ostIdKind_weapon})], ['0x8777EE43', tvx(EN.ostIdNot, {what:EN.ostIdKind_vehicle})], ['0xE3EDF7CE', EN.ostIdUnknown], ['deadbeef', EN.ostIdUnknown], ['0xD933D1F4', EN.ostIdNoSlot]]) {
+      await paste(text); out.push([text, has(res(), 'bad') && say(res()).includes(words) && !t.Q('[data-action="ostCodeAnyway"]')]); }
+    check(out.every(x=>x[1]) && JSON.stringify(t.look()) === look0 && staged(t) === was && t.h.fetches.length === 0,
+      '"Paste a code" (Create, step 1): one piece\'s number is checked as the ID box checks it: a weapon, a car, a template id, an id nobody knows and one whose place nothing tells are refused in its words; nothing changes', out.filter(x=>!x[1]));
+    await paste('0x9300B144'); const ask = has(res(), 'ask') && say(res()).includes(tvx(EN.ostPieceOf, {who:'Jason'})) && !!t.Q('[data-action="ostOtherGo"][data-who="1"]');
+    await paste('0x0DE52704'); const warn = [has(res(), 'warn'), say(res()).includes(EN.ostIdUnseen), say(t.Q('[data-action="ostCodeAnyway"]')) === `${EN.ostIdAddAnyway} · ${EN.trialTag}`, JSON.stringify(t.look()) === look0, staged(t) === was];
+    check(ask && warn.every(Boolean),'"Paste a code": Jason\'s piece offers "Switch to Jason" as before; a piece no save showed waits under the warning with "Add anyway · Trial", nothing changed yet', [ask, warn]);
+    t.h.click('[data-action="ostCodeAnyway"]'); await settle();
+    const ed = JSON.parse(staged(t))[0], into = ed.find(([, x])=>x.kits.some(k=>k[0] === '0de52704')), row = t.QA('.ost-look-row').find(r=>r.attrs['data-id'] === '0de52704');
+    check(t.look().includes('0de52704') && into && into[1].allow === true && say(t.Q('#ost-say')).includes(EN.ostIdSayUnseen) && row?.querySelector('.tag.trial') && t.own.unseen(0) === 1
+      && deep(t.h.doc.getElementById('review-list')).includes(tvx(EN.ostRevUnseen, {n:1})) && t.S.paste.text === '' && has(res(), 'ok'),
+      '"Paste a code": Add anyway puts it in with Allow, as the ID box does (the answer line, its Trial tag, Review)', [into, say(t.Q('#ost-say'))]);
+    await paste('0x' + C.v.id.toUpperCase());
+    check(t.look().includes(C.v.id) && has(res(), 'ok') && say(res()).includes(tvx(EN.ostPutOn, {name:C.t.name, place:tvx(EN.ozPlace, {n:1})})),'"Paste a code": a card\'s number still goes on at once, as before'); }
+  // ---- every language: the box and the answers in its words, nothing left untranslated
+  { const t = await demo(), bad = [];
+    for (const l of LANGS) { t.h.language(l); await flush(); const T = COPY[l];
+      await find(t, '1234567'); const r1 = say(ui(t).res); await find(t, C.v.id); const r2 = say(ui(t).res), box = say(ui(t).box);
+      const ok = box.includes(T.ostIdTitle) && box.includes(T.ostIdTip) && box.includes(T.ostIdLink) && box.includes(T.trialTag) && ui(t).inp.attrs['aria-label'] === T.ostIdLabel && r1 === T.ostIdFormat
+        && r2.includes(T.ostIdCard) && r2.includes(T['ostPlace_' + C.t.place]) && say(ui(t).add) === T.ostIdAdd && !/undefined|NaN|\{(what|who|now|place|n)\}/.test(box);
+      if (!ok) bad.push(l); }
+    t.h.language('en'); await flush();
+    check(!bad.length,'Add clothing by item ID in 10 languages: the box, its tip, the link, the Trial chip, a refusal and a card\'s answer in each language\'s words, no {placeholder} left', bad); }
+
+  // ---- real transport: what is asked, the answers of another shape, Prepare, another character meanwhile, the link
+  const real = async ({itemId = ()=>({}), hold = ()=>false, share = ()=>({error:'share_not_code', detail:''})} = {}) => {
+    const t = {sent:[], held:[]}, st = JSON.parse(JSON.stringify((await demo()).h.sandbox.SaveDemo.create('test_mode').state)), r = studio(createHarness(false, new Map(), false, ''), t);
+    await flush();
+    const answer = (url, body) => url === '/api/outfit_studio' ? JSON.parse(JSON.stringify(r.sandbox.SaveDemoOutfitStudio(body.who))) : url === '/api/outfit_item_id' ? itemId(body)
+      : url === '/api/outfit_editor_check' ? (() => { const [who, e] = Object.entries(body.edit)[0], [slot] = Object.entries(e.slots)[0]; return {problems:{[who]:{[slot]:[]}}, refused:null}; })()
+      : url === '/api/share_apply' ? share(body) : url === '/api/wardrobe_list' ? {items:[]} : url === '/api/patch' ? {job:'job1'} : url === '/api/open_credit' ? {ok:true}
+      : url === '/api/catalog' ? JSON.parse(JSON.stringify(r.sandbox.SaveDemo.catalog(body.kind, body.inv, 'test_mode', st.policy))) : {};
+    r.sandbox.fetch = async (url, options = {}) => {
+      if (options.method !== 'POST') return {ok:true, json:async()=>JSON.parse(JSON.stringify(st))};
+      const body = JSON.parse(options.body || '{}'), res = () => { const a = answer(url, body); return {ok:!a?.error, json:async()=>a}; };
+      t.sent.push({url, body});
+      return hold(url, body) ? new Promise(go=>t.held.push({url, body, go:()=>go(res())})) : res(); };
+    await r.timeouts.pop().fn(); await flush();
+    r.click('[data-action="edCat"][data-cat="clothing"]'); await flush(); toOutfits(r, 'make'); await settle();
+    return Object.assign(t, {h:r, Q:s=>r.root.querySelector(s), QA:s=>r.root.querySelectorAll(s), look:(n = 0)=>t.own._look(n), S:t.own._state, A:st.slots[0].file, posts:u=>t.sent.filter(p=>p.url === u)});
+  };
+  const engine = (body, more = {}) => ({id:body.id, ok:true, why:'unverified_garment', kind:'piece', name:'Zip hoodie', tone:null, pic:null, slot:'106d71ba', place:'top', cat:'tops', sub:'hoodies', state:BASE, allow:true, seen:false, made:'lucia', guess:true, trial:true, ...more});
+  { let shape = b=>engine(b); const t = await real({itemId:b=>shape(b)});
+    await find(t, '  0X0DE52704 ');
+    const asked = t.posts('/api/outfit_item_id');
+    check(t.Q('#ost-idbox') && asked.length === 1 && JSON.stringify(asked[0].body) === JSON.stringify({slot:t.A, who:0, id:'0de52704'}) && has(ui(t).res, 'warn'),
+      'Add clothing by item ID (real transport): one POST /api/outfit_item_id {slot, who, id} with the id as 8 small hex digits; the answer shows', asked.map(x=>x.body));
+    // a card's id asks nothing: Create's own data says what it is
+    await find(t, C.v.id); check(t.posts('/api/outfit_item_id').length === 1 && has(ui(t).res, 'ok'),'Add clothing by item ID (real transport): a card\'s id is never asked for');
+    // answers of another shape: no answer, another id, a bad way of wearing, a bad place, an error: "could not be looked up", no Add
+    const look0 = JSON.stringify(t.look()), odd = [];
+    for (const s of [b=>({}), b=>engine({id:'0de52705'}), b=>engine(b, {state:'zz'}), b=>engine(b, {slot:'1234'}), b=>engine(b, {ok:'yes'}), b=>({error:'not_offered', detail:'x'}), b=>null]) {
+      shape = s; await find(t, '0x0DE52704'); odd.push(has(ui(t).res, 'bad') && say(ui(t).res).includes(EN.ostIdFail) && !ui(t).add); }
+    check(odd.every(Boolean) && JSON.stringify(t.look()) === look0 && !t.host.oedit[0].size,'Add clothing by item ID (real transport): an answer of another shape (none, another id, a bad way of wearing or place, an error) says it could not be looked up; nothing changes', odd);
+    // the engine's own reason, in the page's words for it
+    shape = b=>engine(b, {ok:false, why:'hides_outfit', allow:false}); await find(t, '0de52704');
+    check(has(ui(t).res, 'bad') && say(ui(t).res).includes(EN.ostWhy_hides_outfit) && !ui(t).add,'Add clothing by item ID (real transport): a reason of the Outfit editor (hides_outfit) in the page\'s words, no Add');
+    // a piece never seen: Add anyway into an empty place, the check, Prepare sends it with allowUnwritten (the Outfit editor's own way)
+    const F1 = D.outfits.find(o=>o.listed !== false && !o.kits.length).slot;
+    t.h.dispatch('click', new Element('button', {'data-action':'ostPick', 'data-slot':F1}, t.h.doc)); await settle();
+    shape = b=>engine(b); await find(t, '0de52704'); t.h.click('[data-action="ostIdAdd"]'); await settle();
+    const ck = t.posts('/api/outfit_editor_check').at(-1), slot = Object.keys(ck?.body.edit.lucia.slots || {})[0];
+    check(t.look().includes('0de52704') && ck && slot === F1 && ck.body.soft === true && ck.body.edit.lucia.slots[slot].allowUnwritten === true && JSON.stringify(ck.body.edit.lucia.slots[slot].kits) === JSON.stringify([['0de52704', BASE]]),
+      'Add clothing by item ID (real transport): the piece is checked by the Outfit editor\'s own check, with Allow', ck?.body);
+    t.h.click('.action-bar [data-action="patch"]'); await settle(); const pb = t.posts('/api/patch').at(-1);
+    check(pb && pb.body.outfitEditor?.lucia?.slots?.[slot]?.allowUnwritten === true && pb.body.outfitEditor.lucia.slots[slot].kits.some(k=>k[0] === '0de52704'),'Add clothing by item ID (real transport): Prepare changes sends it in outfitEditor (no new save writing)', pb?.body.outfitEditor);
+    // the link: POST /api/open_credit {kind g, id mics}, no address from the page
+    t.h.click('#ost-idbox [data-action="openCredit"]'); await settle(); const oc = t.posts('/api/open_credit');
+    check(oc.length === 1 && JSON.stringify(oc[0].body) === JSON.stringify({kind:'g', id:'mics'}),'Add clothing by item ID (real transport): the link asks the engine to open its own six.mics.dev page (kind g, id mics), no address sent', oc.map(x=>x.body)); }
+  // another character before the answer comes: it says nothing and adds nothing
+  { let wait = true; const t = await real({itemId:b=>engine(b), hold:u=>u === '/api/outfit_item_id' && wait});
+    await find(t, '0de52704'); const busy = has(ui(t).res, 'busy') && t.Q('[data-action="ostIdFind"]').disabled;
+    t.h.click('[data-action="ozWho"][data-who="1"]'); await settle(); wait = false; t.held.pop().go(); await settle();
+    check(busy && t.S.n === 1 && !ui(t).res.children.length && !t.look(0).includes('0de52704') && !t.look(1).includes('0de52704') && !t.host.oedit[0].size && !t.host.oedit[1].size,
+      'Add clothing by item ID (real transport): while it is asked Find waits; an answer that comes after Lucia/Jason changed says nothing and adds nothing'); }
+  // the old "Paste a code" box over real transport: the engine's piece answer (app._share_piece): refused in words, nothing
+  // sent to the check; one no save showed: Add anyway, the check and Prepare with Allow, the place picked
+  { let shape = b=>({}); const t = await real({share:b=>shape(b)}), F1 = D.outfits.find(o=>o.listed !== false && !o.kits.length).slot;
+    const paste = async text => { const i = t.Q('#ost-code-in'); i.value = text; t.h.dispatch('input', i); await flush(); t.h.click('[data-action="ostApply"]'); await settle(); }, res = () => t.Q('#ost-code .ost-res');
+    const piece = (b, more) => ({kind:'piece', trial:true, id:b.text.replace(/^0x/i, '').toLowerCase(), name:'Zip hoodie', known:true, pic:null, slot:'106d71ba', who:['lucia'], state:BASE, why:'unverified_garment', allow:true, add:false,
+      ok:true, what:'piece', made:'lucia', seen:false, guess:true, place:'top', cat:'tops', sub:'hoodies', tone:null, ...more});
+    t.h.dispatch('click', new Element('button', {'data-action':'ostPick', 'data-slot':F1}, t.h.doc)); await settle();
+    shape = b=>piece(b, {ok:false, why:'not_clothing', what:'vehicle', state:null, slot:null, allow:false, name:null}); const checks0 = t.posts('/api/outfit_editor_check').length; await paste('0x8777EE43');
+    const no = has(res(), 'bad') && say(res()).includes(tvx(EN.ostIdNot, {what:EN.ostIdKind_vehicle})) && !t.host.oedit[0].size && t.posts('/api/outfit_editor_check').length === checks0;
+    shape = b=>piece(b); await paste('0x0DE52704'); const wait = has(res(), 'warn') && !t.host.oedit[0].size;
+    t.h.click('[data-action="ostCodeAnyway"]'); await settle(); const ck = t.posts('/api/outfit_editor_check').at(-1);
+    check(no && wait && ck && JSON.stringify(ck.body.edit.lucia.slots[F1]) === JSON.stringify({kits:[['0de52704', BASE]], label:GENERIC, allowUnwritten:true}) && t.posts('/api/share_apply').at(-1).body.text === '0x0DE52704',
+      '"Paste a code" (real transport): a refused number changes nothing and asks no check; Add anyway checks the place with Allow', ck?.body);
+    t.h.click('.action-bar [data-action="patch"]'); await settle(); const pb = t.posts('/api/patch').at(-1);
+    check(pb && pb.body.outfitEditor?.lucia?.slots?.[F1]?.allowUnwritten === true,'"Paste a code" (real transport): Prepare sends it with allowUnwritten, the Outfit editor\'s own way', pb?.body.outfitEditor); }
+  console.log('PASS: 2026-12-18 Add clothing by item ID (Trial): the box over Create\'s clothes in 10 languages (Trial chip, tip, the six.mics.dev link through the engine), typed ids (0x or not, any case, spaces trimmed) and refusals before asking, a card\'s id as a tap on its colour, the engine\'s refusals in words, a piece never seen only after the warning with Allow (Trial tag, Review line, Prepare), odd and late answers change nothing; the old "Paste a code" box checks one piece\'s number the same way.');
+}
 // 2026-12-11 Share codes (Trial, ui/share.js): Save Garage's SG1 outfit and SGV1 car codes. Paste a code (POST
 // /api/share_read), Ready builds (POST /api/share_picks, pictures pic/share/<stem>.webp), Make a code (POST
 // /api/share_outfit_code, /api/share_car_code). A car goes into the phone list basket like a saved car look; an outfit goes
@@ -9205,6 +9409,68 @@ async function lookBuilderChecks() {
     k.click('#lkb-s-hair'); await settle();
     check(worn.at(-1) === bare + had && on3() === had && say().includes('Tattoos under clothes'), 'Look builder: away from the tattoos the clothes are back on, with a line that they hide tattoos', [had, on3(), worn, say()].join('|')); }
   console.log('PASS: Look builder (Trial): four panels, the bar, slots, costume pieces only on request, cards, hair colour, styles and colours, search, favourites, lock, Clear, Undo / Redo, Surprise me, My looks, Wild ideas, Look #, Put in my save (hair, outfit place, face), Jason, the parlours’ tattoos (put on, taken off, on the figure)');
+    // 2.1.1 (the owner: "what is this, I don't see anything, no aliens, nothing, why?"): a look the figure can't show has its
+  // picture as the main view with one line and a "no 3D yet" tag on its card; the face chip sits under the stage's own Big view
+  // button; on Lucia, Aliens & monsters says what Jason has and switches to him. A stand-in stage that has only the alien's model
+  { const g3 = createHarness(true, new Map([['astra.stage3d.on', '1']]), false, '&ch=3', false, [], STUDIO_JS), sb = g3.sandbox, looks3d = [];
+    g3.doc.createElement = tag=>new Element(tag, {}, g3.doc);
+    sb.Stage3D = {choice:()=>true, enabled:()=>true, setEnabled:()=>{}, words:()=>({}), hasModel:()=>true, thumbImg:()=>'', faceUrl:()=>'', thumbCancel:()=>{}, thumbClose:()=>{},
+      npcInfo:(who, id)=>who === 'jason' && id === 'alien' ? {hash:'0000beef', kind:'monster'} : null,
+      npcLooks:who=>Promise.resolve(new Map(who === 'jason' ? [['alien', {hash:'0000beef', kind:'monster'}]] : [])),
+      create() { return {on() { return this; }, mount() { return this; }, dispose() {}, view() {}, setLook(who, pieces, opts) { looks3d.push([who, opts?.npc || '']); return Promise.resolve({ok:true}); }}; }};
+    g3.scenario('edit'); await settle();
+    g3.click('[data-action="edCat"][data-cat="lookbuilder"]'); await settle();
+    g3.click('#lkb-s-monster'); await settle(); await settle();
+    const E3 = id => g3.doc.getElementById(id), d3 = id => deep(E3(id)), tile = name => g3.root.querySelectorAll('#lkb-grid .lkb-tile').find(t=>deep(t).includes(name));
+    check(E3('lkb-morejason') && d3('lkb-morejason').includes(W.moreJason) && E3('lkb-tojason'), 'Look builder 2.1.1: on Lucia, Aliens & monsters says what Jason has, with a button to him');
+    check(tile('Ghost')?.querySelector('.lkb-no3d') && deep(tile('Ghost').querySelector('.lkb-no3d')).includes(W.no3dTag), 'Look builder 2.1.1: a monster without a 3D model says so on its card');
+    g3.click('#lkb-tojason'); await settle(); await settle();
+    check(E3('lkb-who-1').attrs['aria-pressed'] === 'true' && E3('lkb-s-monster')?.attrs['aria-current'] === 'true' && !E3('lkb-morejason'), 'Look builder 2.1.1: the button switches to Jason, on his Aliens & monsters');
+    check(tile('Alien') && !tile('Alien').querySelector('.lkb-no3d') && tile('Demon Boss')?.querySelector('.lkb-no3d'), 'Look builder 2.1.1: the tag only where there is no model');
+    g3.click('#lkb-c-ch-demon_boss'); await settle(); await settle();
+    check(E3('lkb-nomodel') && d3('lkb-nomodel').includes('Demon Boss') && d3('lkb-nomodel').includes(W.noModel) && !g3.root.querySelector('.lkb-facechip') && !E3('lkb-cam-full') && E3('lkb-photo').disabled,
+      'Look builder 2.1.1: a look without a model: its picture as the main view with one line; no chip, no camera bar, no photo');
+    g3.click('#lkb-c-ch-alien'); await settle(); await settle();
+    check(!E3('lkb-nomodel') && g3.root.querySelector('.lkb-facechip') && E3('lkb-cam-full') && looks3d.some(x=>x[0] === 'jason' && x[1] === 'alien'), 'Look builder 2.1.1: a look with a model is on the figure (its own head and body), with its chip and the camera bar');
+    check(/\.lkb-facechip\{[^}]*left:12px;top:62px/.test(read('look-builder.css')), 'Look builder 2.1.1: the face chip sits under the stage’s Big view button (left 12px, 42px high), never over it');
+  }
+  // 2.1.3 (the owner: "I'm changing colors. Nothing is working"): the hair colour picked goes to the figure (the stage's tones: the
+  // barber's swatch, root and tip) and Mine takes it off again; hair the figure can't colour is named under it; a piece whose colours
+  // all look the same on the figure (one model file, one colour: Stage3D.look3d) says so under its dots, one whose colours differ
+  // does not. A stand-in stage that records what it is told
+  { const g4 = createHarness(true, new Map([['astra.stage3d.on', '1']]), false, '&ch=1', false, [], STUDIO_JS), sb = g4.sandbox, told = [], subs = {};
+    let same = true;
+    g4.doc.createElement = tag=>new Element(tag, {}, g4.doc);
+    sb.Stage3D = {choice:()=>true, enabled:()=>true, setEnabled:()=>{}, words:()=>({}), hasModel:()=>true, thumbImg:()=>'', faceUrl:()=>'', thumbCancel:()=>{}, thumbClose:()=>{},
+      npcInfo:()=>null, npcLooks:()=>Promise.resolve(new Map()), look3d:(who, item)=>({file:same ? 'one.glb' : item + '.glb', tint:null}),
+      create() { return {on(e, fn) { subs[e] = fn; return this; }, mount() { return this; }, dispose() {}, view() {}, setLook(who, pieces, opts) { told.push({who, items:pieces.map(p=>p.item), tones:opts?.tones}); return Promise.resolve({ok:true}); }}; }};
+    g4.scenario('edit'); await settle();
+    g4.click('[data-action="edCat"][data-cat="lookbuilder"]'); await settle();
+    const E4 = id => g4.doc.getElementById(id), last = () => told.at(-1) || {}, J = x => JSON.stringify(x);
+    g4.click('#lkb-c-bb-254bc70b'); await settle();
+    check(last().items?.includes('254bc70b') && J(last().tones) === J({hair:null, beard:null}), 'Look builder 2.1.3: a hairstyle on the figure, in its own colour while Mine is on', J(last()));
+    g4.click('#lkb-hc-colour [data-id="02851771"]'); await settle();
+    check(last().items?.includes('254bc70b') && J(last().tones) === J({hair:['#7d3f22', null], beard:null}), 'Look builder 2.1.3: a hair colour picked: the figure gets it (the barber’s swatch, root and tip)', J(last()));
+    g4.click('#lkb-hc-colour [data-id="b9691420"]'); await settle();
+    check(J(last().tones) === J({hair:['#2a1d16', null], beard:null}), 'Look builder 2.1.3: another colour: the figure gets that one', J(last()));
+    g4.click('#lkb-hc-colour [data-id=""]'); await settle();
+    check(J(last().tones) === J({hair:null, beard:null}), 'Look builder 2.1.3: Mine: the hair in its own colour again', J(last()));
+    g4.click('#lkb-hc-colour [data-id="02851771"]'); await settle();
+    subs.ready?.({ok:true, missing:[], untoned:['254bc70b']}); await settle();
+    check(deep(E4('lkb-miss')).includes(W.noTone.replace('{list}', 'High Bun & MyMy Clip')), 'Look builder 2.1.3: hair the figure can’t colour is named under it, never shown as coloured', deep(E4('lkb-miss')));
+    const top = g4.root.querySelectorAll('#lkb-rail .lkb-slot').map(b=>b.attrs['data-slot']).find(k=>/^w:tops:/.test(k || ''));
+    g4.click(`#lkb-s-${top.replace(/[^a-z0-9_-]/gi, '-')}`); await settle();
+    const pick = g4.root.querySelectorAll('#lkb-grid .lkb-pick').find(b=>g4.root.querySelectorAll('#lkb-grid .lkb-tile').some(t=>t.children.includes(b) && t.querySelector('.lkb-versions')));
+    g4.click('#' + pick.attrs.id); await settle();
+    const dotsRow = () => g4.root.querySelectorAll('#lkb-picks .lkb-row').find(r=>r.querySelector('.lkb-swatches'));
+    check(dotsRow() && dotsRow().querySelector('.lkb-same3d') && deep(dotsRow()).includes(W.sameColours), 'Look builder 2.1.3: a piece whose colours all look the same on the figure says so under its dots');
+    // the demo's colours of a piece share one model (item3d); here each its own, as the real ones mostly are
+    const S4 = sb.LookBuilder._state, worn = S4.look[0].wear.map(([id])=>S4.wear[0].C.map.get(id)).find(x=>x && x.t.v.length > 1);
+    for (const v of worn.t.v) v.item3d = v.id;
+    same = false; g4.click('#lkb-picks [data-action="lkbStyle"][data-dir="1"]'); await settle();
+    check(dotsRow() && !dotsRow().querySelector('.lkb-same3d'), 'Look builder 2.1.3: a piece whose colours are different models on the figure: no such line');
+  }
+console.log('PASS: Look builder (Trial): four panels, the bar, slots, costume pieces only on request, looks without a 3D model (2.1.1), cards, hair colour, styles and colours, search, favourites, lock, Clear, Undo / Redo, Surprise me, My looks, Wild ideas, Look #, Put in my save (hair, outfit place, face), Jason; 2.1.3 the hair colour on the figure, hair it can’t colour named, colours that look the same on the figure said');
 }
 // 2026-12-16 Body Editor (Trial, 1.2.7; ui/body-page.js): a category of its own after Characters, with a live 3D figure (ui/body3d/stage.js,
 // loaded as a module: this harness has none, so the page must say so in one line and work without it), Lucia | Jason, the tabs Body,
@@ -9234,6 +9500,11 @@ async function bodyEditorChecks() {
   const g = await mk(), EN = g.sandbox.UI_COPY.en, order = tiles(g);
   check(order.includes('bodyed') && g.root.querySelectorAll('#mn-sub-looks .mn-stab')[0]?.id === 'cat-bodyed' && el(g, 'cat-bodyed').querySelector('.trial-chip') && deep(el(g, 'cat-bodyed').querySelector('.mn-sname')).trim() === EN.mnBody && el(g, 'cat-bodyed').attrs.title === EN.bdHint,
     'Body Editor: its own sub tab, the first of Looks (Body), a Trial, its line on the mouse');
+  // 2.1.3 (the owner: "so they understand ... body sliders adjust ... not only body"): the sub tab says Body sliders, in every language
+  { const SAY = {en:'Body sliders', zh:'身体滑块', 'zh-TW':'身體滑桿', ja:'体のスライダー', ko:'몸 슬라이더', es:'Controles del cuerpo', 'pt-BR':'Controles do corpo', de:'Körperregler', fr:'Curseurs du corps', ru:'Ползунки тела'};
+    const L = Object.keys(g.sandbox.UI_LANGUAGES);
+    check(L.length === 10 && L.every(l=>g.sandbox.UI_COPY[l].mnBody === SAY[l]) && deep(el(g, 'cat-bodyed').querySelector('.mn-sname')).trim() === 'Body sliders',
+      '2.1.3 Body Editor: its sub tab says Body sliders (what its sliders change), in all 10 languages', L.map(l=>g.sandbox.UI_COPY[l].mnBody).join('|')); }
   check(el(g, 'ecat-pane-bodyed') && !el(g, 'bd-page'), 'Body Editor: closed, the category draws nothing');
   go(g, 'bodyed'); await settle();
   const page = () => el(g, 'bd-page');
@@ -12250,4 +12521,147 @@ async function npcWearChecks() {
   r.click('.bx-cat[data-group="all"]'); for (let k = 0; k < 3; k++) await flush();
   check(!box() && r.root.querySelectorAll('.cl-card').length > 0 && r.root.querySelector('[data-action="nwOpen"]').attrs['aria-pressed'] === 'false', 'Another group: the list of clothes again, the picks stay', rv());
   console.log('PASS: 2026-12-16 Clothes of characters (Trial): the block, Put it on, one per slot, Dook’s outfit, the room for drawing data, the code card, the review, npcWear, 10 languages.');
+}
+
+// 2.1.3 Bella and Build from IDs (Trial; the owner: "how they managed to add it ... I want to have something like this in my tool that people can
+// add easily stuff ... build their own like [NPC]"). Bella, the Jack of Hearts dancer, is a card of Characters and of the Look builder; a list of
+// piece ids pasted whole (as Mic's list on their Discord) is read into Face, Hair, Body, Skin, Tattoos and Clothes, a list that is a card goes in
+// as that card, any other as "my NPC" (Characters' own pick of it, look 'npc'); My NPCs with their AXNPC1 codes; every word in the ten languages
+async function npcBuildChecks() {
+  const flush = () => new Promise(resolve=>setImmediate(resolve)), settle = async ()=>{ for (let k = 0; k < 16; k++) await flush(); };
+  const deep = e => e ? e.textContent + ' ' + e.children.map(deep).join(' ') : '', read = f => fs.readFileSync(path.join(here,f),'utf8');
+  const el = (q, id) => q.doc.getElementById(id), rl = q => deep(el(q, 'review-list'));
+  const js = read('look-builder.js'), chjs = read('characters.js'), mock = read('mock.js');
+  const BELLA = mock.slice(mock.indexOf('const NPC_DEMO = '), mock.indexOf('window.SaveDemoNpcIds')).length > 1000;
+  check(BELLA && !/https?:\/\//.test(js.replace(/\/\/[^\n]*/g, '').replace(/'[^'\n]*savegarage\.dev[^'\n]*'/g, '')) && !/\bfetch\(/.test(js), 'Build from IDs: the page asks no other host; the demo has the engine’s answer for Bella’s list');
+  check((chjs.match(/npcPicked:/g) || []).length === 10 && (chjs.match(/npcNoBody:/g) || []).length === 10, 'Build from IDs: Characters has its NPC words in the ten languages');
+  const storage = new Map(), g = createHarness(true, storage, false, '&ch=1&npc=1', false, [], STUDIO_JS), LB = g.sandbox.LookBuilder, NW = LB.npcWords(), EN = NW.en;
+  const langs = Object.keys(g.sandbox.UI_LANGUAGES), marks = s => (String(s).match(/\{\w+\}/g) || []).sort().join();
+  const same = (l, k) => l === 'de' && k === 'c_tattoos';   // German says Tattoos too (as cat_tattoos in i18n.js)
+  check(langs.length === 10 && langs.every(l=>NW[l] && Object.keys(EN).every(k=>NW[l][k] && (l === 'en' || NW[l][k] !== EN[k] || same(l, k)) && marks(NW[l][k]) === marks(EN[k]))),
+    'Build from IDs: every word in the ten languages, translated, with the same names to fill in', langs.filter(l=>!NW[l] || Object.keys(EN).some(k=>!NW[l][k] || (l !== 'en' && NW[l][k] === EN[k] && !same(l, k)))).join());
+  check(!Object.values(EN).some(v=>/xeno|nothgm|whiteshark|loomirr/i.test(v)) && EN.byMic === 'by Mic', 'Build from IDs: its words name no maker but Mic (the page’s rule), and the link says by Mic');
+  g.scenario('edit'); await settle();
+  // Bella: a card of Characters on Lucia's side, never tried, with clothes nobody has tried
+  g.click('[data-action="edCat"][data-cat="characters"]'); await settle();
+  const card = el(g, 'ch-0-bella');
+  check(card && deep(card).includes('Bella, Jack of Hearts dancer') && !el(g, 'ch-1-bella') && card.querySelector('.ch-mark.ch-never'), 'Bella: a card on Lucia’s side only, marked as never tried', card && deep(card));
+  // the Look builder: she is a face there too, found by her other words
+  g.click('[data-action="edCat"][data-cat="lookbuilder"]'); await settle();
+  const q = el(g, 'lkb-q'); q.value = 'stripper'; g.dispatch('input', q); await settle();
+  check(el(g, 'lkb-c-ch-bella') && deep(el(g, 'lkb-c-ch-bella')).includes('Bella'), 'Bella: in the Look builder’s faces, found by "stripper"');
+  q.value = ''; g.dispatch('input', q); await settle();
+  // the panel
+  check(el(g, 'lkb-ids') && deep(el(g, 'lkb-ids')).includes(EN.ids), 'Build from IDs: its button on the Look builder’s bar');
+  g.click('#lkb-ids'); await settle();
+  const pop = () => el(g, 'lkb-pop'), ta = () => el(g, 'lkb-ids-text');
+  check(pop() && deep(pop()).includes(EN.idsNote) && pop().querySelector('.trial-chip') && ta() && el(g, 'lkb-ids-read').disabled
+    && el(g, 'lkb-ids-site')?.attrs['data-action'] === 'openCredit' && el(g, 'lkb-ids-site').attrs['data-kind'] === 'i' && deep(pop()).includes(EN.byMic),
+    'Build from IDs: the panel says what to do (Trial), a box to paste in, Read waits for text, "How to find IDs" links six.mics.dev (by Mic)');
+  g.click('#lkb-ids-site'); await settle();
+  check(deep(el(g, 'toasts')).includes('six.mics.dev'), 'Build from IDs: the link opens six.mics.dev through the editor (the demo says so)');
+  const BELLA_TEXT = ['Clothes & accessories', '- Fishnet top, pink (basetopstights_fr1_001): 0x7ED2FC44 · base', '- Bikini top, pink (brabikini_fr1_002): 0x1B02918E · base   (print 0xB0CB92CA)',
+    '- G-string, pink (undiesgstring_fr1_004): 0xD6744D94 · base  (print 0xE9A4A230)', '- Slides, pink (shoescourts_fr1_021): 0x57A36742 · base', '- Necklace / choker (necklacemulti_fr1_003): 0x932B8C0A · 0xED8CF9C6',
+    '- Piercings (piercingsmulti_fr1_019): 0x2E08E739 · 0xC259C4D2', '- Nails, pink: 0xFD95910D · base ; Toenails, pink: 0x59CCBEC6 · base', 'Hair', '- Hair (hairlob_fr1_041_straight, long straight): 0x9E2DD625',
+    '- Brows 0x59BA7F9E ; Lashes 0x6FC9C623', '- Colours of hair / brows / lashes (their reading): 0x45225F28, 0x103632D5, 0x72C83830', 'Face & body', '- Head 0xA392AAD2 ; Eyes 0x9489247F ; Teeth 0x9A20772D ; Eye caps 0xADB206B7',
+    '- Hands 0x6675A3A8 ; Feet 0x06BED6F8', '- Body/face shape: 0x3FB179C9 0x62EDB869 0x0A4780C5 0xBC186131 0x55BC168D 0x53F9A174 0x8418F394 0x4F49AC80 0x01F83D44 0x78DBDD55 0xE2CF81E3 0x3C70EF3C 0xA5AE809C 0xE98904DF',
+    '- Skin 0xF9B17643 ; skin detail 0xE77A427D', '- Makeup: 0xA5C67ADC, 0x39EA9A83', 'Tattoos', '- 0x83129B21 -> 0x47F9A760 floral feather', '- 0x2F1B9CE7 -> 0xBCFB1049 heart', '- 0xCBC16C0C -> 0x7361AAAA snake'].join('\n');
+  ta().value = BELLA_TEXT; g.dispatch('input', ta()); await settle();
+  check(!el(g, 'lkb-ids-read').disabled, 'Build from IDs: with text in the box, Read can be pressed');
+  g.click('#lkb-ids-read'); await settle();
+  const list = c => el(g, 'lkb-ids-' + c), n = c => list(c) ? list(c).querySelectorAll('.lkb-idrow').length : 0;
+  check(n('face') === 6 && n('hair') === 4 && n('body') === 16 && n('skin') === 2 && n('tattoos') === 1 && n('clothes') === 8 && n('out') === 9,
+    'Build from IDs: Bella’s list: each piece in its part (6 face, 4 hair, 16 body, 2 skin, 1 tattoo, 8 clothes), 9 that can’t be used', ['face','hair','body','skin','tattoos','clothes','out'].map(n).join());
+  check(deep(el(g, 'lkb-ids-out')).includes(EN.why_unknown) && deep(el(g, 'lkb-ids-out')).includes(EN.why_deco) && deep(el(g, 'lkb-ids-hair')).includes('45225f28') && !/g-string|bikini/i.test(['face','hair','body','skin','tattoos','clothes','out'].map(c=>deep(list(c))).join(' ')),
+    'Build from IDs: the ids no table places say why they stay out; no piece is named 18+ (the pasted text stays as typed)');
+  check(deep(el(g, 'lkb-ids-match')).includes('This is Bella, Jack of Hearts dancer.') && el(g, 'lkb-ids-card') && !el(g, 'lkb-ids-npc') && deep(el(g, 'lkb-ids-sum')).includes('37 of 46 IDs can go in for Lucia'),
+    'Build from IDs: the list IS Bella’s card: it offers her card (no NPC of its own)', deep(el(g, 'lkb-ids-sum')));
+  g.click('#lkb-ids-card'); await settle();
+  const L = () => LB._state.look[0];
+  check(!pop() && L().face === 'bella' && L().dressed === true && !L().npc && el(g, 'lkb-dress')?.checked !== false && g.root.querySelectorAll('#lkb-app .lkb-row').some(r=>deep(r).includes('Bella, Jack of Hearts dancer')),
+    'Build from IDs: Use Bella: her card is the face of the draft, with her clothes');
+  g.click('#lkb-make'); await settle(); g.click('#lkb-put'); await settle(); await settle();
+  check(rl(g).includes('Lucia → Bella, Jack of Hearts dancer') && g.sandbox.LookBuilder && deep(el(g, 'lkb-msg')).includes('In your changes now'), 'Build from IDs: put in, Bella is Characters’ own pick', rl(g).slice(0, 200));
+  g.click('#lkb-close'); await settle();
+  // a list that is no card: an NPC of its own (Bella without her skin, named)
+  g.click('#lkb-ids'); await settle();
+  ta().value = BELLA_TEXT.replace(/- Skin [^\n]*\n/, ''); g.dispatch('input', ta()); await settle(); g.click('#lkb-ids-read'); await settle();
+  check(/Closest look: Bella, Jack of Hearts dancer \(\d+% of its pieces\)\./.test(deep(el(g, 'lkb-ids-match'))) && el(g, 'lkb-ids-npc') && el(g, 'lkb-ids-name'),
+    'Build from IDs: another list: the closest card, and Use as my NPC with a name', deep(el(g, 'lkb-ids-match')));
+  const nm = el(g, 'lkb-ids-name'); nm.value = 'Neon Bella'; g.dispatch('input', nm); g.click('#lkb-ids-npc'); await settle();
+  const kept = () => JSON.parse(storage.get('axo.lookBuilder.npcs.v1') || '[]');
+  check(!pop() && L().face === 'npc' && L().npc?.name === 'Neon Bella' && L().npc.face.length === 6 && L().npc.body.length === 17 && L().npc.outfit.length === 8 && L().dressed === true
+    && kept().length === 1 && kept()[0].npc.name === 'Neon Bella' && deep(el(g, 'lkb-msg')).includes(EN.npcSaved),
+    'Build from IDs: Use as my NPC: the draft’s face is the NPC, with its clothes; it is kept in My NPCs on this PC', JSON.stringify(L().npc || null).slice(0, 200));
+  const npcRow = g.root.querySelectorAll('#lkb-app .lkb-row').find(r=>deep(r).includes(EN.npcRow));
+  check(npcRow && deep(npcRow).includes('Neon Bella') && deep(npcRow).includes('pieces') && el(g, 'lkb-picks').querySelector('#lkb-dress'), 'Build from IDs: Your look has the NPC’s row, its pieces and the clothes switch');
+  g.click('#lkb-make'); await settle();
+  check(deep(pop()).includes('the NPC Neon Bella (with their clothes)') && deep(pop()).includes(EN.npcWarn), 'Build from IDs: Put in my save says the NPC goes in, and what to know', deep(pop()).slice(0, 300));
+  g.click('#lkb-put'); await settle(); await settle();
+  const CH = () => g.sandbox.CharactersTab;
+  check(rl(g).includes('Lucia → Neon Bella') && rl(g).includes('NPC from IDs') && !rl(g).includes('Lucia → Bella, Jack of Hearts dancer'),
+    'Build from IDs: put in, the NPC takes the card’s place as Characters’ own pick, in the Review', rl(g).slice(0, 300));
+  g.click('#lkb-close'); await settle();
+  // Characters: the NPC is its pick there, with the way to take it out; the change it sends
+  g.click('[data-action="edCat"][data-cat="characters"]'); await settle();
+  check(el(g, 'ch-npc-0') && deep(el(g, 'ch-npc-0')).includes('Lucia → Neon Bella, an NPC from IDs') && el(g, 'ch-npc-off-0'), 'Build from IDs: Characters shows the NPC picked for Lucia, and Take it out of this edit');
+  check(!g.root.querySelector('#ch-npc-1'), 'Build from IDs: nothing for Jason');
+  g.click('#ch-npc-off-0'); await settle();
+  check(!el(g, 'ch-npc-0') && !rl(g).includes('Neon Bella'), 'Build from IDs: taken out, the Review has no NPC any more');
+  // My NPCs: the code, made and read back; a code pasted; a typo; not a code
+  g.click('[data-action="edCat"][data-cat="lookbuilder"]'); await settle(); g.click('#lkb-mine'); await settle();
+  check(deep(pop()).includes(EN.myNpcs) && pop().querySelector('[data-action="lkbNpcUse"]') && el(g, 'lkb-npc-code'), 'My NPCs: under My looks, with Use, Copy code, Delete and Add a code');
+  g.click('#lkb-pop [data-action="lkbNpcCode"]'); await settle();
+  const code = (el(g, 'lkb-npc-out')?.textContent || '').trim(), back = LB.npcCode.read(code);
+  check(/^AXNPC1-[0-9A-Z]{4}(-[0-9A-Z]{1,4})+$/.test(code) && back.who === 0 && back.npc?.name === 'Neon Bella' && JSON.stringify(back.npc) === JSON.stringify({...kept()[0].npc, names:undefined}) && kept()[0].npc.names?.['7ed2fc44'] === 'Base Tops Tights' && kept()[0].npc.names?.['1b02918e'] === EN.r_garment && back.dressed === true && deep(el(g, 'lkb-npc-msg')).includes(EN.npcCopied),
+    'My NPCs: Copy code shows the AXNPC1 code; it reads back as the very same NPC', code.slice(0, 40));
+  const box = () => el(g, 'lkb-npc-code');
+  box().value = 'look at my npc: ' + code + ' have fun'; g.dispatch('input', box()); g.click('#lkb-npc-add'); await settle();
+  check(kept().length === 1 && deep(el(g, 'lkb-npc-msg')).includes(EN.npcAdded), 'My NPCs: a code pasted in a message is added (the same NPC is kept once)');
+  const typo = code.slice(0, 12) + (code[12] === 'A' ? 'B' : 'A') + code.slice(13);
+  box().value = typo; g.dispatch('input', box()); g.click('#lkb-npc-add'); await settle();
+  check(deep(el(g, 'lkb-npc-msg')).includes(EN.npcCodeTypo) && kept().length === 1, 'My NPCs: a code with one wrong character: "a typo", nothing added');
+  box().value = 'SGBODY1-12345678'; g.dispatch('input', box()); g.click('#lkb-npc-add'); await settle();
+  check(deep(el(g, 'lkb-npc-msg')).includes(EN.npcCodeBad), 'My NPCs: anything else: "not an NPC code"');
+  check(LB.npcCode.read('AXNPC2-0000').error === 'bad' && LB.npcCode.read('').error === 'none' && LB.npcCode.make(1, {name:'J', face:[['a392aad2', '44e21c90']], hair:[], body:[], outfit:[]}, false).startsWith('AXNPC1-'), 'My NPCs: an unknown version is refused; codes for Jason too');
+  g.click('#lkb-pop [data-action="lkbNpcUse"]'); await settle();
+  check(!pop() && L().face === 'npc' && L().npc.name === 'Neon Bella', 'My NPCs: Use puts the NPC in the draft again');
+  g.click('#lkb-mine'); await settle(); g.click('#lkb-pop [data-action="lkbNpcDel"]'); await settle();
+  check(!kept().length && deep(pop()).includes(EN.npcNone), 'My NPCs: Delete takes it off this PC'); g.click('#lkb-close'); await settle();
+  // Jason: Lucia's list gives no NPC for him
+  g.click('#lkb-who-1'); await settle(); g.click('#lkb-ids'); await settle(); ta().value = BELLA_TEXT; g.dispatch('input', ta()); g.click('#lkb-ids-read'); await settle();
+  check(deep(el(g, 'lkb-ids-probs')).includes(EN.p_no_head) && !el(g, 'lkb-ids-npc') && !el(g, 'lkb-ids-card'), 'Build from IDs: Lucia’s list for Jason: no face for him, no NPC', deep(el(g, 'lkb-pop')).slice(0, 200));
+  g.click('#lkb-close'); await settle(); g.click('#lkb-who-0'); await settle();
+  // every language: the panel and Characters' NPC card in its own words
+  const P0 = LB._state.look[0];
+  for (const lang of langs) {
+    g.language(lang); await settle();
+    g.click('[data-action="edCat"][data-cat="lookbuilder"]'); await settle(); g.click('#lkb-ids'); await settle();
+    const T = NW[lang];
+    check(deep(el(g, 'lkb-ids')).includes(T.ids) && deep(pop()).includes(T.idsNote) && el(g, 'lkb-ids-text')?.attrs.placeholder === T.idsPaste, `${lang}: Build from IDs in its own words`);
+    g.click('#lkb-close'); await settle();
+  }
+  g.language('en'); await settle();
+  check(P0 === LB._state.look[0], '(the draft stays through the languages)');
+  // real transport (memory only): the list goes to the engine as typed, and Prepare sends the NPC as the Characters row's change
+  { const r = createHarness(false, new Map(), false, '&ch=1', false, [], STUDIO_JS); await flush();
+    const D = r.sandbox.SaveDemo, srv = D.create('edit').state, sent = [];
+    r.sandbox.fetch = async (url, options = {}) => {
+      if (options.method !== 'POST') return {ok:true, json:async()=>JSON.parse(JSON.stringify(srv))};
+      const body = JSON.parse(options.body || '{}'); sent.push({url, body});
+      if (url === '/api/npc_ids') return {ok:true, json:async()=>JSON.parse(JSON.stringify(r.sandbox.SaveDemoNpcIds(body.who, body.text)))};
+      return {ok:true, json:async()=>url === '/api/patch' ? {job:srv.job?.id || 'j-x'} : {}}; };
+    await r.timeouts.pop().fn(); await settle();
+    r.click('[data-action="edCat"][data-cat="lookbuilder"]'); await settle(); r.click('#lkb-ids'); await settle();
+    const t2 = el(r, 'lkb-ids-text'); t2.value = BELLA_TEXT.replace(/- Skin [^\n]*\n/, ''); r.dispatch('input', t2); r.click('#lkb-ids-read'); await settle();
+    const asked = sent.find(x=>x.url === '/api/npc_ids');
+    check(asked && asked.body.who === 'lucia' && asked.body.text === t2.value && el(r, 'lkb-ids-npc'), 'Build from IDs: the list goes to the engine as it was typed, for Lucia');
+    const nm2 = el(r, 'lkb-ids-name'); nm2.value = 'Neon Bella'; r.dispatch('input', nm2); r.click('#lkb-ids-npc'); await settle();
+    r.click('#lkb-make'); await settle(); r.click('#lkb-put'); await settle(); await settle(); r.click('#lkb-close'); await settle();
+    r.click('[data-action="patch"]'); await settle();
+    const ch = (sent.find(x=>x.url === '/api/patch')?.body.changes || []).find(c=>c.src === 'characters' && c.inv === 0);
+    check(ch && ch.look === 'npc' && ch.clothes === true && ch.now === 'own' && ch.npc?.name === 'Neon Bella' && ch.npc.face.length === 6 && ch.npc.hair.length === 4 && ch.npc.body.length === 17 && ch.npc.outfit.length === 8
+      && Object.keys(ch.npc).sort().join() === 'body,face,hair,name,outfit' && ch.npc.outfit.some(k=>k[0] === '932b8c0a' && k[1] === 'ed8cf9c6') && !('shape' in ch),
+      'Build from IDs: Prepare sends the NPC as the Characters row’s change: look "npc", its pieces by group, its name and its clothes (no sliders)', JSON.stringify(ch).slice(0, 300)); }
+  console.log('PASS: 2.1.3 Bella (a card of Characters and the Look builder) and Build from IDs (Trial): the panel, a list that is a card, an NPC of its own, Characters’ pick, My NPCs and their codes, 10 languages.');
 }

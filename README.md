@@ -10,7 +10,7 @@
 
 ### Edit your GTA VI story-mode save on PS5. No jailbreak. Free.
 
-[![Editor](https://img.shields.io/badge/editor-2.1.2-ff4f9a?style=for-the-badge)](#-everything-in-the-tool)
+[![Editor](https://img.shields.io/badge/editor-2.1.3-ff4f9a?style=for-the-badge)](#-everything-in-the-tool)
 [![App](https://img.shields.io/github/v/release/jazzbuzz/astraxo-gta6-save-editor?style=for-the-badge&label=app&color=7b5cff)](https://github.com/jazzbuzz/astraxo-gta6-save-editor/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/jazzbuzz/astraxo-gta6-save-editor/total?style=for-the-badge&label=downloads&color=2dd4bf)](https://github.com/jazzbuzz/astraxo-gta6-save-editor/releases)
 [![Discord](https://img.shields.io/badge/Discord-join-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/vmpcVMerAN)
@@ -31,6 +31,15 @@ Or use the green **Code** button: in that download, double-click **start.bat**. 
 </div>
 
 ---
+
+## 🆕 New in 2.1.3
+
+- 🧬 **Build from IDs** *(Trial)*: in the Look builder, paste the piece IDs of a character (even a whole Discord message). The editor sorts
+  them into face, hair, body, skin, tattoos and clothes, and you put your own NPC in your save, or keep it in **My NPCs** with a share code.
+- 💃 **Bella, the Jack of Hearts dancer** *(Trial)*: a new look for Lucia. Her piece IDs are from [Mic Scripts](https://six.mics.dev) (GTA VI Explorer).
+- 👕 **Add clothing by item ID** *(Trial)*: in Create your outfit, paste an item ID from [six.mics.dev](https://six.mics.dev) (by Mic Scripts).
+  Unknown or wrong IDs are refused, so nothing breaks your save.
+- 🧩 **Look builder fixes**: clothes fit the figure with another character's face, hair colours show on the figure, and **Body** is now **Body sliders**.
 
 ## 🆕 New in 2.1.2
 

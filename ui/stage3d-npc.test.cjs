@@ -7,6 +7,10 @@
 // and the 'ready' event, the player's own model for an unknown look, a look the site hasn't and a look whose body fails, the
 // latest call wins, redraws keep the look), npcLooks / hasNpc / npcInfo, and the faces (faceUrl at once, face() as a Promise,
 // 'stage3d-faces' on window; blob: URLs, two at a time, the newest first). No browser, WebGL, network or packages.
+// 2.1.3 (section 10, with the real three.js of ui/vendor): a look whose meshes are shaped for the player's body but bound to a
+// skeleton of another build (Lucia's Arnica) is worn on the player's own skeleton (npcBones: its picture at rest kept, a mesh made
+// for its own bind pose brought along, the clothes then sharing the bones, the look's own skeleton gone); a look on the player's
+// skeleton already and a monster on its own build are left as they are; the hair colour (toneHair) and the redraws keep it.
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -94,7 +98,7 @@ function page(S = {}) {
   const said = [];                                                        // the events on window
   let blobs = 0;
   const sb = {console, Promise, Error, TypeError, JSON, Map, Set, Math, Object, Array, String, Number, Date, ArrayBuffer, Proxy, Symbol, RegExp,
-    setTimeout, clearTimeout, setImmediate, queueMicrotask, performance, AbortController, fetch,
+    setTimeout, clearTimeout, setImmediate, queueMicrotask, performance, AbortController, fetch, TextDecoder,
     URL: class extends URL { static createObjectURL(b) { return 'blob:test/' + (++blobs) + '/' + (b && b.face || ''); } static revokeObjectURL() {} },
     requestAnimationFrame: f => setTimeout(f, 16), cancelAnimationFrame: clearTimeout, ResizeObserver: class { observe() {} disconnect() {} },
     localStorage: {getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k)}, location: {href: 'http://127.0.0.1/ui/index.html'},
@@ -356,6 +360,119 @@ const failed = host => host.events.filter(e => e.type === 'stage3d-failed');
     T.forget();
     check(T.hasNpc('lucia', 'vicki') === null && /^blob:/.test(u) && T.faceUrl('13ee48c8') === '' && /^blob:/.test(await T.face('13ee48c8')) && P.asked('face/13ee48c8') === 2,
       'forget(): the looks and faces are asked again');
+  }
+
+  // 10. 2.1.3 another person's look on the player's own skeleton, and the hair colour (the real three.js, a made-up look)
+  {
+    const THREE = await import(require('node:url').pathToFileURL(path.join(here, 'vendor', 'three', 'build', 'three.module.min.js')).href);
+    const {T} = page(), K = T._bones;
+    check(K && ['glbJson', 'skeletonFrom', 'rebind', 'npcBones', 'restWorld', 'toneHair', 'toneOf'].every(k => typeof K[k] === 'function'), 'the skeleton and hair colour rules are there (_bones)');
+    // a GLB's JSON chunk: read; anything else: null
+    const glb = j => { const s = Buffer.from(JSON.stringify(j)), pad = Buffer.alloc((4 - s.length % 4) % 4, 0x20), body = Buffer.concat([s, pad]), h = Buffer.alloc(20);
+      h.write('glTF', 0, 'latin1'); h.writeUInt32LE(2, 4); h.writeUInt32LE(20 + body.length, 8); h.writeUInt32LE(body.length, 12); h.write('JSON', 16, 'latin1');
+      const b = Buffer.concat([h, body]); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
+    const P = {nodes: [{name: 'player_story000_00', children: [1]}, {name: 'SKEL_ROOT', translation: [0, -0.03, 0], children: [2]}, {name: 'SKEL_Pelvis', children: [3, 5]},
+      {name: 'SKEL_Spine', translation: [0, 0.3, 0], children: [4]}, {name: 'SKEL_Head', translation: [0, 0.33, 0]}, {name: 'SKEL_L_UpperArm', translation: [0.2, 0.25, 0]}],
+    skins: [{joints: [1, 2, 3, 4, 5]}]};
+    check(JSON.stringify(K.glbJson(glb(P))) === JSON.stringify(P) && K.glbJson(new ArrayBuffer(8)) === null && K.glbJson(glb({nodes: []})) === null && K.glbJson('x') === null,
+      'glbJson: a GLB\'s node tree and skins; not a GLB, or one without skins: null');
+    const sk = K.skeletonFrom(THREE, P);
+    sk.holder.updateMatrixWorld(true);
+    const wp = b => b.getWorldPosition(new THREE.Vector3()).toArray().map(x => Math.round(x * 1000) / 1000).join();
+    check(sk && sk.bones.size === 5 && sk.bones.get('SKEL_Head').isBone && wp(sk.bones.get('SKEL_Head')) === '0,0.6,0' && sk.holder.children[0].name === 'player_story000_00' && !sk.holder.children[0].isBone,
+      'skeletonFrom: the player\'s bones from its file, the node above them a plain group', sk && [...sk.bones.keys()].join());
+    // a made-up look like Arnica: a child-sized first skeleton (head bone at -0.10) and an adult copy (SKEL_Head.1 ...); its body skin
+    // shaped for the player's body but bound to the child's bones (bind = rest), its teeth made for the child's head, its eyes on the copy
+    const N = {nodes: [{name: 'cs_x', children: [1, 6]}, {name: 'SKEL_ROOT', translation: [0, -0.45, 0], children: [2]}, {name: 'SKEL_Pelvis', children: [3, 5]},
+      {name: 'SKEL_Spine', translation: [0, 0.17, 0], children: [4]}, {name: 'SKEL_Head', translation: [0, 0.18, 0]}, {name: 'SKEL_L_UpperArm', translation: [0.11, 0.14, 0]},
+      {name: 'SKEL_ROOT.1', translation: [0, -0.03, 0], children: [7]}, {name: 'SKEL_Pelvis.1', children: [8]}, {name: 'SKEL_Spine.1', translation: [0, 0.3, 0], children: [9]},
+      {name: 'SKEL_Head.1', translation: [0, 0.33, 0]}, {name: 'body', mesh: 0, skin: 0}, {name: 'teeth', mesh: 1, skin: 0}, {name: 'eyes', mesh: 2, skin: 0}],
+    skins: [{joints: [1, 2, 3, 4, 5, 6, 7, 8, 9]}]};
+    const look = (nodes, meshes) => {
+      const root = new THREE.Group(), made = nodes.map(x => { const o = x.mesh != null ? null : /^SKEL_/.test(x.name) ? new THREE.Bone() : new THREE.Group();
+        if (o) { o.name = THREE.PropertyBinding.sanitizeNodeName(x.name); if (x.translation) o.position.fromArray(x.translation); } return o; });
+      nodes.forEach((x, i) => { for (const c of x.children || []) made[i].add(made[c]); });
+      root.add(made[0]); root.updateMatrixWorld(true);
+      const bones = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => made[i]).filter(Boolean), out = [];
+      for (const [name, pts] of meshes) {   // pts: [[x, y, z, joint]]
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flatMap(p => p.slice(0, 3)), 3));
+        g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(pts.flatMap(p => [p[3], 0, 0, 0]), 4));
+        g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(pts.flatMap(() => [1, 0, 0, 0]), 4));
+        const m = new THREE.SkinnedMesh(g, new THREE.MeshBasicMaterial());
+        m.name = name; root.add(m); m.updateMatrixWorld(true);
+        m.bind(new THREE.Skeleton(bones, bones.map(b => b.matrixWorld.clone().invert())), m.matrixWorld);
+        out.push(m);
+      }
+      const map = new Map(), rest = new Map();
+      root.traverse(o => { if (o.isBone && !map.has(o.name)) { map.set(o.name, o); rest.set(o.name, [o.position.clone(), o.quaternion.clone(), o.scale.clone()]); } });
+      return {v: {base: {root, bones: map, rest}}, meshes: out};
+    };
+    const skinned = (m, i) => { m.updateMatrixWorld(true); const p = new THREE.Vector3().fromBufferAttribute(m.geometry.getAttribute('position'), i); m.applyBoneTransform(i, p); return p.applyMatrix4(m.matrixWorld); };
+    const body = Array.from({length: 30}, () => [[0, 0.65, 0.05, 3], [0.45, 0.2, 0, 4], [0.1, -0.05, 0, 1]]).flat();
+    const A = look(N.nodes, [['body', body], ['teeth', [[0, -0.08, 0.06, 3]]], ['eyes', [[0, 0.62, 0.05, 8]]]]), [mb, mt, me] = A.meshes;
+    const before = [0, 1, 2].map(i => skinned(mb, i)), eyes0 = skinned(me, 0);
+    const fit = K.npcBones(THREE, A.v, P, N), B = A.v.base;
+    B.root.updateMatrixWorld(true);
+    check(fit && fit.bones === B.bones && wp(B.bones.get('SKEL_Head')) === '0,0.6,0' && B.bones.size === 5 && B.rest.size === 5,
+      'npcBones: the look is now on the player\'s skeleton (its head bone where the player\'s is), the body\'s bones and rest are the player\'s', fit && wp(B.bones.get('SKEL_Head')));
+    check([0, 1, 2].every(i => skinned(mb, i).distanceTo(before[i]) < 1e-5) && skinned(me, 0).distanceTo(eyes0) < 1e-5,
+      'npcBones: the body skin and the eyes are drawn exactly where they were (the picture at rest kept)', [0, 1, 2].map(i => skinned(mb, i).toArray().join()).join(' | '));
+    check(mb.skeleton.bones.every(b => [...B.bones.values()].includes(b)) && mt.skeleton.bones.every(b => [...B.bones.values()].includes(b)) && me.skeleton.bones[8] === B.bones.get('SKEL_Head'),
+      'npcBones: every joint takes the player\'s bone of its name (a copy\'s ".1" left off)');
+    const teeth = skinned(mt, 0);
+    check(Math.abs(teeth.y - 0.62) < 1e-4 && Math.abs(teeth.z - 0.06) < 1e-4, 'npcBones: the teeth, made for the child\'s head, come to the player\'s head', teeth.toArray().join());
+    check(!B.root.getObjectByName('cs_x') && B.root.getObjectByName('s3d-player-bones'), 'npcBones: the look\'s own skeleton, used by no mesh now, has left the scene');
+    // the relaxed arm turns the body around the player's shoulder now (the arm's point stays the same distance from it)
+    const arm = B.bones.get('SKEL_L_UpperArm'), pivot = arm.getWorldPosition(new THREE.Vector3()), d0 = skinned(mb, 1).distanceTo(pivot);
+    arm.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), -1.1); B.root.updateMatrixWorld(true);
+    check(Math.abs(skinned(mb, 1).distanceTo(pivot) - d0) < 1e-5 && skinned(mb, 1).distanceTo(before[1]) > 0.1, 'npcBones: a turned arm turns the body\'s arm around the player\'s shoulder');
+    // restWorld: a posed bone's rest place (for the look's own hair, put on after the pose)
+    const rw = new THREE.Vector3().setFromMatrixPosition(K.restWorld(THREE, B, B.bones.get('SKEL_L_UpperArm')));
+    check(rw.distanceTo(new THREE.Vector3(0.2, 0.22, 0)) < 1e-6, 'restWorld: the rest place of a posed bone', rw.toArray().join());
+    // clothes made for the player's skeleton share its bones now (viewer3d bindToBase: the same rest within 1 mm)
+    const same = (a, b) => a.position.distanceTo(b.position) < 1e-3 && a.scale.distanceTo(b.scale) < 1e-3 && Math.abs(a.quaternion.dot(b.quaternion)) > 0.99999;
+    const garment = K.skeletonFrom(THREE, P).bones, restOf = n => { const r = B.rest.get(n); return r && {position: r[0], quaternion: r[1], scale: r[2]}; };
+    check(['SKEL_ROOT', 'SKEL_Pelvis', 'SKEL_Spine', 'SKEL_Head', 'SKEL_L_UpperArm'].every(n => restOf(n) && same(restOf(n), garment.get(n)) && B.bones.get(n).parent.name === garment.get(n).parent.name),
+      'npcBones: the clothes\' bones (the player\'s) have the body\'s rest and parents, so they are shared, not copied 42 cm too low');
+    // a look on the player's skeleton already (Vicki): nothing changes; a monster on its own build: left as it is
+    const V = {nodes: P.nodes.map(x => Object.assign({}, x, {children: x.children ? x.children.slice() : undefined})).concat([{name: 'body', mesh: 0, skin: 0}]), skins: P.skins};
+    const vk = look([{name: 'cs_v', children: [1]}, ...V.nodes.slice(1)], [['body', [[0, 0.65, 0.05, 3], [0.45, 0.2, 0, 4]]]]), vb = vk.meshes[0].skeleton.bones.slice();
+    check(K.npcBones(THREE, vk.v, P, V) === null && vk.meshes[0].skeleton.bones.every((b, i) => b === vb[i]) && vk.v.base.root.getObjectByName('cs_v') && !vk.v.base.root.getObjectByName('s3d-player-bones'),
+      'npcBones: a look on the player\'s skeleton already: left exactly as it is');
+    const M = {nodes: [{name: 'cs_m', children: [1]}, {name: 'SKEL_ROOT', translation: [0, -0.03, 0], children: [2]}, {name: 'SKEL_Pelvis', children: [3, 5]},
+      {name: 'SKEL_Spine', translation: [0, 0.8, 0], children: [4]}, {name: 'SKEL_Head', translation: [0, 0.9, 0]}, {name: 'SKEL_L_UpperArm', translation: [0.5, 0.6, 0]},
+      {name: 'body', mesh: 0, skin: 0}], skins: [{joints: [1, 2, 3, 4, 5]}]};
+    const mo = look(M.nodes, [['body', Array.from({length: 20}, () => [[0, 1.72, 0.05, 3], [0.55, 0.6, 0, 4], [0.1, 0, 0, 1]]).flat()]]), mob = mo.meshes[0].skeleton.bones.slice();
+    check(K.npcBones(THREE, mo.v, P, M) === null && mo.meshes[0].skeleton.bones.every((b, i) => b === mob[i]), 'npcBones: a monster whose body fits its own bigger skeleton: left as it is');
+    // the hair colour: strands (viewer3d's LineSegments2: a colour per segment end) take the tone, their light and dark kept; the tip
+    // tone along the strand's outer half; brows keep theirs; no tone: the file's own again; hair drawn as a mesh is named
+    const strands = (name, cols, pos) => ({name, isLineSegments2: true, userData: {}, geometry: {attributes: {instanceColorStart: {data: {array: Float32Array.from(cols), needsUpdate: false}},
+      instanceStart: {data: {array: Float32Array.from(pos)}}}}});
+    const pos = [0, 0, 0, 0, -1, 0, 0, -1, 0, 0, -2, 0, 5, 0, 0, 5, -1, 0];        // one strand of two segments, then a strand of one
+    const own = [0.02, 0.02, 0.02, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.06, 0.06, 0.06, 0.03, 0.03, 0.03, 0.05, 0.05, 0.05];
+    const hair = strands('hair_0', own, pos), brows = strands('brows_1', own, pos), tree = kids => ({traverse(fn) { kids.forEach(fn); }});
+    const r1 = K.toneHair(THREE, tree([hair, brows]), K.toneOf(['#ff0000', null])), a = hair.geometry.attributes.instanceColorStart.data;
+    const lum = (x, i) => 0.2126 * x[i] + 0.7152 * x[i + 1] + 0.0722 * x[i + 2];
+    check(r1.strands === 1 && !r1.mesh && a.needsUpdate && a.array[0] > 0 && a.array[1] < 1e-6 && a.array[2] < 1e-6 && Math.abs(lum(a.array, 9) / lum(a.array, 0) - 3) < 1e-4
+      && brows.geometry.attributes.instanceColorStart.data.array.every((x, i) => x === Float32Array.from(own)[i]), 'toneHair: the strands red, each point as light or dark against the others as before; the brows as they were', Array.from(a.array).join());
+    K.toneHair(THREE, tree([hair]), K.toneOf(['#000000', '#ffffff']));
+    check(a.array[0] === 0 && a.array[9] > 0 && a.array[15] > 0 && a.array[12] === 0, 'toneHair: root and tip: the root tone at a strand\'s start, the tip tone at its end (each strand on its own)', Array.from(a.array).join());
+    K.toneHair(THREE, tree([hair]), null);
+    check(Array.from(a.array).every((x, i) => x === Float32Array.from(own)[i]), 'toneHair: no tone: the file\'s own colours again');
+    check(K.toneHair(THREE, tree([{name: 'hair', isMesh: true, userData: {}}]), K.toneOf(['#ff0000', null])).mesh === true && K.toneOf(['red']) === null && JSON.stringify(K.toneOf(['#AABBCC', 'x'])) === '["#aabbcc",null]',
+      'toneHair: hair drawn as a mesh is named (mesh), never coloured; toneOf takes #rrggbb only');
+  }
+  // the tones reach the stage and its redraws keep them
+  {
+    const P = page(), {st, v} = P.mount();
+    const r = await st.setLook('lucia', [{item: ITEM.top}], {tones: {hair: ['#7d3f22', null], beard: 'x'}});
+    check(r.ok && Array.isArray(r.toned) && Array.isArray(r.untoned) && JSON.stringify(st.look.tones) === JSON.stringify({hair: ['#7d3f22', null], beard: null}),
+      'setLook keeps the hair colour with the look (a beard that is no colour: none)', JSON.stringify(st.look.tones));
+    const n = v().loads.length;
+    st.set({quality: 'sharp'});
+    check(await P.until(() => v().loads.length > n) && JSON.stringify(st.look.tones) === JSON.stringify({hair: ['#7d3f22', null], beard: null}), 'a redraw (Sharp) keeps the hair colour');
+    st.dispose();
   }
 
   console.log(`${ok} of ${ok + bad} passed`);

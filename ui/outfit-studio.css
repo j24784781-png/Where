@@ -89,6 +89,7 @@
 .ost-res.ok{background:rgba(47,208,142,.13);box-shadow:inset 0 0 0 1px rgba(47,208,142,.5)}.ost-res.ok>.ico{color:#8ef3c5}
 .ost-res.tip{background:rgba(79,200,255,.12);box-shadow:inset 0 0 0 1px rgba(79,200,255,.5)}.ost-res.tip>.ico{color:#9fe0ff}
 .ost-res.bad{background:rgba(255,80,120,.13);box-shadow:inset 0 0 0 1px rgba(255,110,145,.5)}.ost-res.bad>.ico{color:#ff9fb3}
+.ost-res.warn{background:rgba(255,200,107,.1);box-shadow:inset 0 0 0 1px rgba(255,200,107,.55)}.ost-res.warn>.ico{color:#ffc86b}   /* 2026-12-18: a pasted piece no save showed, before Add anyway */
 .ost-filemany{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
 .ost-filemany .bx-chip{min-height:34px;padding:0 11px;font-size:13px}
 
@@ -263,6 +264,38 @@
    view; they lift out on hover, go in on a press, the open one is lit; a worn piece shows its picture on its tile ---- */
 .ost-pick{container:ost-pick/inline-size;min-width:0}
 .ost-pickin{display:grid;grid-template-columns:100px minmax(0,1fr);gap:12px;align-items:start}
+/* 2026-12-18 (Trial): Add clothing by item ID, over the clothes: the id, Find, where ids are found, then what it is */
+.ost-idbox{box-sizing:border-box;display:flex;flex-direction:column;gap:7px;min-width:0;margin:0 0 12px;padding:10px 12px 11px;border-radius:16px;background:linear-gradient(180deg,#1b1037,#130a29);box-shadow:inset 0 0 0 1px var(--line-2)}
+.ost-idbox-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-width:0}
+.ost-idbox-h>b{display:inline-flex;align-items:center;gap:7px;font:750 15px/1.2 var(--font-ui);color:var(--ink)}
+.ost-idbox-h>b .ico{flex:none;width:18px;height:18px;color:var(--cyan-hi)}
+.ost-idbox-h>.ost-idbox-link{margin-left:auto;font-size:13px}
+.ost-idbox-in{display:flex;align-items:center;gap:8px;min-width:0}
+.ost-idbox-in>input{flex:1 1 180px;box-sizing:border-box;min-width:0;max-width:340px;min-height:38px;padding:0 12px;border-radius:11px;border:1.5px solid var(--line-2);background:rgba(7,4,22,.75);color:var(--ink);font:600 15px/1.2 var(--font-mono);letter-spacing:.03em;transition:border-color .16s,box-shadow .16s}
+.ost-idbox-in>input::placeholder{color:var(--faint);font-weight:500}
+.ost-idbox-in>input:hover{border-color:var(--line-3)}
+.ost-idbox-in>input:focus{outline:0;border-color:var(--cyan);box-shadow:0 0 0 4px rgba(43,228,240,.16)}
+.ost .ost-idbox-in .btn{flex:none;min-height:38px;padding:0 14px;font-size:14px}
+.ost-idbox-tip{color:var(--muted);font-size:12.5px;line-height:1.35}
+.ost-idres:empty{display:none}
+.ost-idres{box-sizing:border-box;display:flex;flex-direction:column;gap:7px;min-width:0;padding:10px 11px;border-radius:12px;font-size:13.5px;line-height:1.4;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line-2);animation:ostIn .2s var(--ease-out)}
+.ost-idres.ok{background:rgba(47,208,142,.08);box-shadow:inset 0 0 0 1px rgba(47,208,142,.5)}
+.ost-idres.warn{background:rgba(255,200,107,.08);box-shadow:inset 0 0 0 1px rgba(255,200,107,.55)}
+.ost-idres.bad{background:rgba(255,80,120,.1);box-shadow:inset 0 0 0 1px rgba(255,110,145,.5)}
+.ost-idres.busy{color:var(--muted)}
+.ost-idres-h{display:flex;align-items:center;gap:10px;min-width:0}
+.ost-idres-h>.ost-look-pic{width:58px;height:58px;margin:0}
+.ost-idres-n{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ost-idres-n>b{font-size:14.5px;color:var(--ink);overflow-wrap:anywhere}
+.ost-idres-n>small{color:var(--ink-2);font-size:12.5px;overflow-wrap:anywhere}
+.ost-idres-n>.tag{align-self:flex-start;margin-top:2px}
+.ost-idres-l{display:flex;align-items:flex-start;gap:7px;margin:0;font-size:13px;overflow-wrap:anywhere}
+.ost-idres-l .ico{flex:none;width:16px;height:16px;margin-top:1px}
+.ost-idres-l.bad{color:#ffc2cf}.ost-idres-l.bad .ico{color:#ff9fb3}
+.ost-idres-l.warn{color:#ffe1a8}.ost-idres-l.warn .ico{color:#ffc86b}
+.ost-idres-l.info{color:#bff4fb}.ost-idres-l.info .ico{color:var(--cyan-hi)}
+.ost-idres-b{display:flex;justify-content:flex-end}
+.ost-idres-d{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
 .ost-main{min-width:0}
 /* no card shows in the gap over the sticky bar or at its round corners */
 .ost-main::before{content:"";position:sticky;top:calc(var(--stick,10px) - 12px);z-index:4;display:block;height:36px;margin:0 0 -36px;background:linear-gradient(180deg,#190f35 62%,transparent);pointer-events:none}
@@ -535,8 +568,8 @@ html.ost-full,html.ost-full body{overflow:hidden}
   .ost{gap:20px}
 }
 @media (prefers-reduced-motion:reduce){
-  .ost-thumb.ost-in,.ost-look-row.pop,.ost-sw.open,.ost-menu,.ost-res,.ost-wait .pic-hit,.ost-say,.ost-tray{animation:none}
-  .ost-tool,.ost-back,.ost-fav,.ost-advb{transition:none}
+  .ost-thumb.ost-in,.ost-look-row.pop,.ost-sw.open,.ost-menu,.ost-res,.ost-idres,.ost-wait .pic-hit,.ost-say,.ost-tray{animation:none}
+  .ost-tool,.ost-back,.ost-fav,.ost-advb,.ost-idbox-in>input{transition:none}
   .ost-zone-card,.ost-call,.ost-tab,.ost-tab>.ico,.ost-of,.ost-whoc,.ost-tick,.ost-off,.ost-meter u,.ost :is(.ost-card,.ost-lookcard),.ost .pic-hit,.ost-swatch,.ost-x,.ost-3d-knob,.ost-3d-knob::after{transition:none}
   :is(.ost-zone-card,.ost-call,.ost-swatch,.ost-x,.ost-tab,.ost-of,.ost-whoc):is(:hover,:active),.ost-tab:hover>.ico,.ost .ost-card:hover .pic-hit{transform:none}
 }

@@ -30,7 +30,11 @@
 //                                    Characters looks; '' or none: the player's own): that look's own base (head, eyes, teeth,
 //                                    body skin) and hair in place of the player's, the clothes on the same skeleton, when the
 //                                    site has it (npcLooks); else the player's own. npc: true when that look was drawn;
-//                                    underSkin: pieces not drawn because that look's own whole body skin stands for them
+//                                    underSkin: pieces not drawn because that look's own whole body skin stands for them.
+//                                    2.1.3: such a look is worn on the player's own skeleton (npcBones), so the clothes fit it.
+//                                    opts.tones {hair, beard}: [root '#rrggbb', tip '#rrggbb' | null] or null (the file's own),
+//                                    the barber's colour on the hair and beard pieces (toneHair); toned: the pieces coloured,
+//                                    untoned: those whose model has no colour of its own to change (mesh hair)
 //     .photo({w, h, caption})        a PNG Blob of what is shown (w x h, default the stage's size), caption small at the bottom
 //                                    (while a new body loads it waits; failure code 'busy' when it is still loading after 30 s)
 //     .view(name)                    'full', 'face', 'top', 'legs', 'feet', 'hands' or 'back' (a smooth camera move)
@@ -53,6 +57,7 @@
 //   thumb(who, piece, size=256)      a picture of one piece alone (see-through webp, blob: URL kept in memory); only
 //                                    while the switch is on; drawn one at a time off screen, after an idle moment
 //   hasModel(who, piece)             true / false: the loaded index has a model for it; null: the index is not here yet
+//   look3d(who, piece)               2.1.3: {file, tint} (how it is drawn), null without a model, undefined before the index
 //   (2026-12-17, the Look builder) the looks of the game's other people the site has whole (Save Garage's npc/index.json):
 //   npcLooks(who)                    Promise<Map id -> {hash, kind}>, loaded once per character (an empty Map while the switch
 //                                    is off or when it can't be had); hasNpc(who, id) true / false, null while not loaded;
@@ -457,6 +462,210 @@ html:has(dialog.s3d-full[open]){overflow:hidden;scrollbar-gutter:auto}
   // a piece the look's own whole body skin stands for (viewer-npc.js underSkin): the outfit's body skin of that part. The
   // index keeps no kind for a piece; its slot 'body upper' or 'body lower' is only ever a body part's
   const underSkin = (C, g) => !!(C && C.npc && Array.isArray(C.skin) && g && C.skin.some(r => SKIN_SLOTS[r] === g.slot));
+
+  // ---- 2.1.3 another person's look on the player's own skeleton (the owner: "clothes on top of clothes, and they're not
+  // fitting the dummy"). In the game a look is worn on the player's skeleton. Some looks' files carry another one: Lucia's
+  // Arnica has eight skeletons, seven copies of the player's (SKEL_Head.1 ... .7) and, first, a child-sized one (its head bone
+  // 65 cm under her head) that all her meshes are bound to, while all but her teeth are shaped for the player's body. The
+  // stage bound the clothes, made for the player's skeleton, to the first bone of each name: every clothes bone was copied
+  // with the player's measures under that skeleton's root, 42 cm too low (the cap on her chest, the hoodie at her hips), and
+  // the relaxed arms turned her body around the child's joints (the body torn, holes). Here the look's meshes are bound to the
+  // player's own skeleton instead, read from the player's base file (its node tree; the file the player's figure uses when it
+  // is kept here). Each joint takes the player's bone of its name (a copy's ".n" left off), else that of its nearest bone above.
+  // A mesh shaped for its own bind pose (Arnica's teeth, on the child's head) keeps its own inverse bind matrices and so comes
+  // to the player's head; a mesh shaped for the player's body keeps its picture at rest exactly (its bind worked out again for
+  // the new bones). Looks whose meshes fit their own skeleton as well as the player's (Vicki and 503 more of Lucia's 512, a
+  // monster with its own build) are left exactly as they are. Measured on the files (scratch an/glb, 2026-12-17): Arnica's
+  // body skin lies 0.49 m on average from its own bones, 0.05 m from the player's.
+  const BONES_EPS = 1e-4;                       // metres (and matrix elements): two bones at rest in the same place
+  // the JSON chunk of a GLB (node names, the node tree, the skins), or null
+  function glbJson(buf) {
+    try {
+      if (!(buf instanceof ArrayBuffer) || buf.byteLength < 28) return null;
+      const dv = new DataView(buf), n = dv.getUint32(12, true);
+      if (dv.getUint32(0, true) !== 0x46546c67 || dv.getUint32(16, true) !== 0x4e4f534a || 20 + n > buf.byteLength) return null;
+      const j = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, n)));
+      return j && Array.isArray(j.nodes) && Array.isArray(j.skins) ? j : null;
+    } catch { return null; }
+  }
+  const nums = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite);
+  // the player's skeleton from its base file: fresh bones (every joint of its skins and the nodes above them) under one group.
+  // {holder, bones: name -> bone (the names GLTFLoader gives)} or null
+  function skeletonFrom(THREE, P) {
+    const nodes = P && Array.isArray(P.nodes) ? P.nodes : [], par = new Map(), keep = new Set(), joint = new Set(), made = new Map();
+    nodes.forEach((x, i) => { for (const c of (x && Array.isArray(x.children) ? x.children : [])) if (Number.isInteger(c)) par.set(c, i); });
+    for (const s of (P && Array.isArray(P.skins) ? P.skins : [])) for (const jn of (s && Array.isArray(s.joints) ? s.joints : [])) {
+      if (!nodes[jn]) continue;
+      joint.add(jn);
+      for (let i = jn, n = 0; i != null && nodes[i] && !keep.has(i) && n < 4096; i = par.get(i), n++) keep.add(i);
+    }
+    const holder = new THREE.Group(), bones = new Map();
+    holder.name = 's3d-player-bones';
+    const make = (i, depth = 0) => {
+      if (made.has(i)) return made.get(i);
+      const x = nodes[i], o = joint.has(i) ? new THREE.Bone() : new THREE.Group(), up = par.get(i);
+      o.name = THREE.PropertyBinding.sanitizeNodeName(String(x.name || ''));
+      if (nums(x.matrix, 16)) new THREE.Matrix4().fromArray(x.matrix).decompose(o.position, o.quaternion, o.scale);
+      else {
+        if (nums(x.translation, 3)) o.position.fromArray(x.translation);
+        if (nums(x.rotation, 4)) o.quaternion.fromArray(x.rotation).normalize();
+        if (nums(x.scale, 3)) o.scale.fromArray(x.scale);
+      }
+      made.set(i, o);
+      (up != null && keep.has(up) && depth < 4096 ? make(up, depth + 1) : holder).add(o);
+      return o;
+    };
+    for (const i of keep) make(i);
+    holder.traverse(o => { if (o.isBone && o.name && !bones.has(o.name)) bones.set(o.name, o); });
+    return bones.has('SKEL_ROOT') ? {holder, bones} : null;
+  }
+  const nearM = (a, b) => a.elements.every((x, i) => Math.abs(x - b.elements[i]) < BONES_EPS);
+  // the skinned meshes of obj onto bones (the player's, by name). json: obj's own file (its joints' names); restOf(bone): a
+  // player bone's world matrix at rest; frame: obj's own space to the scene's (null: obj is in the scene). Answers how many
+  // meshes were bound again: 0 when the player's skeleton fits them no better than their own (nothing is changed then)
+  function rebind(THREE, obj, json, bones, restOf, frame) {
+    const san = s => THREE.PropertyBinding.sanitizeNodeName(String(s || ''));
+    const names = new Set((json && Array.isArray(json.nodes) ? json.nodes : []).map(x => x && x.name));
+    const skins = json && Array.isArray(json.skins) ? json.skins : [], jobs = [];
+    obj.updateMatrixWorld(true);
+    obj.traverse(o => { if (o.isSkinnedMesh && o.skeleton && o.geometry && !o.userData.s3dStandIn) jobs.push({o}); });
+    if (!jobs.length) return 0;
+    const M = new THREE.Matrix4(), v = new THREE.Vector3(), q = new THREE.Vector3(), seen = new Map();
+    const rest = restOf;
+    restOf = c => { let m = seen.get(c); if (!m) seen.set(c, m = rest(c)); return m; };
+    let fitOwn = 0, fitPlayer = 0, differ = false;
+    for (const J of jobs) {
+      const o = J.o, B = o.skeleton.bones, IB = o.skeleton.boneInverses;
+      const sk = skins.find(s => s && Array.isArray(s.joints) && s.joints.length === B.length
+        && s.joints.every((jn, k) => json.nodes[jn] && B[k] && B[k].name.startsWith(san(json.nodes[jn].name))));
+      const orig = new Map(sk ? B.map((b, k) => [b, String(json.nodes[sk.joints[k]].name || '')]) : []);
+      const playerOf = b => { const n = orig.has(b) ? orig.get(b) : b.name, m = /^(.+)\.\d+$/.exec(n); return bones.get(san(m && names.has(m[1]) ? m[1] : n)) || null; };
+      J.W = B.map(b => (frame ? new THREE.Matrix4().multiplyMatrices(frame, b.matrixWorld) : b.matrixWorld.clone()));
+      J.C = []; J.A = [];
+      for (const b of B) {
+        let a = b, c = playerOf(b);
+        for (let n = 0; !c && a.parent && a.parent.isBone && n < 4096; n++) { a = a.parent; c = playerOf(a); }
+        if (!c) { a = null; c = bones.get('SKEL_ROOT'); }
+        J.C.push(c); J.A.push(a);
+      }
+      if (J.C.some((c, k) => !nearM(restOf(c), J.W[k]))) differ = true;
+      // how far its vertices lie from their main bone: on its own bind pose, and drawn at rest by the player's bones
+      const g = o.geometry, pos = g.getAttribute('position'), si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight');
+      J.own = J.player = 0;
+      if (pos && si && sw) for (let i = 0, step = Math.max(1, Math.floor(pos.count / 1500)); i < pos.count; i += step) {
+        let k = 0, w = -1;
+        for (let c = 0; c < 4; c++) { const x = sw.getComponent(i, c); if (x > w) { w = x; k = si.getComponent(i, c); } }
+        if (!B[k] || !IB[k]) continue;
+        v.fromBufferAttribute(pos, i).applyMatrix4(o.bindMatrix);
+        J.own += v.distanceTo(q.setFromMatrixPosition(M.copy(IB[k]).invert()));
+        v.applyMatrix4(M.multiplyMatrices(J.W[k], IB[k]));
+        J.player += v.distanceTo(q.setFromMatrixPosition(restOf(J.C[k])));
+      }
+      fitOwn += J.own; fitPlayer += J.player;
+    }
+    // nothing to do: the player's bones are where the file's are, or the meshes are made for their own skeleton
+    if (!differ || !(fitPlayer < fitOwn * 0.5)) return 0;
+    const out = jobs.map(J => {
+      const o = J.o, B = o.skeleton.bones, mine = J.own <= J.player * 1.25 + 1e-3;     // this mesh lies on its own bind pose
+      return [o, new THREE.Skeleton(J.C, o.skeleton.boneInverses.map((m0, k) => {
+        if (!mine) return new THREE.Matrix4().copy(restOf(J.C[k])).invert().multiply(J.W[k]).multiply(m0);
+        const a = J.A[k];
+        if (a === B[k]) return m0.clone();
+        if (!a) return new THREE.Matrix4().copy(restOf(J.C[k])).invert().multiply(J.W[k]).multiply(m0);
+        // a joint the player has not: it moves with its nearest bone above that the player has, as in the file
+        const Wa = frame ? new THREE.Matrix4().multiplyMatrices(frame, a.matrixWorld) : a.matrixWorld.clone();
+        return Wa.invert().multiply(J.W[k]).multiply(m0);
+      }))];
+    });
+    for (const [o, s] of out) { const old = o.skeleton; o.bind(s, o.bindMatrix); try { old.dispose(); } catch { /* nothing kept */ } }
+    return out.length;
+  }
+  // another person's look just loaded (viewer3d loadBase): its meshes onto the player's skeleton (P: the player's base file,
+  // N: the look's), which then is the body's skeleton for the clothes, the pose and the body shapes. The look's own skeleton,
+  // used by no mesh now, leaves the scene. Answers {bones} when the body was bound again, else null (nothing changed)
+  function npcBones(THREE, v, P, N) {
+    const base = v && v.base, root = base && base.root;
+    if (!root || !P || !N) return null;
+    const sk = skeletonFrom(THREE, P);
+    if (!sk) return null;
+    root.add(sk.holder);
+    root.updateMatrixWorld(true);
+    let n = 0;
+    try { n = rebind(THREE, root, N, sk.bones, c => c.matrixWorld, null); } catch (e) { n = 0; try { console.warn('3D look:', e); } catch { /* no console */ } }
+    if (!n) { root.remove(sk.holder); return null; }
+    const bones = new Map(), rest = new Map();
+    sk.holder.traverse(o => { if (o.isBone && o.name && !bones.has(o.name)) { bones.set(o.name, o); rest.set(o.name, [o.position.clone(), o.quaternion.clone(), o.scale.clone()]); } });
+    base.bones = bones; base.rest = rest;
+    const used = new Set();
+    root.traverse(o => { if (o.isSkinnedMesh && o.skeleton) for (const b of o.skeleton.bones) used.add(b); });
+    for (const c of [...root.children]) {
+      if (c === sk.holder) continue;
+      let keep = false;
+      c.traverse(o => { if (o.isMesh || used.has(o)) keep = true; });
+      if (!keep) root.remove(c);
+    }
+    return {bones};
+  }
+  // a player bone's world matrix at rest (the body may be posed): from the rest measures up to the first node that is no bone
+  function restWorld(THREE, base, b) {
+    const M = new THREE.Matrix4(), L = new THREE.Matrix4();
+    let o = b;
+    for (let n = 0; o && o.isBone && n < 4096; o = o.parent, n++) {
+      const r = base.rest.get(o.name);
+      if (r && base.bones.get(o.name) === o) L.compose(r[0], r[1], r[2]); else L.compose(o.position, o.quaternion, o.scale);
+      M.premultiply(L);
+    }
+    if (o) { o.updateWorldMatrix(true, false); M.premultiply(o.matrixWorld); }
+    return M;
+  }
+
+  // ---- 2.1.3 the hair and beard colour on the figure (the owner: "I'm changing colors. Nothing is working"). The game's hair
+  // colours carry no RGB in its files; the page's dots are Save Garage's approximate tones (engine/sgx161/barber.py swatch: a
+  // root tone, and a tip tone for highlights, a balayage or an ombre). Strand hair has a colour per point (the file's own,
+  // darker at the root): each strand takes the tone instead, its light and dark kept (each point's brightness against the
+  // hair's average, within TONE), the tip tone over the strand's outer half. Brows and lashes keep theirs; tone null: the
+  // file's own colours again. Hair drawn as a mesh has no colour per point: it is left as it is and named (mesh true), so the
+  // page never shows a colour the figure doesn't have. Answers {strands: pieces coloured, mesh}
+  const TONE = {low: 0.2, high: 3, tipFrom: 0.35};
+  const HEX6 = /^#[0-9a-f]{6}$/i;
+  const toneOf = x => (Array.isArray(x) && HEX6.test(x[0] || '') ? [x[0].toLowerCase(), HEX6.test(x[1] || '') ? x[1].toLowerCase() : null] : null);
+  function toneHair(THREE, root, tone) {
+    const out = {strands: 0, mesh: false};
+    const a = tone ? new THREE.Color(tone[0]) : null, b = tone && tone[1] ? new THREE.Color(tone[1]) : a, c = new THREE.Color();
+    root.traverse(o => {
+      const g = o.geometry, cs = o.isLineSegments2 && g && g.attributes && g.attributes.instanceColorStart;
+      if (!cs) { if (o.isMesh && !o.isLineSegments2 && !/brow|lash/i.test(o.name || '')) out.mesh = true; return; }
+      if (/brow|lash/i.test(o.name || '') || !cs.data || !g.attributes.instanceStart) return;
+      out.strands++;
+      const key = tone ? tone.join() : '';
+      if ((o.userData.s3dToneKey || '') === key) return;          // as it is already: nothing to send to the graphics card
+      o.userData.s3dToneKey = key;
+      const buf = cs.data, arr = buf.array, own = o.userData.s3dTone || (o.userData.s3dTone = arr.slice());
+      if (!a) { arr.set(own); buf.needsUpdate = true; return; }
+      const ps = g.attributes.instanceStart.data.array, n = Math.min(arr.length, ps.length) / 6, from = new Uint32Array(n), to = new Uint32Array(n);
+      // the strands: a segment that starts where the last one ended goes on with it
+      for (let k = 0, s = 0; k < n; k++) {
+        if (k && (Math.abs(ps[k * 6] - ps[k * 6 - 3]) > 1e-6 || Math.abs(ps[k * 6 + 1] - ps[k * 6 - 2]) > 1e-6 || Math.abs(ps[k * 6 + 2] - ps[k * 6 - 1]) > 1e-6)) s = k;
+        from[k] = s;
+      }
+      for (let k = n - 1, e = n; k >= 0; k--) { to[k] = e; if (from[k] === k) e = k; }
+      let sum = 0;
+      for (let i = 0; i + 2 < own.length; i += 3) sum += 0.2126 * own[i] + 0.7152 * own[i + 1] + 0.0722 * own[i + 2];
+      const ref = sum / Math.max(1, own.length / 3) || 1;
+      for (let k = 0; k < n; k++) {
+        const len = Math.max(1, to[k] - from[k]), at = k - from[k];
+        for (let e = 0; e < 2; e++) {
+          const i = k * 6 + e * 3, lum = 0.2126 * own[i] + 0.7152 * own[i + 1] + 0.0722 * own[i + 2];
+          const f = Math.min(TONE.high, Math.max(TONE.low, lum / ref)), t = (at + e) / len;
+          const w = t <= TONE.tipFrom ? 0 : (t - TONE.tipFrom) / (1 - TONE.tipFrom);
+          c.copy(a).lerp(b, w * w * (3 - 2 * w));
+          arr[i] = c.r * f; arr[i + 1] = c.g * f; arr[i + 2] = c.b * f;
+        }
+      }
+      buf.needsUpdate = true;
+    });
+    return out;
+  }
 
   // ---- the faces of those people (Save Garage 1.61.0's npcfaces: thumbs/npc/<model hash>.webp), through GET
   // /api/stage3d/face/<hash>. An <img> can't send the X-Stage3D header the server asks for (and the server makes no exception
@@ -1304,7 +1513,7 @@ html:has(dialog.s3d-full[open]){overflow:hidden;scrollbar-gutter:auto}
       if (this.v && !this.disposed) {
         if (now.room !== was.room || now.light !== was.light) { const done = this.snap(260); this.lightUp(); this.roomShow(); this.draw(); done(); }
         if (now.shape !== was.shape) void this.reshape();
-        if (now.quality !== was.quality && this.look) void this.setLook(this.look.who, this.look.pieces, {npc: this.look.npc});
+        if (now.quality !== was.quality && this.look) void this.setLook(this.look.who, this.look.pieces, {npc: this.look.npc, tones: this.look.tones});
       }
       return now;
     }
@@ -1860,7 +2069,7 @@ html:has(dialog.s3d-full[open]){overflow:hidden;scrollbar-gutter:auto}
       }
       // worn hair hidden: the body's own hair instead, and away again when the worn hair is back
       const idx = indexLoaded.get(this.look.who), hair = p => { const g = p.id && idx && idx.items[p.id]; return !!g && g.hair === true && g.slot === 'hair'; };
-      if (this.look.pieces.some(p => hair(p) && now.has(p.id) !== was.has(p.id))) void this.setLook(this.look.who, this.look.pieces, {npc: this.look.npc});
+      if (this.look.pieces.some(p => hair(p) && now.has(p.id) !== was.has(p.id))) void this.setLook(this.look.who, this.look.pieces, {npc: this.look.npc, tones: this.look.tones});
     }
     applyHidden() { for (const k of this.v.slots.keys()) this.v.setHidden(k, this.hidden.has(k), false); this.over = DEPTH.outer ? this.outer() : null; this.depthAgain(); }
     glow(id) {
@@ -1914,7 +2123,8 @@ html:has(dialog.s3d-full[open]){overflow:hidden;scrollbar-gutter:auto}
 
     async setLook(who, pieces, opts) {
       const seq = ++this.seq, t0 = performance.now(), stats = {bytes: 0};
-      const out = {ok: false, who, shown: [], missing: [], similar: [], failed: [], drawn: 0, bare: null, seconds: 0, bytes: 0, npc: false, underSkin: []};
+      const out = {ok: false, who, shown: [], missing: [], similar: [], failed: [], drawn: 0, bare: null, seconds: 0, bytes: 0, npc: false, underSkin: [],
+        toned: [], untoned: []};
       if (this.failed) return Object.assign(out, {reason: this.failed});
       if (!WHO.includes(who)) throw new TypeError("who must be 'lucia' or 'jason'");
       const list = (Array.isArray(pieces) ? pieces : []).slice(0, MAX_PIECES).map(p => ({item: p && p.item, code: p && p.code, slot: p && p.slot, id: hexItem(p && p.item)}));
@@ -1922,7 +2132,9 @@ html:has(dialog.s3d-full[open]){overflow:hidden;scrollbar-gutter:auto}
       // when its own body failed in the last minute (npcBad) or on the second try after such a failure (NPC_OFF)
       const npcId = opts && typeof opts.npc === 'string' && NPC_ID.test(opts.npc) ? opts.npc : '';
       const npcTry = !!npcId && !(opts && opts[NPC_OFF]) && !((npcBad.get(who + '/' + npcId) || 0) > Date.now() - 60000);
-      this.look = {who, pieces: list, npc: npcId};
+      // 2.1.3: the hair and beard colour (opts.tones {hair, beard}: [root '#rrggbb', tip '#rrggbb' | null] or null, toneHair)
+      const T0 = opts && opts.tones && typeof opts.tones === 'object' ? opts.tones : {}, tones = {hair: toneOf(T0.hair), beard: toneOf(T0.beard)};
+      this.look = {who, pieces: list, npc: npcId, tones};
       const stale = () => seq !== this.seq || this.disposed;
       const signal = this.ctl.signal;
       // 2026-12-11 review: this look's downloads stop when a newer look comes (its waiting ones leave the queue unsent),
@@ -1973,6 +2185,11 @@ html:has(dialog.s3d-full[open]){overflow:hidden;scrollbar-gutter:auto}
         let bodyBuf = null;
         const bodyP = newBody ? bytesOf(bodyFile, stats, look.signal, true) : null;
         if (bodyP) bodyP.catch(() => {});                  // awaited below, after the pieces
+        // 2.1.3: another person's look is worn on the player's own skeleton (npcBones): the player's base file for its node tree,
+        // the one the player's figure uses when it is kept here, else the small web one. No answer: the look as its file has it
+        const refFile = out.npc && newBody && idx.base ? ([tierOf(idx.base, true), idx.base.web].map(t => t && t.file).find(f => f && bytesKept.has(f))
+          || (idx.base.web && idx.base.web.file) || '') : '';
+        const refP = refFile ? bytesOf(refFile, stats, look.signal).then(glbJson, () => null) : null;
         const shape = this.settings().shape, shapeP = newBody && shape ? shapeOf(who, shape, signal).catch(() => null) : null;
         const got = await Promise.all(todo.map(async ([k, x]) => {
           try {
@@ -1982,7 +2199,7 @@ html:has(dialog.s3d-full[open]){overflow:hidden;scrollbar-gutter:auto}
             // strand hair throws no shadow: the shadow pass doesn't know its lines and drew one big dark rectangle
             obj.traverse(o => { if (o.isLineSegments2) o.castShadow = false; });
             tick();
-            return [k, x, obj];
+            return [k, x, obj, k === 'base-hair' && out.npc ? glbJson(buf) : null];     // the look's own hair: its file's joints too
           } catch (e) {
             if (e && e.name === 'AbortError') throw e;
             tick();
@@ -1991,6 +2208,7 @@ html:has(dialog.s3d-full[open]){overflow:hidden;scrollbar-gutter:auto}
           }
         }));
         if (newBody) bodyBuf = await bodyP;
+        const ref = refP && await refP;
         const body = shapeP && await shapeP;
         if (stale() || !this.v) return Object.assign(out, {reason: 'stale'});
         const coming = got.filter(Boolean), first = !this.shown;
@@ -2014,17 +2232,32 @@ html:has(dialog.s3d-full[open]){overflow:hidden;scrollbar-gutter:auto}
           if (stale()) { this.who = ''; return Object.assign(out, {reason: 'stale'}); }
           this.who = who; this.bodyFile = bodyFile; this.body = {who, shape: body || null};
           if (this.bodyFor === seq) this.bodyFor = 0;
+          // 2.1.3: another person's look on the player's own skeleton (npcBones), before the pose and the clothes
+          this.npcFit = out.npc && ref ? npcBones(this.THREE, v, ref, glbJson(bodyBuf)) : null;
         } else if (todo.length || [...v.slots.keys()].some(k => !want.has(k))) unveil = this.snap(150);
         this.quietly(() => {
           if (newBody) this.applyPose(false);
           for (const k of [...v.slots.keys()]) if (!want.has(k)) { v.removeSlot(k, false); this.files.delete(k); }
-          for (const [k, x, obj] of coming) {
+          for (const [k, x, obj, json] of coming) {
+            // the look's own hair on the same skeleton as its body (its file may carry the look's own skeleton too)
+            if (json && this.npcFit && v.base) {
+              try { const base = v.base; rebind(this.THREE, obj, json, base.bones, c => restWorld(this.THREE, base, c), base.root.matrixWorld); }
+              catch (e) { try { console.warn('3D look hair:', e); } catch { /* no console */ } }
+            }
             v.putSlot(k, obj, {layer: x.g.layer, hides: x.g.hides, tint: x.g.tint, defer: true});
             const s = v.slots.get(k);
             if (s) s.hair = x.g.hair === true && x.g.slot === 'hair';
             this.files.set(k, fileOf(x));
           }
           if (coming.length) this.helpers();
+          // 2.1.3: the hair colour on the hair (the barber's style or the character's own) and the beard colour on a beard;
+          // another person's look keeps its own
+          for (const [k, s] of v.slots) {
+            const g = idx.items[k], kind = k === 'base-hair' ? (out.npc ? '' : 'hair') : g && (g.slot === 'hair' || g.slot === 'beard') ? g.slot : '';
+            if (!kind) continue;
+            const r = toneHair(this.THREE, s.root, tones[kind]);
+            if (tones[kind] && k !== 'base-hair') (r.strands ? out.toned : r.mesh ? out.untoned : []).push(k);
+          }
           this.applyHidden();
           this.cover();
           this.fitNow();
@@ -2211,6 +2444,15 @@ html:has(dialog.s3d-full[open]){overflow:hidden;scrollbar-gutter:auto}
       if (!j) return null;
       return !!id && Object.prototype.hasOwnProperty.call(j.items, id);
     },
+    // 2.1.3: how a piece is drawn, for a page that must not show a change the figure does not make (two colours of one model
+    // file and one colour look the same): {file, tint} (its model file; its colour [r, g, b], or null when the file has its own
+    // colours), null without a model, undefined while the index is not loaded. Answers at once, never asks the server
+    look3d(who, piece) {
+      const j = indexLoaded.get(who), id = hexItem(piece && typeof piece === 'object' ? piece.item : piece);
+      if (!j) return undefined;
+      const g = id && Object.prototype.hasOwnProperty.call(j.items, id) ? j.items[id] : null, src = g && g.src && (g.src.web || g.src.hd);
+      return g ? {file: src && typeof src.file === 'string' ? src.file : '', tint: Array.isArray(g.tint) ? g.tint.slice(0, 3) : null} : null;
+    },
     // 2026-12-17 (the Look builder): the looks of other people the site has whole models of, for setLook's opts.npc. A Map of
     // its own each time: id -> {hash, kind}. Nothing is asked while the switch is off
     npcLooks(who) {
@@ -2222,6 +2464,7 @@ html:has(dialog.s3d-full[open]){overflow:hidden;scrollbar-gutter:auto}
     npcInfo(who, id) { const m = npcLoaded.get(who), x = m && typeof id === 'string' ? m.get(id) : null; return x ? {hash: x.hash, kind: x.kind} : null; },
     faceUrl, face,
     _npc: {read: readNpc, charFor, underSkin, FACE},   // the page test's view of the look rules and the face queue
+    _bones: {glbJson, skeletonFrom, rebind, npcBones, restWorld, toneHair, toneOf, TONE},   // 2.1.3: and of the skeleton and hair colour rules
     MAX_PIECES,
     _depth: DEPTH,                            // the fit test tunes these
     _coverHides: coverHides,                  // the page test's view of the skin rule (COVER)

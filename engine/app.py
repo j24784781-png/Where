@@ -89,7 +89,7 @@ if community is not None and not MAC:
     community.REMEMBER_FILE = DATA / 'community_login.bin'     # 0.7.7b: the free edition remembers its sign-in (DPAPI)
 # GarlicTransfer（Electron）的用户数据目录
 GT_DIR = Path.home() / 'Library' / 'Application Support' / 'garlic-transfer' if MAC else Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
-VERSION = '2.1.2'
+VERSION = '2.1.3'
 PORT = int(os.environ.get('GSE_PORT', '46606'))
 if LINUX:      # 2026-12-10: where GarlicTransfer (Electron) keeps its data on Linux; the GT_DIR line above is Windows and macOS
     _xdg = os.environ.get('XDG_CONFIG_HOME') or ''     # 2026-12-12: a relative one counts as unset (XDG: it is not valid)
@@ -3764,14 +3764,22 @@ def _oe_npc_only(OE, b, plan):
     reports on them differ (the orange mascot head showed in a saved outfit on Xbox), so they keep their try-on path. One such piece mixed with the
     character's own clothes stays possible with OE_ALLOW (the Delights Bouncer's gilet 9300b144 showed that way, #312). A place
     whose record holds those pieces already (the game put them there, or an earlier edit) keeps them: nothing NPC is added.
-    Reads the save only when a place is made of NPC pieces alone."""
+    Reads the save only when a place is made of NPC pieces alone.
+    2026-12-18 (Trial; the lead, with Add clothing by item ID): a piece only six.mics.dev's list knows (item_id.mics_only:
+    no list of Save Garage's, no game outfit and no catalogue of ours has it) counts the same way, unless this save shows the
+    game writing it for that character (its records, the story looks: then the save knows it too)."""
     try:
         import npcindex
     except ImportError:
         return
+    try:
+        from item_id import mics_only
+    except ImportError:                  # an engine without it: the NPC pieces' rule alone, as before
+        mics_only = lambda g: False      # noqa: E731
     from sgx import featurelib, money as sgmoney
+    M32 = 0xffffffff
     only = [(who, si, kits) for who, (slots, _ack, _unt) in plan.items() for si, (kits, _label, _flag) in slots.items()
-            if kits and all(npcindex.outfit_npc(g & 0xffffffff) for g, _ in kits)]
+            if kits and all(npcindex.outfit_npc(g & M32) or mics_only(g & M32) for g, _ in kits)]
     if not only:
         return
     try:
@@ -3781,11 +3789,15 @@ def _oe_npc_only(OE, b, plan):
         t = inv = None
     for who, si, kits in only:
         try:
-            was = OE._Evidence(t, inv, who).recs.get(si) if t is not None else None
+            ev = OE._Evidence(t, inv, who) if t is not None else None
         except (KeyError, ValueError, TypeError, StopIteration, IndexError):
-            was = None
-        had = {k & 0xffffffff for k, _ in was[0]} if was else set()
-        if not {g & 0xffffffff for g, _ in kits} <= had:
+            ev = None
+        was = ev.recs.get(si) if ev is not None else None
+        seen = (set(ev.states) | set(ev.story_states)) if ev is not None else set()
+        if not all(npcindex.outfit_npc(g & M32) or (g & M32) not in seen for g, _ in kits):
+            continue                     # a six.mics.dev-only piece the game wrote for this character: the save knows it
+        had = {k & M32 for k, _ in was[0]} if was else set()
+        if not {g & M32 for g, _ in kits} <= had:
             e = featurelib.FeatureError('npc_only_outfit')
             e.part, e.field = 'outfitEditor', '%s:%08x' % (who, si)
             raise e
@@ -4125,6 +4137,28 @@ def outfit_studio_read(slot_file, who):
         return outfit_builder.studio(_slot_bytes(slot), who)
     except SE as e:
         raise _oe_fail(e)
+
+
+# 2026-12-18 Trial (the owner: "Yes, do that"; a user: "The item id bro like we used to"): Create your outfit's "Add clothing
+# by item ID", as Save Garage (by NotHGM) has a box for it. What a typed item id is for one character of the save, read
+# only (engine/item_id.py): a card of Create, a piece the lists here know, or why it can't go in. The piece then goes into
+# the outfit on the page the way a card does, and the Outfit editor's own check and Prepare's write decide what is saved.
+def outfit_item_id(slot_file, who, text):
+    """/api/outfit_item_id {slot, who: 0 Lucia | 1 Jason, id: the typed text}: item_id.lookup's answer (nothing written)."""
+    slot = _find_slot(slot_file)
+    if not slot:
+        raise Fail('bad_slot')
+    if type(who) is not int or who not in (0, 1):
+        raise Fail('bad_request', 'Pick Lucia or Jason.')
+    import item_id
+    OE, SE = _oe()
+    try:
+        return item_id.lookup(_slot_bytes(slot), who, text if isinstance(text, str) else '')
+    except SE as e:
+        raise _oe_fail(e)
+    except (KeyError, IndexError, TypeError, ValueError, StopIteration) as e:
+        log('item id for an outfit: %r' % e)
+        raise Fail('not_offered', 'this save\'s clothes cannot be read')
 
 
 def _oe_write(data, oe, before=None):
@@ -4962,6 +4996,8 @@ def share_apply(slot_file, who, outfit, text, pick=None):
     b = _slot_bytes(slot)
     try:
         r = lookcodes.apply(b, who, outfit, text, pick)
+        if r.get('kind') == 'piece':                 # 2026-12-18: one piece's number, as Add clothing by item ID checks it
+            r = _share_piece(b, who, r)
     except SE as e:
         raise _share_fail(e)
     except (KeyError, IndexError, TypeError, ValueError, StopIteration) as e:
@@ -4975,6 +5011,38 @@ def share_apply(slot_file, who, outfit, text, pick=None):
         except SE as e:
             raise _oe_fail(e)
     return r
+
+
+def _share_piece(b, who, r):
+    """2026-12-18 (Trial; the lead: "Paste a code" checks one piece's number the same way as Add clothing by item ID): the
+    piece answer of lookcodes.apply with engine/item_id.py's word on it for the character of the place, plus 'ok' (the page
+    puts it on), 'what' (item_id's kind: card, piece, weapon ...), 'made', 'seen', 'guess'.
+      item_id knows no clothing by that number (id_zero, not_clothing with 'what' weapon, vehicle, hair ...; unknown_id: a
+        made-up, template or base id): ok False with that 'why' first, whatever lookcodes says of it, 'who' this character;
+      else lookcodes keeps it out ('why': its reasons, this place's too, as before): ok False, but a card ok True, as a tap
+        on that card puts it on (the Outfit editor's check then says the reason, as the ID box's Add does);
+      else item_id refuses it: ok False, 'why' as that box refuses (no_slot; other_body, 'who' then the character it is
+        made for, so the page offers that one; Create's own reasons), 'state' None, nothing goes in;
+      else ok True, in the way lookcodes fitted it to this place, 'allow' where either says the place needs Allow, 'seen'
+        False for one no save showed (the page warns first), its place and kind as Create files it, 'who' this character."""
+    import item_id
+    import sharecodes
+    w = sharecodes._who(who)                         # lookcodes.apply took it already: 'lucia' or 'jason'
+    lk = item_id.lookup(b, sharecodes.WHO.index(w), r['id'])
+    out = dict(r, what=lk['kind'], made=lk['made'], guess=lk['guess'], seen=lk['seen'])
+    if not lk['ok'] and lk['why'] in ('id_zero', 'not_clothing', 'unknown_id'):
+        out.update(ok=False, why=lk['why'], state=None, allow=False, add=False, seen=False, who=[w])
+    elif r.get('why'):
+        out['ok'] = lk['ok'] and lk['kind'] == 'card'
+    elif not lk['ok']:
+        out.update(ok=False, why=lk['why'], state=None, allow=False, add=False, seen=False,
+                   who=[lk['made']] if lk['why'] == 'other_body' and lk['made'] in sharecodes.WHO else [w])
+    else:
+        out.update(ok=True, allow=bool(r.get('allow') or lk['allow']), state=r.get('state') or lk['state'], slot=r.get('slot') or lk['slot'],
+                   place=lk['place'], cat=lk['cat'], sub=lk['sub'], tone=lk['tone'], pic=r.get('pic') or lk['pic'], who=[w])
+    if lk.get('name') and not r.get('name'):
+        out['name'] = lk['name']
+    return out
 
 
 def share_car_code(slot_file, key):
@@ -8124,6 +8192,9 @@ TRIALS_ALWAYS_OPEN = True
 # a XenoKing label opens nothing (no_credit_page).
 XENOKING_PAGE = 'https://www.xenoverse2saveeditor.fun/'
 SG_PAGE = 'https://github.com/NotHGM/save-garage'
+# 2026-12-18 Trial (Create your outfit, Add clothing by item ID): "Find item IDs on six.mics.dev (by Mic)" opens GTA VI
+# Explorer's clothes pages, where each piece lists its "Item ids (save files)". Opened in the user's browser, never fetched
+MICS_CLOTHES_PAGE = 'https://six.mics.dev/clothes'
 CREDIT_KINDS = {'v': 'vehicles', 'w': 'weapons'}
 UI_TYPES = {'.woff2': 'font/woff2'}     # 2026-12-10: the page's own fonts (ui/fonts); Windows' list does not know the type
 PIC_ROUTE = re.compile(r'/pic/(v|w)/([a-z0-9_]{1,48})\.webp')       # GET /pic/v|w/<stem>.webp?v=<catalog version>
@@ -8146,6 +8217,7 @@ RIM_ROUTE = re.compile(r'/pic/r/(rim_[a-z0-9_]{1,48})\.webp')     # Car Studio: 
 PAGE_TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
               '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.wasm': 'application/wasm'}
 RIM_PAGE = 'https://six.mics.dev/vehicles/wheels'
+MICS_PAGE = 'https://six.mics.dev/'                 # 2.1.3 Build from IDs: "How to find IDs" (GTA VI Explorer, by Mic Scripts)
 PIC_ID = re.compile(r'[a-z0-9_]{1,48}')
 _TESTED = {'key': None, 'doc': {}}
 _CATALOG_CACHE = {}         # /api/catalog answers by (file sha256, kind, inv, policy, catalog version); a few at a time
@@ -8703,12 +8775,15 @@ def credit_url(kind, ident):
     if kind == 'h':                            # 2026-12-14: the Hair editor's link to Game8's hairstyles page (its terms)
         return HAIR_PAGE if ident == 'game8' else None
     if kind == 'g':                            # 2026-12-10: the credit line of the Clothing and Outfits pages
-        return SG_PAGE if ident == 'savegarage' else None
+        # 2026-12-18 (Trial): 'mics', Create's link to where item ids are found (Add clothing by item ID)
+        return {'savegarage': SG_PAGE, 'mics': MICS_CLOTHES_PAGE}.get(ident) if isinstance(ident, str) else None
     if kind == 'm':                            # Car Studio tuning parts: the car's page on the source
         if not (neon_vehicles and isinstance(ident, str) and ident in neon_vehicles.modpics_data()['pics']):
             return None
         car = next((c for c in sorted(neon_vehicles.cars_data()['cars'], key=len, reverse=True) if ident.startswith(c + '_')), None)
         return 'https://six.mics.dev/vehicles' + ('?item=' + car if car else '')
+    if kind == 'i':                            # 2.1.3 Build from IDs: where players find the ids (six.mics.dev, by Mic)
+        return MICS_PAGE if ident == 'mics' else None
     if kind == 'r':                            # Car Studio rims: the source's wheels page
         return RIM_PAGE if neon_vehicles and isinstance(ident, str) and ident in neon_vehicles.rims_data()['by_m'] else None
     if neon_catalog is None or kind not in CREDIT_KINDS or not isinstance(ident, str) or not PIC_ID.fullmatch(ident):
@@ -8832,6 +8907,22 @@ def characters_looks():
         body = {'sliders': ch.sliders(), 'presets': ch.body_presets()} if ch is not None and hasattr(ch, 'sliders') else {'sliders': [], 'presets': []}
         _CH_LOOKS.update(looks=looks, body=body, key=hashlib.sha256(json.dumps([looks, body], sort_keys=True).encode()).hexdigest()[:16])
     return _CH_LOOKS
+
+
+def npc_ids_read(who, text):
+    """POST /api/npc_ids (2.1.3 Build from IDs in the Look builder, Trial): a pasted list of piece ids read for Lucia or Jason
+    (engine/npc_ids.py: each piece sorted into Face, Hair, Body, Skin, Tattoos, Clothes, what is known of it, whether it can go
+    in, the look of the cards it matches). Reads no save and writes nothing; only where the Characters category is on (the look
+    is written by its writer, characters.apply, look 'npc')."""
+    if not money_policy(policy_now()).get('characters'):
+        raise Fail('bad_request', 'The Characters category is off.')
+    if who not in ('lucia', 'jason') or not isinstance(text, str) or len(text) > 20000:
+        raise Fail('bad_request', 'npc_ids')
+    import npc_ids
+    try:
+        return npc_ids.read(who, text)
+    except npc_ids.NpcError as e:
+        raise Fail('bad_request', e.code)
 
 
 def _characters_view(slots):
@@ -9382,6 +9473,8 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, share_car_code(body.get('slot'), body.get('key')))
             if path == '/api/characters_looks':  # 2026-12-14 Trial: the looks of the Characters category, asked for once
                 return self._send(200, characters_looks() if money_policy(policy_now()).get('characters') else {'key': '', 'looks': []})
+            if path == '/api/npc_ids':           # 2.1.3 Trial: Build from IDs, a pasted list of piece ids read (no save read)
+                return self._send(200, npc_ids_read(body.get('who'), body.get('text')))
             if path == '/api/share_picks':       # 0.8.9 Trial: the ready shared builds
                 return self._send(200, share_picks())
             if path == '/api/share_parts_fit':   # 2026-12-11 Trial: a car parts code (SGP) on the cars of the open save
@@ -9470,6 +9563,8 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, outfit_editor_check(body.get('slot'), body.get('edit'), body.get('soft') is True))
             if path == '/api/outfit_studio':     # 2026-12-10 Trial: the Outfit studio's data for one character (read only)
                 return self._send(200, raw=json.dumps(outfit_studio_read(body.get('slot'), body.get('who')), ensure_ascii=False, separators=(',', ':')).encode('utf-8'))
+            if path == '/api/outfit_item_id':    # 2026-12-18 Trial: Create's "Add clothing by item ID": what an id is (read only)
+                return self._send(200, outfit_item_id(body.get('slot'), body.get('who'), str(body.get('id') or '')[:40]))
             if path == '/api/swap':              # Save Swap into the slot on the page; then Upload as after any edit
                 source, slot = str(body['source']), str(body['slot'])
                 return self._send(200, {'job': start_job('patch', lambda: job_swap(source, slot))})
@@ -9576,6 +9671,13 @@ def news_seen():
 # What's new: a popup after each update, once. Owner's rule: every update gets notes here; keep them short and organised,
 # only what users notice (no technical details). Newest version first; the popup shows the versions since the last one seen.
 WHATS_NEW = {
+    '2.1.3': [   # 2026-12-18 (the owner): Bella + Build from IDs, item IDs, the Look builder fixes
+        ('New', 'Look builder (Trial): Build from IDs. Paste the piece IDs of a character, even a whole message, and make your own NPC.'),
+        ('New', 'Characters (Trial): Bella, the Jack of Hearts dancer, for Lucia. Credit: Mic Scripts (six.mics.dev).'),
+        ('New', 'Create your outfit (Trial): add clothing by item ID, with a link to find IDs on six.mics.dev. Credit: Mic Scripts.'),
+        ('Fixed', "Look builder: clothes fit the figure with another character's face, and hair colours show on the figure."),
+        ('Improved', 'Body is now called Body sliders. Looks with no 3D model show their picture and name instead of an empty figure.'),
+    ],
     '2.1.2': [   # 2026-12-18 (the owner): Velocity up front, the Free key removed; pull requests #22 and #23 by lm3dptfy ("Do them")
         ('Improved', 'Velocity (Trial): a big switch on the first pages now, with what it does. Free PS5 transfer keys, no account.'),
         ('New', 'Homes (Trial): add a story safehouse once the story is done, one at a time, in Homes & more garages. Credit: lm3dptfy.'),

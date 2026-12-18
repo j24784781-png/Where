@@ -116,13 +116,25 @@
 .lkb-cam:hover:not(:disabled){color:var(--ink);background:var(--tile-3,rgba(255,255,255,.09))}
 .lkb-cam.on{color:var(--dark,#1B0714);background:rgb(var(--lkb-c))}
 .lkb-cam:disabled{opacity:.4;cursor:default}
-.lkb-facechip{position:absolute;left:10px;top:10px;z-index:3;display:flex;align-items:center;gap:8px;max-width:calc(100% - 120px);padding:4px 12px 4px 4px;border-radius:999px;
+.lkb-facechip{position:absolute;left:12px;top:62px;z-index:3;display:flex;align-items:center;gap:8px;max-width:calc(100% - 120px);padding:4px 12px 4px 4px;border-radius:999px;
   background:rgba(10,6,24,.78);box-shadow:inset 0 0 0 1px rgba(var(--lkb-c),.6)}
 .lkb-facechip .lkb-face{width:32px;height:32px;border-radius:50%;overflow:hidden;flex:none}
 .lkb-facechip .lkb-face b{font-size:12px}
 .lkb-facechip strong{display:block;font:700 12.5px/1.2 var(--font-ui)}
 .lkb-facechip small{display:block;font:500 11px/1.2 var(--font-ui);color:var(--muted)}
 .lkb-miss{position:absolute;left:10px;bottom:56px;z-index:3;margin:0;max-width:calc(100% - 20px);padding:5px 9px;border-radius:9px;font:500 11.5px/1.3 var(--font-ui);color:var(--muted);background:rgba(10,6,24,.7)}
+/* a look the figure can't show: its picture as the main view, with one line (2.1.1) */
+.lkb-nomodel{position:absolute;inset:0;z-index:6;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at 50% 30%,rgba(var(--lkb-c),.30),rgba(var(--lkb-c),0) 70%),#0C0820}   /* solid: nothing of the figure behind it shows */
+.lkb-nm-card{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:340px;text-align:center;animation:lkb-in .3s var(--ease-out,ease)}
+.lkb-nm-pic{display:block;width:min(200px,46vw);aspect-ratio:1;border-radius:50%;overflow:hidden;box-shadow:0 0 0 4px rgba(var(--lkb-c),.7),0 0 0 9px rgba(var(--lkb-c),.18),0 26px 60px -20px rgba(var(--lkb-c),1)}
+.lkb-nm-pic .lkb-face b{font-size:64px}
+.lkb-nm-name{margin-top:10px;font:800 24px/1.15 var(--font-display,var(--font-ui));background:var(--g-title,linear-gradient(96deg,#FFE7B8,#FF3D9A));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lkb-nm-kind{font:700 11px/1.2 var(--font-ui);letter-spacing:.08em;text-transform:uppercase;color:rgba(var(--lkb-c),.95)}
+.lkb-nm-card p{margin:4px 0 0;padding:8px 12px;border-radius:12px;font:600 13px/1.4 var(--font-ui);color:var(--ink-2);background:rgba(10,6,24,.6);box-shadow:inset 0 0 0 1px var(--line-2,rgba(255,255,255,.14))}
+.lkb-no3d{position:absolute;right:4px;bottom:36px;padding:2px 6px;border-radius:7px;font:700 9.5px/1.3 var(--font-ui);color:var(--dark,#1B0714);background:var(--amber,#FFB547);pointer-events:none}
+.lkb-morejason{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border-radius:11px;font:600 12px/1.35 var(--font-ui);color:var(--ink-2);background:rgba(63,169,255,.12);box-shadow:inset 0 0 0 1px rgba(63,169,255,.45)}
+.lkb-morejason span{flex:1 1 160px}
+.lkb-morejason .lkb-btn .face,.lkb-morejason .lkb-btn svg.face{width:20px;height:20px;border-radius:50%}
 .lkb-3d-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:260px;padding:16px;text-align:center}
 .lkb-3d-face svg,.lkb-3d-face .face{width:96px;height:96px;border-radius:50%;box-shadow:0 0 0 3px rgba(var(--lkb-c),.6),0 18px 40px -16px rgba(var(--lkb-c),1)}
 .lkb-3d-card small{max-width:30ch;color:var(--muted)}
@@ -186,6 +198,32 @@ button.lkb-card:hover:not(:disabled){box-shadow:inset 0 0 0 2px rgb(var(--lkb-c)
 .lkb-cardrow{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:8px}
 .lkb-helplist,.lkb-putlist,.lkb-warnlist{margin:6px 0;padding-left:20px;display:flex;flex-direction:column;gap:6px;line-height:1.45}
 .lkb-warnlist li::marker{color:var(--warn,#FFC857)}
+/* 2.1.3 Build from IDs (Trial): the button on the bar, the panel (the pasted list, each piece in its part), My NPCs and their codes */
+.lkb-idsbtn{box-shadow:inset 0 0 0 1px rgba(var(--lkb-c),.55);background:linear-gradient(160deg,rgba(var(--lkb-c),.22),rgba(var(--lkb-c),.04))}
+.lkb-link{all:unset;cursor:pointer;color:rgb(var(--lkb-c));font-weight:800;text-decoration:underline;text-underline-offset:3px}
+.lkb-link:focus-visible,.lkb-idstext:focus-visible,.lkb-idsname input:focus-visible,.lkb-npcadd input:focus-visible{outline:2px solid rgb(var(--lkb-c));outline-offset:2px}
+.lkb-idstext{box-sizing:border-box;width:100%;min-height:96px;resize:vertical;padding:10px 12px;border-radius:12px;border:0;color:var(--ink,#fff);background:rgba(8,4,20,.7);
+  box-shadow:inset 0 0 0 1px rgba(var(--lkb-c),.45);font:500 12.5px/1.45 var(--font-mono,ui-monospace,Consolas,monospace)}
+.lkb-ids-sum{margin:10px 0 4px;font-weight:800}
+.lkb-ids-match{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:8px 0;padding:10px 12px;border-radius:12px;background:linear-gradient(100deg,rgba(var(--lkb-c),.22),rgba(var(--lkb-c),.04));box-shadow:inset 0 0 0 1px rgba(var(--lkb-c),.55)}
+.lkb-ids-match p{margin:0;font-weight:800}
+.lkb-ids-match .lkb-face{width:26px;height:26px;border-radius:50%;overflow:hidden}
+.lkb-ids-match .lkb-face b{font-size:11px}
+.lkb-ids-npc{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;margin:8px 0}
+.lkb-idsname{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.lkb-idsname input,.lkb-npcadd input{box-sizing:border-box;min-height:34px;padding:0 10px;border-radius:10px;border:0;color:var(--ink,#fff);background:rgba(8,4,20,.7);box-shadow:inset 0 0 0 1px rgba(var(--lkb-c),.45)}
+.lkb-idlist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:4px}
+.lkb-idrow{display:grid;grid-template-columns:auto 1fr;gap:0 8px;align-items:baseline;padding:5px 8px;border-radius:9px;background:rgba(255,255,255,.035);box-shadow:inset 3px 0 0 rgba(77,240,174,.7)}
+.lkb-idrow.no{box-shadow:inset 3px 0 0 rgba(255,92,122,.75);opacity:.86}
+.lkb-idrow code{font:700 11.5px/1.3 var(--font-mono,ui-monospace,Consolas,monospace);color:rgb(var(--lkb-c))}
+.lkb-idrow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.lkb-idrow small{grid-column:1/-1;color:var(--muted);font-size:11.5px}
+.lkb-idrow small.never{color:var(--warn,#FFC857)}
+.lkb-npch{border-top:1px solid var(--line,rgba(255,255,255,.08));padding-top:12px}
+.lkb-npccode{box-sizing:border-box;width:100%;margin-top:10px;padding:8px 10px;border-radius:10px;border:0;resize:none;word-break:break-all;color:var(--ink,#fff);background:rgba(8,4,20,.7);box-shadow:inset 0 0 0 1px rgba(var(--lkb-c),.45);font:600 11.5px/1.45 var(--font-mono,ui-monospace,Consolas,monospace)}
+.lkb-npcadd{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.lkb-npcadd input{flex:1 1 260px}
+.lkb-npcface{background:conic-gradient(from 210deg,rgba(var(--lkb-c),.85),rgba(255,181,71,.75),rgba(var(--lkb-c),.85))}
 @keyframes lkb-in{from{opacity:0;transform:translateY(3px)}}
 @keyframes lkb-fade{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){.lkb *,.lkb-pop{transition:none!important;animation:none!important}.lkb-tile:hover{transform:none}}
