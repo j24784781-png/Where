@@ -237,6 +237,39 @@
     later(()=>{ void h.loadCars(); void h.oeLoad(); });
     return `<div class="shc-page" id="shc-page"><p class="shc-trial">${trial(h)}<span class="muted small">${h.esc(h.t('shcZoneNote'))}</span></p>${pastePart(h)}<div class="shc-own" id="shc-own"><p class="muted small shc-own-note">${h.esc(h.t('shcMakeIntro'))} ${h.esc(h.t('shcMakeNow'))}</p><div class="shc-two">${carsPart(h)}${outfitsPart(h)}</div></div>${readyPart(h)}</div>`;
   }
+  // ---- 2.1.5 the Garage page's "Paste a car code" box (ui/garage-page.js codeBox). The owner, via the lead, after Save Garage's
+  // Discord #vehicle-support, where "where do I paste an SGV2 code?" is asked every day: "one big, impossible-to-miss Paste a
+  // code box on the Garage page". The same text, reading and Add as Paste a code on this tab (one state: a code read there
+  // shows here too), in a box of its own (#gx-code-text), and under it the Ready builds as one-click examples: real codes
+  // (engine/rims/shared_builds.json through /api/share_picks), never made up. A click on one shows that car's card, Add puts
+  // it in. w: the Garage page's own words {label, ready}
+  function readyChips(h, w) {
+    const P = S.picks;
+    if (!P || P.loading || P.error || !Array.isArray(P.list)) return '';
+    const list = P.list.map((p, i)=>[p, i]).filter(([p])=>p.read?.kind === 'vehicle' && typeof p.code === 'string' && p.code && p.read.pick).slice(0, 4);
+    if (!list.length) return '';
+    return `<div class="gx-code-ready"><span>${h.icon('star')}${h.esc(w.ready || h.t('shcTabReady'))}</span><div class="gx-code-tries">${list.map(([p, i])=>`<button type="button" class="gx-code-try" data-action="shcTry" data-i="${i}" ${S.reading ? 'disabled' : ''}>${h.picBox('share', {pic:p.pic, credit:'own', cls:p.read.class}, '', '')}<b>${h.esc(p.name || p.read.game || '?')}</b></button>`).join('')}</div></div>`;
+  }
+  function box(h, w = {}) {
+    sync(h);
+    if (!S.picks) void loadPicks(h);      // the Garage page shows only with the car list read: Add waits for nothing more
+    const r = S.read, more = Number(r?.others) > 0 ? Math.floor(Number(r.others)) : 0;
+    const clip = S.clip ? `<p class="oe-check warn shc-clip" role="status">${h.icon('alert')}<span>${h.esc(S.clip === 'empty' ? h.t('shcClipEmpty') : h.tv('shcClipNo', {button:h.t('shcRead')}))}</span></p>` : '';
+    const field = `<label class="shc-label" for="gx-code-text">${h.esc(w.label || h.t('shcPasteLabel'))}</label><textarea id="gx-code-text" class="text-input shc-text gx-code-text" rows="2" maxlength="${MAX_TEXT}" spellcheck="false" autocomplete="off" placeholder="SGV2-… / SGP3-… / SGV1-…">${h.esc(S.text)}</textarea>`
+      + `<div class="shc-acts">${h.button(h.t('shcPaste'), 'shcPaste', 'primary', S.reading)}${h.button(S.reading ? h.t('shcReading') : h.t('shcRead'), 'shcRead', 'small-btn', S.reading || !S.text.trim())}${S.text || r || S.err || S.clip ? h.button(h.t('shcClearText'), 'shcClearText', 'ghost small-btn') : ''}</div>`
+      + `${clip}${S.err ? errHtml(h, S.err) : ''}${more ? warnHtml(h, h.tv('shcMore', {n:more, button:h.t('shcRead')}), 'shc-more') : ''}`;
+    const res = S.err ? '' : r?.kind === 'many' ? manyCard(h, r) : r?.kind === 'vehicle' ? carCard(h, r, 'paste') : r?.kind === 'outfit' ? outfitCard(h, r, 'paste') : window.ShareParts?.card(h, r, {carCard, outfitCard}) || '';
+    return `<div class="shc-paste gx-code-in${res ? ' two' : ''}"><div class="shc-box">${field}</div>${res ? `<div class="shc-out">${res}</div>` : ''}</div>${res ? '' : readyChips(h, w)}`;
+  }
+  // a ready build: its code in the box and its card under it, as if it had been pasted (the engine read it with the list)
+  function tryPick(h, i) {
+    const p = S.picks?.list?.[i];
+    if (typeof p?.code !== 'string' || !p.code || S.reading) return;
+    clear(); S.text = p.code.slice(0, MAX_TEXT);
+    if (p.read?.kind === 'vehicle' && p.read.pick) { S.read = p.read; h.render(); } else void read(h);
+  }
+  const inBox = h => !!h.find('#gx-code-text');   // the Garage page's box is on the page now
+
   // where: 'vehicles' or 'clothing', the two places the codes sat in before they had a tab. One line, one button, in the two
   // colours of the tab's tile (.ecat-share)
   function zone(h, where) {
@@ -370,24 +403,24 @@
   const onTab = h => !!h.find('#shc-page');
   // a picture: our QR code in it (ui/share-pic.js find) is read like a pasted code. say: a picture with no code says so (on
   // this tab); pasted anywhere else, such a picture does nothing
-  async function fromPicture(h, file, say) {
+  async function fromPicture(h, file, say, stay = false) {   // stay (2.1.5): it came into the Garage page's box, read there
     if (S.reading || !window.SharePic?.find) return;
     if (say) { S.reading = true; S.err = null; S.clip = ''; h.render(); }
     let text = null;
     try { text = await window.SharePic.find(file); } catch { text = null; }
     if (say) S.reading = false;
-    if (text && (LOOKS(text) || window.ShareParts?.takes(text))) { if (!onTab(h)) h.open(); clear(); S.text = text.slice(0, MAX_TEXT); await read(h); return; }
+    if (text && (LOOKS(text) || window.ShareParts?.takes(text))) { if (!onTab(h) && !(stay && inBox(h))) h.open(); clear(); S.text = text.slice(0, MAX_TEXT); await read(h); return; }
     if (say) { S.err = {code:'', text:pw(h, 'picNone')}; h.render(); }
   }
   function dropped(event, h, pic) {
     const t = event.target, dt = event.dataTransfer, types = [...(dt?.types || [])];
-    const here = pic ? !!t?.closest?.('#spo-dlg') : !!t?.closest?.('#shc-page') && !S.dlg && !post();
+    const here = pic ? !!t?.closest?.('#spo-dlg') : !!(t?.closest?.('#shc-page') || t?.closest?.('#gx-code')) && !S.dlg && !post();   // 2.1.5: the Garage page's box too
     if (!here || (!types.includes('Files') && !types.includes('text/plain'))) return false;
     event.preventDefault?.();
     if (event.type === 'dragover') { if (dt) dt.dropEffect = 'copy'; return true; }
     const file = dt?.files?.[0];
     if (pic) { if (file) void window.SharePic.take(h, window.SharePost.state(), file); return true; }
-    if (file) { if (/^image\//.test(String(file.type || ''))) void fromPicture(h, file, true); else if (window.ShareParts?.takes(file)) { clear(); void read(h, file); } return true; }
+    if (file) { if (/^image\//.test(String(file.type || ''))) void fromPicture(h, file, true, !!t?.closest?.('#gx-code')); else if (window.ShareParts?.takes(file)) { clear(); void read(h, file); } return true; }
     const text = String(dt?.getData?.('text/plain') || '');
     if (text.trim()) { clear(); S.text = text.slice(0, MAX_TEXT); if (text.length > MAX_TEXT) { S.err = errOf({code:'share_too_long'}); h.render(); } else void read(h); }
     return true;
@@ -400,13 +433,13 @@
     const cd = event.clipboardData, file = [...(cd?.files || [])].find(f=>/^image\//.test(String(f?.type || '')));
     if (pic) { if (!file) return false; event.preventDefault?.(); void window.SharePic.take(h, SP.state(), file); return true; }
     if (SP || S.dlg || h.find('[aria-modal="true"]')) return false;   // a window is open: its own boxes take what is pasted
-    const t = event.target, box = t?.id === 'shc-text';
+    const t = event.target, box = t?.id === 'shc-text' || t?.id === 'gx-code-text';     // 2.1.5: the Garage page's box too
     if ((field(t) && !box) || !h.find('#cat-share')) return false;     // a text field of the page, or no Share codes here
     const text = String(cd?.getData?.('text/plain') || cd?.getData?.('text') || '');
-    if (file && !LOOKS(text)) { event.preventDefault?.(); void fromPicture(h, file, box || onTab(h)); return true; }
+    if (file && !LOOKS(text)) { event.preventDefault?.(); void fromPicture(h, file, box || onTab(h), t?.id === 'gx-code-text'); return true; }
     if (!LOOKS(text) && !window.ShareParts?.takes(text)) return false;
     event.preventDefault?.();
-    if (!onTab(h)) h.open();
+    if (!onTab(h) && t?.id !== 'gx-code-text') h.open();       // 2.1.5: pasted into the Garage page's box, it is read there
     clear(); S.text = text.slice(0, MAX_TEXT);
     if (text.length > MAX_TEXT) { S.err = errOf({code:'share_too_long'}); h.render(); return true; }
     void read(h);
@@ -417,7 +450,7 @@
   async function paste(h) {
     if (S.reading) return;
     let text;
-    try { text = String(await h.readClip() ?? ''); } catch { S.clip = 'no'; h.render(); h.find('#shc-text')?.focus?.(); return; }
+    try { text = String(await h.readClip() ?? ''); } catch { S.clip = 'no'; h.render(); (h.find('#shc-text') || h.find('#gx-code-text'))?.focus?.(); return; }
     if (S.reading) return;              // a Read pressed while the browser asked: that code stays
     if (!text.trim()) { S.clip = 'empty'; h.render(); return; }
     clear(); S.text = text.slice(0, MAX_TEXT);
@@ -601,6 +634,7 @@
         return true;
       }
       case 'shcCopyPick': { const p = S.picks?.list?.[Number(el.dataset.i)]; if (typeof p?.code === 'string' && p.code) void copy(h, p.code); return true; }
+      case 'shcTry': tryPick(h, Number(el?.dataset?.i)); return true;      // 2.1.5: a ready build in the Garage page's box
       case 'shcCopyShort': { const key = String(el.dataset.key || ''), m = S.made.get(key); if (m?.short) { m.view = 'short'; h.render(); void copy(h, m.short, key); } return true; }
       case 'shcMakeOutfit': if (HEX8.test(slot) || slot === WORN) void makeOutfit(h, n, slot); return true;
       case 'shcMakeCar': if (HEX8.test(k)) void makeCar(h, k); return true;
@@ -617,7 +651,7 @@
   // typing changes no markup: only the Read button's state (the box keeps its focus and caret)
   function input(el, h) {
     if (/^spo-/.test(el?.id || '')) return !!window.SharePost?.input(el, h);   // the window of Copy for Discord: its name, its zoom
-    if (el?.id !== 'shc-text') return false;
+    if (el?.id !== 'shc-text' && el?.id !== 'gx-code-text') return false;      // 2.1.5: the Garage page's box too
     S.text = String(el.value || '').slice(0, MAX_TEXT);
     const b = h.find('[data-action="shcRead"]');
     if (b) b.disabled = S.reading || !S.text.trim();
@@ -626,5 +660,5 @@
   const change = (el, h) => /^spo-/.test(el?.id || '') && !!window.SharePost?.change(el, h);   // its screenshot, its switch
   function reset() { clear(); S.msgs.clear(); S.made.clear(); S.all = false; S.dlg = null; endRun(); S.picks = null; }
   const dlgCar = () => S.dlg?.k || '';   // the car of the small window that is open, '' when none is (ui/share-parts.js asks it)
-  window.ShareCodes = Object.freeze({page, zone, action, input, change, pasted, reset, opened, dialog, key, shut, dlgCar, _state:S});
+  window.ShareCodes = Object.freeze({page, zone, box, action, input, change, pasted, reset, opened, dialog, key, shut, dlgCar, _state:S});
 })();

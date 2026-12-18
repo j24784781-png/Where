@@ -1,5 +1,5 @@
 # Save Garage module (Copyright (C) 2026 NotHGM, GPL-3.0 with the additional terms in NOTICE-SaveGarage,
-# https://github.com/NotHGM/save-garage), 0962b68de5fd. Copied unchanged into Astra XO's engine/sgx by
+# https://github.com/NotHGM/save-garage), 81bd97797038. Copied unchanged into Astra XO's engine/sgx by
 # tools/vendor_savegarage.py: only its imports of other Save Garage modules were made relative.
 # Save Garage - Copyright (C) 2026 NotHGM - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
 """Known names for GTA VI inventory item and slot IDs (joaat hashes of lower-case names), recovered the same way as
@@ -754,6 +754,11 @@ ITEM_LABELS = {
     0x5b4b9771: 'Saved Outfit 4',
     0x5cb1da92: 'Fortune & Son Moreland 850: receiver (regular 01)',
     0x5cfd3336: 'Mac and Cheese',
+    # Added by hand (1.63.0): the save sometimes holds this easter-egg id with no entry in the game's item database or
+    # any text table, so the Save data tab showed only the raw hash. The game has a bomb collar as a ped prop
+    # (prop_am_ped_bomb_collar_01a); community reports (al_skidz, Discord) call this item the Bomb collar. Display only;
+    # it is not a known garment (no slot or drawable in the item database), so it is not offered as a wearable.
+    0x5dca5b2e: 'Bomb collar',
     0x5dd5e66d: 'Kozlov KZ-59',
     0x5ea6e528: 'BZI Vatra',
     0x61a1131a: 'Gray',

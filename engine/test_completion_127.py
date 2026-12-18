@@ -90,10 +90,13 @@ S_RANGE = '20261207-023650/SARC0004'  # five range pools the game made, 0 of 4 w
 # ---------------------------------------------------------------- 1. the copy of 1.63.1 itself
 def vendored():
     head = 'bdf5ee11473d'
+    # 2.1.4: textlabels.py is Save Garage 1.64.0's now (81bd977, two labels more: tools/vendor_savegarage.py --update); the others stay 1.63.1's
+    newer = {'textlabels': ('81bd97797038', '1.64.0 (81bd977)')}
     for m in ('activities2', 'carddata', 'challenges', 'collectibles2', 'completiondata', 'rangerewards', 'reapply',
               'socialposts', 'textlabels', 'vehicles_compendium', 'encounters', 'missions', 'missionbios', 'progexport'):
         txt = (HERE / 'sgx' / (m + '.py')).read_text(encoding='utf-8')
-        check(head in txt.split('\n', 3)[1], 'sgx/%s.py is Save Garage 1.63.1 (bdf5ee11)' % m)
+        h, v = newer.get(m, (head, '1.63.1 (bdf5ee11)'))
+        check(h in txt.split('\n', 3)[1], 'sgx/%s.py is Save Garage %s' % (m, v))
     src = (HERE / 'sgx' / 'SOURCE.txt').read_text(encoding='utf-8')
     check('--update' in src and 'bdf5ee11473de15ad15945500dda6b21f650323a Version 1.63.1' in src and 'encounters.py' in src,
           'SOURCE.txt names the 1.63.1 modules')

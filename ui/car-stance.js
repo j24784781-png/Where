@@ -102,6 +102,67 @@
   // the body's tilt in 3D for front and rear heights (m) at the axles' z (m): radians about the side axis, + = nose down
   const tilt = (yf, yr, zf, zr) => (zf === zr ? 0 : -Math.atan((yf - yr) / (zf - zr)));
 
+  // ---- 2.1.5 the safe range (Trial): what the game's own mod shop gives cars, [lo, hi] in the slider's units: the steps of this
+  // car's own list and its factory step, widened to the steps any model's own list has (ctx.shop {place: [lo, hi]} as the game's
+  // values: heights in cm, wheel steps from no step). Heights: never under the ground (gapOf: measured in 3D, else engine stance.json)
+  const gapOf = ctx => (ctx && ctx.gap > 0 ? ctx.gap : ctx && ctx.gap0 > 0 ? ctx.gap0 : null);
+  function safeRange(ctx, p) {
+    const fw = (ctx.factory || {})[p] || '', height = p.startsWith('suspension'), base = height ? 0 : valueOf(fw), shop = (ctx.shop || {})[p];
+    const vs = [height ? valueOf(fw) : 0, ...((ctx.words || {})[p] || []).filter(w => stepOf(w) && stepOf(w)[0] === p).map(w => valueOf(w) - base), ...(shop ? [shop[0] - base, shop[1] - base] : [])];
+    return [Math.min(...vs), Math.max(...vs)];
+  }
+  // {place: [lo, hi]}: the steps of every model's own lists (careditor passes the page's lists, {model: {place: [word]}})
+  function shopRanges(cars) {
+    const out = {};
+    for (const o of Object.values(cars || {})) for (const p of PLACES) for (const w of o[p] || []) {
+      const s = stepOf(w); if (!s || s[0] !== p) continue;
+      const r = out[p] || (out[p] = [s[1], s[1]]); r[0] = Math.min(r[0], s[1]); r[1] = Math.max(r[1], s[1]);
+    }
+    return out;
+  }
+  const outside = (ctx, p, v) => { const [lo, hi] = safeRange(ctx, p), g = p.startsWith('suspension') ? gapOf(ctx) : null; return v < lo || v > hi || (g !== null && v < -g); };
+
+  // ---- 2.1.5 one-tap presets (Trial; Save Garage's #vehicle-support asked for each of them). A preset is a target per place: the
+  // card takes for each the nearest step this car may take (its own first, then other cars' known ones mayNot lets on; heights:
+  // proven ones only, as the sliders), never into the ground, and puts them all on in one step (Undo takes the whole preset back).
+  // h: height of both axles (cm), f / r: front / rear height (cm), 'ground': the lowest that stays out of it; w: wheel steps from the
+  // factory (+: bigger, wider, tilted in), 'max': the biggest there is; car: not on bikes, bike: bikes only
+  const PRESETS = [['lowered', {h: -4, car: 1}], ['stance', {h: -7, w: {spacing: 3, camber: 3, width: 2}, car: 1}], ['slammed', {h: 'ground', car: 1}],
+    ['lifted', {h: 12, w: {size: 3}, car: 1}], ['squat', {f: 5, r: -5, car: 1}], ['donk', {h: 8, w: {rim_size: 'max', size: 'max'}, car: 1}],
+    ['bike', {w: {size: 'max', rim_size: 'max'}, bike: 1}]];
+  const isBike = ctx => /^(motorcycle|bike|bicycle)$/.test(String((ctx.car && ctx.car.kind) || ''));
+  // the choice for target t on place p, or null (nothing to choose there). A height counts from the car's factory height (Lowered
+  // is 4 cm under it), 'ground' is the lowest that stays out of the ground; a wheel step counts from the factory step anyway
+  function aim(ctx, p, t) {
+    const list = choices(ctx, p, true);
+    if (list.length < 2) return null;
+    const height = p.startsWith('suspension'), g = height ? gapOf(ctx) : null, ok = g ? list.filter(c => c.v >= -g) : list;
+    if (t === 'ground') return g ? ground(list, g) : null;
+    if (t === 'max') return list[list.length - 1];
+    const to = height ? valueOf((ctx.factory || {})[p]) + t : t;
+    return ok.length ? snap(ok, to, Math.sign(t)) : null;
+  }
+  // -> {id, ok, why ('' | 'pNo' | 'pNoGround' | 'pBike'), picks: {place: word ('' the factory's, null: no pick of the card)}, over: [place]}
+  function preset(ctx, id) {
+    const x = (PRESETS.find(q => q[0] === id) || [])[1], out = {id, ok: false, why: 'pNo', picks: {}, over: []};
+    if (!x) return out;
+    if ((x.bike && !isBike(ctx)) || (x.car && isBike(ctx))) return Object.assign(out, {why: 'pBike'});
+    const put = (p, c) => { out.picks[p] = c.factory ? '' : c.w; if (outside(ctx, p, c.v)) out.over.push(p); };
+    let main = 0;
+    if (x.h !== undefined) { const c = aim(ctx, 'suspension', x.h); if (c) { put('suspension', c); main++; } else if (x.h === 'ground' && !gapOf(ctx)) return Object.assign(out, {why: 'pNoGround'}); }
+    for (const [k, t] of [['front', x.f], ['rear', x.r]]) if (t !== undefined) { const c = aim(ctx, 'suspension_' + k, t); if (c) { put('suspension_' + k, c); main++; } }
+    for (const [k, t] of Object.entries(x.w || {})) {
+      const both = aim(ctx, 'wheel_' + k, t);
+      if (both) { put('wheel_' + k, both); main++; continue; }
+      for (const a of ['_front', '_rear']) { const c = aim(ctx, 'wheel_' + k + a, t); if (c) { put('wheel_' + k + a, c); main++; } }
+    }
+    if (!main || (x.f !== undefined && !('suspension_front' in out.picks && 'suspension_rear' in out.picks))) return out;   // Squat: both ends or none
+    // the card's other places: a pick of them goes (the preset is the whole stance), the car's own words stay
+    for (const p of PLACES) if (!(p in out.picks)) out.picks[p] = null;
+    return Object.assign(out, {ok: true, why: ''});
+  }
+  const presetOn = (ctx, r) => r.ok && Object.entries(r.picks).every(([p, w]) => w === null || ((ctx.now || {})[p] || '') === (w || (ctx.factory || {})[p] || ''));
+
   // ---- words
   const LANG = ctx => { const all = (typeof window !== 'undefined' && window.CARSTANCE_COPY) || {}; return k => ((all[ctx.lang] || {})[k] ?? (all.en || {})[k] ?? k); };
   const fill = (s, v) => String(s).replace(/\{(\w+)\}/g, (m, x) => (x in v ? v[x] : m));
@@ -134,10 +195,14 @@
     const id = 'cs-' + p, ticks = list.map(x => `<i class="cs-tick${x.other ? ' other' : ''}${x.factory ? ' fac' : ''}" style="left:${at(x.v)}%" title="${esc(x.factory ? T('factory') : x.other ? T('otherStep') : '')}"></i>`).join('');
     const marks = [`<b class="cs-mark fac" style="left:${at(list.find(x => x.factory).v)}%">${esc(T('factory'))}</b>`];
     if (extra && extra.ground) marks.push(`<b class="cs-mark gnd" style="left:${at(extra.ground.v)}%">${esc(T('onGround'))}</b>`);
+    // 2.1.5: the safe range (green: the steps the game's shop sells, safeRange) and, for a height, the ground (red: the body is in it)
+    const [slo, shi] = safeRange(ctx, p), g = height ? gapOf(ctx) : null, cl = v => Math.max(min, Math.min(max, v));
+    const zones = `<i class="cs-safe" style="left:${at(cl(slo))}%;width:${Math.max(0.8, at(cl(shi)) - at(cl(slo)))}%" title="${esc(T('safe'))}"></i>${g !== null && -g > min ? `<i class="cs-gzone" style="left:0;width:${at(cl(-g))}%" title="${esc(T('inGround'))}"></i>` : ''}`;
+    const over = outside(ctx, p, c.v) ? ` <em class="cs-over">${esc(T('overSafe'))}</em>` : '';
     return `<div class="cs-row" data-p="${esc(p)}">
-      <label class="cs-head" for="${id}"><span>${esc(placeText(T, p))}</span><output aria-live="polite">${esc(label(T, p, c))}${c.other ? ` <em class="cs-other">${esc(T('otherStep'))}</em>` : ''}</output></label>
+      <label class="cs-head" for="${id}"><span>${esc(placeText(T, p))}</span><output aria-live="polite">${esc(label(T, p, c))}${c.other ? ` <em class="cs-other">${esc(T('otherStep'))}</em>` : ''}${over}</output></label>
       <div class="cs-track"><input id="${id}" type="range" min="${min}" max="${max}" step="1" value="${c.v}" aria-valuetext="${esc(label(T, p, c))}">
-        <div class="cs-ticks" aria-hidden="true">${ticks}</div><div class="cs-marks" aria-hidden="true">${marks.join('')}</div></div>
+        <div class="cs-zones" aria-hidden="true">${zones}</div><div class="cs-ticks" aria-hidden="true">${ticks}</div><div class="cs-marks" aria-hidden="true">${marks.join('')}</div></div>
       <div class="cs-ctl">${height ? `<input id="cs-${esc(p)}-num" class="cs-num" type="number" inputmode="numeric" min="${lo}" max="${hi}" step="1" value="${c.v}" aria-label="${esc(T('inCm'))}"><span class="cs-unit">cm</span>` : ''}
         ${height && p === 'suspension' ? `<button type="button" id="cs-${esc(p)}-ground" data-cs="ground"${extra && extra.ground ? '' : ' disabled'}>${esc(T('onGround'))}</button>` : ''}
         <button type="button" id="cs-${esc(p)}-factory" data-cs="factory">${esc(T('factory'))}</button>
@@ -155,8 +220,9 @@
       if (list.length < 2) continue;
       const extra = {};
       if (p === 'suspension') {
-        extra.ground = ground(list, ctx.gap);
-        extra.note = !(ctx.gap > 0) ? T('noGround') : !extra.ground ? T('noLower') : extra.ground && extra.ground.v > -ctx.gap ? fill(T('groundFar'), {n: Math.round(ctx.gap), m: Math.abs(extra.ground.v)}) : fill(T('groundAt'), {n: Math.round(ctx.gap)});
+        const g = gapOf(ctx);                         // 2.1.5: the live 3D gap, else the measured one (engine stance.json gaps)
+        extra.ground = ground(list, g);
+        extra.note = !(g > 0) ? T('noGround') : !extra.ground ? T('noLower') : extra.ground && extra.ground.v > -g ? fill(T('groundFar'), {n: Math.round(g), m: Math.abs(extra.ground.v)}) : fill(T('groundAt'), {n: Math.round(g)});
       } else if (!p.startsWith('suspension')) {
         const u = UNIT[kindOf(p)];
         extra.note = fill(T('assumed'), {n: u[0] + (u[1] === 'u_deg' ? '' : ' ') + T(u[1])});
@@ -170,13 +236,18 @@
     const others = !!(ctx && ctx.others);
     if (!rows(ctx || {}, true).out.length && !rows(ctx || {}, false).out.length) return '';
     const {T, out} = rows(ctx || {}, others), h = out.filter(r => r.p.startsWith('suspension')), w = out.filter(r => !r.p.startsWith('suspension'));
-    const body = [
+    // 2.1.5 the one-tap presets first (a preset this car can not take is not shown when it is for the other kind, else greyed with why)
+    const P = PRESETS.map(([id]) => preset(ctx, id)).filter(r => r.why !== 'pBike');
+    const pre = P.length ? `<div class="cs-pre"><h4 id="cs-pre-h">${esc(T('presets'))}</h4><div class="cs-pre-l" role="group" aria-labelledby="cs-pre-h">${P.map(r => { const on = presetOn(ctx, r);
+      return `<button type="button" class="cs-pb${on ? ' on' : ''}" id="cs-pre-${r.id}" data-cs-pre="${r.id}" aria-pressed="${on}"${r.ok ? '' : ' disabled'}><b>${esc(T('p_' + r.id))}</b><small>${esc(r.ok ? T('d_' + r.id) : T(r.why))}</small>${r.ok && r.over.length ? `<small class="cs-over">${esc(T('pOver'))}</small>` : ''}</button>`; }).join('')}</div>
+      <p class="cs-note">${esc(T('presetNote'))}</p></div>` : '';
+    const body = [pre,
       h.length ? h.map(r => rowHtml(ctx, T, r.p, r.list, r.extra)).join('') : `<p class="cs-note">${esc(T(!others ? 'noHeight' : w.length ? 'noHeightAll' : 'noneKnown'))}</p>`,
       h.length ? `<p class="cs-note">${esc(T('heightProof'))}</p>` : '',
       h.some(r => r.p !== 'suspension') ? `<p class="cs-note">${esc(T('tiltNote'))}</p>` : '',
       w.length ? `<h4>${esc(T('wheels'))}</h4>${w.map(r => rowHtml(ctx, T, r.p, r.list, r.extra)).join('')}` : '',
       `<label class="cs-check"><input type="checkbox" id="cs-others" data-cs="others"${others ? ' checked' : ''}> ${esc(T('showOthers'))}</label>`,
-      others ? `<p class="cs-note">${esc(T('otherNote'))}</p>` : ''];
+      others ? `<p class="cs-note">${esc(T('otherNote'))}</p>` : '', `<p class="cs-note cs-legend"><i class="cs-key safe"></i>${esc(T('safe'))} <i class="cs-key gnd"></i>${esc(T('inGround'))}</p>`];
     return `<section class="cs" data-cs-card aria-label="${esc(T('title'))}"><h3>${esc(T('title'))} <i class="trial-chip">${esc(T('trial'))}</i></h3>${body.join('')}</section>${STYLE}`;
   }
 
@@ -207,7 +278,7 @@
       const show = (c, live) => {
         range.value = c.v; if (num) num.value = c.v; was = c.v;
         const text = label(T, p, c);
-        out.innerHTML = esc(text) + (c.other ? ` <em class="cs-other">${esc(T('otherStep'))}</em>` : '');
+        out.innerHTML = esc(text) + (c.other ? ` <em class="cs-other">${esc(T('otherStep'))}</em>` : '') + (outside(ctx, p, c.v) ? ` <em class="cs-over">${esc(T('overSafe'))}</em>` : '');
         range.setAttribute('aria-valuetext', text);
         if (live && ctx.preview) ctx.preview(p, c.w);
       };
@@ -229,10 +300,23 @@
         const c = snap(list, Number(t)); show(c, true); sets(p, c, show, old);
       });
       for (const b of row.querySelectorAll('button[data-cs]')) b.addEventListener('click', () => {
-        const k = b.dataset.cs, c = k === 'ground' ? ground(list, ctx.gap) : k === 'factory' ? list.find(x => x.factory) : list[list.length - 1];
+        const k = b.dataset.cs, c = k === 'ground' ? ground(list, gapOf(ctx)) : k === 'factory' ? list.find(x => x.factory) : list[list.length - 1];
         if (c) { const old = before(); show(c, true); sets(p, c, show, old); }
       });
     }
+    // 2.1.5 a preset: all its places in one step (ctx.setMany; without it one by one through ctx.set), the 3D view follows
+    for (const b of card.querySelectorAll('[data-cs-pre]')) b.addEventListener('click', () => {
+      const r = preset(ctx, b.dataset.csPre || b.getAttribute('data-cs-pre'));
+      if (!r.ok) return;
+      const on = presetOn(ctx, r), picks = {};
+      for (const [p, w] of Object.entries(r.picks)) picks[p] = on ? null : w;      // pressed again: the card's picks go
+      const many = typeof ctx.setMany === 'function';                             // (the host draws the card and the 3D car again)
+      const ok = many ? ctx.setMany(picks) !== false : Object.entries(picks).every(([p, w]) => w === null || ctx.set(p, w) !== false);
+      if (!ok) return;
+      for (const [p, w] of Object.entries(picks)) if (w !== null) (ctx.now ||= {})[p] = w || (ctx.factory || {})[p] || '';
+      if (!many && ctx.preview) for (const [p, w] of Object.entries(picks)) if (w !== null) ctx.preview(p, w);
+      if (card.isConnected) redraw();
+    });
     // the ground is measured when the 3D car is there: the card is drawn again once it is (ctx.gap may be a getter)
     if (!(ctx.gap > 0) && 'gap' in ctx) { let n = 0; const t = setInterval(() => { if (!card.isConnected || ++n > 40) return clearInterval(t); if (ctx.gap > 0 && !down) { clearInterval(t); redraw(); } }, 1000); }
     const o = card.querySelector('[data-cs=others]');
@@ -253,9 +337,18 @@
 .cs-num{width:72px;min-height:36px;padding:4px 8px;border:1px solid var(--line,rgba(255,255,255,.18));border-radius:10px;background:var(--field,rgba(0,0,0,.25));color:inherit;font:inherit}.cs-unit{font-size:13px;color:var(--muted,#aab)}
 .cs-note{margin:4px 0 8px;color:var(--muted,#aab);font-size:12.5px;line-height:1.45}.cs-check{display:flex;align-items:center;gap:8px;min-height:36px;font-size:13px;cursor:pointer}
 @media (max-width:480px){.cs{padding:10px 9px 4px}.cs-ctl button{flex:1 1 auto}}
+.cs-pre{margin:0 0 12px}.cs-pre h4{margin:0 0 6px}.cs-pre-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:6px}
+.cs-pb{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:52px;padding:7px 10px;border:1px solid var(--line,rgba(255,255,255,.18));border-radius:12px;background:var(--tile-2,rgba(255,255,255,.07));color:inherit;font:inherit;text-align:left;cursor:pointer}
+.cs-pb b{font-size:13.5px}.cs-pb small{font-size:11.5px;color:var(--muted,#aab);line-height:1.3}.cs-pb[aria-pressed=true]{border-color:#ff8a55;background:rgba(255,138,85,.16)}
+.cs-pb:disabled{opacity:.5;cursor:default}.cs-pb:focus-visible{outline:2px solid #ff8a55;outline-offset:2px}
+.cs-over{font-style:normal;font-size:11px;color:#FFC48A}.cs-pb small.cs-over{color:#FFC48A}
+.cs-zones{position:absolute;left:10px;right:10px;top:15px;height:10px;pointer-events:none}.cs-safe{position:absolute;top:0;height:10px;border-radius:5px;background:rgba(125,232,181,.28);box-shadow:inset 0 0 0 1px rgba(125,232,181,.55)}
+.cs-gzone{position:absolute;top:0;height:10px;border-radius:5px;background:repeating-linear-gradient(135deg,rgba(255,92,92,.45) 0 4px,rgba(255,92,92,.18) 4px 8px)}
+.cs-legend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.cs-key{display:inline-block;width:18px;height:9px;border-radius:5px;vertical-align:middle}.cs-key.safe{background:rgba(125,232,181,.5)}.cs-key.gnd{background:rgba(255,92,92,.5)}
 </style>`;
 
-  const API = {REAL, rows: (ctx, others) => rows(ctx, others).out.map(r => r.p), html, wire, amounts, choices, snap, ground, tilt, stepOf, valueOf, joaat, STEPS, PROVEN, PLACES, ASSUMED, label: (p, c, lang) => label(LANG({lang}), p, c)};
+  const API = {REAL, rows: (ctx, others) => rows(ctx, others).out.map(r => r.p), html, wire, amounts, choices, snap, ground, tilt, stepOf, valueOf, joaat, STEPS, PROVEN, PLACES, ASSUMED, label: (p, c, lang) => label(LANG({lang}), p, c),
+    PRESETS, preset, presetOn, safeRange, outside, gapOf, shopRanges};
   if (typeof window !== 'undefined') window.CarStance = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })();

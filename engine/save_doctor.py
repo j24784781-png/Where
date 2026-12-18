@@ -1197,11 +1197,16 @@ def fix(b, ids, room=None):
 
 def tracker_cars(b):
     """0.6.5: the player's cars with a tracker, exactly scan()'s 'tracker' findings (only the car list is read). [] when
-    the save has no car list or a layout this does not read."""
+    the save has no car list or a layout this does not read.
+    2.1.5 (Trial; Save Garage's Discord #vehicle-support: "military tracker on the tank, the Lazer, the Valkyrie", a wanted
+    level that never goes): and after them scan()'s 'miltrack' findings, the aircraft and military vehicles whose record
+    holds the aircraft or military tracker word (vehicle_doctor.mil_trackers: on the 404 saves on the owner's PC 74, every
+    one fixable), with 'rows' 0 (that tracker is a word only). So Remove car trackers (money.tracker_items, untrack_all)
+    names them and takes the word out of them too, with fix()'s own checks (vehicle_doctor.untrack_mil)."""
     try:
         ents, secs, _, _, _ = M._load(b)
         st = nv._state(secs[M._sec(ents, M.SEC_INV)], secs[M._sec(ents, M.SEC_VEH)])
-        return _cars(st, False)[0]
+        return _cars(st, False)[0] + [dict(p, rows=0) for p in vdoc.mil_trackers(st)[0]]
     except (M.SaveError, ValueError, KeyError, IndexError, TypeError, AttributeError, struct.error):
         return []
 
@@ -1210,7 +1215,8 @@ def untrack_all(b, room=None):
     """0.6.5 (the owner, 2026-12-06: "tracker removal is confirmed not working by our users ... remove tracker is very
     important"): take the tracker out of every car fix() can take it out of, all at once, with fix()'s checks (Save
     Garage 1.50.0 "Remove tracker", engine/garage.py REMOVE TRACKER: the tracker words out of the car's record and its
-    tracker row out from under it, PS5-tested there on 5 Dec 2026). -> (new bytes, log); (b, []) when no car has one."""
+    tracker row out from under it, PS5-tested there on 5 Dec 2026). -> (new bytes, log); (b, []) when no car has one.
+    2.1.5: the aircraft and military vehicles of tracker_cars too (their 'miltrack' ids: the word out, Trial)."""
     ids = [p['id'] for p in tracker_cars(b) if p['fix']]
     return fix(b, ids, room) if ids else (b, [])
 

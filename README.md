@@ -10,7 +10,7 @@
 
 ### Edit your GTA VI story-mode save on PS5. No jailbreak. Free.
 
-[![Editor](https://img.shields.io/badge/editor-2.1.5-ff4f9a?style=for-the-badge)](#-everything-in-the-tool)
+[![Editor](https://img.shields.io/badge/editor-2.1.6-ff4f9a?style=for-the-badge)](#-everything-in-the-tool)
 [![App](https://img.shields.io/github/v/release/jazzbuzz/astraxo-gta6-save-editor?style=for-the-badge&label=app&color=7b5cff)](https://github.com/jazzbuzz/astraxo-gta6-save-editor/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/jazzbuzz/astraxo-gta6-save-editor/total?style=for-the-badge&label=downloads&color=2dd4bf)](https://github.com/jazzbuzz/astraxo-gta6-save-editor/releases)
 [![Discord](https://img.shields.io/badge/Discord-join-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/vmpcVMerAN)
@@ -31,6 +31,17 @@ Or use the green **Code** button: in that download, double-click **start.bat**. 
 </div>
 
 ---
+
+## 🆕 New in 2.1.6
+
+- 🆔 **All of Save Garage 1.64.0's lists**: 11,139 clothing IDs known, every clothing item of the game, 11 new dancer faces in Characters,
+  and **Use anyway** for the few unknown IDs. Item and slot names from NotHGM's [GTA 6 hash database](https://github.com/NotHGM/gta6-hash-database) (MIT).
+- 🚗 **Car Editor** *(Trial)*: one-tap stance presets (Lowered, Stance, Slammed, Lifted, Squat, Donk), the game's own police versions of 9 cars,
+  Drift / Grip / Top speed / Tough setups, and for every change **what will show in the game**.
+- 🚁 **Garage** *(Trial)*: armed Buzzard, Valkyrie, Sea Sparrow, APC and Patriot, an aircraft & military guide, military tracker removal,
+  and a big **Paste a car code** box that reads a whole Discord message.
+- ❓ **Help & errors**: every error in plain words, PS5 error codes, network and firewall tips, with a search and an error code lookup.
+- 🔑 **Key chip**: the top of the page shows if your GarlicSaves key is ready; one click gets a new one.
 
 ## 🆕 New in 2.1.5
 

@@ -42,6 +42,10 @@ try:
 except ImportError:
     save_doctor = None
 try:
+    import garage_air                     # 2.1.5 Trial: aircraft & military (the guide card, Armed versions; engine/garage_air.py)
+except ImportError:
+    garage_air = None
+try:
     import community                      # 2026-12-05 Trial: Community saves (share and get saves, engine/community.py)
 except ImportError:
     community = None
@@ -89,7 +93,7 @@ if community is not None and not MAC:
     community.REMEMBER_FILE = DATA / 'community_login.bin'     # 0.7.7b: the free edition remembers its sign-in (DPAPI)
 # GarlicTransfer（Electron）的用户数据目录
 GT_DIR = Path.home() / 'Library' / 'Application Support' / 'garlic-transfer' if MAC else Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
-VERSION = '2.1.5'
+VERSION = '2.1.6'
 PORT = int(os.environ.get('GSE_PORT', '46606'))
 if LINUX:      # 2026-12-10: where GarlicTransfer (Electron) keeps its data on Linux; the GT_DIR line above is Windows and macOS
     _xdg = os.environ.get('XDG_CONFIG_HOME') or ''     # 2026-12-12: a relative one counts as unset (XDG: it is not valid)
@@ -4265,16 +4269,22 @@ def outfit_studio_read(slot_file, who):
 # by item ID", as Save Garage (by NotHGM) has a box for it. What a typed item id is for one character of the save, read
 # only (engine/item_id.py): a card of Create, a piece the lists here know, or why it can't go in. The piece then goes into
 # the outfit on the page the way a card does, and the Outfit editor's own check and Prepare's write decide what is saved.
-def outfit_item_id(slot_file, who, text):
-    """/api/outfit_item_id {slot, who: 0 Lucia | 1 Jason, id: the typed text}: item_id.lookup's answer (nothing written)."""
+def outfit_item_id(slot_file, who, text, place=None):
+    """/api/outfit_item_id {slot, who: 0 Lucia | 1 Jason, id: the typed text}: item_id.lookup's answer (nothing written).
+    2.1.4 Use anyway (Trial): with 'place' (8 hex, the wardrobe place the user picked for an id that is never seen),
+    item_id.anyway's answer: the engine checks the id and the place again, nothing of the page is taken on trust."""
     slot = _find_slot(slot_file)
     if not slot:
         raise Fail('bad_slot')
     if type(who) is not int or who not in (0, 1):
         raise Fail('bad_request', 'Pick Lucia or Jason.')
+    if place is not None and not (isinstance(place, str) and re.fullmatch(r'[0-9a-fA-F]{8}', place)):
+        raise Fail('bad_request', 'place')
     import item_id
     OE, SE = _oe()
     try:
+        if place is not None:
+            return item_id.anyway(_slot_bytes(slot), who, text if isinstance(text, str) else '', place)
         return item_id.lookup(_slot_bytes(slot), who, text if isinstance(text, str) else '')
     except SE as e:
         raise _oe_fail(e)
@@ -8768,7 +8778,9 @@ def _vehicles_answer(slot, b, pol):
             # 0.8.9: the part lists once (neon_vehicles.pack_studio), and the ids one car had before its twin went
             'studio': neon_vehicles.pack_studio(items), 'alias': c.get('alias') or {},
             'phone': dict(c.get('phone') or {}, released=rel), 'classes': c.get('classes') or [], 'items': items,
-            'garage': garage, 'mine': mine, 'garages': (c.get('garages') or []) if rel and c.get('ok') else [], 'replace': bool(money_policy(pol).get('replace'))}
+            'garage': garage, 'mine': mine, 'garages': (c.get('garages') or []) if rel and c.get('ok') else [], 'replace': bool(money_policy(pol).get('replace')),
+            # 2.1.5 Trial: aircraft & military, for the guide card and the Armed versions (garage_air.page_info; {} fails closed)
+            'airInfo': garage_air.page_info() if garage_air and rel and c.get('ok') else {}}
 
 
 def _weapons_answer(slot, b, nth, pol):
@@ -9031,18 +9043,19 @@ def characters_looks():
     return _CH_LOOKS
 
 
-def npc_ids_read(who, text):
+def npc_ids_read(who, text, anyway=None):
     """POST /api/npc_ids (2.1.3 Build from IDs in the Look builder, Trial): a pasted list of piece ids read for Lucia or Jason
     (engine/npc_ids.py: each piece sorted into Face, Hair, Body, Skin, Tattoos, Clothes, what is known of it, whether it can go
     in, the look of the cards it matches). Reads no save and writes nothing; only where the Characters category is on (the look
-    is written by its writer, characters.apply, look 'npc')."""
+    is written by its writer, characters.apply, look 'npc'). 2.1.4 Use anyway (Trial): 'anyway' {id: part}, the parts the user
+    picked for never-seen pieces, checked again by npc_ids (and once more by its writer)."""
     if not money_policy(policy_now()).get('characters'):
         raise Fail('bad_request', 'The Characters category is off.')
     if who not in ('lucia', 'jason') or not isinstance(text, str) or len(text) > 20000:
         raise Fail('bad_request', 'npc_ids')
     import npc_ids
     try:
-        return npc_ids.read(who, text)
+        return npc_ids.read(who, text, anyway)
     except npc_ids.NpcError as e:
         raise Fail('bad_request', e.code)
 
@@ -9596,7 +9609,7 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/characters_looks':  # 2026-12-14 Trial: the looks of the Characters category, asked for once
                 return self._send(200, characters_looks() if money_policy(policy_now()).get('characters') else {'key': '', 'looks': []})
             if path == '/api/npc_ids':           # 2.1.3 Trial: Build from IDs, a pasted list of piece ids read (no save read)
-                return self._send(200, npc_ids_read(body.get('who'), body.get('text')))
+                return self._send(200, npc_ids_read(body.get('who'), body.get('text'), body.get('anyway')))
             if path == '/api/share_picks':       # 0.8.9 Trial: the ready shared builds
                 return self._send(200, share_picks())
             if path == '/api/share_parts_fit':   # 2026-12-11 Trial: a car parts code (SGP) on the cars of the open save
@@ -9686,7 +9699,7 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/outfit_studio':     # 2026-12-10 Trial: the Outfit studio's data for one character (read only)
                 return self._send(200, raw=json.dumps(outfit_studio_read(body.get('slot'), body.get('who')), ensure_ascii=False, separators=(',', ':')).encode('utf-8'))
             if path == '/api/outfit_item_id':    # 2026-12-18 Trial: Create's "Add clothing by item ID": what an id is (read only)
-                return self._send(200, outfit_item_id(body.get('slot'), body.get('who'), str(body.get('id') or '')[:40]))
+                return self._send(200, outfit_item_id(body.get('slot'), body.get('who'), str(body.get('id') or '')[:40], body.get('place')))
             if path == '/api/swap':              # Save Swap into the slot on the page; then Upload as after any edit
                 source, slot = str(body['source']), str(body['slot'])
                 return self._send(200, {'job': start_job('patch', lambda: job_swap(source, slot))})
@@ -9793,6 +9806,14 @@ def news_seen():
 # What's new: a popup after each update, once. Owner's rule: every update gets notes here; keep them short and organised,
 # only what users notice (no technical details). Newest version first; the popup shows the versions since the last one seen.
 WHATS_NEW = {
+    '2.1.6': [   # 2026-12-18 (the owner): Save Garage 1.64.0 lists, the vehicle update, Help & errors, the key chip
+        ('Improved', 'Save Garage 1.64.0 lists: 11,139 clothing IDs known, 11 new dancer faces, and Use anyway for unknown IDs. Credit: NotHGM.'),
+        ('New', 'Help & errors: every error in plain words, PS5 error codes and network tips, with a search and an error code lookup.'),
+        ('New', 'Car Editor (Trial): stance presets, police versions of 9 cars, Drift, Grip, Top speed and Tough, and what shows in game.'),
+        ('New', 'Garage (Trial): armed Buzzard, Valkyrie, Sea Sparrow, APC and Patriot, an aircraft guide and a big paste-a-code box.'),
+        ('Improved', 'A key chip on top shows if your GarlicSaves key is ready. One click gets a new one.'),
+        ('Fixed', 'Look builder: two pieces in the same slot replace each other; real layers like a shirt over a top stay.'),
+    ],
     '2.1.5': [   # 2026-12-18 (the owner: "smart way when they start pairing ... not stuck ... clear message ... memorize")
         ('Improved', 'Smart pairing: when Velocity or GarlicSaves cannot make the PS5 transfer key, the other one makes it by itself.'),
         ('Improved', 'A service that just failed is tried last for 20 minutes, so pairing does not wait for the same failure again.'),

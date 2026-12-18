@@ -3,3 +3,5 @@ NOTICE-SaveGarage. Commit: bdf5ee11 Version 1.63.1
 Copied by tools/vendor_savegarage.py --beside: npcpiecedata.py, npcpieces.py.
 Their imports of each other were made relative, those of other Save Garage modules point to engine/sgx; nothing
 else changed. A data file of his (.json) is a module here, with the same values.
+Replaced by tools/vendor_savegarage.py --beside sgx163 --update with a newer version, commit 81bd97797038f153862b645191b6e7fe57ac8841 Version 1.64.0: npcpiecedata.py; imports as
+above, nothing else changed (each file's header names its commit).

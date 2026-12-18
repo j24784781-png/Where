@@ -11,13 +11,16 @@ PC (read only, edits in memory):
   * a car's tracker words and rows are gone and every other part of its record stays (parts less the tracker words);
   * a save with nothing to do has no row or a done row, and patching it with value 1 is refused as stale or changes
     nothing.
-Run: python engine/test_untrack_all.py"""
+2.1.5 (Trial): the switch also takes the aircraft or military tracker word out of the aircraft and military vehicles
+Save Doctor lists ('miltrack'); for them exactly those words go, and none of them keeps one after.
+Run: python engine/test_untrack_all.py   (2.1.5: --limit N stops after N saves were switched on, for a quick run)"""
 import hashlib, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import money
 import neon_tracker as nt
 import neon_vehicles as nv
 import save_doctor as sd
+import vehicle_doctor as vdoc
 
 PASS, FAIL = [], []
 
@@ -37,6 +40,8 @@ def saves():
             if '.secrets' in dp:
                 continue
             for f in sorted(fn):
+                if f == 'config.json':                 # 2.1.5: never opened (the key file), whatever its size
+                    continue
                 p = os.path.join(dp, f)
                 try:
                     if os.path.getsize(p) < 100000:
@@ -71,8 +76,18 @@ def tracker_secs(ents):
         {n for n, e in enumerate(ents) if e[0] in (nt.SEC_UNLOCK, nt.SEC_AO, nt.SEC_SCP)}
 
 
-counts = {'saves': 0, 'rows': 0, 'with_cars': 0, 'too_early_cars': 0, 'patched': 0, 'cars_out': 0, 'left': 0}
+counts = {'saves': 0, 'rows': 0, 'with_cars': 0, 'too_early_cars': 0, 'patched': 0, 'cars_out': 0, 'left': 0, 'mil_out': 0}
+
+
+def mil_left(b):
+    """2.1.5: the ids of the aircraft and military vehicles Save Doctor can still take a military or aircraft tracker out of."""
+    ents, secs, _, _, _ = money._load(b)
+    st = nv._state(secs[money._sec(ents, money.SEC_INV)], secs[money._sec(ents, money.SEC_VEH)])
+    return [p['id'] for p in vdoc.mil_trackers(st)[0] if p['fix']]
+LIMIT = int(sys.argv[sys.argv.index('--limit') + 1]) if '--limit' in sys.argv else None
 for p, b in saves():
+    if LIMIT is not None and counts['patched'] >= LIMIT:
+        break
     try:
         money._load(b)
     except money.SaveError:
@@ -139,7 +154,14 @@ for p, b in saves():
             continue
         want = [x for x in parts if x not in nv.TRACKER_PARTS] if any(
             c['id'] == 'tracker:%08x' % k and c['fix'] for c in cars) else parts
+        # 2.1.5: an aircraft or military vehicle the switch untracks loses exactly its aircraft / military tracker words
+        mil = any(c['id'] == 'miltrack:%08x' % k and c['fix'] for c in cars)
+        if mil:
+            want = [x for x in want if x & 0xffffffff not in vdoc.MIL_WORDS]
+            counts['mil_out'] += 1
         check(recs1[k] == want, 'record parts: only the tracker words out', '%s %08x' % (p, k))
+        check(not mil or len(want) < len(parts), '2.1.5: a military tracker found is one taken out', '%s %08x' % (p, k))
+    check(not mil_left(out), '2.1.5: no aircraft or military vehicle the switch can untrack keeps its tracker word', p)
     check(set(trows1) == set(trows0), 'the same car rows', p)
     check(all(set(trows1[g]) <= set(trows0[g]) for g in trows1), 'no tracker row added', p)
     check(sum(map(len, trows0.values())) - sum(map(len, trows1.values())) == sum(c['rows'] for c in fixable),
@@ -155,6 +177,7 @@ for p, b in saves():
             check(True, 'second time: no change')
 
 check(counts['with_cars'] > 0 and counts['patched'] > 0 and counts['cars_out'] > 0, 'saves with tracker cars were tested', counts)
+check(counts['mil_out'] > 0, '2.1.5: saves with a military or aircraft tracker were tested', counts)
 print(counts)
 print('%d passed, %d failed' % (len(PASS), len(FAIL)))
 sys.exit(1 if FAIL else 0)

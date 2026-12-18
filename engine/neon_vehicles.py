@@ -2597,6 +2597,11 @@ def air_foreign(model, parts):
             for s in mine:
                 own.update(mine[s])
                 own.update(car_parts.members(cp, mine, s))
+        try:                                      # 2.1.5: the game's own armed configuration of that model (Armed, Trial)
+            import garage_air
+            own.update(garage_air.armed_words(model))
+        except ImportError:                       # never in a build (engine/garage_air.py ships with it): no Armed version then
+            pass
         _AIR_WORDS[model] = frozenset(own)
     return [p for p in parts if (p & 0xffffffff) not in _AIR_WORDS[model]]
 

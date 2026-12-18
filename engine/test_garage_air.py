@@ -1,0 +1,219 @@
+# Astra XO by JazzBuzz (https://github.com/jazzbuzz/astraxo-gta6-save-editor) - Discord: https://discord.gg/vmpcVMerAN
+"""2.1.5 Aircraft & military (engine/garage_air.py; Trial). Runs on about 20 REAL saves of this PC (read only: copies in
+memory, nothing is written back; never config.json or a .secrets folder):
+  A  the data: Save Garage's armed configurations read back word for word, each one taken by pick_entry as it is (an
+     aircraft's weapon words are its own now: air_foreign), a foreign word still refused; the tracker map; fuel_of;
+  B  each Armed version (Buzzard, Valkyrie, Sea Sparrow, APC, '92 Patriot) and plain aircraft and military vehicles added to
+     real saves: record (model, spec, parts, a full tank, our plate, laid out 1,5,7), row (a borrowed item and a "Flying"
+     name for an aircraft, its own item for a land vehicle), Save Doctor sees no foreign aircraft parts, the garage spots
+     stay as they were (KEEP_FREE is about them), and Undo gives the save back byte for byte;
+  C  the 40 rows: aircraft and military vehicles count as any car; the 41st is refused (phone_full);
+  D  the Remove car trackers switch with a new Armed Buzzard in the same Prepare: its military tracker word goes, its
+     weapons stay; without the switch the word stays (the game's own configuration).
+Run: python -I -B -X utf8 engine/test_garage_air.py"""
+import glob
+import hashlib
+import struct
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import money  # noqa: E402
+import neon_vehicles as nv  # noqa: E402
+import save_doctor as sd  # noqa: E402
+import vehicle_doctor as vdoc  # noqa: E402
+import garage_air as ga  # noqa: E402
+from sgx import garagearmed  # noqa: E402
+
+PASS, FAIL = [], []
+T0 = time.time()
+M32 = 0xffffffff
+SAVE_GLOB = str(Path.home() / 'GTA6SaveEditor' / 'consoles' / '*' / 'sessions' / '*' / 'dec' / 'sdimg_SAVEDATASARC*' / 'SARC*')
+POL = {'phone': True, 'phone_rule': 'rows', 'phone_trials': True, 'items_max': None, 'replace': True}
+ARMED = ('apc', 'buzzard', 'patriot3', 'seasparrow', 'valkyrie')
+WANT_SAVES = 20
+
+
+def check(ok, name, detail=''):
+    (PASS if ok else FAIL).append(name)
+    if not ok:
+        print('FAIL ' + name + '  ' + str(detail)[:400], flush=True)
+
+
+def raises(code, fn, *a, **k):
+    try:
+        fn(*a, **k)
+    except money.SaveError as e:
+        return str(e) == code
+    return False
+
+
+def state(b):
+    _, secs, _, _, _, ii, iv = nv._sections(b)
+    return nv._state(secs[ii], secs[iv])
+
+
+def words_of(d):
+    """Save Garage's parts_hex read our own way (the record's bytes: little-endian words)."""
+    raw = bytes.fromhex(d['parts_hex'])
+    return [struct.unpack_from('<I', raw, k)[0] for k in range(0, len(raw), 4)]
+
+
+# ---------------------------------------------------------------- A: the data
+cat = nv.catalog_data()
+info = ga.page_info()
+arm = ga.armed()
+check(set(info) == {'armed', 'tracker', 'seen', 'fuel'} and info['fuel'] == 1.0 and info['seen'] == ['polmav', 'rhino'],
+      'A page_info: armed, tracker, seen (Police Maverick, Rhino Tank), a full tank', sorted(info))
+check(sorted(arm) == list(ARMED) and sorted(info['armed']) == list(ARMED), 'A the five Armed versions check', sorted(arm))
+for i in ARMED:
+    a, m = arm.get(i) or {}, cat['offer'].get(i) or {}
+    d = garagearmed.ARMED.get(m.get('hash'))
+    game = words_of(d) if d else None
+    e = nv.pick_entry(i + '|x=' + nv.look_hex(game or []))
+    check(game is not None and a.get('parts') == game and info['armed'][i]['x'] == nv.look_hex(game)
+          and info['armed'][i]['weapons'] == len(d['weapons']) and set(w & M32 for w in d['weapons']) <= set(game)
+          and m['build']['spec'] & M32 == d['spec'] & M32,
+          'A %s: Save Garage\'s configuration %s word for word (%d words, %d weapon mounts), on our build\'s spec'
+          % (i, d and d['configNumber'], len(game or []), len(d['weapons']) if d else 0))
+    check(e is not None and not e.get('refused') and e['build']['parts'] == game and e['custom'] == {'look': True},
+          'A %s: pick_entry takes the Armed list as it is' % i, e and e.get('refused'))
+    if m['build'].get('air'):
+        check(not nv.air_foreign(m['hash'], game), 'A %s: its weapon words are the aircraft\'s own (air_foreign)' % i)
+        livery = next(p for x in cat['offer'].values() if not x['build'].get('air') for p in x['build']['parts']
+                      if p not in nv._AIR_WORDS.get(m['hash'], ()) and p not in game)
+        bad = nv.pick_entry(i + '|x=' + nv.look_hex(game + [livery]))
+        check(bad is not None and bad.get('refused') == 'aircraft_parts', 'A %s: a word of a road car is still refused' % i)
+trk = {i: k for i, k in info['tracker'].items()}
+should = {i: next(vdoc.MIL_WORDS[p & M32] for p in m['build']['parts'] if p & M32 in vdoc.MIL_WORDS)
+          for i, m in cat['offer'].items() if any(p & M32 in vdoc.MIL_WORDS for p in m['build']['parts'])}
+check(trk == should and {'buzzard', 'lazer', 'rhino', 'apc'} <= set(trk) and trk.get('nimbus') == 'aircraft',
+      'A the tracker map names every offered build with a military or aircraft tracker word (%d)' % len(trk))
+rec157 = nv.build_record(0x1234, 0x5678, [1, 2, 3], b'AXO12345', 2)
+rec17 = nv.build_record(0x1234, 0x5678, [1, 2, 3], b'AXO12345', 2, layout=(1, 7))
+check(ga.fuel_of(rec157) == 1.0 and ga.fuel_of(rec17) is None, 'A fuel_of: a full tank in a 1,5,7 record, none in a parked one')
+
+# ---------------------------------------------------------------- the saves: distinct, room for 3, a street car
+saves, seen = [], set()
+for f in sorted(glob.glob(SAVE_GLOB)):
+    if '.secrets' in f or len(saves) >= WANT_SAVES:
+        continue
+    b = Path(f).read_bytes()
+    h = hashlib.sha1(b).hexdigest()
+    if h in seen or len(b) < 100000:
+        continue
+    seen.add(h)
+    try:
+        st = state(b)
+        ph = nv.phone_state(b, 'rows', None, True)
+    except (money.SaveError, ValueError, KeyError, IndexError, TypeError):
+        continue
+    if st.get('why') or not st.get('cols') or (ph.get('room') or 0) < 3 or ph.get('why'):
+        continue
+    saves.append((f, b))
+check(len(saves) == WANT_SAVES, 'B %d real saves with room for three more vehicles' % len(saves))
+
+# ---------------------------------------------------------------- B: adds and read-back
+PLAIN = ('lazer', 'rhino', 'polmav', 'cargobob', 'dodo', 'ridgway', 'maverick', 'nimbus')
+done = {i: 0 for i in ARMED + PLAIN}
+for n, (f, b) in enumerate(saves):
+    picks = [ARMED[n % len(ARMED)], ARMED[(n + 2) % len(ARMED)], PLAIN[n % len(PLAIN)]]
+    st0 = state(b)
+    owned = set(nv.owned_ids(b))
+    picks = [p for p in picks if p not in owned]
+    ids = [p + '|x=' + arm[p]['hex'] if p in arm else p for p in picks]
+    spots0 = len(money._garage_spots(st0['invs'][0]))
+    try:
+        b2, log = nv.add_phone_cars(b, ids, 'rows', True)
+    except money.SaveError as e:
+        check(False, 'B save %02d: %s added' % (n, picks), e)
+        continue
+    st2 = state(b2)
+    by_key = {v['key']: v for v in log['vehicles']}
+    check(len(by_key) == len(picks) and log['rows'][1] == log['rows'][0] + len(picks), 'B save %02d: %d rows more' % (n, len(picks)))
+    found = {p['id'] for p in sd.scan(b2)['problems']}
+    for pick, (key, v) in zip(picks, by_key.items()):
+        m = cat['offer'][pick]
+        # as every add writes a car: without the build's plate_text words (the '92 Patriot's armed list holds one), so the
+        # plate written shows (neon_vehicles 0.8.3)
+        want = nv._no_plate_words(arm[pick]['parts'] if pick in arm else [p for p in m['build']['parts'] if p != nv.OMITTED_PART])
+        rec = st2['by_key'].get(key)
+        r = st2['row_keys'].index(key) if key in st2['row_keys'] else None
+        air = bool(m['build'].get('air'))
+        check(rec is not None and rec['model'] == m['hash'] and rec['spec'] == m['build']['spec'] and nv._parts_of(rec['blob']) == want
+              and rec['layout'] == (1, 5, 7) and (rec['plate'] or '').startswith(nv.PLATE_PREFIX),
+              'B save %02d %s%s: its record (model, spec, parts, laid out 1,5,7, our plate)' % (n, pick, ' armed' if pick in arm else ''))
+        check(rec is not None and ga.fuel_of(rec['blob']) == 1.0, 'B save %02d %s: added with a full tank' % (n, pick))
+        if r is not None:
+            nick = (st2['cols']['nick1'][r], st2['cols']['nick2'][r])
+            name = nv.app_name(*nick)
+            check((air and nick[0] == nv.NICK_FLYING and (name or '').startswith('Flying ') and st2['cols']['item'][r] & M32 != m['build']['item'] & M32)
+                  or (not air and nick == (0, 0) and st2['cols']['item'][r] & M32 == m['build']['item'] & M32),
+                  'B save %02d %s: its row (%s)' % (n, pick, name or 'its own name'), (nick, name))
+        check('aircraft:%08x' % key not in found, 'B save %02d %s: Save Doctor sees no foreign aircraft part' % (n, pick))
+        k = ga.tracker_kind({'build': {'parts': want}})
+        check(('miltrack:%08x' % key in found) == bool(k), 'B save %02d %s: Save Doctor lists its tracker word exactly when it has one (%s)' % (n, pick, k))
+        if pick in arm:
+            check(all(w in nv._parts_of(rec['blob']) for w in garagearmed.ARMED[m['hash']]['weapons']), 'B save %02d %s: the weapon mounts are in' % (n, pick))
+        done[pick] = done.get(pick, 0) + 1
+    check(len(money._garage_spots(st2['invs'][0])) == spots0, 'B save %02d: no garage spot taken (the phone list is not a garage)' % n)
+    back, _ = nv.remove_phone_cars(b2, list(by_key))
+    check(back == b, 'B save %02d: Undo gives the save back byte for byte' % n)
+check(all(done[i] >= 3 for i in ARMED) and sum(done[i] for i in PLAIN) >= 15, 'B every Armed version on 3+ saves, plain ones on 15+', done)
+
+# ---------------------------------------------------------------- C: the 40 rows count aircraft and tanks like any car
+c_done = False
+road = sorted(i for i, m in cat['offer'].items() if not m.get('base') and not nv.trial(m) and not m['build'].get('air'))
+for f, b in saves:
+    st = state(b)
+    left = nv.LIMIT - st['rows']
+    owned = set(nv.owned_ids(b))
+    mil = [i for i in ('rhino', 'apc', 'buzzard', 'lazer') if i not in owned]
+    cars = [i for i in road if i not in owned and i not in mil]
+    if not 4 <= left <= len(cars) + 2 or len(mil) < 3:
+        continue
+    fill = cars[:left - 2] + mil[:2]                  # road cars, then a tank and the APC (or an aircraft) last
+    b40, log = nv.add_phone_cars(b, fill, 'rows', True)
+    check(state(b40)['rows'] == nv.LIMIT and [v['id'] for v in log['vehicles']][-2:] == mil[:2],
+          'C %d vehicles, the last two %s, fill the list to exactly 40 rows' % (left, mil[:2]))
+    check(raises('phone_full', nv.add_phone_cars, b40, [mil[2]], 'rows', True), 'C the 41st (%s) is refused: phone_full' % mil[2])
+    check(raises('phone_full', nv.add_phone_cars, b, fill + [mil[2]], 'rows', True), 'C %d at once on a list with room for %d: phone_full' % (left + 1, left))
+    c_done = True
+    break
+check(c_done, 'C a save with room for 4 or more rows was found')
+
+# ---------------------------------------------------------------- D: Remove car trackers and a new Armed Buzzard together
+d_done = 0
+for f, b in saves:
+    if d_done >= 3:
+        break
+    if 'buzzard' in set(nv.owned_ids(b)):
+        continue
+    rows = money.scan(b, POL)['items']
+    trow = next((x for x in rows if x['kind'] == 'tracker'), None)
+    ph = next((x for x in rows if x['kind'] == 'phonecars'), None)
+    if not trow or trow['value'] != 0 or not ph:
+        continue
+    pick = 'buzzard|x=' + arm['buzzard']['hex']
+    phone = {'src': 'phone', 'inv': 0, 'idx': 0, 'value': ph['value'], 'newValue': ph['value'] + 1, 'pick': [pick]}
+    track = {'src': 'tracker', 'inv': 0, 'idx': 0, 'value': trow['value'], 'newValue': 1}
+    plain, _ = money.patch(b, [phone], POL)
+    both, log = money.patch(b, [phone, track], POL)
+    new = lambda x: [r for r in state(x)['recs'] if r['model'] == cat['offer']['buzzard']['hash'] and (r['plate'] or '').startswith(nv.PLATE_PREFIX)]
+    p1, p2 = new(plain), new(both)
+    weapons = garagearmed.ARMED[cat['offer']['buzzard']['hash']]['weapons']
+    check(len(p1) == 1 and nv._parts_of(p1[0]['blob']) == arm['buzzard']['parts'], 'D without the switch the Armed Buzzard keeps the game\'s own list (its military tracker too)')
+    check(len(p2) == 1 and nv._parts_of(p2[0]['blob']) == [w for w in arm['buzzard']['parts'] if w & M32 not in vdoc.MIL_WORDS]
+          and all(w in nv._parts_of(p2[0]['blob']) for w in weapons) and ga.fuel_of(p2[0]['blob']) == 1.0,
+          'D with the switch: its military tracker word is out, its weapons and its full tank stay')
+    st = state(both)
+    check(not [p for p in vdoc.mil_trackers(st)[0] if p['fix']] and not [c for c in sd.tracker_cars(both) if c['fix']],
+          'D after the switch no car, aircraft or military vehicle keeps a tracker it can take out')
+    check(any(x.get('what') == 'untrack' for x in log), 'D the job log says what the switch took out')
+    d_done += 1
+check(d_done >= 3, 'D the switch was tried with an Armed Buzzard on %d saves' % d_done)
+
+print('%d passed, %d failed (%.1f s)' % (len(PASS), len(FAIL), time.time() - T0))
+sys.exit(1 if FAIL else 0)

@@ -40,7 +40,7 @@
       bodyText: '{name} has a body of its own and keeps the clothes {who} wears now.', bodyShow: 'Take the clothes off: show its own body', bodyWarn: 'Nobody has tried this yet. The game may put a top and shorts on.', bodyOff: 'Show its own body', bodyOn: 'Put {who}’s clothes on',
       stTitle: 'Then in the game', st1: 'Open Load Game and pick this save by hand.', st2: 'Do you still see {who}? Do not save. Load the same save once more.', st3: 'Do you see {name}? Then save the game by hand.', fellText: 'The game took {name} off again and gave {who} a start face.',
       putAgain: 'Put {name} on again',
-      npcPicked: '{who} → {name}, an NPC from IDs', npcAbout: 'Built in the Look builder from {n} pieces. Nobody has tried it in the game yet.', npcOff: 'Take it out of this edit', npcTag: 'NPC from IDs', npcNoBody: 'Body sliders do not go with an NPC from IDs. Take the NPC out first.'},
+      npcPicked: '{who} → {name}, an NPC from IDs', npcAbout: 'Built in the Look builder from {n} pieces. Nobody has tried it in the game yet.', npcOff: 'Take it out of this edit', npcTag: 'NPC from IDs', npcNoBody: 'Body sliders do not go with an NPC from IDs. Take the NPC out first.', npcNever: '{n} never seen (used anyway)'},
     zh: {name: '角色', hint: '变成 Mandy、Vicki 等角色', intro: '让 Lucia 或 Jason 换上其他角色的外观：脸、头发、身体和衣服。每人选一个，也可以变回来。头发和胡子会用理发店里最接近的颜色。',
       warn: '新功能：请保留存档备份。', warnText: '只有外观会变，声音和剧情仍是 Lucia 和 Jason 的。在游戏里先以 Jason 载入存档，再切换到 Lucia。如果外观没有出现，先不要保存，请再载入一次存档。',
       on: '{who} 的外观', nowOwn: '现在：{who} 自己的外观', nowLook: '现在：{name}', nowDressed: '现在：{name}，带衣服', nowMixed: '现在：混有其他外观', clothes: '带上角色的衣服',
@@ -59,7 +59,7 @@
       bodyText: '{name} 有自己的身体，会穿着 {who} 现在的衣服。', bodyShow: '脱掉衣服，显示自己的身体', bodyWarn: '还没有人试过。游戏可能会给它穿上上衣和短裤。', bodyOff: '显示自己的身体', bodyOn: '穿上 {who} 的衣服',
       stTitle: '然后在游戏里', st1: '打开“载入游戏”，手动选择这个存档。', st2: '看到的还是 {who}？不要保存，再载入一次同一个存档。', st3: '看到 {name} 了？现在手动保存游戏。', fellText: '游戏又去掉了 {name} 的外观，并给了 {who} 一张初始脸。',
       putAgain: '重新换上 {name}',
-      npcPicked: '{who} → {name}（用 ID 制作的 NPC）', npcAbout: '在外观制作器里用 {n} 个部件制作。还没有人在游戏里试过。', npcOff: '从这次编辑中拿掉', npcTag: '用 ID 制作的 NPC', npcNoBody: '身体滑块不能和用 ID 制作的 NPC 一起用。请先拿掉这个 NPC。'},
+      npcPicked: '{who} → {name}（用 ID 制作的 NPC）', npcAbout: '在外观制作器里用 {n} 个部件制作。还没有人在游戏里试过。', npcOff: '从这次编辑中拿掉', npcTag: '用 ID 制作的 NPC', npcNoBody: '身体滑块不能和用 ID 制作的 NPC 一起用。请先拿掉这个 NPC。', npcNever: '{n} 个从没见过（仍然使用）'},
     'zh-TW': {name: '角色', hint: '變成 Mandy、Vicki 等角色', intro: '讓 Lucia 或 Jason 換上其他角色的外觀：臉、頭髮、身體和衣服。每人選一個，也可以變回來。頭髮和鬍子會用理髮店裡最接近的顏色。',
       warn: '新功能：請保留存檔備份。', warnText: '只有外觀會變，聲音和劇情仍是 Lucia 和 Jason 的。在遊戲裡先以 Jason 載入存檔，再切換到 Lucia。如果外觀沒有出現，先不要儲存，請再載入一次存檔。',
       on: '{who} 的外觀', nowOwn: '現在：{who} 自己的外觀', nowLook: '現在：{name}', nowDressed: '現在：{name}，帶衣服', nowMixed: '現在：混有其他外觀', clothes: '帶上角色的衣服',
@@ -78,7 +78,7 @@
       bodyText: '{name} 有自己的身體，會穿著 {who} 現在的衣服。', bodyShow: '脫掉衣服，顯示自己的身體', bodyWarn: '還沒有人試過。遊戲可能會給它穿上上衣和短褲。', bodyOff: '顯示自己的身體', bodyOn: '穿上 {who} 的衣服',
       stTitle: '然後在遊戲裡', st1: '打開「載入遊戲」，手動選擇這個存檔。', st2: '看到的還是 {who}？不要儲存，再載入一次同一個存檔。', st3: '看到 {name} 了？現在手動儲存遊戲。', fellText: '遊戲又去掉了 {name} 的外觀，並給了 {who} 一張初始臉。',
       putAgain: '重新換上 {name}',
-      npcPicked: '{who} → {name}（用 ID 製作的 NPC）', npcAbout: '在外觀製作器裡用 {n} 個部件製作。還沒有人在遊戲裡試過。', npcOff: '從這次編輯中拿掉', npcTag: '用 ID 製作的 NPC', npcNoBody: '身體滑桿不能和用 ID 製作的 NPC 一起用。請先拿掉這個 NPC。'},
+      npcPicked: '{who} → {name}（用 ID 製作的 NPC）', npcAbout: '在外觀製作器裡用 {n} 個部件製作。還沒有人在遊戲裡試過。', npcOff: '從這次編輯中拿掉', npcTag: '用 ID 製作的 NPC', npcNoBody: '身體滑桿不能和用 ID 製作的 NPC 一起用。請先拿掉這個 NPC。', npcNever: '{n} 個從沒見過（仍然使用）'},
     ja: {name: 'キャラクター', hint: 'Mandy や Vicki などになる', intro: 'Lucia または Jason を別のキャラクターの見た目にします。顔、髪、体、服が変わります。1 人に 1 つ選べて、元にも戻せます。髪とひげは、理髪店にある一番近い色になります。',
       warn: '新機能：セーブのバックアップを残してください。', warnText: '変わるのは見た目だけで、声とストーリーは Lucia と Jason のままです。ゲームでは先に Jason でセーブを読み込み、それから Lucia に切り替えてください。見た目が出ないときは、セーブせずに、もう一度読み込んでください。',
       on: '{who} の見た目', nowOwn: '今：{who} 本人の見た目', nowLook: '今：{name}', nowDressed: '今：{name}（服も）', nowMixed: '今：別の見た目が混ざっています', clothes: 'そのキャラクターの服も',
@@ -97,7 +97,7 @@
       bodyText: '{name} には専用の体があります。{who} が今着ている服はそのままです。', bodyShow: '服を脱がせて、専用の体を見せる', bodyWarn: 'まだ誰も試していません。ゲームがトップスとショートパンツを着せることがあります。', bodyOff: '専用の体を見せる', bodyOn: '{who} の服を着せる',
       stTitle: 'このあとゲームで', st1: '「ゲームをロード」を開き、このセーブを手動で選びます。', st2: 'まだ {who} のままですか？セーブせずに、同じセーブをもう一度読み込んでください。', st3: '{name} になりましたか？ここで手動でセーブしてください。', fellText: 'ゲームが {name} の見た目を外し、{who} を初期の顔にしました。',
       putAgain: '{name} をもう一度つける',
-      npcPicked: '{who} → {name}（ID から作った NPC）', npcAbout: 'ルックビルダーで {n} 個のパーツから作りました。まだ誰もゲームで試していません。', npcOff: 'この編集から外す', npcTag: 'ID から作った NPC', npcNoBody: '体のスライダーは ID から作った NPC と一緒に使えません。先に NPC を外してください。'},
+      npcPicked: '{who} → {name}（ID から作った NPC）', npcAbout: 'ルックビルダーで {n} 個のパーツから作りました。まだ誰もゲームで試していません。', npcOff: 'この編集から外す', npcTag: 'ID から作った NPC', npcNoBody: '体のスライダーは ID から作った NPC と一緒に使えません。先に NPC を外してください。', npcNever: '{n} 個は見たことがありません（それでも使用）'},
     ko: {name: '캐릭터', hint: 'Mandy, Vicki 등으로 변신', intro: 'Lucia나 Jason이 다른 캐릭터의 외형이 돼요. 얼굴, 머리, 몸, 옷이 바뀌어요. 한 명에 하나씩 고르고, 되돌릴 수도 있어요. 머리와 수염은 이발소에 있는 가장 가까운 색이 돼요.',
       warn: '새 기능: 세이브 백업을 남겨 두세요.', warnText: '외형만 바뀌고 목소리와 이야기는 Lucia와 Jason 그대로예요. 게임에서 먼저 Jason으로 세이브를 불러온 뒤 Lucia로 바꾸세요. 외형이 보이지 않으면 저장하지 말고 세이브를 한 번 더 불러오세요.',
       on: '{who}의 외형', nowOwn: '지금: {who} 본래 외형', nowLook: '지금: {name}', nowDressed: '지금: {name}, 옷 포함', nowMixed: '지금: 다른 외형이 섞여 있음', clothes: '그 캐릭터의 옷도',
@@ -116,7 +116,7 @@
       bodyText: '{name}은(는) 자기 몸이 있어요. {who}이(가) 지금 입은 옷은 그대로예요.', bodyShow: '옷을 벗기고 자기 몸 보이기', bodyWarn: '아직 아무도 해 보지 않았어요. 게임이 상의와 반바지를 입힐 수 있어요.', bodyOff: '자기 몸 보이기', bodyOn: '{who} 옷 입히기',
       stTitle: '그다음 게임에서', st1: '“게임 불러오기”를 열고 이 세이브를 직접 고르세요.', st2: '아직 {who}이(가) 보이나요? 저장하지 말고 같은 세이브를 한 번 더 불러오세요.', st3: '{name}이(가) 보이나요? 이제 게임을 직접 저장하세요.', fellText: '게임이 {name} 외형을 빼고 {who}에게 시작 얼굴을 줬어요.',
       putAgain: '{name} 다시 입히기',
-      npcPicked: '{who} → {name} (ID로 만든 NPC)', npcAbout: '룩 빌더에서 {n}개 부품으로 만들었어요. 아직 아무도 게임에서 해 보지 않았어요.', npcOff: '이번 편집에서 빼기', npcTag: 'ID로 만든 NPC', npcNoBody: '몸 슬라이더는 ID로 만든 NPC와 함께 쓸 수 없어요. 먼저 NPC를 빼세요.'},
+      npcPicked: '{who} → {name} (ID로 만든 NPC)', npcAbout: '룩 빌더에서 {n}개 부품으로 만들었어요. 아직 아무도 게임에서 해 보지 않았어요.', npcOff: '이번 편집에서 빼기', npcTag: 'ID로 만든 NPC', npcNoBody: '몸 슬라이더는 ID로 만든 NPC와 함께 쓸 수 없어요. 먼저 NPC를 빼세요.', npcNever: '{n}개는 본 적 없음 (그래도 사용)'},
     es: {name: 'Personajes', hint: 'Sé Mandy, Vicki y más', intro: 'Lucia o Jason toma el aspecto de otro personaje: cara, pelo, cuerpo y ropa. Una elección para cada uno, y se puede volver atrás. El pelo y la barba llevan el color más parecido que tiene la barbería.',
       warn: 'Nuevo: guarda una copia de tu partida.', warnText: 'Solo cambia el aspecto. La voz y la historia siguen siendo de Lucia y Jason. En el juego, carga la partida primero como Jason y luego cambia a Lucia. Si el aspecto no aparece, no guardes: carga la partida otra vez.',
       on: 'En {who}', nowOwn: 'Ahora: el propio aspecto de {who}', nowLook: 'Ahora: {name}', nowDressed: 'Ahora: {name}, con su ropa', nowMixed: 'Ahora: partes de otro aspecto', clothes: 'Con su ropa',
@@ -135,7 +135,7 @@
       bodyText: '{name} tiene su propio cuerpo y conserva la ropa que lleva {who}.', bodyShow: 'Quitar la ropa: ver su propio cuerpo', bodyWarn: 'Nadie lo ha probado todavía. El juego puede ponerle una camiseta y pantalones cortos.', bodyOff: 'Ver su propio cuerpo', bodyOn: 'Poner la ropa de {who}',
       stTitle: 'Después, en el juego', st1: 'Abre Cargar partida y elige esta partida a mano.', st2: '¿Sigues viendo a {who}? No guardes. Carga la misma partida otra vez.', st3: '¿Ves a {name}? Ahora guarda la partida a mano.', fellText: 'El juego quitó el aspecto de {name} y le puso a {who} la cara del inicio.',
       putAgain: 'Poner a {name} otra vez',
-      npcPicked: '{who} → {name}, un NPC hecho con IDs', npcAbout: 'Hecho en el creador de looks con {n} piezas. Nadie lo ha probado aún en el juego.', npcOff: 'Quitarlo de esta edición', npcTag: 'NPC hecho con IDs', npcNoBody: 'Los deslizadores del cuerpo no van con un NPC hecho con IDs. Quita primero el NPC.'},
+      npcPicked: '{who} → {name}, un NPC hecho con IDs', npcAbout: 'Hecho en el creador de looks con {n} piezas. Nadie lo ha probado aún en el juego.', npcOff: 'Quitarlo de esta edición', npcTag: 'NPC hecho con IDs', npcNoBody: 'Los deslizadores del cuerpo no van con un NPC hecho con IDs. Quita primero el NPC.', npcNever: '{n} nunca vistas (usadas igualmente)'},
     'pt-BR': {name: 'Personagens', hint: 'Seja Mandy, Vicki e mais', intro: 'Lucia ou Jason fica com o visual de outro personagem: rosto, cabelo, corpo e roupas. Uma escolha para cada um, e dá para voltar. Cabelo e barba ficam com a cor mais próxima que o barbeiro tem.',
       warn: 'Novo: guarde um backup do seu save.', warnText: 'Só o visual muda. A voz e a história continuam de Lucia e Jason. No jogo, carregue o save primeiro como Jason e depois troque para Lucia. Se o visual não aparecer, não salve: carregue o save mais uma vez.',
       on: 'Em {who}', nowOwn: 'Agora: o próprio visual de {who}', nowLook: 'Agora: {name}', nowDressed: 'Agora: {name}, com as roupas', nowMixed: 'Agora: partes de outro visual', clothes: 'Com as roupas do personagem',
@@ -154,7 +154,7 @@
       bodyText: '{name} tem um corpo próprio e fica com as roupas que {who} usa agora.', bodyShow: 'Tirar as roupas: mostrar o próprio corpo', bodyWarn: 'Ninguém testou isto ainda. O jogo pode pôr uma camiseta e um short.', bodyOff: 'Mostrar o próprio corpo', bodyOn: 'Pôr as roupas de {who}',
       stTitle: 'Depois, no jogo', st1: 'Abra Carregar jogo e escolha este save à mão.', st2: 'Ainda aparece {who}? Não salve. Carregue o mesmo save mais uma vez.', st3: 'Apareceu {name}? Agora salve o jogo à mão.', fellText: 'O jogo tirou o visual de {name} e deu a {who} o rosto do começo.',
       putAgain: 'Pôr {name} de novo',
-      npcPicked: '{who} → {name}, um NPC feito com IDs', npcAbout: 'Feito no criador de visual com {n} peças. Ninguém testou no jogo ainda.', npcOff: 'Tirar desta edição', npcTag: 'NPC feito com IDs', npcNoBody: 'Os controles do corpo não vão com um NPC feito com IDs. Tire o NPC primeiro.'},
+      npcPicked: '{who} → {name}, um NPC feito com IDs', npcAbout: 'Feito no criador de visual com {n} peças. Ninguém testou no jogo ainda.', npcOff: 'Tirar desta edição', npcTag: 'NPC feito com IDs', npcNoBody: 'Os controles do corpo não vão com um NPC feito com IDs. Tire o NPC primeiro.', npcNever: '{n} nunca vistas (usadas mesmo assim)'},
     de: {name: 'Charaktere', hint: 'Sei Mandy, Vicki und mehr', intro: 'Lucia oder Jason bekommt das Aussehen eines anderen Charakters: Gesicht, Haare, Körper und Kleidung. Eine Wahl pro Person, und es gibt einen Weg zurück. Haare und Bart bekommen die ähnlichste Farbe, die der Friseur hat.',
       warn: 'Neu: Behalte ein Backup deines Spielstands.', warnText: 'Nur das Aussehen ändert sich. Stimme und Geschichte bleiben die von Lucia und Jason. Lade den Spielstand im Spiel zuerst als Jason und wechsle dann zu Lucia. Wenn das Aussehen nicht erscheint, speichere nicht, sondern lade den Spielstand noch einmal.',
       on: 'Für {who}', nowOwn: 'Jetzt: eigenes Aussehen von {who}', nowLook: 'Jetzt: {name}', nowDressed: 'Jetzt: {name}, mit Kleidung', nowMixed: 'Jetzt: Teile eines anderen Aussehens', clothes: 'Mit der Kleidung des Charakters',
@@ -173,7 +173,7 @@
       bodyText: '{name} hat einen eigenen Körper und behält die Kleidung, die {who} jetzt trägt.', bodyShow: 'Kleidung ausziehen und den eigenen Körper zeigen', bodyWarn: 'Das hat noch niemand getestet. Das Spiel zieht vielleicht ein Oberteil und Shorts an.', bodyOff: 'Eigenen Körper zeigen', bodyOn: 'Kleidung von {who} anziehen',
       stTitle: 'Danach im Spiel', st1: 'Öffne „Spiel laden“ und wähle diesen Spielstand von Hand.', st2: 'Siehst du noch {who}? Speichere nicht. Lade denselben Spielstand noch einmal.', st3: 'Siehst du {name}? Speichere jetzt von Hand.', fellText: 'Das Spiel hat das Aussehen von {name} wieder entfernt und {who} ein Startgesicht gegeben.',
       putAgain: '{name} noch einmal anlegen',
-      npcPicked: '{who} → {name}, ein NPC aus IDs', npcAbout: 'Im Look-Baukasten aus {n} Teilen gebaut. Noch niemand hat es im Spiel probiert.', npcOff: 'Aus dieser Bearbeitung nehmen', npcTag: 'NPC aus IDs', npcNoBody: 'Körperregler gehen nicht mit einem NPC aus IDs. Nimm zuerst den NPC heraus.'},
+      npcPicked: '{who} → {name}, ein NPC aus IDs', npcAbout: 'Im Look-Baukasten aus {n} Teilen gebaut. Noch niemand hat es im Spiel probiert.', npcOff: 'Aus dieser Bearbeitung nehmen', npcTag: 'NPC aus IDs', npcNoBody: 'Körperregler gehen nicht mit einem NPC aus IDs. Nimm zuerst den NPC heraus.', npcNever: '{n} nie gesehen (trotzdem benutzt)'},
     fr: {name: 'Personnages', hint: 'Devenez Mandy, Vicki et d’autres', intro: 'Lucia ou Jason prend l’apparence d’un autre personnage : visage, cheveux, corps et vêtements. Un choix pour chacun, et un retour possible. Les cheveux et la barbe prennent la couleur la plus proche chez le barbier.',
       warn: 'Nouveau : gardez une copie de votre sauvegarde.', warnText: 'Seule l’apparence change. La voix et l’histoire restent celles de Lucia et de Jason. Dans le jeu, chargez d’abord la sauvegarde avec Jason, puis passez à Lucia. Si l’apparence ne s’affiche pas, ne sauvegardez pas : chargez la sauvegarde encore une fois.',
       on: 'Sur {who}', nowOwn: 'Maintenant : la propre apparence de {who}', nowLook: 'Maintenant : {name}', nowDressed: 'Maintenant : {name}, avec ses vêtements', nowMixed: 'Maintenant : des parties d’une autre apparence', clothes: 'Avec ses vêtements',
@@ -192,7 +192,7 @@
       bodyText: '{name} a son propre corps et garde les vêtements que porte {who}.', bodyShow: 'Enlever les vêtements et montrer son propre corps', bodyWarn: 'Personne ne l’a encore essayé. Le jeu peut mettre un haut et un short.', bodyOff: 'Montrer son propre corps', bodyOn: 'Mettre les vêtements de {who}',
       stTitle: 'Ensuite, dans le jeu', st1: 'Ouvrez Charger une partie et choisissez cette sauvegarde à la main.', st2: 'Vous voyez encore {who} ? Ne sauvegardez pas. Chargez la même sauvegarde encore une fois.', st3: 'Vous voyez {name} ? Sauvegardez maintenant la partie à la main.', fellText: 'Le jeu a retiré l’apparence de {name} et donné à {who} un visage du début.',
       putAgain: 'Remettre {name}',
-      npcPicked: '{who} → {name}, un PNJ fait d’ID', npcAbout: 'Créé dans le créateur de looks avec {n} pièces. Personne ne l’a encore essayé en jeu.', npcOff: 'Le retirer de cette modification', npcTag: 'PNJ fait d’ID', npcNoBody: 'Les curseurs du corps ne vont pas avec un PNJ fait d’ID. Retirez d’abord le PNJ.'},
+      npcPicked: '{who} → {name}, un PNJ fait d’ID', npcAbout: 'Créé dans le créateur de looks avec {n} pièces. Personne ne l’a encore essayé en jeu.', npcOff: 'Le retirer de cette modification', npcTag: 'PNJ fait d’ID', npcNoBody: 'Les curseurs du corps ne vont pas avec un PNJ fait d’ID. Retirez d’abord le PNJ.', npcNever: '{n} jamais vues (utilisées quand même)'},
     ru: {name: 'Персонажи', hint: 'Станьте Mandy, Vicki и другими', intro: 'Lucia или Jason получает внешность другого персонажа: лицо, волосы, тело и одежду. Один выбор для каждого, и всё можно вернуть. Волосы и борода получают самый близкий цвет, который есть у парикмахера.',
       warn: 'Новое: держите копию сохранения.', warnText: 'Меняется только внешность. Голос и сюжет остаются Lucia и Jason. В игре сначала загрузите сохранение за Jason, потом переключитесь на Lucia. Если внешность не появилась, не сохраняйтесь: загрузите сохранение ещё раз.',
       on: 'Для {who}', nowOwn: 'Сейчас: {who}, своя внешность', nowLook: 'Сейчас: {name}', nowDressed: 'Сейчас: {name}, с одеждой', nowMixed: 'Сейчас: части другой внешности', clothes: 'С одеждой персонажа',
@@ -211,7 +211,7 @@
       bodyText: 'У {name} своё тело. Одежда, которую сейчас носит {who}, останется.', bodyShow: 'Снять одежду и показать своё тело', bodyWarn: 'Этого ещё никто не пробовал. Игра может надеть верх и шорты.', bodyOff: 'Показать своё тело', bodyOn: 'Надеть одежду {who}',
       stTitle: 'Потом в игре', st1: 'Откройте «Загрузить игру» и выберите это сохранение вручную.', st2: 'Всё ещё видите {who}? Не сохраняйтесь. Загрузите то же сохранение ещё раз.', st3: 'Видите {name}? Теперь сохраните игру вручную.', fellText: 'Игра сняла внешность {name} и дала {who} начальное лицо.',
       putAgain: 'Надеть {name} ещё раз',
-      npcPicked: '{who} → {name}, NPC из ID', npcAbout: 'Собран в конструкторе образа из {n} деталей. В игре его ещё никто не пробовал.', npcOff: 'Убрать из этой правки', npcTag: 'NPC из ID', npcNoBody: 'Ползунки тела не работают с NPC из ID. Сначала уберите NPC.'}
+      npcPicked: '{who} → {name}, NPC из ID', npcAbout: 'Собран в конструкторе образа из {n} деталей. В игре его ещё никто не пробовал.', npcOff: 'Убрать из этой правки', npcTag: 'NPC из ID', npcNoBody: 'Ползунки тела не работают с NPC из ID. Сначала уберите NPC.', npcNever: '{n} ни разу не видели (всё равно используются)'}
   };
   window.CharactersTab = ctx => {
     const {esc, icon} = ctx;
@@ -529,8 +529,11 @@
         if (!(n === 0 || n === 1)) return false;
         if (!p) { if (P[n] === 'npc') set(n, null); return true; }
         if (!r || r.problem || ctx.blocked() || !['face', 'hair', 'body', 'outfit'].every(g => ok(p[g])) || !p.face.length) return false;
+        const ids = new Set(['face', 'hair', 'body', 'outfit'].flatMap(g => p[g].map(y => y[0])));
+        const any = p.anyway && typeof p.anyway === 'object' ? Object.entries(p.anyway) : [];   // 2.1.4 Use anyway: {id: part}, never-seen pieces
+        if (any.length > 8 || !any.every(([k, v]) => HEX8.test(k) && ids.has(k) && typeof v === 'string' && /^[a-z]{3,12}$/.test(v))) return false;
         NPC[n] = {name: String(p.name || '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 40) || say('npcTag'), dressed: !!p.dressed && p.outfit.length > 0,
-          ...Object.fromEntries(['face', 'hair', 'body', 'outfit'].map(g => [g, p[g].map(y => [y[0], y[1]])]))};
+          ...Object.fromEntries(['face', 'hair', 'body', 'outfit'].map(g => [g, p[g].map(y => [y[0], y[1]])])), ...(any.length ? {anyway: Object.fromEntries(any)} : {})};
         if (P[n] === 'npc') ctx.changed(); else set(n, 'npc');
         return true;
       },
@@ -542,14 +545,15 @@
       // what Prepare sends besides the row's own fields; now: the look the choice was made on (the engine refuses another one)
       change: n => {
         const r = ctx.row(n), out = P[n] ? {now: r?.now ?? null, look: P[n], clothes: P[n] === 'own' ? dress[n] : P[n] === 'npc' ? !!NPC[n]?.dressed : wears(n, lookOf(n, P[n]) || {})} : {}, s = sent(n);
-        if (P[n] === 'npc' && NPC[n]) out.npc = {name: NPC[n].name, face: NPC[n].face, hair: NPC[n].hair, body: NPC[n].body, outfit: NPC[n].outfit};   // 2.1.3
+        if (P[n] === 'npc' && NPC[n]) out.npc = {name: NPC[n].name, face: NPC[n].face, hair: NPC[n].hair, body: NPC[n].body, outfit: NPC[n].outfit,   // 2.1.3
+          ...(NPC[n].anyway ? {anyway: NPC[n].anyway} : {})};   // 2.1.4 Use anyway: the parts picked for never-seen pieces
         return s ? {now: r?.now ?? null, look: null, clothes: r?.clothes === true, ...out, shape: s, shapeNow: r?.shape || {}} : out;   // 1.2.6 Body sliders
       },
       review(n) {
         const l = lookOf(n, P[n]), own = P[n] === 'own', who = ctx.who[n], s = sent(n);
         const body = s ? `<li><span>${xb(s === 'reset' ? 'rReset' : 'rBody', {who, n: Object.keys(s).length})}</span><span class="mono"><b>${xb('rBodyTag')}</b></span></li>` : '';
         if (!P[n]) return body;
-        if (P[n] === 'npc') return body + `<li><span>${esc(who)} → ${esc(NPC[n]?.name || '')} <small>· ${x('npcTag')} · ${x(NPC[n]?.dressed ? 'dressed' : 'undressed')} <span class="trial">${esc(ctx.trialTag())}</span></small></span><span class="mono"><b>${x('newLook')}</b></span></li>`;
+        if (P[n] === 'npc') return body + `<li><span>${esc(who)} → ${esc(NPC[n]?.name || '')} <small>· ${x('npcTag')} · ${x(NPC[n]?.dressed ? 'dressed' : 'undressed')} <span class="trial">${esc(ctx.trialTag())}</span>${(k => k ? ` · <span class="trial ch-rev-never">${x('npcNever', {n: k})}</span>` : '')(Object.keys(NPC[n]?.anyway || {}).length)}</small></span><span class="mono"><b>${x('newLook')}</b></span></li>`;
         return body + `<li><span>${own ? x('back', {who}) : `${esc(who)} → ${esc(l?.name || '')}`} <small>${l?.ownBody ? `· ${x(wears(n, l) ? 'ownBody' : 'inClothes', {who})} ` : l?.clothes ? `· ${x(wears(n, l) ? 'dressed' : 'undressed')} ` : ''}<span class="trial">${esc(ctx.trialTag())}</span></small></span><span class="mono"><b>${x(own ? 'ownLook' : 'newLook')}</b></span></li>`;
       },
       // why saved outfits and "Wear it now" are off for this character (plain text)

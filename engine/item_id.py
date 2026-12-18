@@ -57,10 +57,19 @@ from sgx import garmentnames
 from sgx import items
 from sgx import outfitdata as D
 from sgx import tryonpieces
+from sgx import gamewardrobeitems as GW
 try:
     import npcindex
 except ImportError:
     npcindex = None
+try:                                                     # 2.1.4: Save Garage's own list of other characters' pieces (1.64.0)
+    from sgx163 import npcpiecedata as NPD
+except ImportError:                                      # pragma: no cover - always in a build
+    NPD = None
+try:                                                     # 2.1.4: NotHGM's hash database, its save tables (MIT licence)
+    import hashdb_save as HDB
+except ImportError:                                      # pragma: no cover - always in a build
+    HDB = None
 
 WHO = ('lucia', 'jason')
 RIG = ('fr1', 'mr1')
@@ -70,6 +79,40 @@ ID = re.compile(r'(?:0[xX])?([0-9a-fA-F]{8})')
 KINDS = {'weapon': 'weapon', 'weapon_kit': 'weapon', 'attachment': 'weapon', 'camo': 'weapon', 'finish': 'weapon',
          'hair': 'hair', 'makeup': 'makeup', 'nail_polish': 'makeup', 'toenail_polish': 'makeup', 'grillz': 'makeup',
          'tattoo': 'tattoo', 'phone_wallpaper': 'phone', 'phone_case': 'phone', 'phone_ringtone': 'phone', 'phone_tint': 'phone'}
+
+
+OK_GRADES = ('c', 'l', 'n')                              # the hash database's confirmed, likely and named: only those give a name
+
+
+def hashdb(g):
+    """2.1.4: (internal name, the game's text or '') of id g in NotHGM's hash database (engine/hashdb_save.py), only from a row
+    graded confirmed, likely or named; else None."""
+    e = HDB.ITEMS.get('%08x' % (g & 0xffffffff)) if HDB is not None else None
+    return (e[0], e[2]) if e and e[1] in OK_GRADES else None
+
+
+def hashdb_kind(name):
+    """What an internal name of the hash database says an item is, in the page's words for what is no clothing ('weapon',
+    'vehicle', 'phone', 'hair', 'tattoo', 'makeup', 'item'), or None for a garment (garment_...)."""
+    if not name or name.startswith('garment_'):
+        return None
+    if name.startswith(('weapon', 'ammo_')):
+        return 'weapon'
+    if name.startswith('vehicle'):
+        return 'vehicle'
+    if name.startswith('phone'):
+        return 'phone'
+    if name.startswith('groom_'):
+        return 'hair'
+    if name.startswith('cosmetic_'):
+        return 'tattoo' if re.search(r'tattoo|_ink_', name) else 'makeup'
+    return 'item'
+
+
+def _hdb_garment(g):
+    """The hash database names g a garment (garment_...), from a row graded confirmed, likely or named."""
+    x = hashdb(g)
+    return bool(x and x[0].startswith('garment_'))
 
 
 class Refused(ValueError):
@@ -163,6 +206,18 @@ def not_clothing(g):
                 out.setdefault(int(h, 16), 'tattoo')
         except (ImportError, AttributeError, TypeError, ValueError):
             pass
+        # 2.1.4: the cosmetics of the game's item database that Save Garage does not offer (gamewardrobeitems.NOT_OFFERED: no
+        # character or no name in the game's text), and every item NotHGM's hash database names as no garment (a graded row)
+        for h, v in GW.NOT_OFFERED.items():
+            if v[1] == 'cosmetic':
+                x = hashdb(int(h, 16))
+                out.setdefault(int(h, 16), (hashdb_kind(x[0]) if x else None) or 'makeup')
+        if HDB is not None:                              # (never over a piece the game's item list or a try-on list calls clothing)
+            wear = {k for k, e in items.ITEMS.items() if e.get('l') == 4 or e.get('k') in ('clothing', 'piercing')}
+            for h, (name, grade, _label) in HDB.ITEMS.items():
+                kind = hashdb_kind(name) if grade in OK_GRADES else None
+                if kind and int(h, 16) not in wear and h not in tryonpieces.BY_ID and h not in items.TRY_ON:
+                    out.setdefault(int(h, 16), kind)
         out[-1] = None                                   # built (even when a list is missing)
         _NOT.update(out)
     return _NOT.get(g)
@@ -199,6 +254,9 @@ def _type_of(g):
         return m.group(1), m.group(2)
     n = (items.ITEMS.get(g) or {}).get('n') or (garmentdata.FOUND.get(h) or (None,))[0] or ''
     m = re.match(r'garment_(?:s\d+_)?([a-z0-9]+)_([a-z]{1,2}\d)_', n) or re.match(r'[LJ]:([a-z0-9]+)_([a-z]{1,2}\d)_', (GF.VARIANTS.get(h) or [''])[0] or '')
+    if not m:                                            # 2.1.4: Save Garage's own NPC pieces (1.64.0: their model), then the
+        p = NPD.PIECES.get(h) if NPD is not None else None   # hash database's name (a graded row)
+        m = re.match(r'([a-z0-9]+)_([a-z]{1,2}\d)_', (p or ('',))[0] or '') or re.match(r'garment_(?:s\d+_)?([a-z0-9]+)_([a-z]{1,2}\d)_', (hashdb(g) or ('',))[0])
     return (m.group(1), m.group(2)) if m else (None, None)
 
 
@@ -218,7 +276,15 @@ def made_for(g):
     if by and len(by) == 1:
         return WHO[next(iter(by))]
     key = (GF.VARIANTS.get('%08x' % g) or [''])[0] or ''
-    return 'lucia' if key.startswith('L:') else 'jason' if key.startswith('J:') else None
+    if key[:2] in ('L:', 'J:'):
+        return 'lucia' if key.startswith('L:') else 'jason'
+    # 2.1.4: who the game's item database gives it to (gamewardrobeitems.NOT_OFFERED 'L' / 'J'), then the body of its model in
+    # Save Garage's own NPC pieces or of its name in the hash database (fr1 hers, mr1 his): a piece of the other body is refused
+    who = (GW.NOT_OFFERED.get('%08x' % g) or [None, None, ''])[2]
+    if who in ('L', 'J'):
+        return 'lucia' if who == 'L' else 'jason'
+    rig = _type_of(g)[1]
+    return {'fr1': 'lucia', 'mr1': 'jason'}.get(rig)
 
 
 def known(g, mics=True):
@@ -228,7 +294,17 @@ def known(g, mics=True):
     garment_dropped) and (mics) six.mics.dev's colour-level ids. NOT the index of other
     characters' pieces alone (npcindex): it holds the game's template and base ids of their outfits too (e3edf7ce and
     d7c598c2 beside the military belt 54c397b0, whose model six.mics.dev lists with that one colour id only), which must
-    never be written to a save (Mic, 2026-12-03); 2,667 of its ids are such ids of a model six.mics.dev lists colours of."""
+    never be written to a save (Mic, 2026-12-03); 2,667 of its ids are such ids of a model six.mics.dev lists colours of.
+    2.1.4 (Save Garage 1.64.0, the owner: "get everything from him"): also every garment of the game's item database
+    (gamewardrobeitems.GAME_ITEMS: the wardrobe items Save Garage does not offer too), Save Garage's own list of other characters'
+    pieces (engine/sgx163 npcpiecedata: item codes of their outfits, no template or base id among them) and every garment NotHGM's
+    hash database names (engine/hashdb_save.py, a row graded confirmed, likely or named)."""
+    h = '%08x' % g
+    return _known_213(g, mics) or player_list(g) or (NPD is not None and h in NPD.PIECES)
+
+
+def _known_213(g, mics):
+    """known() as it was in 2.1.3 (the lists before 2.1.4)."""
     h = '%08x' % g
     e = items.ITEMS.get(g)
     return bool((e and e.get('l') == 4) or h in items.TRY_ON or h in tryonpieces.BY_ID or h in items.ONLY_IN
@@ -236,12 +312,26 @@ def known(g, mics=True):
                 or h in GF.VARIANTS or h in _game_kits() or (mics and g in N.known_ids()) or g in _ours() or g in garmentdrops.DROPPED)
 
 
+def player_list(g):
+    """2.1.4: a garment of the game's item database (GAME_ITEMS, NOT_OFFERED's 'garment' too) or one the hash database names."""
+    h = '%08x' % (g & 0xffffffff)
+    return bool(h in GW.GAME_ITEMS and (GW.NOT_OFFERED.get(h) or (None, 'garment'))[1] == 'garment' or _hdb_garment(g))
+
+
 def mics_only(g):
     """2026-12-18 (the lead: such pieces count for "an outfit made only of those"): whether six.mics.dev's colour-level list
     is the only list here that knows piece g (int): known() without it says no. No player's own clothing: mostly other
     characters' colours on the player bodies. app._oe_npc_only counts it with the pieces only other characters wear (an
-    outfit made only of those came out empty on a PS5), unless the save shows the game writing it for that character."""
-    return (g & 0xffffffff) in N.known_ids() and not known(g & 0xffffffff, mics=False)
+    outfit made only of those came out empty on a PS5), unless the save shows the game writing it for that character.
+    2.1.4: the same for a piece of Save Garage's own list of other characters' pieces (1.64.0) that the NPC pieces' index
+    (npcindex, made from 1.63.1) lacks, unless a list of the players' pieces has it or it is one of his try-on pieces: so the
+    pieces new in 1.64.0 count for that rule too. Never fewer pieces than in 2.1.3 (the lists of before decide first)."""
+    g &= 0xffffffff
+    if g in N.known_ids() and not _known_213(g, mics=False):
+        return True
+    h = '%08x' % g
+    return bool(NPD is not None and h in NPD.PIECES and not (npcindex is not None and npcindex.is_npc(g)) and h not in items.TRY_ON
+                and not _known_213(g, mics=False) and not player_list(g))
 
 
 _GUESS = {}
@@ -344,7 +434,7 @@ def lookup(b, nth, text):
         return _answer(h, why='not_clothing', kind=kind, name=_name(g))
     here = _in_save(d, h)
     if not known(g) and not here and h not in (d.get('pieces') or {}):     # nothing here knows it: never guessed. Create's
-        return _answer(h, why='unknown_id')              # own pieces (of the save's outfits and of its ready looks) count
+        return _answer(h, why='unknown_id', **_never(g, nth))    # own pieces (of the save's outfits and of its ready looks) count
     other = WHO[1 - nth]
     if made_for(g) == other:                             # the other body's (its name, its game outfits, its family): never here
         return _answer(h, why='other_body', made=other, name=_name(g), pic=N._item_pic(g))
@@ -354,7 +444,7 @@ def lookup(b, nth, text):
         return _answer(h, why='not_clothing', kind='hair' if code.startswith(('hair', 'beard', 'eyebrow')) else 'makeup', name=_name(g))
     p = (d.get('pieces') or {}).get(h) or _piece(b, nth, h)
     if not p:
-        return _answer(h, why='unknown_id')
+        return _answer(h, why='unknown_id', **_never(g, nth))
     shy = {'%08x' % x for x in N.not_shown()} | set((getattr(tryonpieces, 'NOT_SHOWN', None) or {}).get(who) or ())
     name = p.get('name') if not B._NO_TILE_NAME.search(p.get('name') or '') else None
     cat, sub = p.get('cat'), p.get('sub')
@@ -374,10 +464,60 @@ def lookup(b, nth, text):
     if why and not p.get('allow'):
         return _answer(h, kind='piece', why=why, **x)
     if p.get('allow'):                                   # only with Allow (Save Garage's way): its place must be known
-        if not slot:
-            return _answer(h, kind='piece', why='no_slot', **x)
+        if not slot:                                     # (2.1.4: or picked by the user, Use anyway)
+            return _answer(h, kind='piece', why='no_slot', was=why, **dict(x, **_never(g, nth, never=why == 'unverified_garment')))
         return _answer(h, ok=True, kind='piece', why=why, allow=True, seen=why != 'unverified_garment', **x)
     return _answer(h, ok=True, kind='piece', seen=True, **x)
+
+
+# ---------------------------------------------------------------- USE ANYWAY (2.1.4, Trial)
+# The owner (through the lead, 2026-12-18): "maybe sometimes they get [IDs] from other people ... not identified in our tool ...
+# say like never seen, but use anyways ... you can confirm". An id no list here knows (unknown_id), or a piece whose wardrobe
+# place nothing tells (no_slot), can go into the outfit anyway, at a wardrobe place the user picks: 'anyway' True and 'places'
+# in the answer, then anyway() with the place. Only the places the character's own clothes use (Create's cards: places());
+# never an id of the NPC pieces' index alone (it holds the game's template and base ids of other characters' outfits, which
+# must never be written: Mic, 2026-12-03). The piece then goes in as every piece the game has not given: with the outfit's
+# Allow (Save Garage's allowUnwritten), the Outfit editor's own check and its read-back; the page marks it "never seen".
+# Still refused before this: weapons, cars, phone items, hair, make-up, tattoos (not_clothing), 0 and a wrong length
+# (parse), a piece of the other character's body (other_body).
+_PLACES = {}
+
+
+def places(nth):
+    """The wardrobe places character nth's clothes use (the places of Create's cards), [{'slot', 'place', 'name'}]: 'name' the
+    game's name of the slot from the hash database (a graded row, its words), else ''. Built once a character."""
+    if nth not in _PLACES:
+        got = sorted({t['slot'] for t in B.static(nth)['tiles'] if t.get('slot')})
+        out = []
+        for s in got:
+            e = HDB.SLOTS.get(s) if HDB is not None else None
+            name = re.sub(r'^slotid_(?:wardrobe_)?', '', e[0]).replace('_', ' ') if e and e[1] in OK_GRADES else ''
+            out.append({'slot': s, 'place': ST._place(int(s, 16)), 'name': name})
+        _PLACES[nth] = out
+    return _PLACES[nth]
+
+
+def _never(g, nth, never=True):
+    """The part of an answer that says whether the id may go in anyway (USE ANYWAY above)."""
+    ok = not (npcindex is not None and npcindex.is_npc(g) and not known(g))
+    return {'never': bool(never), 'anyway': ok, 'places': places(nth) if ok else []}
+
+
+def anyway(b, nth, text, slot):
+    """Use anyway (Trial): the id of `text` for character nth of save b at the wardrobe place `slot` (8 hex) the user picked, when
+    lookup() offers it ('anyway'): a piece answer (ok, allow True, seen False, 'never', 'chosen' True); else lookup's refusal, or
+    'bad_place' for a place that is none of places(nth). Reads only."""
+    r = lookup(b, nth, text)
+    if not r.get('anyway'):
+        return dict(r, ok=False)
+    s = slot.strip().lower() if isinstance(slot, str) else ''
+    at = next((p for p in places(nth) if p['slot'] == s), None)
+    if at is None:
+        return _answer(r['id'], why='bad_place', never=r.get('never', True), anyway=True, places=places(nth), name=r.get('name'))
+    was = r.get('was') or 'unverified_garment'           # a piece whose place nothing told keeps its own reason (a costume piece: seen)
+    return _answer(r['id'], ok=True, kind='piece', why=was, allow=True, seen=was != 'unverified_garment', never=r.get('never', True),
+                   anyway=True, chosen=True, name=r.get('name'), tone=r.get('tone'), pic=r.get('pic'), slot=s, place=at['place'],
+                   cat=r.get('cat') or 'other', sub=r.get('sub') or 'more', state=r.get('state') or BASE, made=WHO[nth], guess=False)
 
 
 def _in_save(d, h):
@@ -390,7 +530,8 @@ def _name(g):
     """A name for a piece no card has: the game's or Save Garage's, else the index of other characters' pieces, else
     six.mics.dev's name of its kind, else None."""
     h = '%08x' % g
-    n = garmentnames.label(g) or (items.ITEMS.get(g) or {}).get('t')
+    n = garmentnames.label(g) or (items.ITEMS.get(g) or {}).get('t') or (GW.NOT_OFFERED.get(h) or [None])[0] \
+        or (hashdb(g) or ('', ''))[1]                    # 2.1.4: the game's own name, from its item database or the hash database
     if n:
         return ST._label(n) or n
     x = npcindex.info(g) if npcindex is not None else None
@@ -401,4 +542,7 @@ def _name(g):
         return k[2]
     if h in garmentdata.FOUND:
         return ST._clean(garmentdata.FOUND[h][0])
+    x = hashdb(g)                                        # 2.1.4: the hash database's internal name, in words
+    if x and x[0].startswith('garment_'):
+        return ST._clean(x[0])
     return None

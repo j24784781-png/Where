@@ -125,13 +125,19 @@ def offered(e, n):
 def part_a():
     print('A. the data file', flush=True)
     src = RAW['_meta']['source']
+    # 2.1.4: made again from Save Garage 1.64.0 (tools/sg_looks_extract.py): the version and the commit are that release's
     check(cat['ok'] and (src['name'], src['version'], src['commit'], src['by'], src['licence'])
-          == ('Save Garage', '1.57.0', '0962b68de5fd36df0a4a9c74e8023f5398702651', 'NotHGM', 'GPL-3.0')
+          == ('Save Garage', '1.64.0', '81bd97797038f153862b645191b6e7fe57ac8841', 'NotHGM', 'GPL-3.0')
           and 'Modified by Astra XO' in RAW['_meta']['what'], 'A1: the file says whose facts these are, the version, the commit and that we changed the form', src)
     rows = RAW['looks']
     count = collections.Counter((x['nth'], x['set']) for x in rows)
-    check(len(rows) == 432 and dict(count) == {(0, 'story'): 217, (1, 'story'): 171, (0, 'modded'): 12, (1, 'modded'): 11, (0, 'costume'): 9, (1, 'costume'): 12},
-          'A2: 388 story looks, the 23 modded ones and the 21 costumes', dict(count))
+    # 2.1.4: 432 -> 434, modded 23 -> 25: Save Garage 1.64.0's "SWAT tactical" look for each (THE TACTICAL LOOK); his three
+    # Vicki outfits stay out (only pieces other characters wear: tools/sg_looks_extract.py LEFT_OUT)
+    check(len(rows) == 434 and dict(count) == {(0, 'story'): 217, (1, 'story'): 171, (0, 'modded'): 13, (1, 'modded'): 12, (0, 'costume'): 9, (1, 'costume'): 12},
+          'A2: 388 story looks, the 25 modded ones and the 21 costumes', dict(count))
+    check({x['id'] for x in rows if x['set'] == 'modded'} >= {'j-md-swat-tactical', 'l-md-swat-tactical'}
+          and not {x['id'] for x in rows} & {'l-md-vicki', 'l-md-vicki-street', 'l-md-vicki-beach'},
+          'A2b: the two SWAT looks of 1.64.0 are in; his Vicki outfits (only other characters\' pieces) are not')
     new = [o for o in NAMED if o['set']]
     check([(o['n'], o['nth'], o['set'], o['name'], '%08x' % o['label'], o['flag'], [['%08x' % a, '%08x' % b] for a, b in o['kits']]) for o in new]
           == [(x['n'], x['nth'], x['set'], x['name'], x['label'], x['flag'], x['kits']) for x in rows], 'A3: every one loads, as the file has it')

@@ -96,10 +96,12 @@ COPIED = {'charlooks.py': 'a0e98037c33d1ce5b6fb3a6098a92e3721a1ac94f2e16de187804
 # bodysliders.py is his bodysliders.json as a module
 BESIDE = {'barber.py': '271d73b9b2dd792090983c743292f8e6eca960873f624d9c28e23114cf1c3929',
           'charlooks.py': '345121b6dd9721e17da8e1674ddb7e9718d57ed747aaa80994640a4b1e796e5c',
-          'charlookscache.py': 'd5c8392940bb91c9436278ed7d675241ce7ee47373d98a2be4f2fbcf1d8455ab',
-          'charlooksnpc.py': 'fa761e1f198b5aad52e0cfd541d6d0cdaa30845e13752604dae87138ecc376ab',
+          # 2.1.4: these three are Save Garage 1.64.0's now (tools/vendor_savegarage.py --beside sgx161 --update, commit 81bd9779): his
+          # data tables only (115 looks more, their roles and drawing records; three body sliders named), his writer stays 1.61.0's
+          'charlookscache.py': '8d073f97ab071a1943541fa730472ce02ffa907e925110587fda2a9b7b09432e',
+          'charlooksnpc.py': '18cffd42cf94a979264e22c3d54eb70c2993a9d84228c419f55cafeb9710272b',
           'charlooksworn.py': '735937fec8db7a9459f0800d0c3a7af30dbe16f8b67431154ea8a1b8b5ef8f38',
-          'bodysliders.py': '833abb9d978387c54fb6cf96f7abe201520a45e3fe77d843b9ff1f3b5fe76f72',
+          'bodysliders.py': 'd10fb49cda73ef167e86f054ef62e324a993008615e3a0ffdaf76c4ca47dc6ce',
           'nikolookdata.py': 'dd60a9a0f7ef901b96173a4fb552878e9a7c245e5eaae670767bc5ed1b5e7c8f'}
 NIKO = {NK.ARMOUR[0], CL.K_RPG}                              # two more fields of Jason's entry, for Niko Bellic alone
 KNOWN_CACHE = {k: v.encode() for k, v in CC.entries().items()}        # the game's drawing data of a piece, as the save has it
@@ -1496,7 +1498,19 @@ def main():
     new = {k for k, p in CL.PRESETS.items() if p.get('new')}
     check(len(new) == 27 and new == {(x[0], x[1]) for x in NL.D.NEW} and {(C.WHO[x['inv']], x['id']) for x in looks} >= new,
           'the 27 new looks are in the table and on the cards')
-    check(left and all(words.search(CL.PRESETS[k]['name'] + ' ') for k in left) and len(left) + len(looks) - len(new) + 2 == len(CL.PRESETS) - len(new) == 1311, 'every look of Save Garage 1.61.0 is there but the nudists and the sexual or rude names', (len(left), len(looks)))
+    # 2.1.4: 1311 -> 1422, the 115 looks Save Garage 1.62.0 to 1.64.0 added to his table (engine/sgx161 charlooksnpc.py, 1.64.0) less
+    # his Kordell, Francisco, Nate and Raina, whose heads our new looks of VIce Studio's have: characters.py takes those 4 out of his
+    # table in memory (SAME HEAD, new_looks.same_head). Left out are the nudists and the sexual or rude names, as before, and now also
+    # his looks whose head a card has (characters._more): his own SHARED list (other hairstyles of a model on the same face, the PTT
+    # Youngin$ looks: 90). Each of those has the head of a card of the same character, so a save his writer put one into reads by the
+    # share of each look's pieces (_SHARED), and no two cards have the same head (below)
+    card_heads = {(x['inv'], k) for x in looks for k, _ in C._preset(x['inv'], x['id'])['face'] if role(C.WHO[x['inv']], k) == 'head'}
+    aside = {k for k in left if not words.search(CL.PRESETS[k]['name'] + ' ')}
+    his_heads = lambda k: {(C.WHO.index(k[0]), x) for x, _ in CL.PRESETS[k]['face'] if role(k[0], x) == 'head'}   # noqa: E731
+    gone = {('jason', 'kordell_grant'), ('jason', 'francisco_delgado'), ('jason', 'nate_bozer'), ('lucia', 'raina_koleva')}
+    check(left and len(aside) == 90 and all(his_heads(k) and his_heads(k) <= card_heads for k in aside) and not gone & set(CL.PRESETS)
+          and {k for k in CL.PRESETS if k[1] in CL.NPC.SHARED} <= left and len(left) + len(looks) - len(new) + 2 == len(CL.PRESETS) - len(new) == 1422,
+          'every look of Save Garage 1.64.0 is there but the nudists, the sexual or rude names, the 90 whose head a card has and the 4 our new looks are', (len(left), len(aside), len(looks)))
     check(not [x['name'] for x in looks if words.search(x['name'] + ' ') or C.re.search(r'[()#]', x['name'])], 'no card has such a name, or a mark of the game’s own')
     check(len({(x['inv'], x['name'].lower()) for x in looks}) == len(looks) == len(by) == len({x['id'] for x in looks}), 'no two looks of a character have the same name, no two looks the same id')
     heads = [(x['inv'], k) for x in looks for k, _ in C._preset(x['inv'], x['id'])['face'] if role(C.WHO[x['inv']], k) == 'head']

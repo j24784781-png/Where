@@ -239,14 +239,29 @@ _FIRST = len(_TABLE)                                         # the looks of befo
 _NOT = re.compile(r'nudist|naked|porn|\bdick\b|\bfap\b|douche|sugar (?:baby|daddy)|strip ?club|\bsexy\b', re.I)
 
 
+def _heads_of(who, p):
+    """The heads (kits with the role 'head') of a look of his table."""
+    return {k for k, _ in p.get('face') or () if (CD.OWN[who].get(k) or CL.ROLES.get(k)) == 'head'}
+
+
 def _more():
     """The looks of Save Garage 1.61.0 that the table above does not name: (inv, his id, his id, the name on the card, what is
     known), the story's people first, each kind by name. Those of _NOT are left out. The people of the streets have the game's
-    names for them, without its marks for woman, man, age and gay; the second one of a name gets a 2."""
+    names for them, without its marks for woman, man, age and gay; the second one of a name gets a 2.
+    2.1.4 (his data of 1.64.0, engine/sgx161 charlooksnpc.py): also left out, his looks whose head another look of this page has
+    (no two cards have the same head: the save says which look is on, _HEADS): the other hairstyles of a model on the same face
+    and the PTT Youngin$ looks (his SHARED: "charlooks.now() tells them apart by the share of their kits the records hold").
+    Their pieces stay in his table: Build from IDs knows them, and a save one of them was written into reads as it does for his
+    looks this page leaves out (_SHARED, by the share of each look's kits). (His Kordell, Francisco, Nate and Raina are out of
+    his table already: SAME HEAD above; the rule below would leave them out too.)"""
     have, used, out = {(inv, sg) for inv, _, sg, _, _ in _TABLE}, {}, []
+    shared = getattr(CL.NPC, 'SHARED', frozenset())          # his own list (1.62.0): looks whose head another look has
+    taken = {(inv, k) for inv, _, sg, _, _ in _TABLE if (WHO[inv], sg) in CL.PRESETS for k in _heads_of(WHO[inv], CL.PRESETS[(WHO[inv], sg)])}
     for (who, sg), p in CL.PRESETS.items():
         inv = WHO.index(who)
         if sg == 'own' or (inv, sg) in have or _NOT.search(p['name']):
+            continue
+        if sg in shared or {(inv, k) for k in _heads_of(who, p)} & taken:
             continue
         name = re.sub(r'\s*\((?:F|M)(?:, \w+)?\)|\s*#\d+(?: \([0-9a-f]{8}\))?$|\bGay\b', '', p['name']).replace('Finalchapter', 'Final Chapter')
         out.append((p.get('kind') == 'people', re.sub(r'\s+', ' ', name).strip().replace("'", '’'), inv, sg))
@@ -257,6 +272,12 @@ def _more():
     return tuple(rows)
 
 
+# 2.1.4 SAME HEAD (new_looks.py): his looks whose head a new look of ours has (his Kordell, Francisco, Nate and Raina of 1.62.0) go
+# out of his table in memory: one look a head, so every reader (his charlooks.now too) names the look that is on. Not a look this page
+# leaves out by name (_NOT: Bella's twin), which the readers tell apart by the share of its pieces (_SHARED)
+for _k in new_looks.same_head():
+    if not _NOT.search(CL.PRESETS[_k]['name']):
+        del CL.PRESETS[_k]
 _TABLE += tuple((WHO.index(who), i, i, name, '') for who, i, name, *_ in new_looks.D.NEW)      # 2026-12-16: the alien and the others
 _TABLE += _more()
 _SG = {(inv, i): sg for inv, i, sg, _, _ in _TABLE}          # our id -> his preset id
@@ -1579,6 +1600,9 @@ def _wants(b, wants):
             raise PlayAsError('layout')
         if not copy_ok(copy, w['inv']) or copy['game'] != g:
             copy = None
+        if p and p.get('anyway') and not (copy and w.get('here', True) or own(b, w['inv']) is not None):
+            raise PlayAsError('unknown')                     # 2.1.4 Use anyway (npc_ids USE ANYWAY): never-seen pieces only where "back"
+            # gives the save back byte for byte: this save's own copy is kept, or the own look is on now (app.py keeps it first)
         out.append({'inv': w['inv'], 'look': look, 'clothes': w.get('clothes', True), 'own': copy, 'here': w.get('here', True),
                     'rest': w.get('rest') or {}, 'shape': shape, **({'p': p} if p else {})})
     return out

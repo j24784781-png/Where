@@ -1612,7 +1612,9 @@ ${kind === 3 ? `  vec2 g = p / ${size} / 2.6, c = floor(g); float best = 9.0, v 
           P.append(d);
         };
         const line = (key, label) => { const b = document.createElement('button'), t = document.createElement('span'), k = document.createElement('span'); b.type = 'button'; b.className = 's3d-line'; b.setAttribute('role', 'switch'); b.dataset.set = key; t.textContent = label; k.className = 's3d-tog'; b.append(t, k); b.addEventListener('click', () => this.set({[key]: !this.opt[key]})); P.append(b); };
-        group(W.light, 'light', [['studio', W.lightStudio], ['soft', W.lightSoft], ['neon', W.lightNeon]]);
+        // 2.1.5 (Save Garage's #vehicle-support: "white neon comes out purple"): the Neon room light is pink and blue lamps; a white
+        // car looks purple in it. Our colour of white is #f2f2f2 (engine wraps.json); the light, not the paint, makes it purple
+        group(W.light, 'light', [['studio', W.lightStudio], ['soft', W.lightSoft], ['neon', W.lightNeon]], W.neonNote);
         group(W.sharpness, 'quality', [['normal', W.sharpNormal], ['sharp', W.sharpHigh]], W.sharpNote);
         if (this.car?.room) line('room', W.workshop);
         line('spin', W.spin);

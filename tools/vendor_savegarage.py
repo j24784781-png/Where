@@ -39,6 +39,16 @@ commit in its header, and one line more in SOURCE.txt. Refused before anything i
 have (that is --add), one that imports a Save Garage module engine/sgx does not have, and one that uses a name of
 another module (module.name, from module import name) that the engine/sgx copy of that module does not have. The other
 modules of the same --update count with their new copy. Afterwards every module of engine/sgx must still import.
+
+2.1.4 (Save Garage 1.64.0, the owner: "get everything from him"), some modules of a package beside engine/sgx replaced by a
+newer Save Garage's, the rest of that package left as it is (the character looks' data tables, not their writer):
+  python -I -B tools/vendor_savegarage.py --beside sgx161 --update charlookscache,charlooksnpc,bodysliders <checkout> "<commit> Version 1.64.0"
+Rewrites only those files of engine/sgx161, as --beside writes them (an import of a module of that package made relative,
+one of another Save Garage module taken from engine/sgx; a data file of his, bodysliders.json, a module with the same
+values), each with the newer commit in its header, and one line more in its SOURCE.txt. Refused before anything is
+written: a module the package does not have, one the checkout does not have, one that uses a name engine/sgx's copy of
+another module does not have, and a new copy that lacks a name the package's other modules use of it (they stay as they
+are, so everything they read must still be there). Afterwards every module of the package must still import.
 """
 import os
 import re
@@ -50,9 +60,13 @@ import sys
 # release notes' short id bdf5ee11) a short id of 7 or more. The label is copied into SOURCE.txt as it was given.
 LABEL = re.compile(r'[0-9a-f]{7,40}(?![0-9a-z])')
 BESIDE = None                             # --beside: the package of its own (see above)
+BESIDE_UPDATE = False                     # --beside <package> --update: some of its modules replaced (2.1.4, see above)
 if len(sys.argv) > 3 and sys.argv[1] == '--beside':
     BESIDE = sys.argv[2]
     del sys.argv[1:3]
+    if len(sys.argv) > 2 and sys.argv[1] == '--update':
+        BESIDE_UPDATE = True
+        del sys.argv[1]
     sys.argv.insert(1, '--add')
     if not re.fullmatch(r'sgx\d{3}', BESIDE):
         raise SystemExit('--beside needs a package name like sgx161')
@@ -179,9 +193,115 @@ def fix_import(m):
     return '\n'.join(lines)
 
 
+def _top_names(tree):
+    """The names a module defines at its top level (def, class, assignment, import, global), as names_missing() reads them."""
+    import ast
+    out = set()
+    for n in tree.body:
+        if isinstance(n, (ast.FunctionDef, ast.ClassDef, ast.AsyncFunctionDef)):
+            out.add(n.name)
+        elif isinstance(n, ast.Assign):
+            out |= {x.id for t in n.targets for x in ast.walk(t) if isinstance(x, ast.Name)}
+        elif isinstance(n, (ast.AnnAssign, ast.AugAssign)) and isinstance(n.target, ast.Name):
+            out.add(n.target.id)
+        elif isinstance(n, (ast.Import, ast.ImportFrom)):
+            out |= {a.asname or a.name.split('.')[0] for a in n.names}
+    out |= {g for n in ast.walk(tree) if isinstance(n, ast.Global) for g in n.names}
+    return out
+
+
+def beside_update():
+    """--beside <package> --update (2.1.4): only the modules of ADD in engine/<BESIDE> replaced by the checkout's (module
+    docstring). Nothing is written before every check has passed."""
+    import ast
+    import json
+    import pprint
+    pkg = os.path.join(here, '..', 'engine', BESIDE)
+    sgx = os.path.join(here, '..', 'engine', 'sgx')
+    if not os.path.isdir(pkg):
+        raise SystemExit('--beside %s --update: there is no engine/%s' % (BESIDE, BESIDE))
+    have = {f[:-3] for f in os.listdir(pkg) if f.endswith('.py')} - {'__init__'}
+    have_sgx = {f[:-3] for f in os.listdir(sgx) if f.endswith('.py')} - {'__init__'}
+    if not LABEL.match(commit) or not ADD or set(ADD) - have:
+        raise SystemExit('--beside %s --update needs a commit label and modules engine/%s has: %s' % (BESIDE, BESIDE, ', '.join(ADD)))
+    head = ('# Save Garage module (Copyright (C) 2026 NotHGM, GPL-3.0 with the additional terms in NOTICE-SaveGarage,\n'
+            '# https://github.com/NotHGM/save-garage), %s. Copied unchanged into Astra XO\'s engine/%s by\n'
+            '# tools/vendor_savegarage.py --beside: only its imports of other Save Garage modules were changed.\n') % (commit.split()[0][:12], BESIDE)
+    sys.path.insert(0, os.path.join(here, '..', 'engine'))
+
+    def imports(m):
+        parts = [p.strip() for p in m.group('names').split(',')]
+        lines = []
+        for pre, names in (('import ', [p for p in parts if p.split()[0] not in mods]),
+                           ('from . import ', [p for p in parts if p.split()[0] in have]),
+                           ('from sgx import ', [p for p in parts if p.split()[0] in mods and p.split()[0] not in have])):
+            if names:
+                lines.append('%s%s%s' % (m.group('ind'), pre, ', '.join(names)))
+        lines[-1] += m.group('tail')
+        return '\n'.join(lines)
+
+    done, trees = {}, {}
+    for name in ADD:
+        py, js = os.path.join(eng, name + '.py'), os.path.join(eng, name + '.json')
+        with open(os.path.join(pkg, name + '.py'), encoding='utf-8') as f:
+            was = f.read()
+        if os.path.isfile(py):
+            with open(py, encoding='utf-8') as f:
+                src = f.read()
+            tree = ast.parse(src)
+            if frm.search(src) and {m.group('mod') for m in frm.finditer(src)} & mods or dyn.search(src):
+                raise SystemExit('%s needs another kind of import: not done here' % name)
+            used = {a.asname or a.name: a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names
+                    if a.name in mods and a.name not in have}
+            lost = sorted(set(used.values()) - have_sgx)
+            import importlib
+            for n in ast.walk(tree):
+                if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and used.get(n.value.id) in have_sgx \
+                        and not hasattr(importlib.import_module('sgx.' + used[n.value.id]), n.attr):
+                    lost.append('%s.%s' % (used[n.value.id], n.attr))
+            if lost:
+                raise SystemExit('%s needs what engine/sgx does not have: %s' % (name, ', '.join(dict.fromkeys(lost))))
+            done[name], trees[name] = head + one.sub(imports, src), tree
+        elif os.path.isfile(js) and ('# The values of its %s.json.\nDATA = ' % name) in was:
+            with open(js, encoding='utf-8') as f:
+                done[name] = '%s# The values of its %s.json.\nDATA = %s\n' % (head, name, pprint.pformat(json.load(f), width=150, compact=True, sort_dicts=False))
+            trees[name] = ast.parse(done[name])
+        else:
+            raise SystemExit('%s: the checkout has no %s.py (nor the data file this copy was made from)' % (name, name))
+    # every name the package's other modules (which stay) use of a replaced one is in its new copy
+    gone = []
+    for other in sorted(have - set(ADD)):
+        with open(os.path.join(pkg, other + '.py'), encoding='utf-8') as f:
+            t = ast.parse(f.read())
+        alias = {}
+        for n in ast.walk(t):
+            if isinstance(n, ast.ImportFrom) and n.level == 1 and not n.module:
+                alias.update({a.asname or a.name: a.name for a in n.names if a.name in done})
+            elif isinstance(n, ast.ImportFrom) and n.level == 1 and n.module in done:
+                gone += ['%s.%s' % (n.module, a.name) for a in n.names if a.name not in _top_names(trees[n.module])]
+        for n in ast.walk(t):
+            if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in alias \
+                    and n.attr not in _top_names(trees[alias[n.value.id]]):
+                gone.append('%s.%s (used by %s)' % (alias[n.value.id], n.attr, other))
+    if gone:
+        raise SystemExit('refused, the new copies lack what engine/%s uses: %s' % (BESIDE, ', '.join(sorted(set(gone)))))
+    for name, text in done.items():
+        with open(os.path.join(pkg, name + '.py'), 'w', encoding='utf-8', newline='\n') as f:
+            f.write(text)
+    with open(os.path.join(pkg, 'SOURCE.txt'), 'a', encoding='utf-8', newline='\n') as f:
+        f.write('Replaced by tools/vendor_savegarage.py --beside %s --update with a newer version, commit %s: %s; imports as\n'
+                'above, nothing else changed (each file\'s header names its commit).\n' % (BESIDE, commit, ', '.join(n + '.py' for n in sorted(done))))
+    code = 'import sys\nsys.path.insert(0, sys.argv[1])\nimport importlib\nfor m in sys.argv[3:]:\n    importlib.import_module(sys.argv[2] + "." + m)\n'
+    bad = subprocess.run([sys.executable, '-I', '-B', '-c', code, os.path.join(here, '..', 'engine'), BESIDE] + sorted(have),
+                         capture_output=True, text=True)
+    if bad.returncode:
+        raise SystemExit('these modules do not import:\n%s' % bad.stderr[-2000:])
+    print('replaced %s in %s (every module of it imports)' % (', '.join(sorted(done)), os.path.normpath(pkg)))
+
+
 if BESIDE:
     sys.dont_write_bytecode = True
-    beside()
+    beside_update() if BESIDE_UPDATE else beside()
     sys.exit()
 def names_missing(srcs):
     """[module.name] that the new copies (srcs: {module: source as Save Garage wrote it}) use of another Save Garage

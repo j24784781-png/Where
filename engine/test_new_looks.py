@@ -99,7 +99,21 @@ def part1():
     else:
         print('(VIce Studio’s list is not on this PC: the generated file is not made again here)')
     recs = N.records()
-    check(len(recs) == len(D.DRAW_SHA) == 206 and all(r.startswith(b'{') for r in recs.values()), 'The 206 drawing records are whole, each with its checksum')
+    # 2.1.4: 206 -> 193. Save Garage 1.64.0's own table of drawing records (engine/sgx161/charlookscache.py) has 13 of ours now (the
+    # heads, eyes, brows and hair of Kordell, Francisco, Nate and Raina): the generator takes his, so they left this file. Here: his
+    # are byte for byte the records this file had (their checksums as 2.1.3 held them), so no look writes anything else.
+    check(len(recs) == len(D.DRAW_SHA) == 193 and all(r.startswith(b'{') for r in recs.values()), 'The 193 drawing records are whole, each with its checksum')
+    from sgx161 import charlookscache as CC
+    moved = {'017dfa7f': '460368ec966d6161f4da61c9da5f0f3009df596a346beeb43eab515f19a198a8', '0595e3cb': '626f86c9063e6dce35c689245a0eafd853f8f86b774310e74db761fb31981ab7',
+             '2cfab83d': '11ab433b1278a54b2b74f99483720edb75256dfbee7fa94ebdb3e48d979102b6', '2d0e3b60': '23fd237b3eca18b0d811243558bd666f58acb1c4605ea7bb2c1a06342c2165f6',
+             '3806c28f': '1bd181ffc4862ad7f82296d195dfbdc88f2bf50a26aafabedf5af78f8309fae1', '46083fcc': '2598a6cb241b83878f89174ccd085365ed0d5edaac72a36c1ed96500dd97fd12',
+             '4f65bc5c': '654fbbbd04da3e2a41519cbfa3049df41120f27477e71e4597938d06acf38c19', '5a4101dc': 'eaf03fa502bece1a7e218b6e18fa654039c041f45a921860b469ebe3469b3ea6',
+             '75cdc97b': 'd40a05aab627ad694d2a448ffcacfb15f29ccecba2de4b8a4b0418626e2dbb96', '77fa5683': '597d9814db5135b174b0394d382fae527b8816d482c5825208d8a8e28061fe19',
+             '9f25e4c8': 'a12b11d54cf6c16a0794f74da53389d65bdbc8602bdddb7bdc70a99e969e4f34', 'fc6a578e': '9e0bb7650bcb70375dbf5547a5d416dcdbcdf288d2e5c1e5dffbd609ee1f863c',
+             'ff9a373b': '5db8abda510e74054db6dd44a94ab9ccda52aca5db002edf1597b9506f03c832'}
+    his = CC.entries()
+    check(not set(moved) & set(D.DRAW_SHA) and all(hashlib.sha256(his[k].encode()).hexdigest() == v and CL.ALL_CACHE[k] == his[k].encode() for k, v in moved.items()),
+          'The 13 records that are Save Garage 1.64.0’s now are exactly the ones this file had (2.1.4)')
     check(len(D.NEW) == 27 and len({x[1] for x in D.NEW}) == 27 and D.NEW[-1][1] == 'bella',
           '27 new looks, each id once: 26 of VIce Studio and Bella of Mic Scripts (2.1.3), the last')
     looks = {(x['inv'], x['id']): x for x in C.looks()}

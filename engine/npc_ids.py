@@ -59,6 +59,10 @@ try:
     import npcindex
 except ImportError:                                          # pragma: no cover
     npcindex = None
+try:                                                         # 2.1.4: the item ids the clothes box knows (Save Garage 1.64.0's lists,
+    import item_id                                           # the game's item database, NotHGM's hash database): one rule for both
+except ImportError:                                          # pragma: no cover
+    item_id = None
 
 WHO = CH.WHO
 MAX_TEXT = 20000                                             # characters of a pasted text read
@@ -179,7 +183,19 @@ def _garment(who, kit):
     n = npcindex.info(kit) if npcindex is not None else None
     if n:
         return n.get('body') or 'other', n.get('kind') or ''
+    # 2.1.4: a garment of the game's item database, of Save Garage's own list of other characters' pieces (1.64.0) or one the hash
+    # database names (item_id.known and its body rule, made_for): whose body it is made for, else 'other'
+    if item_id is not None and item_id.known(h) and not item_id.not_clothing(h):
+        return item_id.made_for(h) or 'other', item_id._name(h) or ''
     return None
+
+
+def _hashdb_kind(kit):
+    """2.1.4: what NotHGM's hash database says an id is when it is no piece of a look: 'weapon', 'vehicle', 'phone' or 'item', else
+    None (a garment, hair, a tattoo or make-up, or a row without a grade: those go by our own tables)."""
+    x = item_id.hashdb(int(kit, 16)) if item_id is not None else None
+    k = item_id.hashdb_kind(x[0]) if x else None
+    return k if k in ('weapon', 'vehicle', 'phone', 'item') else None
 
 
 def _name(who, kit, role):
@@ -188,10 +204,13 @@ def _name(who, kit, role):
         return n
     if role in ('hair', 'haircolour', 'brows', 'lashes') or CL._bkind(who, kit):
         try:
-            return BB.name(kit) or ''
+            n = BB.name(kit) or ''
         except Exception:                                    # noqa: BLE001 - a name is only shown
-            return ''
-    return ''
+            n = ''
+        if n:
+            return n
+    x = item_id.hashdb(int(kit, 16)) if item_id is not None else None
+    return x[1] if x else ''                                 # 2.1.4: the game's own text, from the hash database (a graded row)
 
 
 def piece(who, kit, state=None, deco=None):
@@ -226,7 +245,9 @@ def piece(who, kit, state=None, deco=None):
             if kit in CD.OWN[other] or kit in mine['by'] or kit in mine['other']:
                 return dict(x, why='other')
             if role != 'haircolour':                         # a hair colour is no part of a body: it goes on any hair; anything
-                return dict(x, why='unknown')                # else no look of this character has could be made for the other body
+                return dict(x, why='unknown', **_never([role] if role in CL.GROUP and kit not in CHILD else []))
+                # else no look of this character has could be made for the other body (2.1.4: never seen on this character:
+                # Use anyway as what its role says, USE ANYWAY below)
         if group is None or role and CL.GROUP.get(role) != group:
             return dict(x, why='unknown')                    # (the writer would put it where its role does not say)
         st = state or BASE
@@ -245,7 +266,29 @@ def piece(who, kit, state=None, deco=None):
     mine = _known(other)
     if kit in CD.OWN[other] or kit in mine['by'] or kit in mine['other']:
         return dict(out, cat=CAT.get(_role(other, kit) or '', ''), role=_role(other, kit) or '', why='other')
-    return dict(out, why='unknown')
+    kind = _hashdb_kind(kit)                                 # 2.1.4: a weapon, a car part, a phone item ... by the hash database
+    if kind:
+        return dict(out, role=kind, name=item_id.hashdb(int(kit, 16))[1], why='item')
+    if kit in CHILD or _private(kit):
+        return dict(out, why='unknown')
+    return dict(out, why='unknown', **_never(ANYWAY))         # 2.1.4: nothing knows it: Use anyway as any part (USE ANYWAY)
+
+
+# ---------------------------------------------------------------- USE ANYWAY (2.1.4, Trial)
+# The owner (through the lead, 2026-12-18): "maybe sometimes they get [IDs] from other people ... not identified in our tool ... say
+# like never seen, but use anyways ... you can confirm". An id no table of ours places for this character ('unknown') may go into
+# the look anyway as the part the user picks ('anyway': the parts it may be; one whose role our tables know only as that role):
+# the parts the look writer places (charlooks GROUP: face, hair, body) and clothes (the outfit worn). custom() takes it only with
+# that pick ('anyway' {id: part}), at the base state, at most ANYWAY_MAX of them; characters.apply only where "back to the own
+# look" gives the save back byte for byte (the own look is on, or this save's own copy is kept: characters._wants). Still
+# refused: weapons, car parts, phone items (item), the other character's pieces (other), a child's head, the hair of the private
+# parts, a state, a decoration, and everything the writer's own checks and read-back refuse.
+ANYWAY = {**CL.GROUP, 'garment': 'outfit'}                  # part -> where the writer puts it
+ANYWAY_MAX = 8
+
+
+def _never(parts):
+    return {'never': True, 'anyway': [p for p in ANYWAY if p in parts]}
 
 
 def _barber(who, kit):
@@ -259,16 +302,20 @@ def _groups(who, pieces):
     for x in pieces:
         if not x['ok']:
             continue
-        if x['cat'] == 'clothes':
+        if x.get('used'):                                    # 2.1.4 Use anyway: where the part the user picked goes
+            out[ANYWAY[x['used']]].append([x['id'], x['state']])
+        elif x['cat'] == 'clothes':
             out['outfit'].append([x['id'], x['state']])
         else:
             out[CL.group_of(who, x['id'])].append([x['id'], x['state']])
     return out
 
 
-def _problems(who, look):
-    roles = [_role(who, k) if not CL.is_style_kit(who, k) else 'hair' for g in CL.GROUPS for k, _ in look[g]]
-    heads = [k for k, _ in look['face'] if _role(who, k) == 'head']
+def _problems(who, look, extra=None):
+    """extra (2.1.4 USE ANYWAY): {id: the part the user picked} of the never-seen pieces, which no table gives a role."""
+    role = lambda k: (extra or {}).get(k) or _role(who, k)  # noqa: E731
+    roles = [role(k) if not CL.is_style_kit(who, k) else 'hair' for g in CL.GROUPS for k, _ in look[g]]
+    heads = [k for k, _ in look['face'] if role(k) == 'head']
     out = []
     if not heads:
         out.append('no_head')
@@ -313,23 +360,42 @@ def match(who, look):
     return best
 
 
-def read(who, text):
+def _picks(anyway):
+    """2.1.4 USE ANYWAY: the page's {id: part} for never-seen pieces, checked for its shape (NpcError bad_request), or {}."""
+    if anyway is None:
+        return {}
+    if not isinstance(anyway, dict) or len(anyway) > ANYWAY_MAX or not all(
+            isinstance(k, str) and re.fullmatch(r'[0-9a-f]{8}', k) and isinstance(v, str) and v in ANYWAY for k, v in anyway.items()):
+        raise NpcError('bad_request')
+    return dict(anyway)
+
+
+def read(who, text, anyway=None):
     """The pasted text read for character who (module text, READING): {'who', 'pieces', 'counts' {cat: n}, 'npc', 'problems',
-    'match', 'left' (how many ids were past MAX_IDS: 0)}."""
+    'match', 'left' (how many ids were past MAX_IDS: 0)}. anyway (2.1.4 USE ANYWAY): {id: part} the user picked for never-seen
+    pieces: such a piece goes in as that part ('used', 'never' True) when it may ('anyway' of piece()) and is at the base state;
+    'npc' then has 'anyway' {id: part}, as custom() takes it."""
     if who not in WHO:
         raise NpcError('bad_request')
+    picks = _picks(anyway)
     got = parse(text)
-    pieces, n = [], 0
+    pieces, n, used = [], 0, {}
     for kit, state, deco in got:
         x = piece(who, kit, state, deco)
+        part = picks.get(kit)
+        if not x['ok'] and part and part in (x.get('anyway') or ()) and (state or BASE) == BASE and len(used) < ANYWAY_MAX:
+            x = dict(x, ok=True, used=part, role=part, cat='clothes' if part == 'garment' else CAT.get(part, ''), state=BASE, why=None)
+            used[kit] = part
         if x['ok'] and x['cat'] != 'clothes':
             n += 1
             if n > MAX_PIECES:
                 x = dict(x, ok=False, why='many')
+                used.pop(kit, None)
         pieces.append(x)
     look = _groups(who, pieces)
     counts = {c: sum(1 for x in pieces if x['cat'] == c) for c in CATS}
-    return {'who': who, 'pieces': pieces, 'counts': counts, 'npc': look, 'problems': _problems(who, look), 'match': match(who, look)}
+    npc = dict(look, anyway=used) if used else look
+    return {'who': who, 'pieces': pieces, 'counts': counts, 'npc': npc, 'problems': _problems(who, look, used), 'match': match(who, look)}
 
 
 def _clean_name(name):
@@ -339,9 +405,13 @@ def _clean_name(name):
 
 def custom(who, npc):
     """The look characters.apply writes for a list the page sends (module text, THE LOOK FOR THE WRITER), or NpcError."""
-    if who not in WHO or not isinstance(npc, dict) or set(npc) - {'face', 'hair', 'body', 'outfit', 'name'}:
+    if who not in WHO or not isinstance(npc, dict) or set(npc) - {'face', 'hair', 'body', 'outfit', 'name', 'anyway'}:
         raise NpcError('bad_request')
-    look, every = {}, []
+    asked = npc.get('anyway', {})                            # 2.1.4 USE ANYWAY: {id: part} of never-seen pieces, checked below
+    if not isinstance(asked, dict) or len(asked) > ANYWAY_MAX or not all(
+            isinstance(k, str) and re.fullmatch(r'[0-9a-f]{8}', k) and isinstance(v, str) and v in ANYWAY for k, v in asked.items()):
+        raise NpcError('bad_request')
+    look, every, extra = {}, [], {}
     for g in ('face', 'hair', 'body', 'outfit'):
         lst = npc.get(g, [])
         if not isinstance(lst, list) or len(lst) > (MAX_CLOTHES if g == 'outfit' else MAX_PIECES):
@@ -351,27 +421,44 @@ def custom(who, npc):
             if not isinstance(x, list) or len(x) != 2 or not all(isinstance(y, str) and re.fullmatch(r'[0-9a-f]{8}', y) for y in x):
                 raise NpcError('bad_request')
             p = piece(who, x[0], x[1])
+            if not p['ok'] and x[0] in asked:                # never seen, put in as the part the user picked (engine-checked)
+                part = asked[x[0]]
+                if part not in (p.get('anyway') or ()) or ANYWAY[part] != g or x[1] != BASE:
+                    raise NpcError('refused', '%s: %s' % (x[0], 'anyway_' + part))
+                extra[x[0]] = part
+                look[g].append((x[0], BASE))
+                every.append(x[0])
+                continue
             if not p['ok']:
                 raise NpcError('refused', '%s: %s' % (x[0], p.get('why')))
+            if x[0] in asked:                                # a piece that is known needs no pick
+                raise NpcError('refused', '%s: known' % x[0])
             if (g == 'outfit') != (p['cat'] == 'clothes') or g != 'outfit' and CL.group_of(who, x[0]) != g:
                 raise NpcError('refused', '%s: not %s' % (x[0], g))
             look[g].append((x[0], p['state']))
             every.append(x[0])
-    if len(every) != len(set(every)):
-        raise NpcError('refused', 'twice')
-    if not any(_role(who, k) == 'eyes' for k, _ in look['face']):
+    if len(every) != len(set(every)) or set(asked) - set(extra):
+        raise NpcError('refused', 'twice' if len(every) != len(set(every)) else 'anyway')
+    if not any(_role(who, k) == 'eyes' or extra.get(k) == 'eyes' for k, _ in look['face']):
         eyes = next(k for g in CL.GROUPS for k in CL.OWN_LOOK[who][g] if CD.OWN[who].get(k) == 'eyes')
         look['face'].append((eyes, BASE))                    # (as the looks of VIce Studio without eyes get them)
-    bad = _problems(who, look)
+    bad = _problems(who, look, extra)
     if bad:
         raise NpcError('refused', bad[0])
     if sum(len(look[g]) for g in CL.GROUPS) > MAX_PIECES:
         raise NpcError('refused', 'many')
-    key = hashlib.sha256(repr((who, [look[g] for g in ('face', 'hair', 'body', 'outfit')])).encode()).hexdigest()[:12]
+    key = hashlib.sha256(repr((who, [look[g] for g in ('face', 'hair', 'body', 'outfit')]) + ((sorted(extra.items()),) if extra else ())).encode()).hexdigest()[:12]
     p = {'id': 'npc_' + key, 'who': who, 'name': _clean_name(npc.get('name')) or 'NPC', 'model': '', 'fit': 'fr1' if who == 'lucia' else 'mr1',
          'about': '', 'src': 'gen', 'gen': True, 'kind': 'npc', 'outfits': 1,
          **{g: [list(x) for x in look[g]] for g in CL.GROUPS}, 'outfit': [list(x) for x in look['outfit']]}
     p['worn'], p['faceOnly'] = CL.worn_of(p), CL.face_only(p)
+    if extra:                                                # 2.1.4: the never-seen pieces and the parts picked for them
+        p['anyway'] = dict(sorted(extra.items()))
+        if any(extra.get(k) in ('hands', 'feet') for k, _ in look['body']):
+            p['faceOnly'] = False                            # (a body of its own: hands and feet the user put in)
+        for k, part in extra.items():                        # the writer places a kit of no role by the group of the looks that hold
+            if ANYWAY[part] in CL.GROUPS:                    # it (charlooks.group_of: _PRESET_KITS), and "back" takes such a kit out:
+                CL._PRESET_KITS.setdefault(k, ANYWAY[part])  # so the picked part's group, for this run of the editor
     if tuple(new_looks.HIDDEN[who]) in {tuple(x) for x in look['hair']}:      # no hair: the hairstyle that is not drawn (characters._tidy)
         p['hidden'] = True
     rows = {}

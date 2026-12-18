@@ -229,6 +229,7 @@
     x:'<path d="M6 6l12 12M18 6L6 18"/>',
     alert:'<path d="M12 9v4M12 16.5v.5"/><path d="M10.3 3.9L2.5 18a2 2 0 0 0 1.7 3h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
     info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+    help:'<circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1.8-1.1 1.5v.5M12 16.6v.5"/>',   // 2.1.5 Help & errors
     discord:'<path d="M8.6 6.2C7 6.5 5.6 7 4.4 7.8 2.6 10.8 2.1 13.8 2.4 16.7c1.5 1.1 3.1 1.9 4.7 2.3l1.1-1.8M15.4 6.2c1.6.3 3 .8 4.2 1.6 1.8 3 2.3 6 2 8.9-1.5 1.1-3.1 1.9-4.7 2.3l-1.1-1.8M6.6 16.4c3.4 1.5 7.4 1.5 10.8 0M8.4 7.6c2.4-.7 4.8-.7 7.2 0"/><circle cx="9.3" cy="12.6" r="1.25"/><circle cx="14.7" cy="12.6" r="1.25"/>',
     back:'<path d="M15 6l-6 6 6 6"/>',
     refresh:'<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>',
@@ -436,7 +437,7 @@
     // Share codes: a category of the edit page (edCat), so it opens there; share.js keeps its own #cat-share (the page's title)
     const share = window.ShareCodes ? `<button type="button" class="nav-item nav-share${edCat === 'share' && (lastScreen === 'edit' || (lastScreen === 'libedit' && libMode())) ? ' active' : ''}" id="nav-share" data-action="edCat" data-cat="share" title="${esc(t('shcHint'))}" ${off || !state?.hasSession || running() ? 'disabled' : ''}>${icon('share')}<span>${esc(t('shcName'))}</span><em class="trial-chip nav-trial">${esc(t('trialTag'))}</em></button>` : '';
     return group('community', t('mnCommunity'), commCard() + frCard() + share)
-      + group('fix', t('mnFix'), doctorCard() + item('restore','refresh',t('restoreBtn')) + item('history','clock','History') + item('health','pulse','Health check'))
+      + group('fix', t('mnFix'), doctorCard() + item('restore','refresh',t('restoreBtn')) + item('history','clock','History') + item('health','pulse','Health check') + (window.HelpPage ? item('faq','help',t('faqNav')) : ''))
       + group('more', t('mnMore'), lib + phone + labNav + (state?.policy?.testMode?.available === true ? item('testmode','flask',t('testModeTitle')) : '') + item('about','info',t('aboutTitle')));
   }
   // Save Swap from a folder: the engine shows the system's folder dialog (the page cannot see this PC's folders), then a job
@@ -475,6 +476,38 @@
   // 0.8.9, a new key for a PC that has one (a GarlicSaves account that became a priority one): "Get a new key" in the left
   // column starts the same login. The old key stays in use until the new one is here; "Keep my old key" puts the card away.
   const keyInView = () => root.querySelector('.key-card')?.scrollIntoView?.({block:'nearest',behavior:'smooth'});   // pressed far down the page
+  // 2.1.5 (the owner: "people are struggling to know where to go get the key ... you have to scroll a lot down"): a key chip on
+  // top of the page (keyChip), and a key error page brings the key card into view by itself, glowing a moment (keyUi.glowAt),
+  // with the line "Get your free GarlicSaves key here" (keyHere). keyRefused: GarlicSaves refused this PC's key (key_rejected, or
+  // an error whose detail says so: engine/app.py KEY_MSG, KEY_REFUSED)
+  const KEY_REFUSED_RE = /GarlicSaves rejected this app.s key|disabled for this worker key|invalid api key/i;
+  const keyRefused = (e = activeError()) => !!e && (e.code === 'key_rejected' || KEY_REFUSED_RE.test(String(e.detail || '')));
+  const keyErr = (e = activeError()) => !!e && (e.code === 'no_key' || keyRefused(e));
+  const keyGlow = () => keyUi.glowAt && Date.now() - keyUi.glowAt < 2600 ? ' key-glow' : '';
+  const keyHere = () => `<p class="key-here" id="key-here">${icon('key')}<span>${esc(t('faqKeyHere'))}</span>${icon('chevron')}</p>`;
+  function keyChip() {
+    const g = state?.garlic;
+    if (PHONE || !g || exited || offline) return '';   // the phone shows the key's state in its menu (garlicCard)
+    const bad = !g.hasKey || keyRefused(), label = !g.hasKey ? t('keyMissing') : keyRefused() ? t('faqKeyRefused') : t('keyReady');
+    return `<div class="key-row"><button type="button" class="key-chip ${bad ? 'warn' : 'ok'}" id="key-chip" data-action="keyChip" title="${esc(t('faqKeyChip'))}">${icon('key')}<span>${esc(label)}</span></button></div>`;
+  }
+  // the chip pressed: the key card (or the left menu's GarlicSaves card) comes into view and glows; with no key, or a key
+  // GarlicSaves refused, the login starts at once (startLogin, the same as "Log in to GarlicSaves")
+  function keyChipGo() {
+    const g = state?.garlic;
+    if (!g) return;
+    keyUi.glowAt = Date.now();
+    if (!g.hasKey || keyRefused()) { void startLogin(); return; }
+    render();
+    (root.querySelector('.key-card') || root.querySelector('#key-change')?.closest?.('.side-card'))?.scrollIntoView?.({block:'center',behavior:'smooth'});
+  }
+  // a key error page that is new: its key card comes into view once, glowing (render: before the draw, keyInView after it)
+  function keyAuto() {
+    const e = activeError(), k = e && !view && keyErr(e) ? errorKey() + '|' + e.code + '|' + (localError ? 'l' : 'j') : '';
+    if (!k || keyUi.autoFor === k) return false;
+    keyUi.autoFor = k; keyUi.glowAt = Date.now();
+    return true;
+  }
   const keySwap = () => state?.garlic?.hasKey === true;
   async function keepKey() {
     if (pending || offline || exited || quitting) return;
@@ -485,8 +518,8 @@
     catch (error) { toast(error.detail || error.code || t('networkBad'),'error'); }
     finally { pending = false; render(); }
   }
-  function keyCard(recover = false) {
-    const mode = keyMode();
+  function keyCard(recover = false, force = '') {   // 2.1.5 force 'need': a key error page shows the card where keyMode has none
+    const mode = keyMode() || force;
     if (!mode) return '';
     keyShown = true;
     const l = state.garlic.login || {}, off = pending || offline || exited, detail = keyUi.error || (l.status === 'error' ? l.error : '');
@@ -501,7 +534,7 @@
     const b = `<div class="key-opt b">${top('B',t('keyHaveTitle'))}<p>${esc(t('keyHaveDesc'))}</p>${button(t('keyDashboard'),'garlicSite','small-btn ghost',off)}<form class="key-form" id="garlic-key-form"><label class="screen-reader" for="garlic-key">${esc(t('keyLabel'))}</label><input class="text-input" id="garlic-key" type="password" autocomplete="off" spellcheck="false" placeholder="${esc(t('keyPaste'))}" value="${esc(keyUi.value)}" ${off || running() ? 'disabled' : ''}><button class="btn" type="submit" ${off || running() ? 'disabled' : ''}>${esc(t('keySave'))}</button></form><p class="inline-error" id="garlic-key-error" role="alert">${esc(keyUi.keyError)}</p><small>${esc(t('keyKept'))}</small></div>`;
     const same = l.replaced === 'same';    // bought priority, yet the login gave the key this PC had: the paste box is the way on
     if (mode === 'ready') return `<section class="key-card ready" role="status"><span class="key-plate" aria-hidden="true">${icon('check')}</span><div><strong>${esc(t('keyReady'))}</strong><p>${esc(t({new:'keyNewDesc',same:'keySameDesc'}[state.garlic.login?.replaced] || 'keyReadyDesc'))}</p></div></section>${same ? `<section class="key-card same"><div class="key-options">${b}</div></section>` : ''}`;
-    return `<section class="key-card ${mode}" aria-labelledby="key-title"><div class="key-head"><span class="key-plate" aria-hidden="true">${icon('key')}</span><div><h2 id="key-title">${esc(t(keySwap() ? 'keyNewTitle' : 'keyTitle'))}</h2><p>${esc(t(keySwap() ? 'keyNewIntro' : 'keyIntro'))}</p></div>${keySwap() && !PHONE && !(l.approved && l.status === 'pending') ? button(t('keyKeepOld'),'keyKeep','small-btn ghost key-keep',off) : ''}</div><div class="key-options">${a}${b}</div></section>`;
+    return `<section class="key-card ${mode}${keyGlow()}" id="key-card" aria-labelledby="key-title"><div class="key-head"><span class="key-plate" aria-hidden="true">${icon('key')}</span><div><h2 id="key-title">${esc(t(keySwap() ? 'keyNewTitle' : 'keyTitle'))}</h2><p>${esc(t(keySwap() ? 'keyNewIntro' : 'keyIntro'))}</p></div>${keySwap() && !PHONE && !force && !(l.approved && l.status === 'pending') ? button(t('keyKeepOld'),'keyKeep','small-btn ghost key-keep',off) : ''}</div><div class="key-options">${a}${b}</div></section>`;
   }
   // the visible reason beside a Download or Start pairing that waits for the key (the button points at it)
   const keyFirst = () => `<span class="need-key" id="key-first">${icon('key')}${esc(t('keyFirst'))}</span>`;
@@ -666,7 +699,7 @@
     const list = `<div class="health-list">${[...checks].sort((a,b)=>(RANK[a.status] ?? 4) - (RANK[b.status] ?? 4)).map(c=>`<div class="health-item ${esc(c.status)}"><span class="health-icon">${icon(HEALTH_ICON[c.status] || 'info')}</span><div class="health-text"><strong>${esc(c.title)}</strong><small>${esc(c.detail)}</small>${c.fix ? `<p class="health-fix">${esc(c.fix)}</p>` : ''}</div>${fixButton(c)}</div>`).join('')}</div>`;
     const top = checks.length ? `<div class="health-summary ${bad ? 'fail' : warn ? 'warn' : 'ok'}">${icon(bad ? 'x' : warn ? 'alert' : 'check')}<strong>${esc(a.loading ? 'Checking…' : summary)}</strong>${a.t ? `<small>checked ${esc(new Date(a.t).toLocaleTimeString())}</small>` : ''}</div>` : '';
     const body = a.loading && !checks.length ? skeleton(6) : a.error && !checks.length ? `<div class="banner" role="alert"><span>${esc(a.error)}</span></div>` : top + list;
-    return `<header class="card-head"><h1 id="screen-title" tabindex="-1">Health check</h1><p>Checks internet, GarlicSaves, your PS5, pairing, network, other transfer apps and disk space, and says how to fix anything red.</p></header><div class="card-body"><div class="actions toolbar">${button('← Back','closeView','ghost back-btn')}${button(a.loading ? 'Checking…' : 'Run check again','rerunHealth','primary',!!a.loading)}</div>${body}</div>`;
+    return `<header class="card-head"><h1 id="screen-title" tabindex="-1">Health check</h1><p>Checks internet, GarlicSaves, your PS5, pairing, network, other transfer apps and disk space, and says how to fix anything red.</p></header><div class="card-body"><div class="actions toolbar">${button('← Back','closeView','ghost back-btn')}${button(a.loading ? 'Checking…' : 'Run check again','rerunHealth','primary',!!a.loading)}${window.HelpPage ? button(t('faqNav'),'openView','ghost',false,'data-view="faq" id="health-faq"') : ''}</div>${body}</div>`;
   }
   // Save Doctor (Trial, 2026-12-05; the owner: "Save Doctor must be perfect and insanely good, in its own glowing tab with
   // Fix your save under it, not mixed with the editor"). Its own card at the top of the menu and its own page. It reads one
@@ -1761,7 +1794,8 @@
       + sec(t('aboutNeonTitle'), [esc(t('aboutNeon')), '<span class="mono">github.com/NeonTideVI/neon-tide</span>'])
       + sec(t('aboutNamesTitle'), [esc(t('aboutNames')), esc(t('aboutClasses')), esc(t('aboutBuilds'))])
       + sec('Unique cars, Car Studio, clothes and weapon pictures', [esc('The game’s one-off cars (names, preset ids and paint jobs), the tuning parts, every Car Studio picture (cars, rims, and each car with a tuning part), the clothes pictures in Clothing and 33 weapon pictures in the Armory come from GTA VI Explorer by Mic Scripts, used with their permission.'), '<span class="mono">via six.mics.dev (Mic Scripts)</span>'])
-      + sec('Save Garage', [esc(SG_LINE), esc('Copyright (C) 2026 NotHGM. GPL-3.0 with the additional terms in NOTICE-SaveGarage, which ships with this editor.'), esc('Which save values Randy’s “¡Dale Mamba!” sets (“Remove car trackers”) where the Criminal Profile is stored, the unlock state that makes weapon variants show in the game, how the game stores owned garages, how Turbo, Transmission and Nitrous are stored on parked cars, and which story mission gives each story clothing set (used by Save Doctor) were first found by Save Garage. Also from Save Garage’s data (0.6.5): the license plate layout, the police and emergency configurations, which clothes a PS5 keeps or drops, that owned clothes listed at unlock state 0 stay hidden in the wardrobe, and the named outfits and rules of the game’s Saved Outfits list. Our own code; checked on 269 saves.'), esc('Also from Save Garage’s data (0.8.9, Save Garage 1.56.0): the Car Studio’s mod slots and parts, the stock part lists of 14 more cars, and the part lists of the game’s one-off cars (some of them recipes that DKSus17 put together from the XenoKing car library, SaveRift’s vehicle catalog and Save Garage’s own research). From Save Garage 1.57.0: the steering wheels, shifters, roll cages, plaques, side steps, tyre lettering and more plate designs, and the game’s names of parts and rims. Plate designs that no shop sells have no name in the game: the names here are Save Garage’s own.'), esc('The layout of the Clothing page and of the Game outfit list, the garment families, colour names and colour dots are from Save Garage 1.56.0, modified by Astra XO. So are the ideas of the Garage page and of the Money page (which money shops can spend, and the fix for stuck money).' + (state?.sgPics ? ' The clothes pictures on these two pages load from savegarage.dev when they are shown: they are Save Garage’s, not under the GPL, and not part of this editor.' : '')), esc('The fonts Archivo and Onest are under the SIL Open Font License 1.1 (ui/fonts).'), esc('This editor is a modified version that uses Save Garage material (changed by Astra XO, 2026-11 to 2026-12). It is not the official Save Garage, and NotHGM does not make, check or support it. Official releases: github.com/NotHGM/save-garage/releases'), esc('Support the original: savegarage.dev/support')])
+      + sec('Save Garage', [esc(SG_LINE), esc('Copyright (C) 2026 NotHGM. GPL-3.0 with the additional terms in NOTICE-SaveGarage, which ships with this editor.'), esc('Which save values Randy’s “¡Dale Mamba!” sets (“Remove car trackers”) where the Criminal Profile is stored, the unlock state that makes weapon variants show in the game, how the game stores owned garages, how Turbo, Transmission and Nitrous are stored on parked cars, and which story mission gives each story clothing set (used by Save Doctor) were first found by Save Garage. Also from Save Garage’s data (0.6.5): the license plate layout, the police and emergency configurations, which clothes a PS5 keeps or drops, that owned clothes listed at unlock state 0 stay hidden in the wardrobe, and the named outfits and rules of the game’s Saved Outfits list. Our own code; checked on 269 saves.'), esc('Also from Save Garage’s data (0.8.9, Save Garage 1.56.0): the Car Studio’s mod slots and parts, the stock part lists of 14 more cars, and the part lists of the game’s one-off cars (some of them recipes that DKSus17 put together from the XenoKing car library, SaveRift’s vehicle catalog and Save Garage’s own research). From Save Garage 1.57.0: the steering wheels, shifters, roll cages, plaques, side steps, tyre lettering and more plate designs, and the game’s names of parts and rims. Plate designs that no shop sells have no name in the game: the names here are Save Garage’s own.'), esc('The layout of the Clothing page and of the Game outfit list, the garment families, colour names and colour dots are from Save Garage 1.56.0, modified by Astra XO. So are the ideas of the Garage page and of the Money page (which money shops can spend, and the fix for stuck money).' + (state?.sgPics ? ' The clothes pictures on these two pages load from savegarage.dev when they are shown: they are Save Garage’s, not under the GPL, and not part of this editor.' : '')), esc('2.1.4: the game data of Save Garage 1.64.0 (commit 81bd977): the item names and text labels, garment names (in 15 languages) and families, the try-on pieces and character chains, the garages and properties, the character looks of the game’s people with their roles and drawing data, the body sliders’ names and the clothes other characters wear, by item code. Its code that writes saves stays the version this editor was tested with.'), esc('The fonts Archivo and Onest are under the SIL Open Font License 1.1 (ui/fonts).'), esc('This editor is a modified version that uses Save Garage material (changed by Astra XO, 2026-11 to 2026-12). It is not the official Save Garage, and NotHGM does not make, check or support it. Official releases: github.com/NotHGM/save-garage/releases'), esc('Support the original: savegarage.dev/support')])
+      + sec('GTA 6 hash database', [esc('The names of the item and slot IDs of the save (its save tables data/save/items.tsv and slots.tsv) come from GTA 6 hash database by NotHGM, under the MIT licence (Copyright (c) 2026 NotHGM; the licence text is in engine/hashdb_save.py). Add clothing by item ID and Build from IDs use them to name game IDs the other lists lack.'), '<span class="mono">github.com/NotHGM/gta6-hash-database</span>'])
       + sec('Bulletproof cars (Trial)', [esc('The idea, the armor parts and the rules for putting them on a car come from Save Garage 1.61.0 by NotHGM, GPL-3.0 (engine/car_armour.py is adapted from it). Written there by LeeXDA21, with the Car Studio row by RH-J3. Found and tested in the game by RH-J3, LeeXDA21, KillerBoy001, fmla9 and ViolenTech.'), '<span class="mono">github.com/NotHGM/save-garage/issues/370</span>'])
       + sec('Tattoo editor (Trial)', [esc('Written by lm3dptfy (github.com/lm3dptfy), GPL-3.0, and adapted for this editor.'), esc('Which tattoos each character’s parlours sell, their names, and the way a tattoo is added or taken off in a save come from Save Garage by NotHGM, GPL-3.0 (engine/sgx/tattoos.py and tattoodata.py, unchanged). The tattoo pictures and their places on the body come from Game8’s list of all GTA 6 tattoos, used with their permission and shown with “via Game8.co”: they are not under the GPL and not part of this editor’s source licence.'), '<span class="mono">via Game8.co (game8.co/games/GTA-6/archives/640512)</span>'])
       + sec('Hair editor (Trial)', [esc('Written by lm3dptfy (github.com/lm3dptfy), GPL-3.0, the Tattoo editor’s twin.'), esc('The hairstyles, hair and beard colours, beards, brows and lashes, their names and the way each one is written into a save come from Save Garage by NotHGM, GPL-3.0 (engine/sgx161/barber.py since 1.2.7, engine/sgx/barber.py before; barberdata.py, storyhair.py and hairdata.py; unchanged). The colour swatches are Save Garage’s approximate tones.'), esc('The pictures of the barbers’ hairstyles and beards come from Game8’s list of all GTA 6 hairstyles, used with their permission and shown with “via Game8.co”: they are not under the GPL and not part of this editor’s source licence.'), '<span class="mono">via Game8.co (game8.co/games/GTA-6/archives/640779)</span>', esc('Jason’s 51 more beards (engine/barber_more.py): their item ids and model names come from Mic’s GTA VI Explorer (six.mics.dev, its street peds’ pieces), used with Mic’s permission.')])
@@ -1770,7 +1804,7 @@
       + sec('Outfit editor (Trial)', [esc('The Outfit editor is Save Garage’s Custom Outfit Editor by NotHGM, with its checks, running inside this editor unchanged (engine/sgx). Found through Sidesave / GTA 6 Unlocks by JTA2K.'), '<span class="mono">github.com/NotHGM/save-garage · github.com/Gabaniasty/sidesave</span>'])
       + sec('Player & World (Trial)', [esc('Levels and body, Repair body, Line them up, the time of day, Teleport’s save spots, phone contacts, news, mod shop intros and the standout weapons come from Save Garage by NotHGM (GPL-3.0): his save code, unchanged (engine/sgx), in this editor’s own look. The Rusty Anchor prize, the Delights Cap and the Key Lento yard sale are this editor’s own, written as the game writes them.'), '<span class="mono">github.com/NotHGM/save-garage</span>'])
       + sec('Completion tab (Trial)', [esc('The Completion tab, with its 100% checklist, missed events, cheats and every option in it, comes from Save Garage by NotHGM (GPL-3.0): the same rules and the same save code, in this editor’s own look.'), '<span class="mono">github.com/NotHGM/save-garage</span>'])
-      + (state?.characters ? sec('Characters (Trial)', [esc('The looks of the other characters (which face, hair, body and clothes each one wears) and the way to write them come from Save Garage 1.61.0 by NotHGM, GPL-3.0 (engine/sgx161, unchanged). Nicole is from a community save by 1djj.'), esc('The alien, the monsters, more people of the story and what was missing in Save Garage’s looks come from VIce Studio by Loomirr, GPL-3.0, an unofficial modified version of Save Garage (engine/new_looks_data.py).'), esc('Bella, the Jack of Hearts dancer: her pieces as Mic Scripts read them from the game’s files (GTA VI Explorer and their Discord), used with their permission. Build from IDs in the Look builder links their site to find ids.'), '<span class="mono">github.com/NotHGM/save-garage · github.com/Loomirr/VIceStudio · six.mics.dev (Mic Scripts)</span>']) : '')
+      + (state?.characters ? sec('Characters (Trial)', [esc('The looks of the other characters (which face, hair, body and clothes each one wears) and the way to write them come from Save Garage by NotHGM, GPL-3.0 (engine/sgx161, unchanged: its writer of 1.61.0, its tables of looks of 1.64.0). Nicole is from a community save by 1djj.'), esc('The alien, the monsters, more people of the story and what was missing in Save Garage’s looks come from VIce Studio by Loomirr, GPL-3.0, an unofficial modified version of Save Garage (engine/new_looks_data.py).'), esc('Bella, the Jack of Hearts dancer: her pieces as Mic Scripts read them from the game’s files (GTA VI Explorer and their Discord), used with their permission. Build from IDs in the Look builder links their site to find ids.'), '<span class="mono">github.com/NotHGM/save-garage · github.com/Loomirr/VIceStudio · six.mics.dev (Mic Scripts)</span>']) : '')
       + sec('Share codes (Trial)', [esc('The share code formats are Save Garage’s, by NotHGM (GPL-3.0): SG1 for outfits, SGV1 for vehicles. Save Garage reads the codes made here, and this editor reads its codes.'),
         esc('Its short codes, SG2 for outfits and SGV2 for vehicles, work here too.'),
         esc('The cars in Community cars and the outfits marked as made by the community are shared codes that were sent to us, some with a picture. Where no name stands with one, we do not know who made the code or took the picture. The pictures show game content © Rockstar Games.')])
@@ -2087,7 +2121,7 @@
     const chip = PHONE && g.hasKey ? `<span class="chip ok">${icon('key')}${esc(t('keyReady'))}</span>` : g.login?.status === 'pending' && !g.login.approved ? `<span class="chip warn"><span class="dot"></span>${esc(t('keyWaiting'))}</span>`
       : g.hasKey ? `<span class="chip ok">${icon('key')}${esc(t('keyReady'))}</span>` : `<span class="chip warn">${icon('key')}${esc(t('keyMissing'))}</span>`;
     const change = g.hasKey && !PHONE && !['wait','error'].includes(keyMode()) ? `${button(t('keyChange'),'garlicLogin','small-btn ghost',pending || offline || running(),'id="key-change"')}<small class="muted key-change-hint">${esc(t('keyChangeHint'))}</small>` : '';
-    return `<div class="side-group"><div class="side-title">GarlicSaves</div><div class="side-card">${chip}${change}${vtyCard()}</div></div>`;
+    return `<div class="side-group"><div class="side-title">GarlicSaves</div><div class="side-card${keyGlow()}">${chip}${change}${vtyCard()}</div></div>`;
   }
   // User account: who is being edited, and one button to switch (works on every step, also after Prepare).
   // 0.6.4, the owner: "why am I getting double account like that on same user". One PSN account can have saves of both
@@ -3808,13 +3842,15 @@
   function studioSummary(c, key = c.id) {
     const s = studio.get(key) || {}, rim = s.r && (studioData?.rims || []).find(r=>r.h === s.r);
     const bits = [];
-    if (s.x) bits.push(`Shared build (${Math.floor(String(s.x).length / 8)} parts)`);
+    if (s.x) bits.push(scArmed(c)?.x === s.x ? gxWord('armedAdd') : `Shared build (${Math.floor(String(s.x).length / 8)} parts)`);   // 2.1.5: the Armed version says so
     if (s.r) bits.push(`Rims: ${rim ? rim.n ? `${rim.n} (${rim.l})` : rim.l : s.r}`);      // 2026-12-11: the game's own name first (rim.n), ours behind it
     if (s.l) bits.push(paintName(c, s.l));
     for (const [slot, h] of Object.entries(s.m || {})) { const o = (c.studio?.mods?.[slot]?.opts || []).find(x=>x[0] === h); bits.push(`${slotName(slot, c.studio?.mods?.[slot])}: ${o ? partName(slot, o) : h}`); }
     if ((s.f || s.d || s.t) && window.CarEditor) bits.push(...window.CarEditor.summary(carEditorHost(), s));
     if (s.p) bits.push(`${t('stPlate')} ${plateTyped(s.p) || s.p}`);
     if (s.b) bits.push(s.b === '0' ? `${t('stArmour')}: ${t('stArmOff')}` : t(s.b === '2' ? 'stArmMax' : 'stArmOn'));
+    const game = bits.length ? window.CarEditor?.verdict?.(carEditorHost(), key) : '';     // 2.1.5 (Trial): what the game will show (ui/careditor.js)
+    if (game) bits.push(game);
     return bits;
   }
   // 2026-12-10: the Car Studio's groups. A mod slot's group comes from the engine (studio.mods[slot].group); without one
@@ -4234,7 +4270,9 @@
     const busy = phoneByGarage(), grp = c => c.cls || 'Cars', word = normText(q), all = carItems().filter(c=>!c.value && draft[itemKey(c)] !== '1' && !busy.has(c.idx) && (!word || normText(`${carName(c)} ${c.name} ${c.model || ''}`).includes(word)));
     const groups = GARAGE_GROUPS.filter(g=>all.some(c=>grp(c) === g[0])), k0 = groups.some(g=>g[0] === cls) ? cls : 'all', cars = k0 === 'all' ? all : all.filter(c=>grp(c) === k0);
     const types = carType(typeAct, k0, 'all', t('catAll'), all.length, 'grid') + groups.map(g=>carType(typeAct, k0, g[0], t(g[1]), all.filter(c=>grp(c) === g[0]).length, {'Emergency & military':'siren',Helicopters:'heli'}[g[0]] || 'car')).join('');
-    return {types, left:cars.length - max, list:cars.length ? `<div class="pic-grid rp-grid">${cars.slice(0, max).map(c=>`<button type="button" class="pic-tile rp-pick${itemKey(c) === now ? ' on' : ''}" data-action="${pickAct}" data-key="${esc(itemKey(c))}">${picBox('v', garageInfo(c) || {}, '', '')}<span class="pic-main"><span class="pic-text"><span class="pic-name">${esc(carName(c))}</span><small>${esc(gcGroup(c))}</small></span></span></button>`).join('')}</div>` : `<p class="muted small">${esc(word ? t('catNone') : empty)}</p>`};
+    // 2.1.5: a model players report a crash with (the phone list's proof 'crash': the Marshall) says so here too, a warning only
+    const crash = c => { const v = vehById(c.model); return !!v && carProof(v) === 'crash' ? `<span class="tag warn vf-crash" title="${esc(t('vfCrashWhy'))}">${icon('alert')}${esc(t('vfCrash'))}</span>` : ''; };
+    return {types, left:cars.length - max, list:cars.length ? `<div class="pic-grid rp-grid">${cars.slice(0, max).map(c=>`<button type="button" class="pic-tile rp-pick${itemKey(c) === now ? ' on' : ''}" data-action="${pickAct}" data-key="${esc(itemKey(c))}">${picBox('v', garageInfo(c) || {}, '', crash(c))}<span class="pic-main"><span class="pic-text"><span class="pic-name">${esc(carName(c))}</span><small>${esc(gcGroup(c))}</small></span></span></button>`).join('')}</div>` : `<p class="muted small">${esc(word ? t('catNone') : empty)}</p>`};
   }
 
   // ---- My Scooter Bros App Cars (2026-12-08, owner): every car on the Scooter Bros app list (the game's 40-car list), each with
@@ -4294,7 +4332,7 @@
         + (c.pending && !gone && !rp ? `<em class="sc-tag sc-nobuild" title="No build is saved for this car. Save Garage found such cars come out without wheels. Remove it to free a place.">No build</em>` : '')
         + (rp && inPlace ? `<em class="sc-tag sc-place" title="The game keeps only the first ${P.limit} cars of this list: the new car takes this car’s place, number ${posOf.get(c.g)}, so it is in your game.">${icon('check')}Keeps place #${posOf.get(c.g)}</em>` : '');
       return `<li class="sc-car${rp ? ' out' : ''}${gone ? ' gone' : ''}${cut ? ' cut' : ''}" style="--i:${i % 20}">${pic}<span class="sc-text"><b>${esc(scName(c))}</b>${tags}<small>${esc([c.app ? (c.game || c.name) : '', clsWord(it.cls || 'other'), scVer(c), placeWord(c)].filter(Boolean).join(' · '))}${c.plate ? ` · <span class="rp-plate">${esc(String(c.plate).trim())}</span>` : ''}</small>${!rp && modded && studio.get('own:' + c.k)?.p ? `<small class="sc-to">${icon('sparkle')} <span>${esc(t('stPlate'))}</span>${plateChip(null, 'own:' + c.k)}</small>` : ''}${rp ? `<small class="sc-to">${icon('swap')} <span>Swaps to <b>${esc(inCar ? carTitle(inCar) : 'new car')}</b></span>${plateChip(inCar)} <em class="trial-chip">${esc(t('trialTag'))}</em></small>` : ''}${gone ? `<small class="sc-to sc-leaves">${icon('x')} <span>Leaves your save</span> <em class="trial-chip">${esc(t('trialTag'))}</em></small>` : ''}</span><span class="sc-acts">${acts}</span></li>`; };
-    const add = (c, i) => `<li class="sc-car new" style="--i:${i % 20}"><span class="sc-pic">${picBox('v', c, '', '')}</span><span class="sc-text"><b>${esc(carTitle(c))}</b>${proofTag(c)}${!isTrial(c) && !isCrash(c) && twinPick(c) ? trialTag(c.trial) : ''}<small>${esc([clsWord(c.cls), scVer(c), c.maker].filter(Boolean).join(' · '))}</small><small class="sc-to">${icon('plus')} New in your app${plateChip(c)}</small></span><span class="sc-acts">${c.studio ? `<button type="button" class="sc-btn sc-mod${studio.has(c.id) ? ' on' : ''}" data-action="carEditor" data-id="${esc(c.id)}" title="${esc(t('stModTitle'))}" ${blocked() ? 'disabled' : ''}>${icon('sparkle')}<span>${studio.has(c.id) ? 'Modified' : 'Modify'}</span></button>` : ''}<button type="button" class="sc-btn" data-action="scRemove" data-id="${esc(c.id)}" title="Take ${esc(carTitle(c))} out of this change">${icon('x')}<span>Remove</span></button></span></li>`;
+    const add = (c, i) => `<li class="sc-car new" style="--i:${i % 20}"><span class="sc-pic">${picBox('v', c, '', '')}</span><span class="sc-text"><b>${esc(carTitle(c))}</b>${proofTag(c)}${!isTrial(c) && !isCrash(c) && twinPick(c) ? trialTag(c.trial) : ''}<small>${esc([clsWord(c.cls), scVer(c), c.maker].filter(Boolean).join(' · '))}</small><small class="sc-to">${icon('plus')} New in your app${plateChip(c)}</small>${scFly(c)}</span><span class="sc-acts">${scArmBtn(c)}${c.studio ? `<button type="button" class="sc-btn sc-mod${studio.has(c.id) ? ' on' : ''}" data-action="carEditor" data-id="${esc(c.id)}" title="${esc(t('stModTitle'))}" ${blocked() ? 'disabled' : ''}>${icon('sparkle')}<span>${studio.has(c.id) ? 'Modified' : 'Modify'}</span></button>` : ''}<button type="button" class="sc-btn" data-action="scRemove" data-id="${esc(c.id)}" title="Take ${esc(carTitle(c))} out of this change">${icon('x')}<span>Remove</span></button></span></li>`;
     const shown = all.filter(c=>!lq || normText(`${scName(c)} ${c.game || ''} ${c.name} ${c.plate || ''} ${placeWord(c)}`).includes(lq));
     const pct = Math.min(100, Math.round(100 * count / Math.max(1, P.limit)));
     const head = `<header class="sc-head"><span class="sc-logo" aria-hidden="true">${icon('car')}</span><div class="sc-title"><small>Scooter Bros app</small><h3>My Scooter Bros App Cars</h3></div><span class="sc-count${full ? ' full' : ''}" title="Cars in the app / the most it holds"><b>${count}</b>/${P.limit}</span></header><div class="sc-meter" aria-hidden="true"><i style="width:${pct}%"></i></div>`;
@@ -4302,8 +4340,22 @@
     const addBtn = over ? `<div class="sc-full sc-over">${icon('alert')}<span><b>${total} cars: the game keeps only the first ${P.limit}.</b> ${cutNames.length ? `Not in your game now: <b>${esc(cutNames.join(', '))}</b>. Press <b>Remove</b> on ${cutNames.length} other car${cutNames.length === 1 ? '' : 's'} to bring ${cutNames.length === 1 ? 'it' : 'them'} back.${noBuild.length ? ` Best to remove first: ${esc(noBuild.join(', '))} (no build).` : ''} ` : ''}<b>Swap</b> works on cars #1 to #${P.limit}: the new car takes the old car’s place.</span></div>`
       : full ? `<div class="sc-full">${icon('lock')}<span><b>Your app is full (${count}/${P.limit}).</b> Press <b>Swap</b> on a car to bring another one in.</span></div>`
       : `<button type="button" class="sc-add" data-action="scOpen" ${blocked() ? 'disabled' : ''}>${icon('plus')}<span>Add car</span><small>${P.left} free</small></button>`;
-    return `<section class="sc-phone"><div class="sc-notch" aria-hidden="true"></div>${head}${addBtn}<div class="sc-search">${icon('search')}<input class="text-input" id="sc-lq" type="search" placeholder="Search your cars" value="${esc(scUi.lq)}" autocomplete="off" spellcheck="false" aria-label="Search your cars"></div>${adds.length ? `<h4 class="sc-h">Coming in <small>${adds.length}</small></h4><ul class="sc-list">${adds.map(add).join('')}</ul>` : ''}<h4 class="sc-h">In your app <small>${slots.length}</small></h4><ul class="sc-list">${shown.map(car).join('') || `<li class="muted small sc-none">No car matches.</li>`}</ul><p class="muted small sc-foot">Swap, Add and Remove go in with your other changes when you press Prepare changes.</p></section>`;
+    return `<section class="sc-phone"><div class="sc-notch" aria-hidden="true"></div>${head}${addBtn}<div class="sc-search">${icon('search')}<input class="text-input" id="sc-lq" type="search" placeholder="Search your cars" value="${esc(scUi.lq)}" autocomplete="off" spellcheck="false" aria-label="Search your cars"></div>${adds.length ? `<h4 class="sc-h">Coming in <small>${adds.length}</small></h4><ul class="sc-list">${adds.map(add).join('')}</ul>` : ''}<h4 class="sc-h">In your app <small>${slots.length}</small></h4><ul class="sc-list">${shown.map(car).join('') || `<li class="muted small sc-none">No car matches.</li>`}</ul>${scAirGuide([...all.map(c=>vehById(c.id)), ...adds])}<p class="muted small sc-foot">Swap, Add and Remove go in with your other changes when you press Prepare changes.</p><p class="muted small sc-foot sc-rows">${icon('info')} ${esc(gxWord('listNote', {max:P.limit}))}</p></section>`;
   }
+  // ---- 2.1.5 (Trial) aircraft & military on the Scooter Bros page (engine/garage_air.py, the catalog's airInfo). An aircraft
+  // coming in says the name the app gives it ("Flying ..."); the Buzzard, Valkyrie, Sea Sparrow, APC and '92 Patriot can come
+  // Armed: Save Garage's armed configuration of the model, the car's whole part list sent as '<id>|x=<parts>' the way a share
+  // code's car goes in (studio 'x'; the engine checks it as such, neon_vehicles.pick_entry). It is off again with its own button,
+  // with Remove, or when the car's own changes replace it (Modify). The guide card stands where they are added
+  const scArmed = c => (vehCat()?.airInfo?.armed || {})[c?.id] || null;
+  const scIsArmed = c => { const a = scArmed(c); return !!a && studio.get(c.id)?.x === a.x; };
+  const scFly = c => window.GaragePage?.isAir(c) ? `<small class="sc-to sc-fly">${icon('plane')} <span>${esc(gxWord('flyName'))}</span></small>` : '';
+  function scArmBtn(c) {
+    const a = scArmed(c); if (!a || !basket.veh.has(c.id)) return '';
+    const on = scIsArmed(c), mine = !on && studio.has(c.id);
+    return `<button type="button" class="sc-btn sc-arm${on ? ' on' : ''}" data-action="scArmed" data-id="${esc(c.id)}" aria-pressed="${on}" title="${esc(gxWord(mine ? 'armedNo' : 'armedSub'))}" ${blocked() || mine ? 'disabled' : ''}>${icon('weapon')}<span>${esc(gxWord(on ? 'armedOn' : 'armedAdd'))}</span><em class="trial-chip">${esc(t('trialTag'))}</em></button>`;
+  }
+  const scAirGuide = list => window.GaragePage?.airGuide && list.some(x=>window.GaragePage.isAir(x) || window.GaragePage.isMil(x)) ? window.GaragePage.airGuide(garageHost(), {id:'sc-air'}) : '';
   // the types and the list of Add car (0.8.5: typing repaints only these, so the search box keeps its focus)
   function scPickParts() {
     const P = phoneNow(), q = scUi.q.trim(); famDrawn.clear();
@@ -4313,16 +4365,22 @@
     const shut = P.left <= 0 || blocked(), openId = famOpenId(list);
     const groups = (cls === 'all' ? order : [cls]).map(k=>{ const g = cls === 'all' ? list.filter(f=>f.home === k) : list; if (!g.length) return '';
       return `<h3 class="unlock-sub sc-gh">${icon(CLASS_ICON[k] || 'car')}${esc(clsWord(k))} <small>${g.length}</small></h3><div class="sc-grid vf-grid">${g.map(f=>famCard(f, 'add', shut, openId)).join('')}</div>`; }).join('');
-    return {types:carTypes('scCls', cls, all.length, counts), list:groups ? famSum(list) + groups : `<p class="muted small">${esc(t('catNone'))}</p>`};
+    // 2.1.5: planes, helicopters or military picked: the guide card first (where to call them, name, fuel, tracker, crashes)
+    const air = ['plane', 'helicopter', 'military'].includes(cls) && window.GaragePage?.airGuide ? window.GaragePage.airGuide(garageHost(), {id:'sc-pick-air'}) : '';
+    return {types:carTypes('scCls', cls, all.length, counts), list:air + (groups ? famSum(list) + groups : `<p class="muted small">${esc(t('catNone'))}</p>`)};
   }
   function scPickView() {
     if (!scUi.pick) return '';
     const P = phoneNow(), fresh = Date.now() - scUi.enter < 400 ? ' enter' : '';
     if (!vehCat()) return `<div class="st-scrim${fresh}" data-action="scClose"></div><section class="studio rp sc-pick${fresh}" role="dialog" aria-modal="true" aria-label="Add a car">${skeleton(3)}</section>`;
-    return `<div class="st-scrim${fresh}" data-action="scClose"></div><section class="studio rp sc-pick${fresh}" role="dialog" aria-modal="true" aria-label="Add a car to your Scooter app"><div class="rp-main"><header class="st-head rp-head"><div><div class="st-eyebrow">${icon('car')} My Scooter Bros App Cars</div><h2>Add a car <small class="muted">${P.left} free of ${P.limit}</small></h2></div>${button('','scClose','st-x ghost',false,'aria-label="Close"').replace('</button>',`${icon('x')}</button>`)}</header>${carCols(carFind('sc-q', scUi.q, 'Search by name, maker or class', 'autofocus'), scPickParts(), 'sc-chips', 'sc-pick-list')}<div class="sc-pick-foot">${P.left <= 0 ? `<span class="muted small">Your app is full. Close this and press Swap on a car.</span>` : `<span class="muted small">Tap a car to add it. ${P.left} free.</span>`}${button('Done','scClose','primary small-btn')}</div></div></section>`;
+    return `<div class="st-scrim${fresh}" data-action="scClose"></div><section class="studio rp sc-pick${fresh}" role="dialog" aria-modal="true" aria-label="Add a car to your Scooter app"><div class="rp-main"><header class="st-head rp-head"><div><div class="st-eyebrow">${icon('car')} My Scooter Bros App Cars</div><h2>Add a car <small class="muted">${P.left} free of ${P.limit}</small></h2></div>${button('','scClose','st-x ghost',false,'aria-label="Close"').replace('</button>',`${icon('x')}</button>`)}</header>${carCols(carFind('sc-q', scUi.q, 'Search by name, maker or class', 'autofocus'), scPickParts(), 'sc-chips', 'sc-pick-list')}<div class="sc-pick-foot">${P.left <= 0 ? `<span class="muted small">Your app is full. Close this and press Swap on a car.</span>` : `<span class="muted small">Tap a car to add it. ${P.left} free. ${esc(gxWord('listNote', {max:P.limit}))}</span>`}${button('Done','scClose','primary small-btn')}</div></div></section>`;
   }
   function scAction(action, el) {
     if (vfAction(action, el)) return true;
+    // 2.1.5 (Trial): the Armed version of a car coming in, on and off (scArmBtn); never over the car's own changes
+    if (action === 'scArmed') { const c = vehById(el.dataset.id || ''), a = scArmed(c);
+      if (c && a && basket.veh.has(c.id) && !blocked()) { if (scIsArmed(c)) studio.delete(c.id); else if (!studio.has(c.id)) studio.set(c.id, {x:a.x}); syncPicks(); }
+      render(); if (/^[a-z0-9_]+$/.test(c?.id || '')) root.querySelector(`[data-action="scArmed"][data-id="${c.id}"]`)?.focus?.({preventScroll:true}); return true; }
     if (action === 'scOpen') { vfUi = {open:null, sure:''}; scUi = {...scUi, pick:true, q:'', cls:'all', enter:Date.now()}; render(); void loadCatalog('vehicles'); return true; }
     if (action === 'scClose') { scUi.pick = false; render(); return true; }
     if (action === 'scCls') { vfUi = {open:null, sure:''}; scUi.cls = el.dataset.k || 'all'; render(); carTop(); return true; }
@@ -4462,7 +4520,23 @@
       // 2026-12-12 the switch "Remove car trackers" (FEATURES 'tracker'), read as its row under the garages reads it: on, can still
       // do something, how many cars it takes the tracker out of and their names. The button under such a car (ui/garage-page.js
       // trkBtn) turns it on and off the row's own way (toggleFeature), so the two always agree
-      tracker:()=>{ const f = FEATURES.find(x=>x.id === 'tracker'), r = rowOf('tracker'); return f && r && !featureLocked(f) ? {on:pack.on.has('tracker'), open:featureOpen(f), n:Number(r.fixable) || 0, names:Array.isArray(r.carNames) ? r.carNames.map(String) : []} : null; }});
+      tracker:()=>{ const f = FEATURES.find(x=>x.id === 'tracker'), r = rowOf('tracker'); return f && r && !featureLocked(f) ? {on:pack.on.has('tracker'), open:featureOpen(f), n:Number(r.fixable) || 0, names:Array.isArray(r.carNames) ? r.carNames.map(String) : []} : null; },
+      ...gx215()});
+  }
+  // ---- 2.1.5 (Trial; the owner, after the lead read Save Garage's Discord #vehicle-support: "do them all ... easy for
+  // beginners"): what the Garage page's three new cards and the Scooter Bros page need from here. codeBox: ui/share.js box()
+  // in the share host (one state with the Share codes tab); appRoom: the Scooter Bros list as phoneNow counts it; putLeft: how
+  // many more new cars may go into a garage spot (money.KEEP_FREE: the engine's garageFree already leaves one spot empty;
+  // a car taken out frees its spot, as the Garage copies list counts them, carsCard); airInfo: engine/garage_air.py page_info
+  // (the catalog's 'airInfo'); picks: the catalog cars picked for the phone list
+  function gx215() {
+    return {codeBox:w=>window.ShareCodes?.box ? window.ShareCodes.box(shareHost(), w) : '', codeInput:el=>!!window.ShareCodes?.input?.(el, shareHost()),
+      appRoom:()=>{ const P = phoneNow(); return {n:P.after, max:P.limit, left:P.left}; }, putLeft, airInfo:()=>vehCat()?.airInfo || {},
+      picks:()=>[...basket.veh].map(id=>vehById(id)).filter(Boolean)};
+  }
+  function putLeft() {
+    const free = (Number(currentSlot()?.garageFree) || 0) + replOut('garage').length + gpGone.size;
+    return free - carItems().filter(c=>!c.value && draft[itemKey(c)] === '1').length;
   }
   // Undo all of the Garage page (it asks first, ui/garage-page.js): moves, removed and new cars, swaps and upgrade picks. The
   // Car Studio builds of the save's own cars stay: they are made in Car Studio, not on this page (review, 2026-12-11)
@@ -5258,6 +5332,8 @@
   const ozDemo = {share_picks:()=>window.SaveDemoShare.picks(), share_read:b=>window.SaveDemoShare.read(b.text), outfit_editor_check:b=>{ const [who, e] = Object.entries(b.edit || {})[0] || [], [slot, next] = Object.entries(e?.slots || {})[0] || []; return window.SaveDemoShare.check(OE_WHO.indexOf(who), slot, next); },
     share_outfit_code:b=>window.SaveDemoShare.outfitCode(b), share_car_code:b=>window.SaveDemoShare.carCode(b), share_look_code:b=>window.SaveDemoShare.lookCode(b), share_apply:b=>window.SaveDemoShare.apply(b)};
   // 2026-12-16 Testing: what the Testing page (ui/testing.js) gets of this page (shapes: ui/TESTING-README.md); its side card
+  // 2.1.5 Help & errors (ui/help.js): what its page gets of this one
+  function faqHost() { return {t, tv, esc, icon, button, render, copy, paint:paintPart, find:s=>root.querySelector(s)}; }
   function testingHost() {
     const demo = (a, b) => Promise.resolve().then(()=>window.SaveDemo.testing(a, b));
     return {t, tv, esc, icon, render, paint:paintPart, find:s=>root.querySelector(s), blocked:()=>blocked() || needKey(), calm:()=>!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
@@ -6417,10 +6493,25 @@
     const who = WHO[OE_WHO.indexOf(m?.[1] || (/\b(lucia|jason)\b/.exec(String(error.detail || '')) || [])[1])] || '', text = who && why && t('ostWhy_' + why) ? tv('ostWhy_' + why, {who, code:why, max:10}) : '';
     return text && who ? tv('ozPrepWhy', {who, why:text}) : copy().errors.outfit_refused;
   }
+  // 2.1.5 Help & errors: every error page links to the answer for its code (ui/help.js, "What does this mean?"). And (the
+  // owner, from users) Velocity off and a new GarlicSaves key fix most pairing failures: an error of the transfer key or of
+  // the GarlicSaves key says so in one line, with "Get a new key" (garlicLogin) and, while Velocity is on, "Turn Velocity off"
+  // (velocityToggle) next to Retry. Existing actions only
+  const keyFixErr = e => ['pair_failed','key_rejected','no_key'].includes(e?.code) || /^No PS5 transfer key:/.test(String(e?.detail || ''));
+  function errHelp(error) {
+    const tip = keyFixErr(error) ? `<p class="faq-errtip" id="faq-errtip">${icon('sparkle')}<span>${esc(t('faqErrTip'))}</span></p>` : '';
+    return tip + (window.HelpPage ? `<p class="faq-whyrow"><button type="button" class="faq-why" id="faq-why" data-action="faqWhy" data-code="${esc(error.code || 'internal')}">${icon('help')}<span>${esc(t('faqWhy'))}</span></button></p>` : '');
+  }
+  function keyFixButtons(error, action) {
+    if (!keyFixErr(error)) return '';
+    const off = pending || offline || running() || exited || quitting;
+    return (action === 'garlic_login' ? '' : button(t('keyChange'),'garlicLogin','ghost',off,'id="err-newkey"')) + (state?.velocity?.on === true ? button(t('faqVtyOff'),'velocityToggle','ghost',off,'id="err-vtyoff"') : '');
+  }
+  const keyFixRow = (error, action) => { const b = keyFixButtons(error, action); return b ? `<div class="actions">${b}</div>` : ''; };
   function errorView(error) {
     const [action,label] = recovery(error);
     // no_key: the key card is the way out; its Log in to GarlicSaves button is this page's recovery
-    if (error.code === 'no_key' && action === 'garlic_login' && ['need','error'].includes(keyMode())) return heading(t('errorTitle'),copy().errors.no_key,stepOf(state))+`<div class="card-body"><div class="status-orb error-title" aria-hidden="true">!</div>${keyCard(true)}${logs()}</div>`;
+    if (error.code === 'no_key' && action === 'garlic_login' && ['need','error'].includes(keyMode())) return heading(t('errorTitle'),copy().errors.no_key,stepOf(state))+`<div class="card-body"><div class="status-orb error-title" aria-hidden="true">!</div>${errHelp(error)}${keyFixRow(error,action)}${keyHere()}${keyCard(true)}${logs()}</div>`;
     const keyWait = KEY_WAITS.includes(action) && needKey() && !keyFreeFor(action);
     // upload_changed (0.3.2): a file changed after Upload was pressed, so nothing went and no save was held. Two ways on: Restore
     // original (ghost: it puts the PS5's own saves back, then their upload is free) or Upload again (the changed file, 1 save).
@@ -6433,7 +6524,7 @@
     // a folder's saves: swap_folder), and a Download of the guide that failed (restoreFail) offer the guide
     const rsJob = !localError && state?.job?.id != null && state.job.id === restoreFail && error === state.job.error;
     const rs = error.code === 'no_gta_save' || (error.code === 'no_story_slot' && state?.job?.kind !== 'swap_folder') || (restoreFail != null && (error === restoreFail || rsJob));
-    return heading(changed ? t('uploadChangedTitle') : t('errorTitle'),noSave ? t('uploadChangedNoSave') : errorText(error),stepOf(state))+`<div class="card-body"><div class="status-orb error-title" aria-hidden="true">!</div>${detail && !MOCK ? `<p class="error-detail">${esc(detail)}</p>` : ''}<div class="actions">${changed && !noSave ? button(t('restore'),'restore','ghost',blocked()) : ''}${rs ? button(t('restoreBtn'),'restoreOpen','ghost') : ''}${button(t(label) || label,'recover','primary',pending || offline || running() || keyWait || (action === 'upload' && subnetMismatch()),`data-recovery="${esc(action)}"`)}</div>${logs()}</div>`;
+    return heading(changed ? t('uploadChangedTitle') : t('errorTitle'),noSave ? t('uploadChangedNoSave') : errorText(error),stepOf(state))+`<div class="card-body"><div class="status-orb error-title" aria-hidden="true">!</div>${detail && !MOCK ? `<p class="error-detail">${esc(detail)}</p>` : ''}${errHelp(error)}<div class="actions">${changed && !noSave ? button(t('restore'),'restore','ghost',blocked()) : ''}${rs ? button(t('restoreBtn'),'restoreOpen','ghost') : ''}${button(t(label) || label,'recover','primary',pending || offline || running() || keyWait || (action === 'upload' && subnetMismatch()),`data-recovery="${esc(action)}"`)}${keyFixButtons(error,action)}</div>${keyRefused(error) && !keyShown ? keyHere() + keyCard(false,'need') : ''}${logs()}</div>`;
   }
   function powerView() {
     return `<section class="power-layout" id="power-dialog" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="power-title"><div class="power-card">${topControls()}${quitError ? `<div class="banner" role="alert">${esc(t(quitError))}</div>` : ''}<div class="eyebrow">${esc(t('step'))} 02 · ${esc(t('consoleSteps'))}</div><h1 id="power-title">${esc(t('powerTitle'))}</h1><div class="power-grid">${ps5Art('power','power-svg',t('powerDrawing'))}<div class="power-copy"><p class="power-button-label">&#x23FB; ${esc(t('powerLabel'))}</p><h2>${esc(t('powerRelease'))}</h2><p><strong>${esc(t('powerNotPad'))}</strong></p><p class="muted">${esc(t('powerRestart'))}</p><p class="small muted">${esc(t('powerDrawing'))}</p></div></div><div class="power-footer"><div><span class="small muted">${esc(t('countdown'))}</span><span class="timer" id="countdown">05:00</span><span class="small muted" id="timer-note">${esc(t('timerNote'))}</span></div>${cancelButton()}</div><p class="small muted" style="margin-top:15px">${esc(t('powerWait'))}</p></div></section>`;
@@ -6581,16 +6672,18 @@
     const power = !!(!exited && !offline && state && running() && state.job.needPower);
     const step = state ? shownStep() : 0;
     // Presentation only: which screen this is (mirrors the chain below), so the card entrance plays once per screen change.
-    const screenKey = exited || offline ? 'pause' : !state ? 'loading' : activeError() && !frJobErr() ? 'error' : ['history','health','about','testmode','phone'].includes(view) || (['libedit','doctor','community','restore','testing'].includes(view) && !running()) || (view === 'friends' && (!running() || frLive())) ? view : view === 'accounts' && !running() ? 'accounts' : running() ? 'run' : pickConsole ? 'connect' : state.job?.stage === 'uploaded' && state.job.status === 'done' ? 'complete' : !state.console ? 'connect' : !state.paired ? 'pair' : !state.hasSession ? 'download' : state.readyToUpload && !editAgain ? 'upload' : 'edit';
+    const screenKey = exited || offline ? 'pause' : !state ? 'loading' : view === 'faq' && window.HelpPage ? 'faq' : activeError() && !frJobErr() ? 'error' : ['history','health','about','testmode','phone'].includes(view) || (['libedit','doctor','community','restore','testing'].includes(view) && !running()) || (view === 'friends' && (!running() || frLive())) ? view : view === 'accounts' && !running() ? 'accounts' : running() ? 'run' : pickConsole ? 'connect' : state.job?.stage === 'uploaded' && state.job.status === 'done' ? 'complete' : !state.console ? 'connect' : !state.paired ? 'pair' : !state.hasSession ? 'download' : state.readyToUpload && !editAgain ? 'upload' : 'edit';
     // The key card's green "Key ready" stays on the screen where the key arrived and is gone after the next screen change.
     if (!state?.garlic?.hasKey || state.garlic.login?.status !== 'done') keyUi.readyOn = '';
     else if (!keyUi.readyOn) keyUi.readyOn = screenKey;
     else if (keyUi.readyOn !== screenKey) keyUi.readyOn = 'gone';
     keyShown = false;
+    const keyNew = !exited && !offline && !!state && keyAuto();   // 2.1.5 a new key error page: its card comes into view, glowing
     vtyAge = vtyFlip();   // 2.1.2: the Velocity switch changed just now: both switches play its short flash (vtyHero, vtyCard)
     let body;
     if (exited || offline) body = astraxoLocked && !exited && PHONE ? `<header class="card-head"><h1 id="screen-title" tabindex="-1" role="status">Scan the QR code again</h1><p>This phone is not connected to the editor any more. On your PC: GTA VI Save Editor → Tools → Use on phone, then scan the code with this phone.</p></header>` : astraxoLocked && !exited ? `<header class="card-head"><h1 id="screen-title" tabindex="-1" role="status">Sign in to Astra XO</h1><p>The GTA VI Save Editor works inside a signed-in Astra XO only. Open Astra XO, sign in, then choose PS5 Save Mods → GTA VI Save Editor.</p></header>` : `<header class="card-head"><h1 id="screen-title" tabindex="-1" role="status">${esc(t(exited ? 'quitDone' : 'offline'))}</h1></header>`;
     else if (!state) body = heading(t('loading'),t('wait'),0)+`<div class="card-body"><div class="status-orb running"></div></div>`;
+    else if (view === 'faq' && window.HelpPage) body = window.HelpPage.page(faqHost());   // 2.1.5 Help & errors (ui/help.js): over an error page too
     else if (activeError() && !frJobErr()) body = errorView(activeError());
     else if (view === 'history') body = historyView();
     else if (view === 'health') body = healthView();
@@ -6632,7 +6725,7 @@
     const keyBox = keyShown ? '' : keyCard(), needsKey = /^<section class="key-card (?!ready)/.test(keyBox) ? ' needs-key' : '';
     // 2.1.2 the big Velocity card: on top of the pages a user starts on (Connect, Pair, Download), above the key card
     const vtyBox = !power && ['connect','pair','download'].includes(screenKey) ? vtyHero() : '';
-    paint(`<div class="app-shell" style="--t:-${((Date.now() % 12000) / 1000).toFixed(2)}s"><div id="page-content" class="layout${PART === 'main' ? ' no-rail' : ''}" ${power || window.PopCard?.by() || shcDlg || window.CarEditor?.isOpen() ? 'inert' : ''}>${PART === 'main' ? '' : `<aside class="sidebar">${PART === 'side' ? '' : `<div class="brand">${brandMark('brand-logo')}<div><div class="brand-title"><span class="wordmark" aria-label="AstraXO"><span class="wm-a">Astra</span><span class="wm-xo">XO</span></span></div><div class="brand-sub">GTA VI Save Editor</div></div></div>${discordCard()}`}${membersCard()}${stepsNav(step)}${accountCard()}${sideNav()}${consoleCard()}${garlicCard()}<div class="side-foot">${power ? '' : topControls()}<span class="edition">${esc(t('version'))} <span class="mono">${esc(state?.version || '—')}</span></span></div></aside>`}${PHONE ? `<div class="phone-scrim" data-action="phoneMenu" aria-hidden="true"></div>` : ''}${PHONE ? fsSheet() : ''}<div class="content${noNet}${needsKey}">${PHONE && !power ? phoneBar(step) : ''}${power ? '' : mockPanel(false)}${power ? '' : newsBar()}${power ? '' : acctBar()}${vtyBox}${progressHead(step)}${quitError ? `<div class="banner" role="alert">${esc(t(quitError))}</div>` : ''}${networkBanner}${keyBox}${view && view !== 'accounts' && running() && !(view === 'friends' && frLive()) && !(view === 'testing' && window.TestingPage?.mine()) ? `<div class="banner info" role="status"><span>A task is still running.</span>${button('Back to task','closeView','small-btn')}</div>` : ''}${subnetWarning(step)}${screenKey === 'testing' ? testingMenu() : ''}<main class="main-card" ${enter}aria-labelledby="screen-title" aria-busy="${pending}">${body}</main><footer class="footer"><p class="foot-us">Astra XO by JazzBuzz · discord.gg/vmpcVMerAN</p><p class="foot-main">${esc(t('footer'))}</p></footer></div></div>${power ? powerView() + mockPanel(true) : ''}${power ? '' : whatsNewView() + discordWelcome() + membersView() + swapInfoView()}${power ? '' : membersPop()}<div class="toasts" id="toasts" aria-live="polite">${toastsHtml()}</div><div class="screen-reader" role="status" aria-live="polite">${esc(exited || offline ? t(exited ? 'quitDone' : 'offline') : state ? copy().stages[state.job?.stage] || t('steps')[step] : t('loading'))}</div></div><div id="win-root" ${power || shcDlg ? 'inert' : ''}>${studioView()}${rpView()}${scPickView()}${gpAddView()}</div><div id="pop-root" ${power || shcDlg ? 'inert' : ''}>${window.PopCard ? window.PopCard.html(outfitsHost()) : ''}</div><div id="shc-root">${shcDlg}</div>`);
+    paint(`<div class="app-shell" style="--t:-${((Date.now() % 12000) / 1000).toFixed(2)}s"><div id="page-content" class="layout${PART === 'main' ? ' no-rail' : ''}" ${power || window.PopCard?.by() || shcDlg || window.CarEditor?.isOpen() ? 'inert' : ''}>${PART === 'main' ? '' : `<aside class="sidebar">${PART === 'side' ? '' : `<div class="brand">${brandMark('brand-logo')}<div><div class="brand-title"><span class="wordmark" aria-label="AstraXO"><span class="wm-a">Astra</span><span class="wm-xo">XO</span></span></div><div class="brand-sub">GTA VI Save Editor</div></div></div>${discordCard()}`}${membersCard()}${stepsNav(step)}${accountCard()}${sideNav()}${consoleCard()}${garlicCard()}<div class="side-foot">${power ? '' : topControls()}<span class="edition">${esc(t('version'))} <span class="mono">${esc(state?.version || '—')}</span></span></div></aside>`}${PHONE ? `<div class="phone-scrim" data-action="phoneMenu" aria-hidden="true"></div>` : ''}${PHONE ? fsSheet() : ''}<div class="content${noNet}${needsKey}">${PHONE && !power ? phoneBar(step) : ''}${power ? '' : mockPanel(false)}${power ? '' : newsBar()}${power ? '' : keyChip()}${power ? '' : acctBar()}${vtyBox}${progressHead(step)}${quitError ? `<div class="banner" role="alert">${esc(t(quitError))}</div>` : ''}${networkBanner}${keyBox}${view && view !== 'accounts' && running() && !(view === 'friends' && frLive()) && !(view === 'testing' && window.TestingPage?.mine()) ? `<div class="banner info" role="status"><span>A task is still running.</span>${button('Back to task','closeView','small-btn')}</div>` : ''}${subnetWarning(step)}${screenKey === 'testing' ? testingMenu() : ''}<main class="main-card" ${enter}aria-labelledby="screen-title" aria-busy="${pending}">${body}</main><footer class="footer"><p class="foot-us">Astra XO by JazzBuzz · discord.gg/vmpcVMerAN</p><p class="foot-main">${esc(t('footer'))}</p></footer></div></div>${power ? powerView() + mockPanel(true) : ''}${power ? '' : whatsNewView() + discordWelcome() + membersView() + swapInfoView()}${power ? '' : membersPop()}<div class="toasts" id="toasts" aria-live="polite">${toastsHtml()}</div><div class="screen-reader" role="status" aria-live="polite">${esc(exited || offline ? t(exited ? 'quitDone' : 'offline') : state ? copy().stages[state.job?.stage] || t('steps')[step] : t('loading'))}</div></div><div id="win-root" ${power || shcDlg ? 'inert' : ''}>${studioView()}${rpView()}${scPickView()}${gpAddView()}</div><div id="pop-root" ${power || shcDlg ? 'inert' : ''}>${window.PopCard ? window.PopCard.html(outfitsHost()) : ''}</div><div id="shc-root">${shcDlg}</div>`);
     document.documentElement.lang = window.UI_LANGUAGES[lang].locale;
     document.documentElement.classList?.toggle('menu-open', PHONE && menuOpen && !power);
     const live = running() && pctTarget !== null ? `${Math.round(pctTarget)}% · ` : running() ? '… ' : state?.job?.stage === 'uploaded' && state.job.status === 'done' ? '✓ ' : '';
@@ -6664,6 +6757,7 @@
     window.LookBuilder?.after(root, lbHost());   // 2.0.1 Look builder: its 3D stage (Save Garage's models, after the user turns 3D on)
     if (window.BodyPage && CH?.body) window.BodyPage.after(root, bodyHost());   // 2026-12-16 Body Editor: its 3D stage stays and is fed (also away: it rests)
     vfPlace();   // 2026-12-11: an open car drop-down keeps its place
+    if (keyNew) keyInView(); if (view === 'faq') window.HelpPage?.after(faqHost());   // 2.1.5
     window.PopCard?.after(); if (edCat === 'outfits') window.OutfitsPage?.after(outfitsHost()); if (edCat === 'vehicles') window.GaragePage?.measure(); if (edCat === 'money') window.MoneyPage.after(moneyHost()); if (view === 'testing') window.TestingPage?.after(testingHost());   // 2026-12-16 Testing
   }
   function acceptState(next) {
@@ -6811,7 +6905,7 @@
     scenario = id; consoles = fixture.consoles; searched = true; pending = false; localError = null; dismissedError = ''; deleted = false; draftVersion = ''; powerJob = null;
     keyUi = {value:'',error:'',keyError:'',readyOn:'',demoAt:0};
     restoreEnd(); restoreSwap = restoreFail = null;   // 1.0.3: every scene starts without Restore my saves under way, but the two below
-    if (fixture.view || ['history','health','accounts','about','testmode','doctor','community','friends','restore','testing'].includes(view)) view = fixture.view || '';
+    if (fixture.view || ['history','health','accounts','about','testmode','doctor','community','friends','restore','testing','faq'].includes(view)) view = fixture.view || '';
     window.TestingPage?.scene(fixture.testing || null);   // 2026-12-16 Testing scenes
     fr = {...FR0(),...(fixture.friends || {})};   // Share with Friends scenes (friends, friends_ps5, friends_code, friends_get, friends_receive)
     if (fixture.community) cm = {...cm,user:null,login:CM_LOGIN0(),...fixture.community,th:fixture.community.th || CM_TH0(),share:{...CM_SHARE0(),...(fixture.community.share || {})}};
@@ -7037,6 +7131,10 @@
     if (action === 'insPick') { if (!ins.loading) void loadInspect(el.dataset.kind === 'slot' ? 'slot' : 'source', el.dataset.id || ''); return; }
     if (action === 'insAll') { ins.all = !ins.all; render(); return; }
     if (action === 'insCopy') { void insCopy(); return; }
+    if (action === 'faqWhy') { const e = activeError(); view = 'faq'; openDd = ''; window.HelpPage?.open(el.dataset.code || '', e?.detail || ''); render(); return; }   // 2.1.5 an error page's "What does this mean?"
+    if (/^faq[A-Z]/.test(action) && window.HelpPage?.action(action, el, faqHost())) return;
+    if (action === 'keyChip') { keyChipGo(); return; }   // 2.1.5 the key chip on top of the page
+    if (action === 'openView' && el.dataset.view === 'faq') window.HelpPage?.open('');
     if (action === 'openView') { view = el.dataset.view; openDd = ''; if (view === 'testing') menuLast.progress = 'testing'; render(); if (view === 'phone') void loadPhone(); else if (view === 'doctor') doctorOpen(); else if (view === 'community') commOpen(); else if (view === 'friends') frOpen(); else if (view === 'testing') window.TestingPage?.open(testingHost()); else if (view === 'lab') void clabLoad(); else if (view !== 'restore' || state?.console) void loadAux(['libedit','restore'].includes(view) ? 'swap' : view); return; }   // 1.0.3: no PS5 chosen, the engine lists no saves (no_console)
     if (action === 'docRescan') { void loadDoctor(docSlot()); return; }
     if (action === 'docSlot') { if (!doc.loading && el.dataset.slot !== docSlot()) { doc = {...DOC0,mockFixed:doc.mockFixed,slot:el.dataset.slot}; void loadDoctor(el.dataset.slot); } return; }
@@ -7084,6 +7182,7 @@
     if (action === 'gpCls') { gpAdd.cls = el.dataset.k || 'all'; render(); carTop(); return; }
     if (action === 'gpAddPick') { const key = el.dataset.key || '', c = gpCopy(key); const freeVis = [...gpLayout().values()].flat().filter(x=>!x).length, waiting = carItems().filter(x=>!x.value && draft[itemKey(x)] === '1' && !gpNew.has(itemKey(x)) && !replFor('garage', itemKey(x))).length;
       if (c && waiting >= freeVis) { toast(`${waiting} garage ${waiting === 1 ? 'car is' : 'cars are'} already waiting for a free spot (Garage copies).`, 'error'); gpAdd.open = false; render(); return; }
+      if (c && putLeft() <= 0) { toast(gxWord('putKeep'), 'error'); gpAdd.open = false; render(); return; }   // 2.1.5: money.KEEP_FREE, as the engine refuses it (garage_full)
       if (c && !c.value && !blocked()) { draft[key] = '1'; gpNew.set(key, {to:gpAdd.to, k:gpAdd.k}); gpLand = new Set(['new:' + key]); syncPicks(); window.GaragePage?.show(gpAdd.to); } gpAdd.open = false; gpRender(); window.GaragePage?.reveal('new:' + key); return; }
     if (action === 'rpUndo') { const x = repl.get(el.dataset.g || ''); if (x) { repl.delete(el.dataset.g); if (x.way === 'phone') { basket.veh.delete(x.id); studio.delete(x.id); } else draft[x.key] = '0'; syncPicks(); } render(); return; }
     if (action === 'studioOwn') { studioUi.own = el.dataset.k || studioUi.own; studioUi.modSlot = ''; studioUi.raw = null; render(); return; }
@@ -7439,6 +7538,7 @@
     if (CX?.input(el) || CH?.input(el) || PW?.input(el)) return;   // 2026-12-10 Completion tab: its two searches, 2026-12-14 Characters: its two
     if (el.id === 'garlic-key') { keyUi.value = el.value; return; }
     if (el.id === 'ts-q' && window.TestingPage?.input(el, testingHost())) return;   // 2026-12-16 Testing: the mission search
+    if (/^faq-/.test(el.id || '') && window.HelpPage?.input(el, faqHost())) return;   // 2.1.5 Help & errors: its search and its code lookup
     if (/^gx-/.test(el.id || '') && window.GaragePage?.input(el, garageHost())) return;   // 2026-12-11 the Garage page: its search
     if (/^(oz|cc)-/.test(el.id || '')) { const h = outfitsHost(); if (window.OutfitsPage?.input(el, h) || window.CommunityCars?.input(el, h)) return; }   // 2026-12-11 Outfits and Community cars: search, a pasted code
     if (/^ost-/.test(el.id || '') && window.OutfitStudio?.input(el, studioHost())) return;   // 2026-12-10 Outfit studio: search, a pasted code

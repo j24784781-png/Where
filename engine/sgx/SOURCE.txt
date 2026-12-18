@@ -9,3 +9,5 @@ Added by tools/vendor_savegarage.py --add from a newer version, commit bdf5ee114
 nothing else changed.
 Replaced with a newer version, commit bdf5ee11473de15ad15945500dda6b21f650323a Version 1.63.1 (package player, 1.2.7): growth.py; its import made
 relative, nothing else changed (its header names its commit).
+Replaced by tools/vendor_savegarage.py --update with a newer version, commit 81bd97797038f153862b645191b6e7fe57ac8841 Version 1.64.0: garagedata.py, garmentfamilies.py, garmentnames.py, garmentnames_i18n.py, itemnames.py, textlabels.py, tryonpieces.py; imports made
+relative, nothing else changed (each file's header names its commit).

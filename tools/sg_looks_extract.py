@@ -66,7 +66,13 @@ OUR_NAMES = {
     'j-co-security': 'Security guard', 'l-co-bunny': 'Onesie with a bunny mask', 'l-co-party-animal': 'Onesie with star glasses',
     'l-co-onesie-shades': 'Onesie with cat eye glasses', 'l-co-bunny-girl': 'Teddy, tights and bunny mask', 'l-co-devil': 'Devil with horns and claws',
     'l-co-maid': 'Maid', 'l-co-firefighter': 'Firefighter', 'l-co-doctor': 'Doctor', 'l-co-security': 'Security guard',
+    # 2.1.4 (Save Garage 1.64.0's THE TACTICAL LOOK): built from pieces his catalogue has
+    'j-md-swat-tactical': 'SWAT gear with a helmet and ski mask', 'l-md-swat-tactical': 'SWAT gear with a ski mask',
 }
+# 2.1.4: modded looks of Save Garage 1.64.0 that are not taken. Vicki's three outfits are made only of pieces other characters
+# wear (his npcpiecedata, no wardrobe item): such an outfit came out empty on a PS5 (GitHub #312), and this editor's Outfit editor
+# check refuses one (app._oe_guard npc_only_outfit), so the page would offer what it then refuses.
+LEFT_OUT = {'l-md-vicki': 'npc_only', 'l-md-vicki-street': 'npc_only', 'l-md-vicki-beach': 'npc_only'}
 # and of the few costume pieces no table names
 OUR_PIECES = {
     'bc12dbd9': 'Cartoon gloves', '6d5688a9': 'Cartoon gloves', '18c35e07': 'Security polo shirt (navy)', '65601d69': 'Security polo shirt (navy)',
@@ -242,6 +248,8 @@ def build(sg):
                           flag=o['flag'], main=main, kits=[list(k) for k in kits]))
     for group, part in (('modded', [x for x in md if x.get('group') != 'costume']), ('costume', co)):
         for o in part:
+            if o['id'] in LEFT_OUT:
+                continue
             kits = kits_of(o)
             if (NTH[o['who']], frozenset(g for g, _ in kits)) in have:
                 continue

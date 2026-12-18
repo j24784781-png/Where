@@ -66,7 +66,11 @@
     const ids = raw.ids || {}, byHash = new Map(); for (const [id, [h]] of Object.entries(ids)) if (!byHash.has(h)) byHash.set(h, id);
     const bikes = new Set(raw.bikes || []), bikeWords = new Set(), carWords = new Set(); for (const m of Object.keys(cars)) for (const ws of Object.values(cars[m])) for (const w of ws) (bikes.has(m) ? bikeWords : carWords).add(w);
     const names = Object.assign({}, raw.names); for (const [w, x] of Object.entries(raw.hwords || {})) names[w] = x[1];
-    return {home, cars, kinds, mount, ids, byHash, bikes, bikeWords, carWords, names, hwords: raw.hwords || {}, places: raw.places || {}, bones: raw.bones || {}, finishes: (raw.finishes || []).map(f => ({...f, n: f.n.replace('Colour', 'Color')})).sort((a, b) => a.n.localeCompare(b.n, 'en', {numeric: true})), looks: raw.looks || [], ready: raw.ready || {}, stats: raw.stats || {}, draws: new Set(chunk(raw.draws)), models: raw.models || {}, donors: new Map(), fit: {more: raw.more || {}, placesOf: raw.placesOf || {}, kept: raw.kept || {}, base: raw.base || {}, handlingPlaces: raw.handlingPlaces || [], dmg: new Set(chunk(raw.dmg || '')), made: raw.made || {}, xnames: raw.xnames || {}, bonehash: raw.bonehash || [], shapePlaces: raw.shapePlaces || null, drops: raw.drops || {}, maxWords: raw.maxWords || 0, proven: raw.proven || null, neverForeign: raw.neverForeign || '', policeKit: raw.policeKit || {}}};   // HOOK fit
+    for (const w of ['174ff8a9', '758f0146']) if (!names[w] && raw.xnames && raw.xnames[w]) names[w] = raw.xnames[w];   // 2.1.5: the tail light tints by the game's names
+    return {home, cars, kinds, mount, ids, byHash, bikes, bikeWords, carWords, names, hwords: raw.hwords || {}, places: raw.places || {}, bones: raw.bones || {}, finishes: (raw.finishes || []).map(f => ({...f, n: f.n.replace('Colour', 'Color')})).sort((a, b) => a.n.localeCompare(b.n, 'en', {numeric: true})), looks: raw.looks || [], ready: raw.ready || {}, stats: raw.stats || {}, draws: new Set(chunk(raw.draws)), models: raw.models || {}, donors: new Map(), fit: {more: raw.more || {}, placesOf: raw.placesOf || {}, kept: raw.kept || {}, base: raw.base || {}, handlingPlaces: raw.handlingPlaces || [], dmg: new Set(chunk(raw.dmg || '')), made: raw.made || {}, xnames: raw.xnames || {}, bonehash: raw.bonehash || [], shapePlaces: raw.shapePlaces || null, drops: raw.drops || {}, maxWords: raw.maxWords || 0, proven: raw.proven || null, neverForeign: raw.neverForeign || '', policeKit: raw.policeKit || {}},   // HOOK fit
+      // 2.1.5 (Trial): what the real saves hold per place (engine car_seen_data.py), the game's police versions of each model, the
+      // ground gap of the measured models (engine/neon/stance.json); each one may be missing: then the page says less, never more
+      seen: raw.seen && raw.seen.records > 0 ? raw.seen : null, police: raw.police || {}, gaps: raw.gaps || {}, stanceShop: raw.stanceShop || null};
   }
   function load(h) {
     if (D) return Promise.resolve();
@@ -113,6 +117,7 @@
     if ((D.cars[c.hash]?.[s] || []).includes(w) || ownMore(c.hash, s, w)) return '';
     if (OWN_ONLY.includes(c.kind)) return 'own_only';
     if (NOT_FOREIGN.test(s)) return 'not_foreign';
+    if ((D.fit.policeKit || {})[w]) return 'police_kit';                 // 2.1.5: another model's light bar or marker, also without carfit.js (engine may)
     if (SHELLS.includes(s) && SHELLS.some(x => at.has(x) && at.get(x) !== w)) return 'shell';
     const bike = D.bikes.has(c.hash), bw = D.bikeWords.has(w), cw = D.carWords.has(w) || !bw;
     if (bike !== bw && (bike || !cw)) return 'bike';
@@ -129,14 +134,16 @@
   const W = (k, v) => (E.h.word ? E.h.word(k, v) : '') || '';      // a word of the editor's own list (ui/locales.js): the Car Studio's notes and credits
   const itemOf = id => E.h.items().find(x => x.id === id) || null;
   // everything the page needs of the open car: what is on it (now), what the factory put there, what is picked (at: with the picks)
-  function car() {
-    const item = itemOf(E.id), own = (E.own && (item?.own || []).find(x => x.k === E.own)) || null, meta = D?.ids[E.id];
-    if (!item || !meta || (E.own && !own)) return null;
-    const words = own ? chunk(own.w) : chunk(E.base.get(E.id)), now = new Map();
+  // 2.1.5: carFor(id, own) any car of the list (the Review asks for cars that are not open); car() the open one
+  const car = () => carFor(E.id, E.own);
+  function carFor(id, ownK, strict = false) {                         // strict: a new car whose parts the page has not got yet is none
+    const item = itemOf(id), own = (ownK && (item?.own || []).find(x => x.k === ownK)) || null, meta = D?.ids[id];
+    if (!item || !meta || (ownK && !own) || (strict && !own && !E.base.has(id))) return null;
+    const words = own ? chunk(own.w) : chunk(E.base.get(id)), now = new Map();
     for (const w of words) { const s = D.home.get(w); if (s && !now.has(s)) now.set(s, w); }
     const factory = new Map(now);
     for (const [s, w] of Object.entries(own?.fd || {})) { if (w) factory.set(s, w); else factory.delete(s); }
-    const s = E.h.studio.get(key()) || {}, c = {item, own, hash: meta[0], kind: meta[1], words, now, factory, s, air: AIR.includes(meta[1])};
+    const s = E.h.studio.get(ownK ? 'own:' + ownK : id) || {}, c = {item, own, hash: meta[0], kind: meta[1], words, now, factory, s, air: AIR.includes(meta[1])};
     c.at = new Map(now);
     if (s.x) { c.at = new Map(); for (const w of chunk(s.x)) { const p = D.home.get(w); if (p) c.at.set(p, w); } }
     for (const [k, w] of Object.entries(s.m || {})) { const p = D.home.get(w) || D.places[k]; if (p) c.at.set(p, w); }
@@ -332,7 +339,7 @@
       const q = E.h.norm(E.q), hits = other && other.filter(([x]) => !q || E.h.norm(`${nameOf(null, x)} ${donorsOf(x).slice(0, 6).map(carName).join(' ')}`).includes(q));
       return `<div class="ce-opts" role="group" aria-label="${esc(placeText(c, p))}">${first.join('')}${list.map(x => optBtn(p, x, nameOf(c, x), names.filter(n => n === nameOf(c, x)).length > 1 ? T('option', {n: own.indexOf(x) + 1}) : '', w === x, '', tr(x))).join('')}</div>
         ${p === 'tyres_sidewall_sticker' && W('stLetterNote') ? `<p class="ce-hint">${esc(W('stLetterNote'))}</p>` : ''}
-        ${[...own, w].some(x => D.draws.has(x)) || /^respray_ext_(bonnet|roof|mirrors|bumper_[fr]|spoiler_body)$|exh_tips|brake_caliper|^suspension/.test(p) ? '' : hint('noDraw')}
+        ${[...own, w].some(x => D.draws.has(x)) || /^respray_ext_(bonnet|roof|mirrors|bumper_[fr]|spoiler_body)$|exh_tips|brake_caliper|^suspension/.test(p) ? '' : hint('noDraw')}${p === WINDOW_TINT ? `<p class="ce-hint warn">${esc(T('vw_window'))} ${esc(T('windowTint'))}</p>` : ''}
         ${canOther(c, p) ? `<button type="button" class="ce-more${other ? ' on' : ''}" data-ce="foreign" data-p="${esc(p)}" aria-expanded="${!!other}">${IC.merge}<span>${esc(T('fromOthers'))}</span></button>` : ''}
         ${other ? `${finder(T('findPart'))}<div class="ce-opts" id="ce-hits">${hits.slice(0, E.page * ONE_PAGE).map(([x, g]) => { const n = nameOf(null, x), from = carName(donorsOf(x)[0]); return optBtn(p, x, n || from || T('otherPart'), n ? from : '', w === x, g); }).join('') || none('noneFound')}</div>${moreBtn(hits.length - E.page * ONE_PAGE)}` : ''}`;
     }, !!mark?.none);
@@ -354,19 +361,24 @@
       const bars = STATS.filter(([k]) => typeof st[k] === 'number').map(([k, n, u, d]) => `<div class="ce-bar"><span>${esc(n)}</span><i><b style="width:${Math.min(100, rank(k, st[k]))}%"></b></i><em>${esc(Number(st[k].toFixed(d)).toLocaleString('en-US') + u)}</em></div>`).join('');
       // Bulletproof (1.1.0, from Save Garage 1.61.0 by NotHGM): what each level does, what the car has, Trial, and who found it (stArmBy)
       const a = E.h.armour(E.id, E.own), on = c.s.b || (a ? String(a.level) : ''), has = a && !a.level ? [a.glass && 'stArmGlass', a.tyres && 'stArmTyres', a.weak && 'stArmWeak'].filter(Boolean).map(k => W(k)) : [];
-      const armBtn = (v, l, d) => `<button type="button" class="ce-opt ce-arm${on === v ? ' on' : ''}" id="ce-arm-${v}" data-ce="arm" data-v="${v}" aria-pressed="${on === v}"><b>${esc(T(l))}${v === '0' ? '' : ' ' + chip()}</b><small><span>${esc(W(d))}</span>${E.own && v === String(a.level) ? `<em class="ce-g fits">${esc(W('stArmNow'))}</em>` : ''}</small></button>`;
+      // 2.1.5: Max says the truth of 1.2.7 (engine car_armour: level 2 writes level 1, the game kept one grade per place)
+      const armBtn = (v, l, d) => `<button type="button" class="ce-opt ce-arm${on === v ? ' on' : ''}" id="ce-arm-${v}" data-ce="arm" data-v="${v}" aria-pressed="${on === v}"><b>${esc(T(l))}${v === '0' ? '' : ' ' + chip()}</b><small><span>${esc(v === '2' ? T('armMaxD') : W(d))}</span>${E.own && v === String(a.level) ? `<em class="ce-g fits">${esc(W('stArmNow'))}</em>` : ''}</small></button>`;
       const arm = a ? `<h3>${esc(T('armour'))}</h3><p class="ce-hint">${esc(W('stArmIntro'))}</p><div class="ce-opts ce-arms" role="group" aria-label="${esc(T('armour'))}">${armBtn('0', 'armOff', 'stArmOffD')}${armBtn('1', 'armOn', 'stArmOnD')}${armBtn('2', 'armMax', 'stArmMaxD')}</div>
         ${has.length ? `<p class="ce-hint ce-arm-has">${esc(W('stArmHas', {list: has.join(', ')}))}</p>` : ''}<p class="ce-hint warn">${esc(W('stArmNote'))}</p><p class="ce-hint ce-credit">${esc(W('stArmBy'))}</p>` : '';
       const u = c.item.unique, uc = u && /^#[0-9a-f]{6}$/i.test(u.colour || '') ? u.colour : '';
       const one = u ? `<div class="ce-card ce-unique">${uc ? `<span class="ce-sw" style="background:${uc}" title="${esc(uc)}" aria-hidden="true"></span>` : ''}<div><b>${esc(T('unique'))}</b><small>${esc(u.about || T('uniqueNote'))}</small></div></div>` : '';
       return `<div class="ce-card ce-sum"><span class="ce-pic">${pic(c.item)}</span><div><b>${esc(c.item.game || c.item.name)}</b><small>${esc([E.h.cls(c.item.cls), c.item.maker].filter(Boolean).join(' · '))}</small><small>${esc(T('lists', {n: c.places.length}))}</small></div></div>${one}
         ${picksHtml(c)}<div class="ce-acts">${btn('carbon', 'brush', T('carbonAll'), '', c.air || !carbonOf(c).length ? 'disabled' : '')}${btn('stock', 'car', T('allFactory'), '', c.air ? 'disabled' : '')}${btn('reset', 'undo', T('resetCar'), '', changes(key()) ? '' : 'disabled')}</div>
-        ${arm}${bars ? `<h3>${esc(T('drives'))}</h3><div class="ce-card">${bars}${hint('drivesNote')}</div>` : ''}${groupsHtml(c, 'car')}`;
+        ${arm}${perfHtml(c)}${bars ? `<h3>${esc(T('drives'))}</h3><div class="ce-card">${bars}${hint('drivesNote')}</div>` : ''}${groupsHtml(c, 'car')}`;
     },
+    // 2.1.5: the police card and the tail lights first, then the places of the lights
+    lights(c) {
+      if (!E.wrapsColours && !colNo && (D.police[c.hash] || []).length && window.CarWraps && !colTry) void coloursKnown(c).then(() => { if (E.el && E.wrapsColours && E.tab === 'lights') draw('body'); });
+      const tail = tailHtml(c); return policeHtml(c) + tail + groupsHtml(c, 'lights', tail ? new Set([TAIL_P]) : null); },
     presets(c) {
       const mine = presets(), n = presetOf(c).length, can = !c.air && !OWN_ONLY.includes(c.kind);
       const look = L => { const on = lookOn(c, L), ok = on || lookCan(c, L), [name, text] = LOOK_NAMES[L[0]] || [L[0], '']; return `<button type="button" class="ce-look${on ? ' on' : ''}" data-ce="look" data-v="${esc(L[0])}" aria-pressed="${on}" ${ok ? '' : `disabled title="${esc(T('notThisCar'))}"`}><b>${esc(name)}</b><small>${esc(ok ? text : T('notThisCar'))}</small><i aria-hidden="true">${IC.check}</i></button>`; };
-      const looks = can ? [...LOOK_GROUPS, 'glitch'].map(g => { const l = D.looks.filter(L => (LOOK_GROUPS.includes(L[1]) ? L[1] : 'glitch') === g); return l.length ? `<h4>${esc(T('l_' + g))}</h4><div class="ce-looks">${l.map(look).join('')}</div>` : ''; }).join('') : '';
+      const looks = can ? [...LOOK_GROUPS, 'glitch'].map(g => { const l = D.looks.filter(L => (LOOK_GROUPS.includes(L[1]) ? L[1] : 'glitch') === g); return l.length ? `<h4>${esc(T('l_' + g))}</h4>${g === 'police' ? hint('lookPolice') : ''}<div class="ce-looks">${l.map(look).join('')}</div>` : ''; }).join('') : '';   // 2.1.5: where the full police versions are
       const R = readyOf(c), ready = [R.elegy.length ? ['elegy', 'rElegy', T('rElegyD', {n: R.elegy.length})] : 0, R.steer.length ? ['steer', 'rSteer', T('rSteerD')] : 0].filter(Boolean).map(([v, a, b]) => `<button type="button" class="ce-look" data-ce="ready" data-v="${v}"><b>${esc(T(a))}</b><small>${esc(b)}</small></button>`).join('');
       const fun = (rimOn(c) && E.h.rims().length) || (c.item.studio?.paints || []).length;
       return `${E.said ? `<p class="ce-hint warn" id="ce-said" role="status">${esc(E.said)}</p>` : ''}<div class="ce-acts">${btn('surprise', 'star', T('surprise'), '', fun ? `title="${esc(T('surpriseD'))}"` : 'disabled')}</div><h3>${esc(T('myPresets'))}</h3>${hint('presetNote')}<div class="ce-line"><input id="ce-pre-name" maxlength="40" placeholder="${esc(T('presetName'))}" aria-label="${esc(T('presetName'))}" autocomplete="off">${btn('preSave', 'star', T('save'), '', n ? '' : `disabled title="${esc(T('presetNone'))}"`)}</div>
@@ -387,7 +399,7 @@
       const rims = E.h.rims(), cur = c.s.r || '', name = r => r.n || r.l, atR = rims.find(r => r.h === c.at.get('rims')), q = E.h.norm(E.q), mark = E.h.okMarks(c.item.studio?.rimsOk, rims.map(r => r.h));
       return stanceHtml(c) + rowBox('rims', '#rims', T('rims'), atR ? name(atR) : T('asItIs'), String(rims.length || ''), E.open === '#rims', !!cur, () => { if (!rimOn(c)) return none('noRims');
         const l = rims.filter(r => !q || E.h.norm(`${r.n || ''} ${r.l} ${r.f}`).includes(q));
-        return `${finder(T('findRim'))}<div class="ce-rims" id="ce-hits"><button type="button" class="ce-rim${cur ? '' : ' on'}" data-ce="rim" data-w="" aria-pressed="${!cur}"><span class="ce-pic">${IC.undo}</span><b>${esc(T('asItIs'))}</b></button>${l.slice(0, E.page * ONE_PAGE).map(r => `<button type="button" class="ce-rim${cur === r.h ? ' on' : ''}" data-ce="rim" data-w="${esc(r.h)}" aria-pressed="${cur === r.h}"><span class="ce-pic">${E.h.rimPic(r)}</span><b>${esc(name(r))}${mark.trial(r.h) ? ' ' + chip() : ''}</b><small>${esc(r.f)}</small></button>`).join('')}</div>${moreBtn(l.length - E.page * ONE_PAGE)}`; }, rimOn(c) && rims.length > 0 && mark.none) + groupsHtml(c, 'wheels');
+        return `${finder(T('findRim'))}<div class="ce-rims" id="ce-hits"><button type="button" class="ce-rim${cur ? '' : ' on'}" data-ce="rim" data-w="" aria-pressed="${!cur}"><span class="ce-pic">${IC.undo}</span><b>${esc(T('asItIs'))}</b></button>${l.slice(0, E.page * ONE_PAGE).map(r => `<button type="button" class="ce-rim${cur === r.h ? ' on' : ''}" data-ce="rim" data-w="${esc(r.h)}" aria-pressed="${cur === r.h}"><span class="ce-pic">${E.h.rimPic(r)}</span><b>${esc(name(r))}${mark.trial(r.h) ? ' ' + chip() : ''}</b><small>${esc(r.f)}</small></button>`).join('')}</div>${moreBtn(l.length - E.page * ONE_PAGE)}`; }, rimOn(c) && rims.length > 0 && mark.none) + wheelNotes(c) + groupsHtml(c, 'wheels');
     },
     plate(c) { return E.h.plateHtml(E.id, E.own) + groupsHtml(c, 'plate'); },
     interior(c) { const g = groupsHtml(c, 'interior'); return g && W('stInteriorNote') ? `<p class="ce-hint">${esc(W('stInteriorNote'))}</p>${g}` : g; },
@@ -420,9 +432,172 @@
     if (s.b) out.push(['b', `${T('armour')}: ${T(['armOff', 'armOn', 'armMax'][Number(s.b)] || 'armOff')}`]);
     return out;
   }
+  // ---- 2.1.5 What the game will show (Trial; Save Garage's #vehicle-support: "my changes are not in the game"). Each change with
+  // what is known of it, never a guess (where nothing is known: "not checked in the game"):
+  //   yes      the game's own part for this car (its own lists, an option of the Car Studio's lists the engine has proven), its
+  //            factory part back, a part taken off, a plate (PS5-tested)
+  //   likely   a part of another car the fit check measured as fitting (or a wheel part: it goes on the wheel), a height of the
+  //            game's own handling data (1 step = 1 cm), armour players tested on Xbox and PS5
+  //   unknown  not checked in the game: an option not proven yet, a part of another car nobody measured, wheel steps, a paint
+  //            finish, a handling setting, a place no car of the real saves held (engine car_seen_data.py)
+  //   no       the game drops or ignores it: another car's stickers, cargo or roof box (the game took them off after a drive,
+  //            engine car_editor.DROPS), window tint (the game keeps it as a shop row under the car, not as a part: no record of
+  //            the real saves holds one), a part of another car that has no mount point here or sits wrong (fit check)
+  //   preview  only in the 3D view: a colour tried there (never saved)
+  const V_ORDER = ['yes', 'likely', 'unknown', 'no', 'preview'], HEIGHT = /^suspension(_front|_rear)?$/, WINDOW_TINT = '8fa5bfc6';
+  function fitOf(c, p, w) {                                           // the fit check's word on a part of another car, or null
+    const F = window.CarFit; if (!F) return null;
+    if (F.kindOf(p) === 'wheel') return {v: 'fits', why: 'wheels'};
+    const joints = (D.mount.get(w) || []).map(i => (D.fit.bonehash || [])[i]).filter(Boolean);
+    try { return F.verdict(c.hash, w) || F.estimateFor(c.hash, w, p, {model: (D.fit.made || {})[w], joints}) || null; } catch { return null; }
+  }
+  function partVerdict(c, p, w) {
+    const fac = c.factory.get(p) || '', seen = D.seen ? D.seen.places[p] || 0 : null, hand = (D.fit.handlingPlaces || []).includes(p), stance = HEIGHT.test(p) || /^wheel_/.test(p);
+    if (p === WINDOW_TINT) return ['no', T('vw_window')];
+    if (w === fac) return ['yes', T('vw_back')];
+    if ((D.fit.drops || {})[p] && !isMine(c, w)) return ['no', T('vw_dropped')];
+    if (D.fit.dmg && D.fit.dmg.has(w)) return ['unknown', T('vw_damaged')];          // engine car_names.json: a damaged version
+    if (seen === 0 && !hand && !stance) return ['unknown', T('vw_never', {m: D.seen.records.toLocaleString('en-US')})];
+    const st = c.ours.get(p);
+    if (st && (st[1].opts || []).some(o => o[0] === w)) return (st[1].ok || []).includes(w) ? ['yes', T('vw_own')] : ['unknown', T('vw_trialPart')];
+    if (isOwn(c, w)) return ['yes', T('vw_own')];
+    const kept = [c.hash, (D.fit.base || {})[c.hash]].some(h => h && chunk((D.fit.kept || {})[h]).includes(w));   // engine car_kept.json / car_seen_data.py
+    if (kept) return ['likely', T('vw_kept')];
+    if ((D.police[c.hash] || []).some(L => chunk(L[3]).includes(w))) return ['yes', T('vw_police')];   // the game's own police version of this model
+    if (HEIGHT.test(p)) return window.CarStance?.PROVEN?.has(w) ? ['likely', T('vw_height')] : ['unknown', T('vw_step')];
+    if (/^wheel_/.test(p)) return ['unknown', T('vw_wheelStep')];
+    if (hand) return ['unknown', T('vw_setting')];
+    // made for a body variant of this car's model (the Elegy's widebody, engine car_names.json "m" and car_parts "extra"), on another body
+    const mm = (D.fit.made || {})[w], base = (D.fit.base || {})[c.hash] || c.hash;
+    if (mm && mm !== c.hash && (D.fit.base || {})[mm] === base) return ['unknown', T('vw_variant', {car: carName(mm) || mm})];
+    const j = fitOf(c, p, w);
+    if (j && (j.v === 'fits' || j.v === 'should')) return ['likely', T(j.why === 'wheels' ? 'vw_wheel' : 'vw_fits')];
+    if (j && j.v === 'off') return ['no', T('vw_off', {why: window.CarFit.text(j, E.h.lang)})];
+    if (j && j.v === 'close') return ['unknown', T('vw_off', {why: window.CarFit.text(j, E.h.lang)})];
+    return ['unknown', T('vw_other')];
+  }
+  // [{k, text, v, why}] in the order of "Changes on this car"; open: the car on the page (its colour tried in 3D counts too)
+  function gameView(c, open = true) {
+    const s = c.s, st = c.item.studio || {}, mods = st.mods || {}, ok = (l, w) => Array.isArray(l) && l.includes(w), out = [];
+    for (const [k, text] of picksOf(c)) {
+      const i = k.indexOf(':'), a = i < 0 ? k : k.slice(0, i), p = i < 0 ? '' : k.slice(i + 1);
+      const v = a === 'x' ? ['unknown', T('vw_shared')] : a === 'r' ? (ok(st.rimsOk, s.r) ? ['yes', T('vw_rim')] : ['unknown', T('vw_trialPart')])
+        : a === 'l' ? (ok(st.paintsOk, s.l) ? ['yes', T('vw_own')] : ['unknown', T('vw_trialPart')]) : a === 'm' ? (ok(mods[p]?.ok, s.m[p]) ? ['yes', T('vw_own')] : ['unknown', T('vw_trialPart')])
+        : a === 'f' ? partVerdict(c, p, s.f[p]) : a === 'd' ? ['yes', T(c.factory.get(p) ? 'vw_offFac' : 'vw_offEmpty')] : a === 't' ? ['unknown', T('vw_finish')]
+        : a === 'p' ? ['yes', T('vw_plate')] : a === 'b' ? (s.b === '0' ? ['yes', T('vw_armOff')] : ['likely', T(s.b === '2' ? 'vw_armMax' : 'vw_arm')]) : ['unknown', ''];
+      out.push({k, text, v: v[0], why: v[1]});
+    }
+    if (open && E.colour && !c.air) out.push({k: '', text: T('colourTried'), v: 'preview', why: T('vw_colour')});
+    return out;
+  }
+  const countOf = g => Object.fromEntries(V_ORDER.map(v => [v, g.filter(x => x.v === v).length]));
+  const vChip = v => `<em class="ce-v v-${v}">${esc(T('v_' + v))}</em>`;
   function picksHtml(c) {
-    const l = picksOf(c);
-    return `<h3>${esc(T('changesOn'))}<small>${l.length}</small></h3>${l.length ? `<ul class="ce-picks" id="ce-picks">${l.map(([k, text]) => `<li><span>${esc(text)}</span><button type="button" class="ce-ic" data-ce="drop" data-v="${esc(k)}" aria-label="${esc(T('takeBack'))}: ${esc(text)}" title="${esc(T('takeBack'))}">${IC.x}</button></li>`).join('')}</ul>` : hint('noChanges')}`;
+    const l = picksOf(c), g = gameView(c), n = countOf(g), tried = g.find(x => x.v === 'preview');
+    const sum = g.length ? `<p class="ce-shows" id="ce-shows" role="status"><b>${esc(T('showsTitle'))}</b> ${V_ORDER.filter(v => n[v]).map(v => `<span class="v-${v}">${esc(T('n_' + v, {n: n[v]}))}</span>`).join('')}</p>` : '';
+    return `<h3>${esc(T('changesOn'))}<small>${l.length}</small></h3>${sum}${l.length ? `<ul class="ce-picks" id="ce-picks">${g.filter(x => x.k).map(({k, text, v, why}) => `<li class="v-${v}"><span>${esc(text)}<small>${vChip(v)} ${esc(why)}</small></span><button type="button" class="ce-ic" data-ce="drop" data-v="${esc(k)}" aria-label="${esc(T('takeBack'))}: ${esc(text)}" title="${esc(T('takeBack'))}">${IC.x}</button></li>`).join('')}</ul>` : hint('noChanges')}
+      ${tried ? `<p class="ce-hint">${vChip('preview')} ${esc(tried.why)}</p>` : ''}${l.length ? `<p class="ce-hint ce-later">${esc(T('savedLater'))}</p>` : ''}`;
+  }
+  // ---- 2.1.5 Quick setups (Trial): the game's own handling parts (engine car_editor.json handling: Save Garage's data, the handling
+  // idea by expcodes), each named as the game's data names it. mayNot (engine car_editor.may) decides what may go on, as for every part.
+  const hname = w => String(D.hwords[w]?.[1] || D.names[w] || '');
+  const stage = n => { const m = /Stage (\d)/.exec(n) || /Torque \+(\d+)/.exec(n); return m ? Number(m[1]) * (/Stage/.test(n) ? 1000 : 1) : -1; };
+  const dragOf = n => { const m = /^Drag ([-+][\d.]+)/.exec(n); return m ? Number(m[1]) : 9; };
+  function perfOf(c) {
+    const fits = w => !!w && (c.at.get(D.home.get(w)) === w || !mayNot(c, w, c.at));
+    // mine: only the car's own lists and the Car Studio's (an engine stage belongs to the model's engine family); else every word
+    // of the game's handling data for that setting (steering, tyre grip, grip and drag: settings any car takes)
+    const pool = (k, mine) => { const s = D.kinds[k]?.s, own = s ? (D.cars[c.hash]?.[s] || []) : [], st = s ? (c.ours.get(s)?.[1].opts || []).map(o => o[0]) : []; return [...new Set([...own, ...st, ...(mine ? [] : D.kinds[k]?.w || [])])].filter(fits); };
+    const first = (k, re, mine) => pool(k, mine).find(w => re.test(hname(w) || nameOf(c, w))) || '';
+    const best = (k, f) => pool(k, true).map(w => [w, f(hname(w) || nameOf(c, w))]).filter(x => x[1] > -1).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+    const low = k => pool(k).map(w => [w, dragOf(hname(w))]).filter(x => x[1] < 0).sort((a, b) => a[1] - b[1])[0]?.[0] || '';
+    const L = [['drift', [first('steer', /75/), first('traction', /^Average/), first('profile', /Grip to the front \+/)]],
+      ['grip', [first('traction', /^Track 3A/)]],
+      ['speed', [best('engine', stage), first('induction', /^Turbo Upgrade$/), low('profile')]]];
+    const a = !c.air && E.h.armour ? E.h.armour(E.id, E.own) : null;
+    return [...L.map(([id, ws]) => ({id, words: ws.filter(Boolean)})), {id: 'tough', arm: !!a, level: a ? String(a.level) : '', words: []}];
+  }
+  const perfOn = (c, x) => (x.id === 'tough' ? x.arm && ((c.s.b || x.level) === '1' || (c.s.b || x.level) === '2') : x.words.length > 0 && x.words.every(w => c.at.get(D.home.get(w)) === w));
+  function perfHtml(c) {
+    if (c.air || OWN_ONLY.includes(c.kind)) return '';
+    const L = perfOf(c);
+    const b = x => { const on = perfOn(c, x), can = x.arm || x.words.length > 0, names = x.arm ? '' : x.words.map(w => hname(w) || nameOf(c, w)).filter(Boolean).join(' · ');
+      return `<button type="button" class="ce-look ce-perf${on ? ' on' : ''}" id="ce-perf-${x.id}" data-ce="perf" data-v="${x.id}" aria-pressed="${on}" ${can ? '' : 'disabled'}><b>${esc(T('f_' + x.id))} ${chip()}</b><small>${esc(can ? T('fd_' + x.id) : T('f_none'))}</small>${names ? `<small class="ce-perf-w">${esc(names)}</small>` : ''}<i aria-hidden="true">${IC.check}</i></button>`; };
+    return `<h3>${esc(T('perfTitle'))}</h3>${hint('perfNote')}<div class="ce-looks ce-perfs">${L.map(b).join('')}</div>${E.said && E.tab === 'car' ? `<p class="ce-hint warn" id="ce-said" role="status">${esc(E.said)}</p>` : ''}`;
+  }
+  function perfClick(c, id) {
+    const x = perfOf(c).find(y => y.id === id); if (!x) return;
+    if (x.arm) { const a = E.h.armour(E.id, E.own); return void edit(s => { if (perfOn(c, x)) { if (a && a.level && E.own) s.b = '0'; else delete s.b; } else if (a && a.level === 1) delete s.b; else s.b = '1'; }); }
+    if (perfOn(c, x)) return void edit(s => { for (const w of x.words) { const p = D.home.get(w); if (c.now.get(p) !== w) setPart(c, p, null, s); } }, {whole: true});
+    told(applyWords(c, x.words));
+  }
+  // ---- 2.1.5 Police (Trial): the game's own police versions of this model (engine car_editor.police_looks: its configurations
+  // in our catalog, the lights where the game puts them on this car, its paint job and colours: the two-tone too). Another
+  // model's light bar never goes on (engine: own only), and the police spec is never written (see polActNo)
+  const cfgOf = n => { const m = /config (\d+)/.exec(n); return m ? m[1] : ''; };
+  // the words of a police version that may go on this car (or are on it); on: all of those are on (a refused one never counts)
+  const polCan = (c, ws) => ws.filter(w => c.at.get(D.home.get(w)) === w || !mayNot(c, w, c.at));
+  const polOn = (c, ws) => { const ok = polCan(c, ws); return ok.length > 0 && ok.every(w => c.at.get(D.home.get(w)) === w); };
+  function policeHtml(c) {
+    if (c.air || OWN_ONLY.includes(c.kind)) return '';
+    const looks = D.police[c.hash] || [], held = [...c.now.values()].some(w => D.fit.policeKit[w]);
+    const sw = `<div class="ce-pol-act"><button type="button" class="ce-sw" id="ce-pol-act" role="switch" aria-checked="false" disabled aria-describedby="ce-pol-why"><span>${esc(T('polAct'))}</span><i></i></button><p class="ce-hint" id="ce-pol-why">${esc(T('polActNo'))}</p></div>`;
+    const b = (L, i) => { const ws = chunk(L[3]), can = polCan(c, ws).length, on = polOn(c, ws), n = cfgOf(L[1]);
+      return `<button type="button" class="ce-look${on ? ' on' : ''}" id="ce-pol-${i}" data-ce="police" data-i="${i}" aria-pressed="${on}" ${can ? '' : 'disabled'}><b>${esc(T(L[2] ? 'polSlick' : 'polPatrol'))}${n ? ` · ${esc(T('config', {n}))}` : ''} ${chip()}</b><small>${esc(T(L[2] ? 'polSlickD' : 'polPatrolD'))}</small><small class="ce-perf-w">${esc(T('partsOf', {n: can, m: ws.length}))}</small><i aria-hidden="true">${IC.check}</i></button>`; };
+    return `<section class="ce-card ce-pol" aria-labelledby="ce-pol-h"><h3 id="ce-pol-h">${esc(T('polTitle'))}</h3>${sw}${held ? hint('polHas') : ''}
+      ${looks.length ? `${hint('polLooks')}<div class="ce-looks">${looks.map(b).join('')}</div>${looks.some(L => L[2]) ? '' : hint('polNoSlick')}<p class="ce-hint warn">${esc(T('polStay'))}</p>` : `<p class="ce-hint warn">${esc(T('polNone'))}</p>`}${E.said && E.tab === 'lights' ? `<p class="ce-hint warn" id="ce-said" role="status">${esc(E.said)}</p>` : ''}${hint('polNote')}</section>`;
+  }
+  // the body colours of a police look go on when they are the game's common colours (engine wraps.known_colour, as at Done); the
+  // page knows them from the Wraps panel's data: asked for here when the Paint tab was not open yet (the two-tone needs them)
+  let colTry = null, colNo = false;                                     // colNo: the answer did not come; not asked again
+  function coloursKnown(c) {
+    if (E.wrapsColours || colNo || !window.CarWraps) return Promise.resolve();
+    return colTry ||= Promise.resolve().then(() => window.CarWraps.fetch(c.hash, true, c.kind, [...c.factory.values()])).then(d => {
+      if (d && d.ok && !E.wrapsColours) E.wrapsColours = new Set((d.places || []).filter(p => /^paint[123]_colour$/.test(p[0])).flatMap(p => [...(p[3] || []), ...(p[4] || [])].map(r => r[0])));
+      else if (!E.wrapsColours) colNo = true;
+    }).catch(() => { colNo = true; }).finally(() => { colTry = null; });
+  }
+  async function policeClick(c, i) {
+    const L = (D.police[c.hash] || [])[i]; if (!L) return;
+    const ws = chunk(L[3]);
+    if (polOn(c, ws)) return void edit(s => { for (const w of ws) { const p = D.home.get(w); if (c.now.get(p) !== w && c.at.get(p) === w) setPart(c, p, null, s); } }, {whole: true});
+    if (ws.some(w => /^paint[123]_colour$/.test(D.home.get(w) || ''))) await coloursKnown(c);
+    const c2 = E.el && car(); if (!c2 || c2.hash !== c.hash) return;
+    told(applyWords(c2, ws));
+  }
+  // ---- 2.1.5 Tail lights (Trial): the game has two smoked rear tints and no clear one (a car without tint has no tint word; Save
+  // Garage's "None" word is in no save: engine neon_vehicles.NOT_IN_GAME_WORDS). Where the game uses them: the models whose own
+  // lists have them, and what its cars held in the real saves (engine car_seen_data.py pairs, car_kept.json)
+  const TAIL = [['174ff8a9', 'tint50'], ['758f0146', 'tint70']], TAIL_P = 'light_tint_rear';
+  function tailHtml(c) {
+    if (c.air || OWN_ONLY.includes(c.kind)) return '';
+    const now = c.now.get(TAIL_P) || '', at = c.at.get(TAIL_P) || '', fac = c.factory.get(TAIL_P) || '', can = w => at === w || !mayNot(c, w, c.at);
+    const where = [...new Set(Object.keys(D.cars).filter(h => (D.cars[h][TAIL_P] || []).some(w => TAIL.some(t => t[0] === w))).concat(Object.entries(D.fit.kept || {}).filter(([, x]) => TAIL.some(t => chunk(x).includes(t[0]))).map(([h]) => h)))].map(carName).filter(Boolean).sort();
+    const opts = [['', 'tintNone', !fac || at === ''], ...TAIL.map(([w, k]) => [w, k, can(w)])];
+    const any = TAIL.some(([w]) => can(w));
+    return `<section class="ce-card ce-tail" aria-labelledby="ce-tail-h"><h3 id="ce-tail-h">${esc(T('tailTitle'))} ${chip()}</h3>${hint('tailNote')}
+      ${any || now ? `<div class="ce-opts" role="group" aria-labelledby="ce-tail-h">${opts.map(([w, k, ok]) => `<button type="button" class="ce-opt${at === w ? ' on' : ''}" data-ce="tail" data-w="${w}" aria-pressed="${at === w}" ${ok ? '' : 'disabled'}><b>${esc(T(k))}</b></button>`).join('')}</div>${fac ? hint('tailFactory') : ''}` : ''}
+      ${any ? '' : `<p class="ce-hint">${esc(where.length ? T('tailWhere', {list: where.join(', ')}) : T('tailNo'))}</p>`}</section>`;
+  }
+  function tailClick(c, w) {                                         // a tint picked and pressed again: the pick goes
+    const now = c.now.get(TAIL_P) || '', at = c.at.get(TAIL_P) || '';
+    return void edit(s => { if (w && at === w) setPart(c, TAIL_P, null, s); else if (w) setPart(c, TAIL_P, w === now ? null : w, s); else setPart(c, TAIL_P, now ? '' : null, s); }, {focus: ''});
+  }
+  // ---- 2.1.5 Wheels: other rims at the back (only the models with a list of rear rims of their own) and wheel colour
+  function wheelNotes(c) {
+    if (c.air || OWN_ONLY.includes(c.kind)) return '';
+    const base = (D.fit.base || {})[c.hash] || c.hash, mine = (D.cars[base]?.rims_rear || []).length > 0;
+    const can = [...new Set(Object.keys(D.cars).filter(h => (D.cars[h].rims_rear || []).length).map(carName).filter(Boolean))].sort();
+    return `<div class="ce-card ce-wnotes">${mine ? hint('rearYes') : `<details class="ce-info"><summary>${esc(T('rearNo', {n: can.length}))}</summary><p>${esc(can.join(', '))}</p></details>`}${hint('wheelColour')}</div>`;
+  }
+  // the Review's line for a car (ui/app.js studioSummary): "In the game: 3 show · 1 not checked ..."; '' when nothing is known
+  function verdict(h, k) {
+    E.h = E.h || h;
+    if (!D || !k) return '';
+    const own = k.startsWith('own:') ? k.slice(4) : '', id = own ? (h.items().find(i => (i.own || []).some(o => o.k === own)) || {}).id : k, c = id && carFor(id, own, true);
+    if (!c || !Object.keys(c.s).length) return '';
+    const n = countOf(gameView(c, false)), parts = V_ORDER.filter(v => n[v]).map(v => T('n_' + v, {n: n[v]}));
+    return parts.length ? `${T('inGame')}: ${parts.join(' · ')}` : '';
   }
   const readyOf = c => ({elegy: chunk(D.ready.elegy?.w).filter(w => D.home.has(w) && !mayNot(c, w, c.at)), steer: chunk(D.ready.steer?.w).filter(w => D.home.has(w) && !mayNot(c, w, c.at)).slice(-1)});
   // the cars to take parts from, the ones with the most parts that fit this car first
@@ -518,7 +693,11 @@
     return {car: {hash: c.hash, name: c.item.name || '', kind: c.kind}, lang: E.h.lang, words: Object.fromEntries(P.map(p => [p, (D.cars[c.hash] || {})[p] || []])),
       factory: Object.fromEntries(P.map(p => [p, c.factory.get(p) || ''])), now: Object.fromEntries(P.map(p => [p, c.at.get(p) || ''])),
       get others() { return !!E.csOthers; }, set others(v) { E.csOthers = !!v; }, get gap() { return window.Car3D && E.stage ? window.Car3D.groundGap(E.stage, c.hash) : null; },
+      gap0: D.gaps[c.hash] || D.gaps[(D.fit.base || {})[c.hash]] || null,   // 2.1.5: the measured gap (engine stance.json) without the 3D view
+      shop: D.shop ||= D.stanceShop || (window.CarStance?.shopRanges ? window.CarStance.shopRanges(D.cars) : {}),   // 2.1.5: the steps the game's shop gives any car (engine)
       mayNot: w => mayNot(c, w, c.at), set: (p, w) => edit(s => setPart(c, p, w, s), {focus: ''}) !== false,
+      // 2.1.5 one-tap presets: every place of a preset in one step back (Undo takes the whole preset back)
+      setMany: picks => edit(s => { for (const [p, w] of Object.entries(picks)) setPart(c, p, w, s); }, {focus: '', whole: true}) !== false,
       preview: (p, w) => { const x = stanceCtx(c); x.now[p] = w || x.factory[p]; if (window.Car3D && E.stage) window.Car3D.stance(E.stage, x.now, x.factory); }};
   }
   const stanceHtml = c => (window.CarStance && !c.air && !OWN_ONLY.includes(c.kind) ? window.CarStance.html(stanceCtx(c)) : '');
@@ -636,7 +815,7 @@
     if (e.target.getAttribute?.('role') === 'tab' && /^Arrow(Left|Right)$/.test(e.key)) { const l = [...e.target.parentElement.querySelectorAll('[role=tab]')], n = l[(l.indexOf(e.target) + (e.key === 'ArrowRight' ? 1 : -1) + l.length) % l.length], to = n.id; e.preventDefault(); n.focus(); n.click(); document.getElementById(to)?.focus(); return; }
     if (e.key === 'Tab') { const l = [...E.el.querySelectorAll('button:not(:disabled),input,textarea,[tabindex="0"]')].filter(x => x.offsetParent), a = document.activeElement; if (e.shiftKey && (a === l[0] || a === E.el)) { e.preventDefault(); l[l.length - 1]?.focus(); } else if (!e.shiftKey && a === l[l.length - 1]) { e.preventDefault(); l[0]?.focus(); } }
   }
-  const told = r => { E.said = leftOut(r); say(r.n ? T(r.out ? 'someLeft' : 'putOn', {n: r.n, m: r.out}) : T('noneFit')); if (E.said && E.tab === 'presets') draw('body'); };
+  const told = r => { E.said = leftOut(r); say(r.n ? T(r.out ? 'someLeft' : 'putOn', {n: r.n, m: r.out}) : T('noneFit')); if (E.said && ['presets', 'lights', 'car'].includes(E.tab)) draw('body'); };   // 2.1.5: also under the police card and the setups
   function click(e) {
     const b = e.target.closest?.('[data-ce]'); if (!b || b.disabled || !E.el.contains(b)) return;
     const a = b.dataset.ce, v = b.dataset.v || '', w = b.dataset.w || '', p = b.dataset.p || '';
@@ -665,6 +844,9 @@
     if (a === 'finish') return void edit(s => { if (w === finishNow(c)?.h || s.t === w) delete s.t; else s.t = w; });
     if (a === 'arm') { const x = E.h.armour(E.id, E.own); return void edit(s => { if (x && v === String(x.level)) delete s.b; else s.b = v; }); }
     if (a === 'look') { const L = D.looks.find(x => x[0] === v); if (L) toggleLook(c, L); return; }
+    if (a === 'perf') return perfClick(c, v);                         // 2.1.5 Quick setups, Police, Tail lights (Trial)
+    if (a === 'police') return policeClick(c, Number(b.dataset.i));
+    if (a === 'tail') return tailClick(c, w);
     if (a === 'ready') return told(applyWords(c, readyOf(c)[v] || []));
     if (a === 'carbon') return told({n: carbonAll(c), out: 0});
     if (a === 'stock') { if (!stock(c)) say(T('isFactory')); return; }
@@ -707,6 +889,7 @@
   // the place of a slot of the Car Studio; one without a name of its own there (Wheelie Bar): where its first part goes
   const placeOf = slot => { if (!D) return ''; if (D.places[slot] || slot === 'livery') return D.places[slot] || slot;
     for (const i of E.h?.items() || []) { const o = i.studio?.mods?.[slot]?.opts?.[0], p = o && D.home.get(o[0]); if (p) return p; } return ''; };
-  window.CarEditor = {open, close, isOpen: () => !!E.el, tile, summary, placeOf, words: h => { E.h = h; return {name: T('title'), hint: T('hint')}; },
-    _test: {index, set: d => { D = d; donorMemo = {h: '', l: []}; }, data: () => D, E, T, car, setPart, edit, step, mayNot, gradeOf, readCode, placeName, whereOf, clash, applyWords, presetOf, lookOf, toggleLook, carbonAll, stock, foreignOf, donorCars, donorsOf, TAB, TABS, GROUPS, LOOK_NAMES, tabHtml, FIT}};
+  window.CarEditor = {open, close, isOpen: () => !!E.el, tile, summary, placeOf, verdict, words: h => { E.h = h; return {name: T('title'), hint: T('hint')}; },
+    _test: {index, set: d => { D = d; donorMemo = {h: '', l: []}; }, data: () => D, E, T, car, carFor, setPart, edit, step, mayNot, gradeOf, readCode, placeName, whereOf, clash, applyWords, presetOf, lookOf, toggleLook, carbonAll, stock, foreignOf, donorCars, donorsOf, TAB, TABS, GROUPS, LOOK_NAMES, tabHtml, FIT,
+      gameView, partVerdict, perfOf, perfClick, policeClick, tailClick, TAIL, stanceCtx, wheelNotes}};
 })();

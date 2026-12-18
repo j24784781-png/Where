@@ -12,6 +12,11 @@ WHAT register() DOES TO THE TABLES OF charlooks.py (his files stay as he wrote t
   NEW      26 looks more. They are made like his own generated looks, so his writer puts them on: the drawn pieces go into the
            outfit worn and into the render cache too. 'monster' is a kind of its own. 'ownBody': the character has a whole body
            to show without clothes (the alien, three demons).
+  SAME HEAD (2.1.4) his looks whose head a look of NEW has (same_head): Save Garage 1.62.0 added Kordell, Francisco, Nate and
+           Raina as people of the streets (face and hair only), after ours of VIce Studio's (more of the face, and a body).
+           characters.py takes his out of his table in memory (but a look its page leaves out by name, Bella's twin, which is
+           read by share), so every reader, his own too (charlooks.now: the look of which the records hold the largest share;
+           ours hold all of his pieces, so the two would tie), names the look that is on.
   HIDDEN   a character without hair wears a hairstyle in the state in which its model is not drawn, so that the player's own
            hair does not show on the alien's head ('hidden'). Nobody has seen yet what the game makes of it.
   FIXED    nine looks had parts twice (Donnie: two heads) and 250 lack some: the beard, the make-up (it was never a tattoo),
@@ -20,7 +25,8 @@ WHAT register() DOES TO THE TABLES OF charlooks.py (his files stay as he wrote t
   SHADE    the player's own hair colour stayed on nearly every look. The look now brings the barber's colour that comes closest to
            the character's ('rows'), because the game knows that one for sure, in the place of the character's own kit, which it
            mostly does not know. BEARD_SHADE: the same for a beard (Jason's looks): the barber has five colours for it.
-  DRAW     206 drawing records: of the new pieces, and of 66 heads whose record named no group.
+  DRAW     206 drawing records: of the new pieces, and of 66 heads whose record named no group. (2.1.4: 193; Save Garage 1.64.0's own
+           table has the other 13 now, byte for byte the same.)
   The looks of working saves (Mandy, Vicki, Sexyy Red, Valentina, Nicole, Niko Bellic, the Farm Monster Man of Jason's) keep
   their pieces; only the barber's entry gets their colour (ROW: colour_rows.py).
 
@@ -85,6 +91,14 @@ def _added(p, key, sg, shades, beards, own_shades):
         p['rows'] = rows
     if any(p[g] != was[g] for g in CL.GROUPS):
         p['was'] = was
+
+
+def same_head():
+    """2.1.4 SAME HEAD (module text): his looks whose head a look of NEW has, for the same character: [(who, his id)]."""
+    role = lambda who, k: CD.OWN[who].get(k) or CL.ROLES.get(k)                    # noqa: E731
+    mine = {(row[0], x) for row in D.NEW for x, _ in kits(row[7]) if role(row[0], x) == 'head'}
+    return [(w, sg) for (w, sg), p in CL.PRESETS.items() if not p.get('new') and sg != 'own'
+            and any((w, x) in mine for x, _ in p.get('face') or () if role(w, x) == 'head')]
 
 
 def register():

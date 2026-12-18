@@ -1607,7 +1607,7 @@ async function carEditorPageChecks() {
     await k.tab('interior'); check(text(C('.ce-body')).includes(EN.stInteriorNote) && chips(C('#ce-r-steering')) === 1,'Interior: the note that these parts are new and not tested on a PS5, Trial on the steering wheel');
     // A4 Bulletproof on the Car tab, with its credit
     await k.tab('car'); const arms = CA('.ce-arm'), body = text(C('.ce-body'));
-    check(arms.map(x=>x.attrs['data-v']).join() === '0,1,2' && arms.map(chips).join() === '0,1,1' && arms[0].attrs['aria-pressed'] === 'true' && [EN.stArmIntro, EN.stArmOffD, EN.stArmOnD, EN.stArmMaxD, EN.stArmNote, EN.stArmBy].every(x=>body.includes(x)) && EN.stArmBy.includes('Save Garage by NotHGM') && body.includes(EN.stArmHas.replace('{list}', [EN.stArmGlass, EN.stArmWeak].join(', '))),'Bulletproof on the Car tab: Off, Bulletproof and Max with what each does, Trial on the two, what the car has now, the warning and the credit (Save Garage by NotHGM and its testers)');
+    check(arms.map(x=>x.attrs['data-v']).join() === '0,1,2' && arms.map(chips).join() === '0,1,1' && arms[0].attrs['aria-pressed'] === 'true' && [EN.stArmIntro, EN.stArmOffD, EN.stArmOnD, W.armMaxD, EN.stArmNote, EN.stArmBy].every(x=>body.includes(x)) && !body.includes(EN.stArmMaxD) && EN.stArmBy.includes('Save Garage by NotHGM') && body.includes(EN.stArmHas.replace('{list}', [EN.stArmGlass, EN.stArmWeak].join(', '))),'Bulletproof on the Car tab: Off, Bulletproof and Max with what each does (2.1.5: Max says it is the same as Bulletproof now, never "all five"), Trial on the two, what the car has now, the warning and the credit (Save Garage by NotHGM and its testers)');
     await press('#ce-arm-2'); check(k.pick()?.b === '2' && C('#ce-arm-2').attrs['aria-pressed'] === 'true' && text(C('#ce-picks')).includes(`${W.armour}: ${W.armMax}`),'A click picks Max; the list of changes names it');
     // A7 Changes on this car: one line each, its x takes back only that one; Surprise me; one-of-a-kind
     check(k.CA('#ce-picks li').length === 2 && text(C('#ce-picks')).includes('Exhaust: Side Exhaust'),'Changes on this car: the scene\'s exhaust and the armour, a line each');
@@ -1641,6 +1641,81 @@ async function carEditorPageChecks() {
     check(L.every(l=>!/Car.Studio/.test(all(l))) && L.every(l=>U[l].shpStudio.toLowerCase().includes(T[l].title.toLowerCase())) && L.every(l=>keys.every(x=>U[l][x] && (l === 'en' || U[l][x] !== U.en[x]))),'"Car Studio" is gone from the words in 10 languages; the parts card\'s button names the Car Editor by its title');
     check(L.every(l=>['notHere','gone','ask3dQ','flat','noRoom','changesOn','takeBack','surprise','unique','leftOut','whyUnknown','whyTwice','whyRim'].every(x=>T[l][x] && (l === 'en' || T[l][x] !== T.en[x]))),'the page\'s new words in 10 languages of their own'); }
   console.log('PASS: 1.2.7 one car editor (phase 1): every Modify, Customize, the swapped and new cars, Modify first, the Garage card, the parts card and the demo scenes open the Car Editor on that car and copy and tab; Close goes back; Trial marks; Bulletproof with its credit; no 3D in one sentence; the question first; the true reason; changes one by one; Surprise me; one-of-a-kind; what a code left out; 10 languages.');
+}
+// 2.1.5 Car Editor (Trial; Save Garage's #vehicle-support, sections 2, 3, 4, 5, 9): what the game will show on each change and in the
+// Review, the Quick setups, the police card (no police spec, the game's own police versions, Undo), the tail lights, the wheels'
+// notes, the Stance presets in one Undo step, the true Max armour line, and their words in 10 languages
+async function carEditor215Checks() {
+  const flush = () => new Promise(resolve=>setImmediate(resolve)), settle = async (n = 8) => { for (let k = 0; k < n; k++) await flush(); };
+  const deep = el => el ? el.textContent + ' ' + el.children.map(deep).join(' ') : '', text = el => deep(el).replace(/\s+/g,' ').trim(), J = x => JSON.stringify(x);
+  const L = ['en','zh','zh-TW','ja','ko','es','pt-BR','de','fr','ru'];
+  const h = withEditor(createHarness(), ['carfit.locales.js','carfit.js','careditor.locales.js','careditor.js']);   // the fit check too, as the page has it
+  { const base = h.sandbox.SaveDemo, cat = base.catalog; h.sandbox.SaveDemo = {...base, catalog:(...a)=>{ const c = cat(...a); for (const x of c.items || []) if (x.id === 'tempesta' && x.studio) x.studio.armour = {glass:false,tyres:false,body:false,weak:false,level:0,ok:true,can:true}; return c; }}; }
+  h.scenario('car_studio'); await settle();
+  const ce = () => h.doc.body.querySelector('#ce-root'), C = s=>ce()?.querySelector(s) || null, CA = s=>ce() ? ce().querySelectorAll(s) : [];
+  const fire = (el) => { assert.ok(el, 'Car Editor 2.1.5: no target'); for (const fn of ce().listeners.click || []) fn({target:el, preventDefault(){}, stopPropagation(){}}); };
+  const press = async sel => { fire(typeof sel === 'string' ? C(sel) : sel); await settle(); }, tab = k => press(`[data-ce="tab"][data-v="${k}"]`);
+  const X = h.sandbox.CarEditor._test, W = h.sandbox.CAREDITOR_COPY.en, EN = h.sandbox.UI_COPY.en, pick = () => X.E.h.studio.get(X.E.own ? 'own:' + X.E.own : X.E.id) || null, D = X.data();
+  check(ce() && X.E.id === 'tempesta' && D.seen && D.police['1044926f']?.length === 2 && D.gaps['1044926f'] > 0,'2.1.5: the demo page has the engine\'s new data (seen, the Tempesta\'s two police versions, its ground gap)');
+  // A what the game will show: one line per change with its chip and why; the summary; "not in your save yet"
+  await tab('car');
+  let li = CA('#ce-picks li');
+  check(li.length === 1 && li[0].querySelector('.ce-v.v-unknown') && text(li[0]).includes(W.vw_trialPart) && text(C('#ce-shows')).includes(W.showsTitle) && text(C('#ce-shows')).includes(W.n_unknown.replace('{n}', '1')) && text(ce()).includes(W.savedLater),
+    'A the scene\'s Side Exhaust (not proven): Not checked, why, the summary, and that nothing is saved yet', text(C('#ce-picks')));
+  await tab('body'); await press('#ce-r-exhaust'); await press('[data-ce="part"][data-p="exhaust"][data-w="5f0b0002"]'); await tab('car');
+  li = CA('#ce-picks li');
+  check(li.length === 1 && li[0].querySelector('.ce-v.v-yes') && text(li[0]).includes(W.vw_own) && text(C('#ce-shows')).includes(W.n_yes.replace('{n}', '1')),'A Race Exhaust (proven): Shows, the game\'s own part', text(C('#ce-picks')));
+  { const c = X.car(), tint = Object.keys(D.cars).flatMap(m=>D.cars[m]['8fa5bfc6'] || [])[0] || 'beefcafe'; if (!D.home.has(tint)) D.home.set(tint, '8fa5bfc6');
+    check(J(X.partVerdict(c, '8fa5bfc6', tint)) === J(['no', W.vw_window]),'A window tint: the game ignores it (it keeps tint as a shop item; 0 of the real records hold one)');
+    const sticker = 'feedbee1'; D.home.set(sticker, '46268fee'); check(X.partVerdict(c, '46268fee', sticker)[0] === 'no' && X.partVerdict(c, '46268fee', sticker)[1] === W.vw_dropped,'A another car\'s stickers: the game took them off after a drive');
+    const never = Object.entries(D.seen.places).find(([, n]) => n === 0)?.[0], nw = 'feedbee2'; D.home.set(nw, never);
+    check(never && X.partVerdict(c, never, nw)[0] === 'unknown' && X.partVerdict(c, never, nw)[1] === W.vw_never.replace('{m}', D.seen.records.toLocaleString('en-US')),'A a place no real car held: not checked, with how many cars were read', never);
+    { const was = [D.fit.base, D.fit.made]; D.fit.base = {...D.fit.base, aaaa0001: c.hash}; D.fit.made = {...D.fit.made, feedbee3: 'aaaa0001'}; D.home.set('feedbee3', 'bumper_f'); D.models = {...D.models, aaaa0001: 'Wide Body'};
+      const v = X.partVerdict(c, 'bumper_f', 'feedbee3'); [D.fit.base, D.fit.made] = was;
+      check(v[0] === 'unknown' && v[1] === W.vw_variant.replace('{car}', 'Wide Body'),'A a part made for a body variant of this model (a widebody) on this body: it may not fit, said with the variant\'s name', J(v)); }
+    const h4 = Object.keys(D.hwords).find(w => /^Lower 0\.04$/.test(D.hwords[w][1])); check(!h4 || X.partVerdict(c, 'suspension', h4)[0] === (h.sandbox.CarStance ? 'likely' : 'unknown'),'A a height: from the game\'s handling data when the Stance card is there'); }
+  // the Review's line (ui/app.js studioSummary): the same words, for any car; nothing for a car without picks
+  check(h.sandbox.CarEditor.verdict(X.E.h, 'tempesta') === `${W.inGame}: ${W.n_yes.replace('{n}', '1')}` && h.sandbox.CarEditor.verdict(X.E.h, 'emerus') === '','A the Review line: "In the game: 1 show"; nothing for a car with no change');
+  // E Quick setups: Drift, Grip, Top speed, Tough, Trial, what each does; a tap on, a tap off, one Undo step each
+  const perf = CA('.ce-perf');
+  check(perf.map(b=>b.attrs['data-v']).join() === 'drift,grip,speed,tough' && perf.every(b=>b.querySelector('.trial-chip')) && ['drift','grip','speed','tough'].every(k=>text(C('#ce-perf-' + k)).includes(W['f_' + k])),'E four quick setups with Trial and their names');
+  check(['drift','grip','speed','tough'].every(k=>!C('#ce-perf-' + k).disabled && text(C('#ce-perf-' + k)).includes(W['fd_' + k])),'E each says what it does in one line', perf.map(b=>b.disabled));
+  await press('#ce-perf-grip'); const g = pick(); check(g && Object.values(g.f || {}).length === 1 && /Track 3A/.test(D.hwords[Object.values(g.f)[0]]?.[1] || '') && C('#ce-perf-grip').attrs['aria-pressed'] === 'true','E Grip: the game\'s best track tyre goes on', J(g));
+  await press('#ce-perf-grip'); check(!pick()?.f,'E a second tap takes it off', J(pick()));
+  await press('#ce-perf-speed'); const sp = Object.values(pick()?.f || {}).map(w=>D.hwords[w]?.[1] || D.names[w]); check(sp.includes('Turbo Upgrade') && sp.some(n=>/^Drag -/.test(n)),'E Top speed: turbo and less air drag (an engine stage only from the car\'s own family)', J(sp));
+  await press('[data-ce="undo"]'); check(!pick()?.f,'E one Undo takes the whole setup back', J(pick()));
+  await press('#ce-perf-tough'); check(pick()?.b === '1' && C('#ce-perf-tough').attrs['aria-pressed'] === 'true','E Tough: Bulletproof (level 1)'); await press('#ce-perf-tough'); check(!pick()?.b,'E and off again');
+  const body = text(C('.ce-body')); check(body.includes(W.armMaxD) && !body.includes(EN.stArmMaxD),'E Max armour says it is the same as Bulletproof now (the game keeps one grade per place), never "all five"');
+  await tab('presets'); check(text(C('.ce-body')).includes(W.lookPolice),'C the old one-click police look says where the full police versions with their colours are'); await tab('car');
+  // C the police card: the switch is there, off, with why; the game's own police versions; on in one step, Undo; never another car's kit
+  await tab('lights');
+  const sw = C('#ce-pol-act');
+  check(sw && sw.attrs.role === 'switch' && sw.attrs['aria-checked'] === 'false' && sw.disabled && text(C('#ce-pol-why')) === W.polActNo,'C "Act like a police car" is easy to find, off, with why it is not offered');
+  check(CA('[data-ce="police"]').length === 2 && text(C('#ce-pol-0')).includes(W.polPatrol) && text(C('#ce-pol-1')).includes(W.polSlick) && C('#ce-pol-0').querySelector('.trial-chip') && text(C('.ce-pol')).includes(W.polStay),'C the Tempesta\'s two police versions (patrol, unmarked), Trial, and that a saved kit stays');
+  const before = J(pick()); await press('#ce-pol-0'); const pol = pick(), put = Object.values(pol?.f || {}).concat(Object.values(pol?.l ? [pol.l] : []));
+  check(put.includes('5d95d924') && !put.includes('e98f6ca0') && X.E.said.includes(W.whyPoliceKit),'C Patrol: its own light bar goes on; another model\'s police marker is left out, and the page says why', J([pol, X.E.said]));
+  check(C('#ce-pol-0')?.attrs['aria-pressed'] === 'true','C the version shows as on (the parts this car may take are all on)');
+  await press('#ce-pol-0'); check(J(pick()) === before,'C a second tap takes the whole version off again', J(pick()));
+  await press('#ce-pol-0'); await press('[data-ce="undo"]'); check(J(pick()) === before,'C one Undo takes the whole police version back', J(pick()));
+  // D tail lights: the game's two smoked tints and no clear one; not on a car that may not take them
+  check(C('.ce-tail') && text(C('.ce-tail')).includes(W.tailNote) && text(C('.ce-tail')).includes(W.tailNo) && !C('.ce-tail [data-ce="tail"]'),'D tail lights: the truth about tints, and "not offered" on the Tempesta');
+  { const c = X.car(), was = X.E.h.studio.get('tempesta'); D.home.set('758f0146', 'light_tint_rear'); D.fit.kept = {...D.fit.kept, '1044926f': '758f0146'};
+    X.tailClick(c, '758f0146'); check(pick()?.f?.light_tint_rear === '758f0146','D a car whose model the game gives it: Smoked 70 goes on'); X.tailClick(X.car(), '758f0146'); check(!pick()?.f?.light_tint_rear,'D the same tap takes it off');
+    check(X.partVerdict(X.car(), 'light_tint_rear', '758f0146')[0] === 'likely' && X.partVerdict(X.car(), 'light_tint_rear', '758f0146')[1] === W.vw_kept,'D its verdict: cars of this model in real saves had it'); delete D.fit.kept['1044926f']; X.E.h.studio.set('tempesta', was); }
+  // B the wheels: the notes (other rims at the back, wheel colour); the Stance presets: every place in one step, one Undo
+  await tab('wheels');
+  { const rear = (D.cars['1044926f'].rims_rear || []).length > 0, n = Object.keys(D.cars).filter(m=>(D.cars[m].rims_rear || []).length).length;
+    check(C('.ce-wnotes') && text(C('.ce-wnotes')).includes(rear ? W.rearYes : W.rearNo.replace('{n}', n)) && text(C('.ce-wnotes')).includes(W.wheelColour),'B the wheels\' notes: other rims at the back (this car can, or how many cars can and which), where the wheel colour is', text(C('.ce-wnotes'))); }
+  { const c = X.car(), ctx = X.stanceCtx(c), lo = Object.keys(D.hwords).find(w => D.hwords[w][1] === 'Lower 0.04'), hi = Object.keys(D.hwords).find(w => D.hwords[w][1] === 'Raise 0.08'), n0 = X.E.hist.length;
+    check(lo && ctx.setMany({suspension: lo, suspension_front: null}) && pick()?.f?.suspension === lo && X.E.hist.length === n0 + 1,'B a preset\'s places go on in one step', J(pick()));
+    check(ctx.gap0 === D.gaps['1044926f'] && typeof ctx.shop === 'object','B the card knows the ground (stance.json) and what the game sells');
+    X.stanceCtx(X.car()).setMany({suspension: hi}); X.step(true); check(pick()?.f?.suspension === lo,'B Undo takes one preset back'); X.step(true); check(!pick()?.f?.suspension,'B and the one before'); }
+  // the words: every new word of the page in 10 languages (the page's own check does all keys), the 3D view's neon note
+  check(L.every(l=>['showsTitle','savedLater','inGame','polActNo','polStay','tailNote','armMaxD','fd_tough','vw_window','vw_never'].every(k=>h.sandbox.CAREDITOR_COPY[l][k] && (l === 'en' || h.sandbox.CAREDITOR_COPY[l][k] !== W[k]))),'2.1.5: the new words in 10 languages of their own');
+  { const box = createHarness().sandbox; new vm.Script(fs.readFileSync(path.join(here,'car3d.locales.js'),'utf8'),{filename:'car3d.locales.js'}).runInContext(box); const C3 = box.CAR3D_COPY;
+    check(L.every(l=>C3[l].neonNote && (l === 'en' || C3[l].neonNote !== C3.en.neonNote)) && /purple/.test(C3.en.neonNote) && /car3d.js/.test('car3d.js') && /W\.neonNote/.test(fs.readFileSync(path.join(here,'car3d.js'),'utf8')),'2.1.5: the 3D view\'s Neon light says why a white car looks purple there, in 10 languages'); }
+  await press('[data-ce="close"]');
+  console.log('PASS: 2.1.5 Car Editor (Trial): what the game will show (each change, the summary, the Review line), Quick setups (on, off, Undo), Tough and the true Max line, the police card (no police spec, the game\'s own versions, kit refused with why, Undo), tail lights, the wheels\' notes, Stance presets in one Undo step, 10 languages, the neon note.');
 }
 // 2026-12-11 Characters (Trial; engine characters.py and own_looks.py, page ui/characters.js; every build since 1.0.5): its own
 // category after Character & Skills, where the old "Play as Mandy" card's group went. One pick for each character, the switch
@@ -1895,7 +1970,10 @@ async function charactersChecks() {
     check(!/customer/i.test(JSON.stringify(CT)) && !/Save Garage|NotHGM/.test(JSON.stringify(CT)),'Characters: "user" words only, and no credit on the cards');
     g.language('de'); go(g, 'characters'); check(deep(pane()).includes(CT.de.warnText) && deep(el(g, 'cat-characters')).includes('Charaktere') && deep(el(g, 'ch-h-0')).includes('Für Lucia'),'The language of the page is used'); g.language('en'); }
   // About & credits: Save Garage is named for it in this build
-  { const a = deep((await withLook('about', '', {owner:true})).root.querySelector('.main-card')); check(a.includes('Characters (Trial)') && a.includes('come from Save Garage 1.61.0 by NotHGM, GPL-3.0 (engine/sgx161, unchanged).') && a.includes('Nicole is from a community save by 1djj.') && !a.includes('Mandy'),'About, the owner’s build: the Characters line names Save Garage by NotHGM'); }
+  { const a = deep((await withLook('about', '', {owner:true})).root.querySelector('.main-card')); check(a.includes('Characters (Trial)') && a.includes('come from Save Garage by NotHGM, GPL-3.0 (engine/sgx161, unchanged: its writer of 1.61.0, its tables of looks of 1.64.0).')   /* 2.1.4: his looks' tables of 1.64.0 */ && a.includes('Nicole is from a community save by 1djj.') && !a.includes('Mandy'),'About, the owner’s build: the Characters line names Save Garage by NotHGM');
+    // 2.1.4: Save Garage 1.64.0's game data and the GTA 6 hash database (MIT) are credited
+    check(a.includes('the game data of Save Garage 1.64.0 (commit 81bd977)') && a.includes('GTA 6 hash database') && a.includes('GTA 6 hash database by NotHGM, under the MIT licence')
+      && a.includes('github.com/NotHGM/gta6-hash-database'), 'About: Save Garage 1.64.0 and the GTA 6 hash database by NotHGM (MIT) are credited'); }
   // real transport (memory only): what Prepare sends for a look, without its clothes, and for the way back
   const sendAfter = async (clicks, change = null) => { const r = createHarness(false, new Map(), false, '&ch=1'); await flush();
     const D = r.sandbox.SaveDemo, srv = D.create('edit').state, sent = []; if (change) change(srv);
@@ -2473,7 +2551,7 @@ function createHarness(mock = true, storage = new Map(), failStartup = false, qu
   const winListeners = {};
   sandbox.window = sandbox;
   const context = vm.createContext(sandbox);
-  for (const file of ['i18n.js','locales.js','outfit-studio.locales.js','ps5-paths.js','mock.js','completion.js','completion-127.locales.js','popcard.js','community.js','outfits.js','garage-page.locales.js','garage-page.js','money-page.locales.js','money-page.js','vehicles-127.locales.js','transfer-127.locales.js','world-127.locales.js','barber-127.locales.js','npcwear.locales.js','npcwear.js','maskwheel.locales.js','maskwheel.js','codes.locales.js','codes.js','characters.js',...more,'testing.locales.js','testing.js','body-page.locales.js','body-page.js','look-builder-data.js','look-builder.js','app.js'].filter(f=>!late.includes(f) && (f !== 'characters.js' || fs.existsSync(path.join(here,f))))) new vm.Script(fs.readFileSync(path.join(here,file),'utf8'),{filename:file}).runInContext(context);
+  for (const file of ['i18n.js','locales.js','outfit-studio.locales.js','ps5-paths.js','mock.js','completion.js','completion-127.locales.js','popcard.js','community.js','outfits.js','garage-page.locales.js','garage-page.js','money-page.locales.js','money-page.js','vehicles-127.locales.js','transfer-127.locales.js','world-127.locales.js','barber-127.locales.js','npcwear.locales.js','npcwear.js','maskwheel.locales.js','maskwheel.js','codes.locales.js','codes.js','characters.js',...more,'testing.locales.js','testing.js','body-page.locales.js','body-page.js','look-builder-data.js','look-builder.js','help.locales.js','help.js','app.js'].filter(f=>!late.includes(f) && (f !== 'characters.js' || fs.existsSync(path.join(here,f))))) new vm.Script(fs.readFileSync(path.join(here,file),'utf8'),{filename:file}).runInContext(context);
   function dispatch(type,target,extra = {}) { assert.ok(target,`Missing ${type} target`); if (target.disabled && type === 'click') return; for (const fn of root.listeners[type] || []) fn({target,preventDefault(){},...extra}); }
   function scenario(id) { const select = doc.getElementById('scenario'); select.value = id; dispatch('change',select); }
   function language(id) { const select = doc.getElementById('language'); select.value = id; dispatch('change',select); }
@@ -3610,13 +3688,16 @@ async function main() {
   await closeBlockChecks();   // 2.0.2 X closes Astra XO again
   await freeKeyGoneChecks();   // 2.1.2 the Free key (Save Garage by NotHGM) is gone from every build
   await velocityCardChecks();   // 2.1.2 the big Velocity card (Trial) on Connect, Pair and Download
+  await helpChecks();   // 2.1.5 Help & errors (ui/help.js), the key tip and the key chip
   await undoLimitChecks();
   await communityCarsChecks();
   await garagePageChecks();
+  await garage215Checks();   // 2.1.5 (Trial): the code box, where cars go, the spot that stays empty, aircraft & military, Armed
   await sharePartsChecks();
   await car3dChecks();
   await carEditorChecks();   // 2026-12-14 the Car Editor: a category of its own
   await carEditorPageChecks();   // 1.2.7 one car editor: every Modify opens it; what the old Car Studio dialog did, it does
+  await carEditor215Checks();   // 2.1.5 (Trial): what the game will show, quick setups, police, tail lights, Stance presets
   await moneyPageChecks();
   await outfitGuideChecks();   // 2026-12-12 (audit): how to wear a new outfit, Wear now with a look, save numbers, no In the game box
   await testingChecks();   // 2026-12-16 Testing (ui/testing.js)
@@ -4084,8 +4165,8 @@ async function doctorChecks() {
       const card = h.root.querySelector('#nav-doctor'), group = card?.closest('.side-fix'), rows = group ? group.querySelectorAll('.nav-item').map(b=>b.id) : [];
       check(card && card.attrs['data-action'] === 'openView' && card.attrs['data-view'] === 'doctor' && cls(card).includes('nav-item') && card.querySelector('.sd-logo svg')
         && deep(card).includes(T.docName) && deep(card).includes(T.docTag) && card.attrs.title === T.docTag && !card.querySelector('.trial-chip') && h.root.querySelector('.sidebar').contains(card)
-        && rows.join() === 'nav-doctor,nav-restore,nav-history,nav-health' && deep(group.querySelector('.side-title')).trim() === T.mnFix && group.attrs.role === 'group',
-        `${lang}/${sc}: Save Doctor (Fix your save) is the first page of Fix and restore, with Restore my saves, History and Health check`);
+        && rows.join() === 'nav-doctor,nav-restore,nav-history,nav-health,nav-faq' && deep(group.querySelector('.side-title')).trim() === T.mnFix && group.attrs.role === 'group',
+        `${lang}/${sc}: Save Doctor (Fix your save) is the first page of Fix and restore, with Restore my saves, History, Health check and (2.1.5) Help & errors`);
     }
     check(lang === 'en' || ['docName','docTag','docIntro','docHealthy','docStuck','docFixAll','docTrialNote'].every(k=>T[k] && T[k] !== EN[k]), `${lang}: Save Doctor copy translated`);
     check(lang === 'en' || ['docChkWardrobe','docHideT','docHideD','docDo_hidden','docSitWardrobe'].every(k=>T[k] && T[k] !== EN[k]), `${lang}: Save Doctor hidden clothes copy translated`);
@@ -5554,7 +5635,7 @@ async function engine032Checks() {
     h.scenario('error:save_unreadable');
     let rec = h.root.querySelector('[data-action="recover"]');
     check(h.root.querySelector('.card-head p').textContent === T.errors.save_unreadable && T.errors.save_unreadable !== T.errors.internal,`${lang}/save_unreadable: its own text`);
-    check(rec.dataset.recovery === 'dismiss' && rec.textContent === T.returnEdit && h.root.querySelectorAll('.main-card button').length === 1,`${lang}/save_unreadable: Back to editor, not Download again`);
+    check(rec.dataset.recovery === 'dismiss' && rec.textContent === T.returnEdit && h.root.querySelectorAll('.main-card button').filter(b=>b.id !== 'faq-why').length === 1 && h.root.querySelector('.main-card #faq-why')?.dataset.code === 'save_unreadable',`${lang}/save_unreadable: Back to editor, not Download again (2.1.5: besides it only the help link for its code)`);
     h.click('[data-action="recover"]');
     check(!h.root.querySelector('.status-orb') && h.root.querySelector('[data-money]') && h.doc.getElementById('scenario').value === 'error:save_unreadable',`${lang}/save_unreadable: back on the edit page, nothing started`);
     // upload_changed: its title and text; Upload again (the one primary) and Restore original (ghost) side by side
@@ -5938,7 +6019,7 @@ async function reviewChecks() {
     h.language(lang); h.scenario('upload_changed_none');
     const main = h.root.querySelector('.main-card'), rec = h.root.querySelector('[data-action="recover"]');
     check(h.doc.getElementById('screen-title').textContent === T.uploadChangedTitle && h.root.querySelector('.card-head p').textContent === T.uploadChangedNoSave,`${lang}/upload_changed_none: its title, and the text for no save to use`);
-    check(rec && rec.dataset.recovery === 'restore' && rec.textContent === T.restore && cls(rec).includes('primary') && main.querySelectorAll('button').length === 1 && !main.querySelector('[data-action="restore"]') && !deep(main).includes(T.uploadAgain),`${lang}/upload_changed_none: Restore original is the one button (no Upload again)`);
+    check(rec && rec.dataset.recovery === 'restore' && rec.textContent === T.restore && cls(rec).includes('primary') && main.querySelectorAll('button').filter(b=>b.id !== 'faq-why').length === 1 && main.querySelector('#faq-why')?.dataset.code === 'upload_changed' && !main.querySelector('[data-action="restore"]') && !deep(main).includes(T.uploadAgain),`${lang}/upload_changed_none: Restore original is the one button (no Upload again)`);
     h.click('[data-action="recover"]');
     check(h.doc.getElementById('scenario').value === 'restore',`${lang}/upload_changed_none: Restore original puts the PS5's own saves back (demo: the restore scene)`);
   }
@@ -8860,9 +8941,11 @@ async function itemIdChecks() {
   // ---- the words: all of them in the 10 languages, the same {placeholders}, the other languages' own
   { const miss = LANGS.flatMap(l=>KEYS.filter(k=>typeof COPY[l][k] !== 'string' || !COPY[l][k].trim()).map(k=>l + ':' + k));
     const odd = LANGS.flatMap(l=>KEYS.filter(k=>ph(COPY[l][k]) !== ph(EN[k])).map(k=>l + ':' + k)), same = LANGS.filter(l=>l !== 'en').flatMap(l=>KEYS.filter(k=>COPY[l][k] === EN[k]).map(k=>l + ':' + k));
-    check(KEYS.length === 31 && !miss.length && !odd.length && !same.length && EN.ostIdTip.includes('0x') && /not model or texture hashes/.test(EN.ostIdTip) && EN.ostIdLink === 'Find item IDs on six.mics.dev (by Mic)'
-      && EN.ostIdUnseen.startsWith('We have never seen this ID in a save.') && EN.ostIdUnseen.endsWith('Keep your backup.'),
-      'Add clothing by item ID: its 31 texts in all 10 languages, the same {placeholders}, each language its own words', [KEYS.length, miss.slice(0, 5), odd.slice(0, 5), same.slice(0, 5)]); }
+    // 2.1.4: 31 -> 37, the six texts of Use anyway (ostIdNever, ostIdPlace, ostIdPlaceFirst, ostIdUseAnyway, ostIdAnywayWarn, ostIdBadPlace)
+    check(KEYS.length === 37 && !miss.length && !odd.length && !same.length && EN.ostIdTip.includes('0x') && /not model or texture hashes/.test(EN.ostIdTip) && EN.ostIdLink === 'Find item IDs on six.mics.dev (by Mic)'
+      && EN.ostIdUnseen.startsWith('We have never seen this ID in a save.') && EN.ostIdUnseen.endsWith('Keep your backup.')
+      && EN.ostIdAnywayWarn === 'We have never seen this ID. It may not show or may not work in the game. Keep your backup.' && EN.ostIdUseAnyway === 'Use anyway',
+      'Add clothing by item ID: its 37 texts in all 10 languages, the same {placeholders}, each language its own words (Use anyway\'s warning as the owner asked)', [KEYS.length, miss.slice(0, 5), odd.slice(0, 5), same.slice(0, 5)]); }
 
   // ---- the box: over the clothes in step 2, Trial, the field, Find, the tip, the link
   { const t = await demo(), {box, inp, res} = ui(t), head = box?.querySelector('.ost-idbox-h'), link = box?.querySelector('[data-action="openCredit"]');
@@ -8910,11 +8993,12 @@ async function itemIdChecks() {
 
   // ---- the engine's answers in words (the demo's: engine/item_id.py's shape); nothing changes and there is no Add
   { const t = await demo(), look0 = JSON.stringify(t.look()), was = staged(t), out = [];
-    for (const [id, text] of [['5dd5e66d', tvx(EN.ostIdNot, {what:EN.ostIdKind_weapon})], ['8777ee43', tvx(EN.ostIdNot, {what:EN.ostIdKind_vehicle})], ['e3edf7ce', EN.ostIdUnknown], ['deadbeef', EN.ostIdUnknown],
-      ['9300b144', tvx(EN.ostIdOther, {who:'Jason', now:'Lucia'})], ['d933d1f4', EN.ostIdNoSlot]]) {
-      await find(t, '0x' + id.toUpperCase()); const {res, add} = ui(t); out.push([id, has(res, 'bad') && say(res).includes(text) && say(res).includes('0x' + id.toUpperCase()) && !add]); }
+    for (const [id, text] of [['5dd5e66d', tvx(EN.ostIdNot, {what:EN.ostIdKind_weapon})], ['8777ee43', tvx(EN.ostIdNot, {what:EN.ostIdKind_vehicle})], ['e3edf7ce', EN.ostIdUnknown],
+      ['9300b144', tvx(EN.ostIdOther, {who:'Jason', now:'Lucia'})]]) {
+      await find(t, '0x' + id.toUpperCase()); const {res, add} = ui(t); out.push([id, has(res, 'bad') && say(res).includes(text) && say(res).includes('0x' + id.toUpperCase()) && !add && !t.Q('[data-action="ostIdAnyway"]')]); }
+    // 2.1.4 Use anyway: an id nobody knows and a piece whose place nothing tells are no longer refused outright (below); the template id is
     check(out.every(x=>x[1]) && JSON.stringify(t.look()) === look0 && staged(t) === was,
-      'Add clothing by item ID: a weapon, a car, a template id, an id nobody knows, a piece of Jason\'s body and one whose place nothing tells are refused in words, with no Add; nothing changes', out.filter(x=>!x[1]));
+      'Add clothing by item ID: a weapon, a car, a template id and a piece of Jason\'s body are refused in words, with no Add and no Use anyway; nothing changes', out.filter(x=>!x[1]));
     await find(t, '5dd5e66d'); check(say(t.Q('#ost-idres')).includes('Kozlov KZ-59'),'Add clothing by item ID: a refused id shows its name where one is known');
 
     // ---- a piece no save showed (six.mics.dev's list): the warning first, Add anyway · Trial, then Allow, a Trial tag, Review
@@ -8931,6 +9015,36 @@ async function itemIdChecks() {
     // Undo takes it back as any tap
     t.h.click('[data-action="ostUndo"]'); await settle();
     check(!t.look().includes('0de52704') && t.own.unseen(0) === 0 && !deep(t.h.doc.getElementById('review-list')).includes(tvx(EN.ostRevUnseen, {n:1})),'Add clothing by item ID: Undo takes it back, and its Review line goes'); }
+
+  // ---- 2.1.4 Use anyway (Trial; the owner: "say like never seen, but use anyways ... you can confirm"): an id nobody knows says "Never
+  // seen" with the wardrobe places to pick and "Use anyway · Trial"; nothing changes before a place, the warning (window.confirm) and the
+  // engine's answer for that place; then it goes in with the outfit's Allow at that place, marked never seen (its row, the answer line,
+  // Review); Undo takes it back. A piece whose place nothing tells offers the same with its own reason; the template id never
+  { const t = await demo(), look0 = JSON.stringify(t.look()), was = staged(t), asked = [], any = () => ({sel:t.Q('#ost-id-place'), go:t.Q('#ost-idres [data-action="ostIdAnyway"]')});
+    await find(t, 'deadbeef'); const {sel, go} = any(), res = ui(t).res, places = (sel?.children || []).slice(1).map(o=>o.attrs.value);
+    check(has(res, 'warn') && say(res).includes(EN.ostIdNever) && say(res).includes('0xDEADBEEF') && sel && sel.attrs['aria-label'] === EN.ostIdPlace && say(sel.children[0]) === EN.ostIdPlace
+      && places.length >= 5 && places.every(p=>/^[0-9a-f]{8}$/.test(p)) && go && say(go) === `${EN.ostIdUseAnyway} · ${EN.trialTag}` && !ui(t).add && JSON.stringify(t.look()) === look0 && staged(t) === was,
+      'Use anyway: an id nobody knows says "Never seen", offers the wardrobe places to pick and "Use anyway · Trial"; nothing changed yet', say(res));
+    t.h.sandbox.confirm = m=>{ asked.push(m); return true; };
+    t.h.click('[data-action="ostIdAnyway"]'); await settle();
+    check(say(ui(t).res).includes(EN.ostIdPlaceFirst) && !asked.length && JSON.stringify(t.look()) === look0 && staged(t) === was, 'Use anyway: without a place it asks for one first; no warning, nothing changes');
+    t.h.sandbox.confirm = m=>{ asked.push(m); return false; };
+    any().sel.value = places[0]; t.h.click('[data-action="ostIdAnyway"]'); await settle();
+    check(asked.length === 1 && asked[0] === EN.ostIdAnywayWarn && JSON.stringify(t.look()) === look0 && staged(t) === was, 'Use anyway: with a place, the warning first ("We have never seen this ID ... Keep your backup."); Cancel changes nothing', asked);
+    t.h.sandbox.confirm = m=>{ asked.push(m); return true; };
+    any().sel.value = places[0]; t.h.click('[data-action="ostIdAnyway"]'); await settle();
+    const ed = JSON.parse(staged(t))[0], into = ed.find(([, x])=>x.kits.some(k=>k[0] === 'deadbeef')), P = t.S.data[0].d.pieces.deadbeef;   // (a piece without a name: in the folded list)
+    check(asked.length === 2 && t.look().includes('deadbeef') && !!into && into[1].allow === true && into[1].kits.find(k=>k[0] === 'deadbeef')[1] === BASE,
+      'Use anyway: after the warning it goes in with the outfit\'s Allow, at the base state', into);
+    check(!!P && P.slot === places[0] && P.never === true && P.seen === false && P.byId === true, 'Use anyway: at the place picked, marked never seen', P);
+    check(say(t.Q('#ost-say')).includes(EN.ostIdSayUnseen) && t.own.unseen(0) === 1 && deep(t.h.doc.getElementById('review-list')).includes(tvx(EN.ostRevUnseen, {n:1})) && !ui(t).inp.value,
+      'Use anyway: the answer line and Review say it was never seen; the box empties', say(t.Q('#ost-say')));
+    t.h.click('[data-action="ostUndo"]'); await settle();
+    check(!t.look().includes('deadbeef') && t.own.unseen(0) === 0, 'Use anyway: Undo takes it back');
+    await find(t, 'd933d1f4');
+    check(has(ui(t).res, 'warn') && say(ui(t).res).includes(EN.ostIdNoSlot) && any().go && any().sel && !ui(t).add, 'Use anyway: a piece whose place nothing tells says so and offers Use anyway with a place to pick', say(ui(t).res));
+    await find(t, 'e3edf7ce');
+    check(has(ui(t).res, 'bad') && say(ui(t).res).includes(EN.ostIdUnknown) && !any().go && !any().sel, 'Use anyway: never for a template id of other characters\' outfits'); }
 
   // ---- 2026-12-18 (the lead): the old "Paste a code" box checks one piece's number the same way (the engine's answer has ok,
   // why, what, seen): refused in the ID box's words, nothing changes; the other body's offers that character as before; a
@@ -8954,12 +9068,14 @@ async function itemIdChecks() {
   // ---- every language: the box and the answers in its words, nothing left untranslated
   { const t = await demo(), bad = [];
     for (const l of LANGS) { t.h.language(l); await flush(); const T = COPY[l];
-      await find(t, '1234567'); const r1 = say(ui(t).res); await find(t, C.v.id); const r2 = say(ui(t).res), box = say(ui(t).box);
+      await find(t, '1234567'); const r1 = say(ui(t).res); await find(t, 'deadbeef'); const r3 = say(ui(t).res), go3 = say(t.Q('[data-action="ostIdAnyway"]')), sel3 = t.Q('#ost-id-place');
+      await find(t, C.v.id); const r2 = say(ui(t).res), box = say(ui(t).box);
       const ok = box.includes(T.ostIdTitle) && box.includes(T.ostIdTip) && box.includes(T.ostIdLink) && box.includes(T.trialTag) && ui(t).inp.attrs['aria-label'] === T.ostIdLabel && r1 === T.ostIdFormat
+        && r3.includes(T.ostIdNever) && go3 === `${T.ostIdUseAnyway} · ${T.trialTag}` && sel3?.attrs['aria-label'] === T.ostIdPlace && !/undefined|NaN|\{(what|who|now|place|n)\}/.test(r3)   // 2.1.4 Use anyway
         && r2.includes(T.ostIdCard) && r2.includes(T['ostPlace_' + C.t.place]) && say(ui(t).add) === T.ostIdAdd && !/undefined|NaN|\{(what|who|now|place|n)\}/.test(box);
       if (!ok) bad.push(l); }
     t.h.language('en'); await flush();
-    check(!bad.length,'Add clothing by item ID in 10 languages: the box, its tip, the link, the Trial chip, a refusal and a card\'s answer in each language\'s words, no {placeholder} left', bad); }
+    check(!bad.length,'Add clothing by item ID in 10 languages: the box, its tip, the link, the Trial chip, a refusal, an id never seen with Use anyway and a card\'s answer in each language\'s words, no {placeholder} left', bad); }
 
   // ---- real transport: what is asked, the answers of another shape, Prepare, another character meanwhile, the link
   const real = async ({itemId = ()=>({}), hold = ()=>false, share = ()=>({error:'share_not_code', detail:''})} = {}) => {
@@ -9325,6 +9441,33 @@ async function lookBuilderChecks() {
     const sw = el(g, 'lkb-picks').querySelectorAll('.lkb-sw')[0]; g.click('#lkb-picks [data-to="' + sw.attrs['data-to'] + '"]'); await settle();
     check(g.sandbox.LookBuilder._state.look[0].wear.some(k=>k[0] === sw.attrs['data-to']), 'Look builder: a colour dot puts that colour on');
   }
+  // 2.1.4 (the owner's screenshot: Lucia's Cuban Shirt and a crop top ticked at once): two pieces stay together only at two different
+  // wardrobe places (a shirt at upper layer 3 over a top at upper layer 2: the game layers them); a second piece at the SAME place takes
+  // the place of the first and the line says so; Put in my save sends one piece a place (the one picked last) and says what stayed out
+  { const k = createHarness(true, new Map(), false, '&ch=1', false, [], STUDIO_JS), W2 = k.sandbox.LookBuilder.words(); k.scenario('edit'); await settle();
+    k.click('[data-action="edCat"][data-cat="lookbuilder"]'); await settle();
+    const S2 = k.sandbox.LookBuilder._state, M = () => S2.wear[0]?.C?.map, keys = () => k.root.querySelectorAll('#lkb-rail .lkb-slot').map(b=>b.attrs['data-slot']).filter(Boolean);
+    const openK = key => k.click(`#lkb-s-${key.replace(/[^a-z0-9_-]/gi, '-')}`), cards = () => el(k, 'lkb-app').querySelectorAll('#lkb-grid .lkb-pick'), ids = () => S2.look[0].wear.map(x=>x[0]);
+    const one = l => l.filter((c, i)=>l.findIndex(x=>M().get(x.attrs['data-id']).t === M().get(c.attrs['data-id']).t) === i);   // one card a piece
+    const nm = id => M().get(id).t.name, onShelf = async (slot, need) => {   // the first tops shelf with `need` pieces at that wardrobe place
+      for (const key of keys().filter(x=>x.startsWith('w:tops:'))) { openK(key); await settle(); const l = one(cards().filter(c=>M()?.get(c.attrs['data-id'])?.t.slot === slot)); if (l.length >= need) return l; }
+      return []; };
+    for (let k2 = 0; k2 < 20 && !keys().some(x=>x.startsWith('w:tops:')); k2++) await settle();   // the clothes come in a moment later
+    const two = (await onShelf('025dd593', 2)).slice(0, 2);
+    check(two.length === 2, 'Look builder (2.1.4): two tops of upper layer 2 on a tops shelf of the demo', keys().join());
+    const [A, B] = two.map(c=>c.attrs['data-id']);
+    S2.look[0].wear = []; k.click('#' + two[0].attrs.id); await settle(); k.click('#' + two[1].attrs.id); await settle();
+    check(two.length === 2 && !ids().includes(A) && ids().includes(B) && deep(el(k, 'lkb-msg')).includes(W2.samePlace.replace('{name}', nm(B)).replace('{list}', nm(A))),
+      'Look builder: a second top at the same wardrobe place (upper layer 2) takes the place of the first, and the line says so', [ids(), deep(el(k, 'lkb-msg'))]);
+    const sc = (await onShelf('f3c4b861', 1))[0], SH = sc?.attrs['data-id'];
+    k.click('#' + sc.attrs.id); await settle();
+    check(SH && ids().includes(B) && ids().includes(SH) && !deep(el(k, 'lkb-msg')).includes('took the place of'),
+      'Look builder: a shirt (upper layer 3) over that top (upper layer 2): both stay, as the game layers them; no line', ids());
+    S2.look[0].wear = [[A, '44e21c90'], [B, '44e21c90'], [SH, '44e21c90']];          // two at one place, as a draft of before holds them
+    k.click('#lkb-make'); await settle(); k.click('#lkb-put'); await settle(); await settle();
+    check(deep(el(k, 'lkb-msg')).includes(W2.putSame.replace('{list}', nm(A))) && /Outfit editor for Lucia/.test(rl(k)),
+      'Look builder: Put in my save sends one piece a place (the one picked last) and says which one stayed out', deep(el(k, 'lkb-msg')).slice(0, 300));
+    k.click('#lkb-close'); await settle(); }
   // search every part; favourites
   const q = el(g, 'lkb-q'); q.value = 'high bun'; g.dispatch('input', q); await settle();
   check(deep(app().querySelector('.lkb-shelf-h')).includes(W.results) && grid().some(c=>c.attrs.id === 'lkb-c-bb-254bc70b'), 'Look builder: the search finds parts of every slot');
@@ -10984,6 +11127,111 @@ async function freeKeyGoneChecks() {
 // either sends /api/velocity {on}, and both show the new state; both are off while a request waits and while a task runs.
 // The looks: a slow neon frame and an inviting pulse phase-locked with var(--t), one flash on a change, a calm glow when on,
 // nothing moving for who wants less movement; a real button with aria-pressed, never role="switch".
+// 2.1.5 Help & errors (ui/help.js; the owner: "a place so they can read everything ... all errors"): the page opens from the
+// left menu and from every error page ("What does this mean?" goes to the answer for that code); every error code the page
+// knows has its answer in every language; search and the code lookup find CE-112025-1, "certificate" and words of the log;
+// no "Save Garage" on the page. And (the owner, from users) the key tip: Velocity off and a new key on key errors, with "Get a
+// new key" and "Turn Velocity off" next to Retry; the key chip on top of the page; a key error brings the key card into view
+async function helpChecks() {
+  const read = f => fs.readFileSync(path.join(here,f),'utf8'), html = read('index.html'), at = f => html.indexOf(`<script defer src="${f}"></script>`);
+  const deep = el => el ? el.textContent + ' ' + el.children.map(deep).join(' ') : '', say = el => deep(el).replace(/\s+/g,' ').trim();
+  check(at('help.locales.js') > at('locales.js') && at('help.locales.js') < at('help.js') && at('help.js') < at('app.js') && html.includes('<link rel="stylesheet" href="help.css">'),
+    'Help & errors: index.html loads its words, its page and its style, before app.js');
+  check(!/save ?garage|savegarage|nothgm/i.test(read('help.js') + read('help.locales.js') + read('help.css')), 'Help & errors: no Save Garage name in its files (our own words)');
+  const h = createHarness(), Q = s=>h.root.querySelector(s), A = s=>h.root.querySelectorAll(s), HP = h.sandbox.HelpPage, UI = h.sandbox.UI_COPY, EN = UI.en;
+  const LANGS = Object.keys(h.sandbox.UI_LANGUAGES), cls = e => (e?.attrs.class || '').split(/\s+/);
+  check(HP && LANGS.length === 10, 'Help & errors: its page is there (window.HelpPage), 10 languages');
+  // the words: every code the page knows (its error words, the engine codes with words here, Testing's), every topic, every language
+  { const bad = [], same = [], OWN_SAME = /^(faqHealth|faqS_vty|faqS_dl|faqS_saves|faqS_unix|faqQ_vty_cert|faqA_net_linux)$/;
+    for (const l of LANGS) {
+      const C = UI[l], codes = HP.codesOf(C);
+      for (const c of Object.keys(C.errors)) if (!codes.includes(c)) bad.push(`${l}:${c} (no entry)`);
+      for (const k of HP.keys(C)) { const e = HP.entry(C, k); if (!e || !e.title || !e.meaning || !e.steps.length || e.steps.some(s=>!s || /undefined|\{\w+\}/.test(s)) || /undefined/.test(e.title + e.meaning)) bad.push(`${l}:${k}`); }
+      for (const k of Object.keys(EN).filter(k=>/^faq/.test(k))) { if (typeof C[k] !== 'string' || !C[k].trim()) bad.push(`${l}:${k} (missing)`); else if (l !== 'en' && C[k] === EN[k] && !OWN_SAME.test(k) && !(l === 'pt-BR' || l === 'de')) same.push(`${l}:${k}`); }
+    }
+    check(!bad.length, `Help & errors: every error code the page knows and every topic has its answer (what it means, numbered steps) in all 10 languages: ${bad.slice(0, 12).join(' ')}`);
+    check(!same.length, `Help & errors: its words are translated, not English, in the other 9 languages: ${same.slice(0, 12).join(' ')}`);
+    const n = HP.codesOf(EN).length;
+    check(n >= Object.keys(EN.errors).length && ['pair_failed','key_rejected','no_key','no_story_slot','velocity_unreachable','upload_stalled','bad_account','phone_too_big','ngplus_empty','internal'].every(c=>HP.codesOf(EN).includes(c)),
+      `Help & errors: ${n} editor error codes have an answer (the page's error words, the engine codes without words, Testing's)`); }
+  // search and lookup, in every language (the pure functions)
+  { const bad = [];
+    for (const l of LANGS) { const C = UI[l];
+      if (!HP.search(C, 'CE-112025-1').includes('t-ce112025') || !HP.search(C, 'certificate').includes('t-vty_cert')) bad.push(l + ':search');
+      const L = t => HP.lookup(C, t).hits;
+      if (!L('CE-112025-1').includes('t-ce112025') || !L('ssl: certificate has expired').includes('t-vty_cert') || !L('Pairing stopped (EOFError) 0/40 bytes').includes('t-pair_eof')
+        || !L('API job creation is disabled for this worker key').includes('t-key_off') || !L('code pair_failed').includes('c-pair_failed') || !L('CE-120064-3 NW-102232-0').includes('t-nw102232')) bad.push(l + ':lookup');
+      if (HP.lookup(C, 'CE-999999-9').unknown[0] !== 'CE-999999-9') bad.push(l + ':unknown'); }
+    check(!bad.length, 'Help & errors: search and the code lookup find CE-112025-1, “certificate”, the EOFError line, the worker-key line and our own codes, in every language: ' + bad.join(' ')); }
+  // from the menu: its row in Fix and restore, the page, sections, search box and lookup
+  h.scenario('edit');
+  check(Q('#nav-faq') && Q('#nav-faq').closest('.side-fix') && say(Q('#nav-faq')) === EN.faqNav && Q('#nav-health'), 'Help & errors: a row of the left menu, in Fix and restore beside Health check');
+  h.click('#nav-faq');
+  check(Q('#faq-page') && say(Q('#screen-title')) === EN.faqTitle && cls(Q('#nav-faq')).includes('active') && A('.faq-sec').length === HP.sections.length && Q('#faq-q') && Q('[for="faq-q"]') && Q('#faq-look') && Q('[for="faq-look"]') && !Q('#faq-your')
+    && A('.faq-sec-codes .faq-item').length === HP.codesOf(EN).length && Q('#faq-l-t-tips').attrs.open !== undefined && Q('[data-action="closeView"]'),
+    'Help & errors: from the menu, the page with all its sections (Try these first open on top), every editor code, a search box and the error code lookup, a Back button');
+  { const secs = HP.sections.map(s=>say(Q('#faq-h-' + s))), want = ['faqS_pair','faqS_dl','faqS_edit','faqS_up','faqS_key','faqS_vty','faqS_net','faqS_ps5','faqS_saves','faqS_unix','faqS_codes'].map(k=>EN[k]);
+    check(want.every(w=>secs.some(s=>s.startsWith(w))) && Q('#faq-s-ps5 .faq-code.ps5') && ['CE-112025-1','CE-120064-3','CE-112069-9','NW-102232-0','CE-107174-0','CE-100028-1'].every(c=>deep(Q('#faq-s-ps5')).includes(c)) && Q('#faq-l-t-net_ipv6') && Q('#faq-l-t-corrupt'),
+      'Help & errors: Pairing, Download, Edit, Upload, GarlicSaves key, Velocity, Network & firewall, PS5 error codes (with their codes, IPv6, corrupted), Saves, Mac & Linux, Editor error codes'); }
+  check(['net_private','net_fw','net_mac','net_vpn','net_hotspot','net_same','sv_manual','sv_load','sv_sync','sv_delete','sv_restore','ux_update'].every(id=>Q('#faq-l-t-' + id)) && deep(Q('#faq-l-t-ux_update')).includes('github.com/jazzbuzz/astraxo-gta6-save-editor/releases'),
+    'Help & errors: Private/Public, firewall, Mac Local Network, VPN and guest Wi-Fi, hotspot test, same network; Autosave, Load Game, auto-sync, delete first, Restore my saves; the Mac/Linux update from the releases page');
+  h.click('[data-action="faqSec"][data-sec="ps5"]');
+  check(A('.faq-sec').length === 1 && Q('#faq-s-ps5') && Q('[data-sec="ps5"]').attrs['aria-pressed'] === 'true', 'Help & errors: a section chip shows that section only');
+  h.click('[data-action="faqSec"][data-sec=""]');
+  const box = id => Q('#' + id), type = (id, v) => { const el = box(id); el.value = v; h.dispatch('input', el); };
+  type('faq-q', 'CE-112025-1');
+  check(Q('#faq-l-t-ce112025') && A('.faq-sec').length === 0 && say(Q('#faq-list .faq-count')).startsWith(EN.faqFound.replace('{n}', '')), 'Help & errors: the search box finds CE-112025-1');
+  type('faq-q', 'certificate'); check(Q('#faq-l-t-vty_cert'), 'Help & errors: the search box finds “certificate”');
+  type('faq-q', 'zzqx nothing'); check(say(Q('#faq-list')) === EN.faqNoHit, 'Help & errors: nothing found says so');
+  type('faq-q', '');
+  type('faq-look', 'Error CE-112025-1 on the PS5');
+  check(Q('#faq-k-t-ce112025') && Q('#faq-k-t-ce112025').attrs.open !== undefined && say(Q('#faq-look-out .faq-count')) === EN.faqLookHits, 'Help & errors: the lookup finds CE-112025-1 and opens its answer');
+  type('faq-look', '[velocity] ssl: certificate has expired (_ssl.c:1000)'); check(Q('#faq-k-t-vty_cert'), 'Help & errors: the lookup finds a log line with “certificate”');
+  type('faq-look', 'CE-999999-9'); check(say(Q('#faq-look-out')).includes(EN.faqLookUnknown.replace('{code}', 'CE-999999-9')) && Q('#faq-k-t-tips'), 'Help & errors: an unknown PS5 code: we say so and show Try these first');
+  type('faq-look', '');
+  h.click('[data-action="faqGo"][data-key="t-fix_key"]');
+  check(Q('#faq-l-t-fix_key')?.attrs.open !== undefined && cls(Q('#faq-l-t-fix_key')).includes('faq-hit') && Q('#faq-lkey-t-fix_key') && Q('#faq-lvty-t-fix_key'), 'Help & errors: Read also opens that answer; the users’ tip (Velocity off, a new key) stands in Pairing, GarlicSaves key and Velocity');
+  check(['t-pair_how','t-key_off','t-vty_cert'].every(k=>Q(`#faq-l-${k} .faq-tip`)) && deep(Q('#faq-l-t-vty_cert .faq-tip')).includes(EN.faqR_newkey.split('\n')[0]), 'Help & errors: the tip box in the pairing, key and certificate answers');
+  // every language: the page, no missing words, unique ids, no Save Garage
+  { const bad = [];
+    for (const l of LANGS) { h.language(l); const C = UI[l], ids = A('[id]').map(e=>e.id), text = h.root.innerHTML;
+      if (!Q('#faq-page') || say(Q('#screen-title')) !== C.faqTitle || text.includes('undefined') || /save ?garage/i.test(deep(Q('#faq-page'))) || ids.length !== new Set(ids).size || say(Q('#nav-faq')) !== C.faqNav) bad.push(l); }
+    check(!bad.length, 'Help & errors: the page in all 10 languages, nothing missing, unique ids, no “Save Garage” word: ' + bad.join()); }
+  h.language('en');
+  // from an error page: every error scene links to its answer; the link opens the page with that answer on top; Back returns
+  { const bad = [];
+    for (const s of h.sandbox.SaveDemo.scenarios.filter(s=>s.type === 'error')) { h.scenario(s.id); const w = Q('#faq-why'); if (!w || w.dataset.code !== s.code || say(w) !== EN.faqWhy || !HP.codesOf(EN).includes(s.code)) bad.push(s.code); }
+    check(!bad.length, 'Help & errors: every error page has “What does this mean?” for its own code, and that code has an answer: ' + bad.join()); }
+  h.scenario('error:upload_failed'); h.click('#faq-why');
+  check(Q('#faq-page') && Q('#faq-your') && Q('#faq-y-c-upload_failed')?.attrs.open !== undefined && deep(Q('#faq-y-c-upload_failed')).includes(EN.errors.upload_failed) && Q('#faq-y-c-upload_failed .faq-steps li') && !Q('#faq-health'),
+    'Help & errors: “What does this mean?” opens the page with the answer for that code on top, open, with its steps');
+  h.click('[data-action="closeView"]');
+  check(Q('#faq-why') && !Q('#faq-page'), 'Help & errors: Back goes to the error page again');
+  // the key tip on key errors: the line, Get a new key, Turn Velocity off only while Velocity is on
+  h.scenario('error:pair_failed');
+  check(Q('#faq-errtip') && say(Q('#faq-errtip')) === EN.faqErrTip && Q('#err-newkey')?.dataset.action === 'garlicLogin' && say(Q('#err-newkey')) === EN.keyChange && !Q('#err-vtyoff') && Q('#err-newkey').parent === Q('[data-action="recover"]').parent,
+    'Key tip: pair_failed says “turn Velocity off, get a new key” and has Get a new key next to Retry (Velocity off: no Turn Velocity off)');
+  h.click('#vty-switch');
+  check(Q('#err-vtyoff')?.dataset.action === 'velocityToggle' && say(Q('#err-vtyoff')) === EN.faqVtyOff, 'Key tip: while Velocity is on, “Turn Velocity off” stands there too');
+  h.click('#err-vtyoff'); check(!Q('#err-vtyoff') && Q('#vty-switch').attrs['aria-pressed'] === 'false', 'Key tip: it turns Velocity off (the same action as its switch)');
+  h.scenario('error:upload_failed'); check(!Q('#faq-errtip') && !Q('#err-newkey'), 'Key tip: not on other errors');
+  h.scenario('error:key_rejected');
+  check(Q('#faq-errtip') && !Q('#err-newkey') && Q('#key-here') && say(Q('#key-here')) === EN.faqKeyHere && Q('#key-card') && cls(Q('#key-card')).includes('key-glow') && say(Q('#key-chip')) === EN.faqKeyRefused && cls(Q('#key-chip')).includes('warn'),
+    'Key: key_rejected brings the key card onto the error page, glowing, under “Get your free GarlicSaves key here”; the chip on top says Key refused (Log in is the page’s own button, no second one)');
+  { const bad = [];
+    for (const l of LANGS) { h.language(l); const C = UI[l]; if (say(Q('#faq-errtip')) !== C.faqErrTip || say(Q('#key-here')) !== C.faqKeyHere || say(Q('#key-chip')) !== C.faqKeyRefused || say(Q('#faq-why')) !== C.faqWhy) bad.push(l); }
+    h.language('en'); check(!bad.length, 'Key: the tip, the line over the key card, the chip and the link in all 10 languages: ' + bad); }
+  h.scenario('error:no_key');
+  check(Q('#key-here') && Q('#key-card') && Q('#faq-why') && say(Q('#key-chip')) === EN.keyMissing, 'Key: no_key shows the line over its key card too; the chip says No key yet');
+  h.scenario('edit');
+  check(Q('#key-chip') && cls(Q('#key-chip')).includes('ok') && say(Q('#key-chip')) === EN.keyReady && Q('#key-chip').closest('.content') && !Q('#key-chip').closest('.sidebar'), 'Key chip: on top of the page (not in the left menu), green Key ready when there is a key');
+  h.click('#key-chip'); check(cls(Q('#key-change')?.closest('.side-card')).includes('key-glow') && h.fetches.length === 0, 'Key chip: pressed with a key, the left menu’s GarlicSaves card glows');
+  h.scenario('error:no_key'); h.click('#key-chip');
+  check(Q('.key-card.wait') && cls(Q('#key-card')).includes('key-glow'), 'Key chip: pressed with no key, the GarlicSaves login starts at once (the key card waits for the code), glowing');
+  { const ph = createHarness(true, new Map(), false, '&phone=1'); ph.scenario('edit'); check(!ph.root.querySelector('#key-chip'), 'Key chip: not on the phone page (its menu shows the key)'); }
+  check(h.fetches.length === 0, 'Help & errors: no request in the demo');
+  console.log('PASS: 2.1.5 Help & errors: the page from the menu and from every error page, every error code in 10 languages, search and code lookup, no Save Garage word; the key tip and buttons on key errors; the key chip on top; a key error brings the key card into view.');
+}
 async function velocityCardChecks() {
   const read = f => fs.readFileSync(path.join(here,f),'utf8'), LANGS = ['en','zh','zh-TW','ja','ko','es','pt-BR','de','fr','ru'];
   const raw = e => e ? e.textContent + ' ' + e.children.map(raw).join(' ') : '', say = e => raw(e).replace(/\s+/g,' ').replace(/ ([.,])/g,'$1').trim();
@@ -11933,6 +12181,93 @@ async function garagePageChecks() {
     r.sandbox.PopCard = PC; await t.settle(); }
   console.log('PASS: 2026-12-11 Garage page: numbers, the street, frames, search, the card (move, trade places, put back, swap, remove, keep), drag and drop, a new car in a free spot, Undo all, Upgrades and More garages, what Prepare sends, a car that leaves takes its upgrades along, another save, markup, 10 languages; 2026-12-12 Remove tracker by the car (one switch with the row under the garages, its card, a swap, two cars of one name, one car, 10 languages); the lamps are buttons (over the frame, not in it; a click, Enter or Space opens the card at that part once; the frame as before; 10 languages).');
 }
+// 2.1.5 (Trial) the Garage page after the lead read Save Garage's Discord #vehicle-support (the owner: "do them all ... easy for
+// beginners"): the big Paste a car code box (ui/share.js box(): the code read, the car's card, Add, the ready builds as one-click
+// examples, a whole message, Ctrl+V into the box), where new cars go (the Scooter Bros list and the 40 the game keeps, the garage
+// spots and the one that stays empty, Load Game), that spot on the page and in Put a car here (money.KEEP_FREE, as the engine
+// refuses it), the Aircraft & military guide (Add a car, the Scooter Bros list; 10 languages) and the Armed versions
+// (engine/garage_air.py: sent as '<id>|x=<parts>', on and off, the Review names them)
+async function garage215Checks() {
+  const read = f => fs.readFileSync(path.join(here,f),'utf8'), flush = () => new Promise(resolve=>setImmediate(resolve)), settle = async (n = 6) => { for (let i = 0; i < n; i++) await flush(); };
+  const LANGS = ['en','zh','zh-TW','ja','ko','es','pt-BR','de','fr','ru'], box0 = createHarness().sandbox, W = box0.GARAGE_COPY, UI = box0.UI_COPY;
+  const say = (k, v = {}, l = 'en') => Object.entries(v).reduce((s, [a, b])=>s.split('{' + a + '}').join(b), W[l][k]);
+  { const js = read('garage-page.js'), sh = read('share.js'), keys = ['codeTitle','codeLead','codeWhere','codeRoom','whTitle','whAppText','whSpotText','whPs5Text','keepTitle','keepWhy','trkNote','airTitle','airWhere','airName','airFuel','airTracker','airCrash','airSeen','airArmed','airNo','armedAdd','armedOn','flyName','putKeep','listNote'];
+    check(keys.every(k=>LANGS.every(l=>typeof W[l][k] === 'string' && W[l][k] && (l === 'en' || W[l][k] !== W.en[k]))) && /function box\(h, w = \{\}\)/.test(sh) && /\{page, zone, box, /.test(sh) && /airGuide, isAir, isMil\}/.test(js),
+      '2.1.5: the code box, where cars go, the spot that stays empty, the tracker line, the aircraft guide and Armed have their words in 10 languages; share.js gives the box, the Garage page the guide'); }
+  // ---- the demo, as in a browser
+  const h = createHarness(true, new Map(), false, '', true), oz = ozKit(h), {Q, QA} = oz, txt = s => oz.text(Q(s)), n0 = h.fetches.length;
+  new vm.Script(read('share.js'),{filename:'share.js'}).runInContext(h.sandbox); h.scenario('vehicles'); await settle();
+  const shown = id => { const e = h.doc.getElementById('ecat-pane-' + id); return !!e && !('hidden' in e.attrs); }, picks = h.sandbox.SaveDemoShare.picks().picks;
+  const pasteEvt = async (text, target) => { let stopped = false; const ev = {type:'paste', target, clipboardData:{getData:k=>k === 'text/plain' ? text : '', files:[]}, preventDefault(){ stopped = true; }, stopPropagation(){}};
+    for (const fn of h.winListeners.paste || []) fn(ev); await settle(); return stopped; };
+  const gx = Q('#gx'), code = Q('#gx-code'), val = el => String(el?.value || el?.textContent || '');   // the page keeps the box, and gives it its text as its value
+  check(gx && code && gx.children.indexOf(code) === 1 && txt('#gx-code h4') === W.en.codeTitle && Q('#gx-code-text') && Q('#gx-code [data-action="shcPaste"]') && 'disabled' in (Q('#gx-code [data-action="shcRead"]')?.attrs || {})
+      && /\d+ of 40 cars\./.test(txt('.gx-code-where')) && txt('.gx-code-where').includes(W.en.codeWhere) && Q('#gx-code .gx-tag.trial'),
+    'The Garage page: the Paste a car code box right under its numbers, with its text box, Paste and Read, where the car goes and how full the app is, Trial');
+  const tries = QA('.gx-code-try');
+  check(tries.length === 2 && oz.text(tries[0]).includes('Energy Drink Sanchez') && oz.text(tries[1]).includes('N.O.O.S.E Comet') && h.fetches.length === n0,
+    'Under it the ready builds (the real codes of the list, nothing made up) for one click; the demo asked nothing of a server');
+  h.dispatch('click', tries[1]); await settle();
+  check(Q('#gx-code .shc-car') && val(Q('#gx-code-text')) === picks[1].code && oz.text(Q('#gx-code .shc-car')).includes("'88 Comet") && Q('#gx-code [data-action="shcAddCar"][data-key="paste"]') && !QA('.gx-code-try').length && shown('vehicles'),
+    'A ready build: its code in the box and the car\'s card under it (name, parts, Add), on the Garage page');
+  h.click('#gx-code [data-action="shcAddCar"]'); await settle();
+  check(txt('#gx-code .shc-msg').includes(UI.en.shcCarWhy_notListed),'Add says why not when the car can\'t come (the demo\'s car list has no such car)', txt('#gx-code .shc-msg'));
+  { const b = Q('#gx-code-text'); b.value = 'Pack from Discord :fire:\nEnergy Drink Sanchez: ' + picks[0].code + '\nthanks!'; h.dispatch('input', b); await flush(); h.click('#gx-code [data-action="shcRead"]'); await settle(); }
+  check(oz.text(Q('#gx-code .shc-car')).includes('Sanchez') && shown('vehicles'),'A whole message typed into the box: its code is picked out and read there');
+  check(await pasteEvt('in the garage box: ' + picks[1].code, Q('#gx-code-text')) && shown('vehicles') && oz.text(Q('#gx-code .shc-car')).includes('Comet'),'Ctrl+V into the Garage box: the code is read there and the page stays');
+  h.click('[data-action="shcClearText"]'); await settle();
+  check(!Q('#gx-code .shc-car') && QA('.gx-code-try').length === 2 && val(Q('#gx-code-text')) === '','Clear: the box is empty and the ready builds are back');
+  // where new cars go
+  { const wh = QA('#gx-where .gx-wh');
+    check(wh.length === 3 && /Scooter Bros app: \d+ of 40/.test(oz.text(wh[0])) && oz.text(wh[0]).includes(say('whAppText', {max:40})) && oz.text(wh[1]).includes(W.en.whSpotText) && /Garage spots: (\d+ more cars|1 more car) can go in/.test(oz.text(wh[1])) && oz.text(wh[2]).includes(W.en.whPs5Text),
+      'Where do new cars go: the Scooter Bros app and the 40 the game keeps, the garage spots and the one that stays empty, Load Game on the PS5', wh.map(x=>oz.text(x))); }
+  check(await pasteEvt('anywhere ' + picks[0].code, h.doc.body) && shown('share'),'Ctrl+V anywhere else still opens Share codes with the code, as before');
+  // Add a car: planes, helicopters or military picked: the guide first, in 10 languages (trials open, as in the owner's build)
+  { const t = await ozServer('vehicles', {state:st=>{ st.policy.trials = true; }}), {r, oz:z} = t;
+    r.click('[data-action="edCat"][data-cat="vehicles"]'); await t.settle(); r.click('#veh-side-app'); await t.settle(); r.click('[data-action="scOpen"]'); await t.settle(); r.click('[data-action="scCls"][data-k="plane"]'); await t.settle();
+    const g = z.Q('#sc-pick-air'), gt = z.text(g);
+    check(g && [W.en.airTitle, W.en.airWhere, W.en.airName, W.en.airFuel, W.en.airTracker, W.en.airCrash, say('airSeen', {list:'Buckingham Police Maverick'}), W.en.airNo].every(x=>gt.includes(x)) && !gt.includes(W.en.airArmed.split('{')[0].trim()) && g.querySelector('.gx-tag.trial'),
+      'Add a car, Planes: the Aircraft & military guide first: where to call, the "Flying" name, a full tank, the tracker, what crashes, what was tested on a PS5, what is not possible (no Armed line: the demo has none)', gt);
+    const wrong = []; for (const l of LANGS) { r.language(l); await t.settle(2); const x = z.text(z.Q('#sc-pick-air')); if (!x.includes(W[l].airTitle) || !x.includes(W[l].airWhere) || /undefined|NaN|\{\w+\}/.test(x)) wrong.push(l); } r.language('en'); await t.settle(2);
+    check(!wrong.length,'The guide speaks all 10 languages, nothing left over: ' + wrong);
+    r.click('[data-action="scCls"][data-k="all"]'); await t.settle(); check(!z.Q('#sc-pick-air') && /The game keeps the first 40 cars only/.test(z.text(z.Q('.sc-pick-foot'))),'All cars: no guide; the foot says the game keeps the first 40');
+    await t.settle(); }
+  // ---- the real transport: the spot that stays empty, and an Armed version
+  { const t = await ozServer('vehicles', {state:st=>{ st.slots[0].garageFree = 1; }}), {r, oz:z} = t;
+    if (!z.Q('.gx-bay')) { r.click('[data-action="edCat"][data-cat="vehicles"]'); await t.settle(); }
+    const keep = () => z.QA('.gx-bay.keep'), free = () => z.QA('.gx-bay.free').filter(b=>!z.has(b, 'keep'));
+    r.click('.gx-stat[data-f="free"]'); await t.settle(2); const before = free().length === 2 && !keep().length;
+    r.dispatch('click', free()[0]); await t.settle(2); const k0 = z.Q('[data-action="gpAddPick"]')?.attrs['data-key']; r.click(`[data-action="gpAddPick"][data-key="${k0}"]`); await t.settle(2);
+    const left = keep(), one = left.length === 1 && left[0].attrs['data-action'] === 'gxKeep' && z.text(left[0]).includes(W.en.keepTitle) && !free().length;
+    r.dispatch('click', left[0]); await t.settle(2); const said = z.toast().includes(W.en.keepWhy) && !z.Q('.studio');
+    z.force('gpSpot', {to:left[0].attrs['data-to'], k:left[0].attrs['data-k']}); await t.settle(2); const k1 = z.Q('[data-action="gpAddPick"]')?.attrs['data-key']; if (k1) r.click(`[data-action="gpAddPick"][data-key="${k1}"]`); await t.settle(2);
+    const refused = !!k1 && z.toast().includes(W.en.putKeep) && keep().length === 1 && z.text(z.Q('.gx-stat[data-f="new"]')).startsWith('1');
+    const where = z.text(z.Q('#gx-where .gx-wh.spot'));
+    check(before && one && said && refused && where.includes(say('whSpotNone')),'The engine leaves one spot empty (garageFree): after a new car in one of two free spots the other says it stays empty and why, and Put a car here refuses it too: ' + [before, one, said, refused, where]);
+    await t.settle(); }
+  { const X = 'a1b2c3d4e5f60718'.repeat(2);
+    const t = await ozServer('vehicles', {state:st=>{ st.policy.trials = true; }, cat:c=>{ if (c.kind === 'vehicles') c.airInfo = {armed:{dodo:{x:X, weapons:2}}, tracker:{}, seen:['polmav'], fuel:1}; }}), {r, oz:z} = t;
+    r.click('[data-action="edCat"][data-cat="vehicles"]'); await t.settle(); r.click('#veh-side-app'); await t.settle(); r.click('[data-action="scOpen"]'); await t.settle(); r.click('[data-action="scCls"][data-k="plane"]'); await t.settle();
+    const armedLine = z.text(z.Q('#sc-pick-air')).includes(say('airArmed', {list:'Mammoth Dodo'}));
+    const add = z.Q('[data-action="scAdd"][data-id="dodo"]') || z.Q('#vf-a-dodo'); if (add) r.dispatch('click', add); await t.settle(); if (z.Q('[data-action="scClose"]')) r.click('[data-action="scClose"]'); await t.settle();
+    const arm = () => z.Q('[data-action="scArmed"][data-id="dodo"]'), row = arm()?.closest('.sc-car');
+    check(armedLine && arm() && arm().attrs['aria-pressed'] === 'false' && z.text(row).includes(W.en.flyName) && z.Q('#sc-air'),'An aircraft coming in: the guide names its Armed version, its row says it shows as "Flying ...", offers Armed (off), and the guide stands on the list');
+    r.dispatch('click', arm()); await t.settle(2); const on = arm()?.attrs['aria-pressed'] === 'true' && z.text(arm()).includes(W.en.armedOn) && z.review().includes(W.en.armedAdd);
+    r.dispatch('click', arm()); await t.settle(2); const off = arm()?.attrs['aria-pressed'] === 'false' && !z.review().includes(W.en.armedAdd);
+    r.dispatch('click', arm()); await t.settle(2);
+    const b = await t.prepare(), ph = b?.changes.find(c=>c.src === 'phone');
+    check(on && off && ph && JSON.stringify(ph.pick) === JSON.stringify(['dodo|x=' + X]),'Armed on: the button and the Review say so; off again: gone; Prepare sends the Armed version as the car\'s whole part list: ' + [on, off, JSON.stringify(ph?.pick)]);
+    await t.settle(); }
+  // a Garage copy players report a crash with (the phone list's proof 'crash', as the Marshall has it) says so in Put a car here
+  { const t = await ozServer('vehicles', {cat:c=>{ if (c.kind === 'vehicles') for (const x of c.items) if (x.id === 'cheetah2') x.proof = 'crash'; }}), {r, oz:z} = t;
+    if (!z.Q('.gx-bay')) { r.click('[data-action="edCat"][data-cat="vehicles"]'); await t.settle(); }
+    r.click('.gx-stat[data-f="free"]'); await t.settle(2); r.dispatch('click', z.QA('.gx-bay.free')[0]); await t.settle(2);
+    const tiles = z.QA('[data-action="gpAddPick"]'), bad = tiles.filter(b=>b.querySelector('.vf-crash')), name = b => z.text(b.querySelector('.pic-name'));
+    check(tiles.length > 1 && bad.length === 1 && name(bad[0]).includes('Cheetah') && z.text(bad[0].querySelector('.vf-crash')).includes(UI.en.vfCrash) && bad[0].querySelector('.vf-crash').attrs.title === UI.en.vfCrashWhy,
+      'Put a car here: a car players report a crash with says so on its tile, as it does in Add a car (a warning; the others have none)', tiles.map(name));
+    await t.settle(); }
+  console.log('PASS: 2.1.5 Garage page (Trial): the Paste a car code box (ready builds, a whole message, Ctrl+V into it, Add, Clear; Ctrl+V elsewhere as before), where new cars go, the spot that stays empty (on the page and in Put a car here), the Aircraft & military guide (Add a car; 10 languages), Armed on and off and what Prepare sends; a Garage copy players report a crash with says so.');
+}
 // 2026-12-12 (audit: "the page never says how to wear a saved outfit"). An outfit saved into a wardrobe place is not worn when
 // the save loads, so the page says how to wear it, with the place's number as My wardrobe shows it: in Create, My wardrobe,
 // an outfit's card, the Review and the Upload pages (Prepare done, Upload complete). With another character's look "Wear now"
@@ -12572,8 +12907,9 @@ async function npcBuildChecks() {
   const list = c => el(g, 'lkb-ids-' + c), n = c => list(c) ? list(c).querySelectorAll('.lkb-idrow').length : 0;
   check(n('face') === 6 && n('hair') === 4 && n('body') === 16 && n('skin') === 2 && n('tattoos') === 1 && n('clothes') === 8 && n('out') === 9,
     'Build from IDs: Bella’s list: each piece in its part (6 face, 4 hair, 16 body, 2 skin, 1 tattoo, 8 clothes), 9 that can’t be used', ['face','hair','body','skin','tattoos','clothes','out'].map(n).join());
-  check(deep(el(g, 'lkb-ids-out')).includes(EN.why_unknown) && deep(el(g, 'lkb-ids-out')).includes(EN.why_deco) && deep(el(g, 'lkb-ids-hair')).includes('45225f28') && !/g-string|bikini/i.test(['face','hair','body','skin','tattoos','clothes','out'].map(c=>deep(list(c))).join(' ')),
-    'Build from IDs: the ids no table places say why they stay out; no piece is named 18+ (the pasted text stays as typed)');
+  // 2.1.4: an id no table places says "Never seen" and offers Use anyway (below) instead of "Not known here"
+  check(deep(el(g, 'lkb-ids-out')).includes(EN.anyNever) && el(g, 'lkb-ids-out').querySelector('[data-action="lkbIdsAnyway"]') && deep(el(g, 'lkb-ids-out')).includes(EN.why_deco) && deep(el(g, 'lkb-ids-hair')).includes('45225f28') && !/g-string|bikini/i.test(['face','hair','body','skin','tattoos','clothes','out'].map(c=>deep(list(c))).join(' ')),
+    'Build from IDs: the ids no table places say "Never seen" (with Use anyway), a decoration why it stays out; no piece is named 18+ (the pasted text stays as typed)');
   check(deep(el(g, 'lkb-ids-match')).includes('This is Bella, Jack of Hearts dancer.') && el(g, 'lkb-ids-card') && !el(g, 'lkb-ids-npc') && deep(el(g, 'lkb-ids-sum')).includes('37 of 46 IDs can go in for Lucia'),
     'Build from IDs: the list IS Bella’s card: it offers her card (no NPC of its own)', deep(el(g, 'lkb-ids-sum')));
   g.click('#lkb-ids-card'); await settle();
@@ -12628,6 +12964,36 @@ async function npcBuildChecks() {
   check(!pop() && L().face === 'npc' && L().npc.name === 'Neon Bella', 'My NPCs: Use puts the NPC in the draft again');
   g.click('#lkb-mine'); await settle(); g.click('#lkb-pop [data-action="lkbNpcDel"]'); await settle();
   check(!kept().length && deep(pop()).includes(EN.npcNone), 'My NPCs: Delete takes it off this PC'); g.click('#lkb-close'); await settle();
+  // 2.1.4 Use anyway (Trial; the owner: "say like never seen, but use anyways ... you can confirm"): an id no table places says "Never seen"
+  // with the parts it may be and "Use anyway · Trial"; nothing changes before a part, the warning (window.confirm) and the engine's reading
+  // with the pick (SaveDemoNpcIds, engine/npc_ids.py read's 'anyway'); then it is in its part's list as "Never seen · used as ...", and the
+  // NPC carries the pick into My NPCs, Characters' change (the engine checks it again) and its Review line
+  { g.click('#lkb-ids'); await settle();
+    ta().value = BELLA_TEXT.replace(/- Skin [^\n]*\n/, '') + '\n- Unknown piece 0xDEADBEEF'; g.dispatch('input', ta()); await settle(); g.click('#lkb-ids-read'); await settle();
+    const anySel = () => el(g, 'lkb-any-deadbeef'), anyBtn = () => el(g, 'lkb-anybtn-deadbeef'), asked2 = [], opts = (anySel()?.children || []).slice(1).map(o=>o.attrs.value);
+    check(anySel() && anyBtn() && deep(anyBtn()).includes(EN.anyBtn) && deep(anyBtn()).includes(EN.trial) && opts.length === 19 && opts.includes('brows') && opts.includes('garment') && opts.includes('head')
+      && deep(el(g, 'lkb-ids-out')).includes(EN.anyNever), 'Use anyway (Build from IDs): an id nobody knows says "Never seen", with the 19 parts it may be and "Use anyway · Trial"', opts.join());
+    g.sandbox.confirm = m=>{ asked2.push(m); return true; };
+    g.click('#lkb-anybtn-deadbeef'); await settle();
+    check(!asked2.length && deep(el(g, 'lkb-ids-msg')).includes(EN.anyFirst) && !LB._state.ids.anyway?.deadbeef, 'Use anyway (Build from IDs): without a part it asks for one; nothing changes');
+    g.sandbox.confirm = m=>{ asked2.push(m); return false; };
+    anySel().value = 'brows'; g.click('#lkb-anybtn-deadbeef'); await settle();
+    check(asked2.length === 1 && asked2[0] === EN.anyWarn && !LB._state.ids.anyway?.deadbeef && anySel(), 'Use anyway (Build from IDs): the warning first ("We have never seen this ID ..."); Cancel changes nothing', asked2);
+    g.sandbox.confirm = m=>{ asked2.push(m); return true; };
+    anySel().value = 'brows'; g.click('#lkb-anybtn-deadbeef'); await settle();
+    const rowAny = (el(g, 'lkb-ids-face')?.querySelectorAll('.lkb-idrow') || []).find(r=>deep(r).includes('deadbeef'));
+    check(asked2.length === 2 && rowAny && deep(rowAny).includes(EN.anyUsed.replace('{part}', EN.r_brows)) && !anySel() && el(g, 'lkb-ids-npc'),
+      'Use anyway (Build from IDs): after the warning it is read again with the pick: in Face, "Never seen · used as Brows · Trial"', rowAny && deep(rowAny));
+    const nm3 = el(g, 'lkb-ids-name'); nm3.value = 'Bella Plus'; g.dispatch('input', nm3); g.click('#lkb-ids-npc'); await settle();
+    check(L().face === 'npc' && L().npc?.anyway?.deadbeef === 'brows' && L().npc.face.some(k=>k[0] === 'deadbeef' && k[1] === '44e21c90') && kept()[0]?.npc.anyway?.deadbeef === 'brows',
+      'Use anyway (Build from IDs): the NPC holds the piece in its face and the pick, also in My NPCs', JSON.stringify(L().npc?.anyway));
+    g.click('#lkb-make'); await settle(); g.click('#lkb-put'); await settle(); await settle(); g.click('#lkb-close'); await settle();
+    const C2 = LB._state.h?.ch?.(), ch2 = C2?.change(0);   // the page's own Characters (the Look builder's host hands it over)
+    check(C2?.npcOf(0)?.anyway?.deadbeef === 'brows' && ch2?.npc?.anyway?.deadbeef === 'brows' && rl(g).includes('Bella Plus') && rl(g).includes('1 never seen (used anyway)'),
+      'Use anyway (Build from IDs): Characters keeps the pick, Prepare\'s change sends it (the engine checks it again), the Review says 1 never seen', [JSON.stringify(ch2?.npc?.anyway), rl(g).slice(0, 300)]);
+    g.click('[data-action="edCat"][data-cat="characters"]'); await settle(); g.click('#ch-npc-off-0'); await settle();
+    g.click('[data-action="edCat"][data-cat="lookbuilder"]'); await settle(); g.click('#lkb-mine'); await settle(); g.click('#lkb-pop [data-action="lkbNpcDel"]'); await settle(); g.click('#lkb-close'); await settle();
+    check(!kept().length && !rl(g).includes('Bella Plus'), '(Use anyway: the NPC taken out again)'); }
   // Jason: Lucia's list gives no NPC for him
   g.click('#lkb-who-1'); await settle(); g.click('#lkb-ids'); await settle(); ta().value = BELLA_TEXT; g.dispatch('input', ta()); g.click('#lkb-ids-read'); await settle();
   check(deep(el(g, 'lkb-ids-probs')).includes(EN.p_no_head) && !el(g, 'lkb-ids-npc') && !el(g, 'lkb-ids-card'), 'Build from IDs: Lucia’s list for Jason: no face for him, no NPC', deep(el(g, 'lkb-pop')).slice(0, 200));
@@ -12649,7 +13015,7 @@ async function npcBuildChecks() {
     r.sandbox.fetch = async (url, options = {}) => {
       if (options.method !== 'POST') return {ok:true, json:async()=>JSON.parse(JSON.stringify(srv))};
       const body = JSON.parse(options.body || '{}'); sent.push({url, body});
-      if (url === '/api/npc_ids') return {ok:true, json:async()=>JSON.parse(JSON.stringify(r.sandbox.SaveDemoNpcIds(body.who, body.text)))};
+      if (url === '/api/npc_ids') return {ok:true, json:async()=>JSON.parse(JSON.stringify(r.sandbox.SaveDemoNpcIds(body.who, body.text, body.anyway)))};
       return {ok:true, json:async()=>url === '/api/patch' ? {job:srv.job?.id || 'j-x'} : {}}; };
     await r.timeouts.pop().fn(); await settle();
     r.click('[data-action="edCat"][data-cat="lookbuilder"]'); await settle(); r.click('#lkb-ids'); await settle();

@@ -126,6 +126,9 @@
   function bay(h, M, s, i, one = false) {
     const id = s.G === 'out' ? 'gx-b-' + ID(s.tok) : `gx-b-${ID(s.G)}-${s.k}`, at = s.G === 'out' ? '' : ` data-to="${h.esc(s.G)}" data-k="${s.k}"`;
     const no = `<em class="gx-no"><b>${h.esc(one ? tx(h, 'spot', {n:s.k + 1}) : placeText(h, s))}</b>${one || s.G === 'out' ? '' : `<i title="${te(h, 'spot', {n:s.k + 1})}">${s.k + 1}</i>`}</em>`, room = `<i class="gx-arch"></i><i class="gx-floor"></i>`, off = h.blocked();
+    // 2.1.5 (money.KEEP_FREE, the Scooter Bros ride crash): when no more new car may go into a spot, a free spot says it
+    // stays empty and why (a click says it once more); a car can still be moved onto it
+    if (!s.tok && h.putLeft && h.putLeft() <= 0) return `<button type="button" class="gx-bay free keep ${tone(s.i)}" id="${id}" style="--i:${i % FIRST}" data-action="gxKeep"${at} title="${te(h, 'keepWhy')}" ${off ? 'disabled' : ''}><span class="gx-scene">${room}</span>${no}<span class="gx-ghost" aria-hidden="true">${OUTLINE}<i>${h.icon('lock')}</i></span><span class="gx-cap"><b>${te(h, 'keepTitle')}</b><small>${te(h, 'keepSub')}</small></span></button>`;
     if (!s.tok) return `<button type="button" class="gx-bay free ${tone(s.i)}" id="${id}" style="--i:${i % FIRST}" data-action="gpSpot"${at} ${off ? 'disabled' : ''}><span class="gx-scene">${room}</span>${no}<span class="gx-ghost" aria-hidden="true">${OUTLINE}<i>${h.icon('plus')}</i></span><span class="gx-cap"><b>${te(h, 'freeSpot')}</b><small>${h.esc(one ? s.name : `${s.name} · ${tx(h, 'spot', {n:s.k + 1})}`)}</small></span><span class="gx-cta">${h.icon('plus')}${te(h, 'addHere')}</span></button>`;
     const c = carOf(h, s), it = entry(h, s), pic = picture(h, it), name = nameOf(h, s), mine = !isNew(s), u = mine ? M.upOf(c) : null, sw = mine && c ? h.swapOf(c.g) : null;
     const sub = [it?.cls ? h.clsWord(it.cls) : '', it?.maker || ''].filter(Boolean).join(' · ') || placeText(h, s);
@@ -171,11 +174,51 @@
     const full = one >= 0 && list.length > 0 && list.every(s=>s.tok);
     const more = left > 0 ? h.moreBtn(tx(h, 'more', {n:left}), 'gxMore') : '';
     const none = !cut.length ? `<p class="gx-none">${h.icon('search')}<span>${te(h, S.f === 'free' ? 'noneFree' : S.f === 'up' ? 'noneUp' : S.f === 'new' ? 'noneNew' : 'none')}</span></p>` : '';
+    // 2.1.5 (Save Garage's Discord: "the Pay 'n' Spray says it is registered, the tracker is still there"): a car shown here
+    // has the Remove tracker button: the tracker is a part of the car, not its papers
+    const trk = cut.some(s=>s.tok && !isNew(s) && !h.swapOf(s.tok) && trkOf(h, h.mineOf(s.tok))) ? `<p class="gx-trk-note">${h.icon('info')}<span>${te(h, 'trkNote')}</span></p>` : '';
     const ups = up.n ? `<button type="button" class="gx-btn gx-upall${upAll ? ' on' : ''}" data-action="upAll" ${h.blocked() ? 'disabled' : ''}>${h.icon(upAll ? 'check' : 'bolt')}<span>${te(h, upAll ? 'upClear' : 'upAll')}</span><small>${up.n}</small></button>` : '';
     return `<header class="gx-h gx-hall-h"><span class="gx-n">2</span><h4>${te(h, 'step2')}</h4><b class="gx-neon ${tone(one >= 0 ? one : 3)}">${h.esc(name)}</b>${ups || '<span></span>'}</header>`
-      + `<div class="gx-bays${few ? ' few' : ''}" style="--n:${Math.max(1, cut.length)}">${cut.map((s, i)=>bay(h, M, s, i, one >= 0)).join('')}</div>${none}${more}${full ? `<p class="gx-note">${h.icon('lock')}<span>${te(h, 'fullNote')}</span></p>` : ''}`;
+      + `<div class="gx-bays${few ? ' few' : ''}" style="--n:${Math.max(1, cut.length)}">${cut.map((s, i)=>bay(h, M, s, i, one >= 0)).join('')}</div>${none}${more}${full ? `<p class="gx-note">${h.icon('lock')}<span>${te(h, 'fullNote')}</span></p>` : ''}${trk}`;
   }
   const upLeft = (h, M) => { const row = h.upRow(); let n = 0, picked = 0, cars = 0; for (const c of row?.cars || []) { const can = h.upFree(c).length; if (can) cars++; n += can; picked += h.upPick.get(c.key)?.size || 0; } return {n, picked, cars}; };
+
+  // ---- 2.1.5 (Trial; the owner, after the lead read the 1,320 messages of Save Garage's Discord #vehicle-support: "do them
+  // all ... make our tool perfect, easy for beginners"). Three cards:
+  //   codeBox    the big "Paste a car code" box: ui/share.js box() reads the code and adds the car (the Share codes tab's own
+  //              reading and Add); here its frame, its words and where the car goes. "Where do I paste an SGV2 code?" is
+  //              asked there every day
+  //   whereCard  where a new car goes: the Scooter Bros list and the 40 the game keeps (neon_vehicles.PS5_ROWS_PROOF), the
+  //              garage spots and the one that stays empty (money.KEEP_FREE), which save the PS5 loads
+  //   airGuide   aircraft and military vehicles (engine/garage_air.py): where to call them, their name in the app, fuel,
+  //              tracker, what goes wrong, what was tested, the Armed versions. Also in Add a car and the Scooter Bros list
+  function codeBox(h) {
+    const inner = h.codeBox ? h.codeBox({label:tx(h, 'codeLabel'), ready:tx(h, 'codeReady')}) : '';
+    if (!inner) return '';
+    const R = h.appRoom ? h.appRoom() : null, room = R ? ' ' + tx(h, R.left > 0 ? 'codeRoom' : 'codeFull', {n:R.n, max:R.max}) : '';
+    return `<section class="gx-code" id="gx-code" aria-labelledby="gx-code-h"><header class="gx-code-h"><span class="gx-code-ic" aria-hidden="true">${h.icon('download')}</span><div><h4 id="gx-code-h">${te(h, 'codeTitle')}</h4><p>${te(h, 'codeLead')}</p></div>${trial(h)}</header>`
+      + `${inner}<p class="gx-code-where">${h.icon('phone')}<span>${h.esc(tx(h, 'codeWhere') + room)}</span></p></section>`;
+  }
+  function whereCard(h, M) {
+    const R = h.appRoom ? h.appRoom() : null, free = M.spots.filter(s=>!s.tok).length, can = h.putLeft ? Math.max(0, Math.min(free, h.putLeft())) : free;
+    const item = (cls, ic, head, text, warn = false) => `<li class="gx-wh ${cls}${warn ? ' warn' : ''}"><span class="gx-wh-ic" aria-hidden="true">${h.icon(ic)}</span><span class="gx-wh-t"><b>${h.esc(head)}</b><small>${h.esc(text)}</small></span></li>`;
+    const app = R ? item('app', 'phone', tx(h, 'whApp', {n:R.n, max:R.max}), tx(h, R.n > R.max ? 'whAppOver' : 'whAppText', {max:R.max}), R.n > R.max) : '';
+    return `<section class="gx-where" id="gx-where" aria-labelledby="gx-where-h"><h4 id="gx-where-h">${h.icon('info')}<span>${te(h, 'whTitle')}</span></h4><ul>`
+      + `${app}${item('spot', 'car', tx(h, !can ? 'whSpotNone' : can === 1 ? 'whSpotOne' : 'whSpot', {n:can}), tx(h, 'whSpotText'))}${item('ps5', 'console', tx(h, 'whPs5'), tx(h, 'whPs5Text'))}</ul></section>`;
+  }
+  // an aircraft or a military vehicle of the catalog (an aircraft is a plane or helicopter whatever its class: the LAZER is Military)
+  const isAir = c => !!c && (!!c.air || ['Plane', 'Helicopter'].includes(c.clsData) || ['plane', 'helicopter'].includes(c.cls));
+  const isMil = c => !!c && (c.cls === 'military' || c.clsData === 'Military');
+  function airGuide(h, {id = 'gx-air'} = {}) {
+    const I = (h.airInfo && h.airInfo()) || {}, nm = i => { const c = h.vehById(i); return c ? c.game || c.name : ''; };
+    const seen = (I.seen || []).map(nm).filter(Boolean), armed = Object.keys(I.armed || {}).map(nm).filter(Boolean);
+    const li = (ic, k, v) => `<li><span class="gx-air-i" aria-hidden="true">${h.icon(ic)}</span><span>${te(h, k, v)}</span></li>`;
+    const rows = li('map', 'airWhere') + li('phone', 'airName') + (I.fuel === 1 ? li('bolt', 'airFuel') : '') + li('siren', 'airTracker') + li('alert', 'airCrash')
+      + (seen.length ? li('check', 'airSeen', {list:seen.join(', ')}) : '') + (armed.length ? li('weapon', 'airArmed', {list:armed.join(', ')}) : '') + li('lock', 'airNo');
+    return `<section class="gx-air" id="${h.esc(id)}" aria-labelledby="${h.esc(id)}-h"><header class="gx-air-h"><span class="gx-air-ic" aria-hidden="true">${h.icon('plane')}${h.icon('tank')}</span><h4 id="${h.esc(id)}-h">${te(h, 'airTitle')}</h4>${trial(h)}</header><p class="gx-air-lead">${te(h, 'airLead')}</p><ul class="gx-air-list">${rows}</ul></section>`;
+  }
+  // the save has one, or one is picked for it: the guide is on the Garage page too
+  const airHere = h => h.mine().some(c=>{ const v = h.vehById(c.id); return isAir(v) || isMil(v); }) || (h.picks ? h.picks() : []).some(c=>isAir(c) || isMil(c));
 
   // ---- the page
   function stat(h, f, big, word, sub, bar = null) {
@@ -193,11 +236,11 @@
       + (h.upRow() ? stat(h, 'up', up.n - up.picked, tx(h, 'sUp'), tx(h, 'sUpSub', {n:up.cars})) : '') + stat(h, 'new', picked, tx(h, 'sNew'), tx(h, picked ? 'sNewSub' : 'sNewNone', {button:h.t('generate')}));
     const gone = M.gone.map(g=>h.mineOf(g)).filter(Boolean);
     const leaving = gone.length ? `<section class="gx-gone"><h4>${h.icon('x')}<span>${te(h, 'gone')}</span>${trial(h)}</h4><ul>${gone.map(c=>`<li>${h.picBox('v', h.vehById(c.id) || {cls:'car'}, '', '')}<span><b>${h.esc(h.scName(c))}</b>${plateOf(h, c) ? `<small>${h.esc(plateOf(h, c))}</small>` : ''}</span><button type="button" class="gx-btn" data-action="scKeep" data-g="${h.esc(c.g)}">${h.icon('undo')}<span>${te(h, 'keep')}</span></button></li>`).join('')}</ul></section>` : '';
-    return `<section class="gx" id="gx"><header class="gx-head"><div class="gx-title"><h3>${te(h, 'title')}</h3><p>${te(h, 'lead')}</p></div><div class="gx-stats">${stats}</div></header>`
+    return `<section class="gx" id="gx"><header class="gx-head"><div class="gx-title"><h3>${te(h, 'title')}</h3><p>${te(h, 'lead')}</p></div><div class="gx-stats">${stats}</div></header>${codeBox(h)}`
       + `<div class="gx-line"><ol class="gx-steps" id="gx-steps" tabindex="-1">${step(1, tx(h, 'step1')) + step(2, tx(h, 'step2')) + step(3, tx(h, 'step3')) + step(4, h.t('generate'))}</ol>${!undo ? '' : S.undo ? `<span class="gx-sure" role="group" aria-label="${te(h, 'undoAll')}"><button type="button" class="gx-btn warn" data-action="gxUndoGo" title="${te(h, 'undoNote')}" ${h.blocked() ? 'disabled' : ''}>${h.icon('check')}<span>${te(h, 'undoYes', {n:undo})}</span></button><button type="button" class="gx-btn" data-action="gxUndoNo">${h.icon('x')}<span>${te(h, 'undoNo')}</span></button></span>` : `<button type="button" class="gx-btn" data-action="gxUndo" title="${te(h, 'undoNote')}" ${h.blocked() ? 'disabled' : ''}>${h.icon('undo')}<span>${te(h, 'undoAll')}</span></button>`}</div>`
       + `<section class="gx-street"><header class="gx-h"><span class="gx-n">1</span><h4>${te(h, 'step1')}</h4><label class="gx-find">${h.icon('search')}<input id="gx-q" type="search" placeholder="${te(h, 'search')}" aria-label="${te(h, 'search')}" autocomplete="off" spellcheck="false" maxlength="60" value="${h.esc(S.q)}"></label><button type="button" class="gx-btn" data-action="gxWide" aria-pressed="${S.wide}">${h.icon('grid')}<span>${te(h, S.wide ? 'oneLine' : 'showAll')}</span></button></header>`
       + `<div class="gx-row ${S.wide ? 'wide' : 'at-' + S.ends}" id="gx-row"><button type="button" class="gx-arrow prev" data-action="gxSlide" data-d="-1" aria-label="${te(h, 'prev')}" tabindex="-1">${h.icon('chevron')}</button><div class="gx-doors" id="gx-doors">${doors(h, M)}</div><button type="button" class="gx-arrow next" data-action="gxSlide" data-d="1" aria-label="${te(h, 'next')}" tabindex="-1">${h.icon('chevron')}</button></div></section>`
-      + `<section class="gx-hall" id="gx-hall">${hall(h, M)}</section>${leaving}<p class="gx-trial">${trial(h)}<span>${te(h, 'trialNote')}</span></p></section>`;
+      + `<section class="gx-hall" id="gx-hall">${hall(h, M)}</section>${leaving}${whereCard(h, M)}${airHere(h) ? airGuide(h) : ''}<p class="gx-trial">${trial(h)}<span>${te(h, 'trialNote')}</span></p></section>`;
   }
   // only the street and the hall (typing keeps the search box as it is)
   function parts(h) { const M = read(h); h.paint('gx-doors', doors(h, M)); h.paint('gx-hall', hall(h, M)); measure(); }
@@ -333,10 +376,14 @@
     if (name === 'gxUndo') { if (!h.blocked()) { S.undo = true; h.render(); h.find('[data-action="gxUndoGo"]')?.focus?.({preventScroll:true}); } return true; }   // asks first (review)
     if (name === 'gxUndoGo') { S.undo = false; if (h.blocked()) h.render(); else { h.undo(); h.find('#gx-steps')?.focus?.({preventScroll:true}); } return true; }   // both buttons are gone then: the keyboard stays on the steps line
     if (name === 'gxUndoNo') { S.undo = false; h.render(); h.find('[data-action="gxUndo"]')?.focus?.({preventScroll:true}); return true; }
+    if (name === 'gxKeep') { h.toast(tx(h, 'keepWhy'), 'warn'); return true; }      // 2.1.5: the spot that stays empty, said once more
     return false;
   }
-  function input(el, h) { if (el.id !== 'gx-q') return false; S.q = el.value; S.n = FIRST; parts(h); if (S.line) { S.line.filtered = !!(S.at || S.f || S.q.trim()); marks(); } return true; }
+  function input(el, h) {
+    if (el.id === 'gx-code-text') return !!h.codeInput?.(el);      // 2.1.5: the code box's text (ui/share.js input)
+    if (el.id !== 'gx-q') return false; S.q = el.value; S.n = FIRST; parts(h); if (S.line) { S.line.filtered = !!(S.at || S.f || S.q.trim()); marks(); } return true;
+  }
 
-  const api = Object.freeze({pane, ups, props, pop, go, closed, open, shut, show, reveal, action, input, measure, reset, at:()=>S.at, picture, tone, tx, upIcon, plate, UPS});
+  const api = Object.freeze({pane, ups, props, pop, go, closed, open, shut, show, reveal, action, input, measure, reset, at:()=>S.at, picture, tone, tx, upIcon, plate, UPS, airGuide, isAir, isMil});
   window.GaragePage = api;
 })();

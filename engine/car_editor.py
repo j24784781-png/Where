@@ -155,13 +155,37 @@ def kept():
     return frozenset((int(h, 16), w) for h, ws in (d.get('kept') or {}).items() if isinstance(ws, str) for w in _words(ws))
 
 
+@functools.lru_cache(maxsize=1)
+def seen():
+    """2.1.5 (Trial): engine/car_seen_data.py SEEN (made by tools/car_seen_data.py; a module, so every build carries it), what the
+    distinct car records of the real saves on the owner's PC hold: {'records': n, 'places': {place: records with a word there},
+    'pairs': frozenset((model, word))}, the tail light tints a model's own lists lack that its cars held in the saves of two or more
+    players (the game's own shop work: the Thrax's "Rear black light tint 70" in 30 records of 15 players). Empty without it."""
+    try:
+        from car_seen_data import SEEN as d
+    except ImportError:
+        d = None
+    if not isinstance(d, dict) or d.get('format') != 'astra-car-seen/1':
+        return {'records': 0, 'places': {}, 'pairs': frozenset()}
+    places = {s: n for s, n in (d.get('places') or {}).items() if isinstance(s, str) and isinstance(n, int) and n >= 0}
+    pairs = frozenset((int(h, 16), w) for h, ws in (d.get('pairs') or {}).items()
+                      if isinstance(h, str) and re.fullmatch(r'[0-9a-f]{8}', h) and isinstance(ws, str) and re.fullmatch(r'(?:[0-9a-f]{8})+', ws)
+                      for w in _words(ws))
+    return {'records': d.get('records') if isinstance(d.get('records'), int) else 0, 'places': places, 'pairs': pairs}
+
+
+def _seen_pair(model, word):
+    m = base_model(model)
+    return (model, word) in seen()['pairs'] or (m, word) in seen()['pairs']
+
+
 def has_place(model, place, word=None):
     """True when a car of this model has the place: one of its own lists, a handling setting every car takes, car_own_more.json,
-    car_places.json, or the game kept that very part on such a car."""
+    car_places.json, or the game kept that very part on such a car (car_kept.json; 2.1.5: or its cars held it, car_seen_data.py)."""
     m = base_model(model)
     if place in load()['cars'].get(m, {}) or place in _handling_places() or place in more().get(m, {}) or place in places_of().get(m, ()):
         return True
-    return word is not None and ((model, word) in kept() or (m, word) in kept())
+    return word is not None and ((model, word) in kept() or (m, word) in kept() or _seen_pair(model, word))
 
 
 def parse(text):
@@ -192,6 +216,35 @@ def police_kit():
     """{kit word: its place} of Save Garage's police markers and roof light bars."""
     from sgx import garagepolice as gp
     return {w & 0xffffffff: place_of(w & 0xffffffff) for w in list(gp.POLICE_MARKERS) + [w for w, _ in gp.ROOF_BARS]}
+
+
+# 2.1.5 police looks (Trial): the places that make a car look like the game's own patrol car of its model: the police kit (light
+# bar, lights, siren, markers), the search light, sirens, roof and front lights, the push bar, the paint job and the body colours
+# (the two-tone: black body, white doors is paint1 + paint2 + the "White panel" paint job of the '19 Buffalo's patrol car).
+POLICE_LOOK = re.compile(r'^(3b15e7e2|2964c66a|6bb95519|searchlight|sirens_\w+|lights_(roof|front)|bullbars|livery(_roof)?|paint[123]_colour)$')
+
+
+@functools.lru_cache(maxsize=1)
+def police_looks():
+    """{model hash: [[catalog id, name, slicktop, words (8 hex each, in one text)]]}: the game's own police versions of a model that
+    our catalog offers as a police look on the normal car ('<id>_police' and '<id>_pv<config>', neon_vehicles POLICE_LOOKS and
+    police_variants.json: the game's configurations, Save Garage 1.51.0 data), as the words of POLICE_LOOK and the police kit.
+    The page offers them on a car of that model; car_editor.may() still decides each word at Done (never another model's kit)."""
+    import neon_vehicles as nv
+    kit, out = police_kit(), {}
+    for i, m in sorted(nv.catalog_data()['offer'].items()):
+        if not (i.endswith(nv.POLICE_SUFFIX) or nv.PV_SEP in i) or m.get('class') != 'Police' or (m.get('build') or {}).get('air'):
+            continue
+        ws = []
+        for p in (m.get('build') or {}).get('parts') or ():
+            w = p & 0xffffffff
+            s = place_of(w)
+            if s and (POLICE_LOOK.match(s) or w in kit) and w not in ws:
+                ws.append(w)
+        if ws:
+            slick = bool((m.get('variant') or {}).get('slicktop')) or not any(place_of(w) == '3b15e7e2' or w in kit and kit[w] == '3b15e7e2' for w in ws)
+            out.setdefault(m['hash'] & 0xffffffff, []).append([i, m.get('name') or i, slick, ''.join('%08x' % w for w in ws)])
+    return out
 
 
 def _kit_held(parts, place, word=None):
@@ -254,7 +307,7 @@ def may(model, kind, word, parts=(), factory=()):
     words, bikes = _bike_words()
     if (model in bikes) != (word in words) and (model in bikes or not _car_word(word)):
         return 'bike'
-    if s not in proven_places() and (model, word) not in kept() and not _family(model, s, word):
+    if s not in proven_places() and (model, word) not in kept() and not _seen_pair(model, word) and not _family(model, s, word):
         return 'own_only'                           # 2026-12-16: a place nobody proved for parts of other models, outside the family
     if _shape(s, word) and not has_place(model, s, word):
         return 'no_place'                           # 2026-12-16: a body part where this model has no such place (Save Garage: no_slot)
@@ -471,10 +524,31 @@ def _fit_page(d):
            'handlingPlaces': sorted(_handling_places()), 'bonehash': [hx(b) for b in garagepartswap.BONES], 'kept': {},
            'shapePlaces': sorted(s for s in shape_places() if not WHEELISH.match(s) and s not in _handling_places()), 'drops': DROPS,
            'maxWords': MAX_WORDS, 'proven': sorted(proven_places()), 'neverForeign': NEVER_FOREIGN.pattern, 'policeKit': {'%08x' % w: s for w, s in police_kit().items() if s}}
-    for h, w in sorted(kept()):
+    for h, w in sorted(kept() | seen()['pairs']):                 # 2.1.5: the seen pairs go on as kept ones (may, has_place)
         out['kept'][hx(h)] = out['kept'].get(hx(h), '') + hx(w)
+    # 2.1.5 (Trial): "What the game will show" (records per place of the real saves), the police looks of each model, and the
+    # ground gap of the measured models (engine/neon/stance.json gaps: cm between the lowest body point and the ground), so the
+    # Stance presets and the safe range know the ground also without the 3D view
+    sn = seen()
+    out['seen'] = {'records': sn['records'], 'places': sn['places']}
+    out['police'] = {hx(h): v for h, v in sorted(police_looks().items())}
+    st = _json('stance.json') or {}
+    out['gaps'] = {h: g for h, g in (st.get('gaps') or {}).items() if isinstance(h, str) and re.fullmatch(r'[0-9a-f]{8}', h) and isinstance(g, (int, float)) and 0 < g < 200}
+    # the Stance card's safe range: {place: [lo, hi]} of the steps any model's own lists hold (the game's own mod shop), as the
+    # game's values (heights cm, wheel steps from no step); ui/car-stance.js shopRanges() makes the same from the lists
+    shop, steps = {}, st.get('steps') or {}
+    for o in load()['cars'].values():
+        for s, ws in o.items():
+            for w in ws if STANCE.match(s) else ():
+                x = steps.get('%08x' % w)
+                if isinstance(x, list) and len(x) >= 2 and x[0] == s and isinstance(x[1], int):
+                    r = shop.setdefault(s, [x[1], x[1]])
+                    r[0], r[1] = min(r[0], x[1]), max(r[1], x[1])
+    out['stanceShop'] = dict(sorted(shop.items()))
     names = _json('car_names.json')
-    xn, dmg, made = {}, [], {}
+    if isinstance(names, dict) and isinstance(names.get('names'), dict):
+        names = names['names']                      # 2.1.5: the file is {format, source, counts, names} since allcars (14164c9):
+    xn, dmg, made = {}, [], {}                      # read as it was, xnames, dmg and made came out empty
     if isinstance(names, dict):
         have, draws = d.get('names') or {}, set(re.findall('.{8}', d.get('draws') or ''))
         for w, x in names.items():
@@ -486,6 +560,9 @@ def _fit_page(d):
                 dmg.append(w)
             if w in draws and isinstance(x.get('m'), str) and re.fullmatch(r'[0-9a-f]{8}', x['m']):
                 made[w] = x['m']
+            elif w in draws and isinstance(x.get('m'), str) and re.fullmatch(r'[a-z0-9_]{1,40}', x['m']):
+                import neon_vehicles as nv          # 2.1.5: the file names the model ('digger'); the page wants its hash
+                made[w] = '%08x' % (nv.joaat(x['m']) & 0xffffffff)
     out.update(xnames=xn, dmg=''.join(sorted(dmg)), made=made)
     return out
 

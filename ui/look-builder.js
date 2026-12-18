@@ -75,7 +75,11 @@
     help2:'Change a part’s style and colour in Your look. Lock what you like: Surprise me and Clear leave it on.',
     help3:'Faces & heads and Bodies & monsters change the face, hair and body together. Clothes go into one free outfit place.',
     help4:'Press Put in my save, then Prepare changes and upload. In the game, wear the new outfit from the wardrobe.',
-    help5:'Everything here is a Trial: keep a backup of your save.'};
+    help5:'Everything here is a Trial: keep a backup of your save.',
+    // 2.1.4 (the owner's screenshot: two tops ticked at once): one piece a wardrobe place; two tops stay together only at two places
+    samePlace:'{name} took the place of {list}: they go in the same place, and the game wears one of them.',
+    placeUnknown:'The place of {name} is not known, so nothing else came off. The game may show only one piece at one place.',
+    putSame:'Left out: {list} (the same place as a piece picked later).'};
   const fill = (s, o) => String(s ?? '').replace(/\{(\w+)\}/g, (m, k)=>k in o ? String(o[k]) : m);
   const w = (k, o) => fill(EN[k] ?? k, o || {});
   const THEME_WORD = {formal:'in a suit', heist:'commando', western:'cowboy', beach:'at the beach', biker:'biker', gym:'at the gym', winter:'in winter gear'};
@@ -97,7 +101,7 @@
   const S = {n:0, slot:'hair', q:'', filt:'all', more:0, look:[blank(), blank()], locks:[new Set(), new Set()], hist:[[], []], redo:[[], []], put:[{}, {}],
     wear:[null, null], lp:null, lpWait:null, msg:null, busy:false, pop:'', h:null, st:null, el3d:null, failed3d:false, key3d:'', spin:false, cam:'full', board:null, card:'',
     npc:[null, null], npcAsk:[false, false], favs:null, mine:null, nonstop:0, thumbs:new Map(), t3busy:false, lookNo:'', miss3d:[], missInk:[], keyInk:'', names:new Map(), costume:false,
-    untoned:[], ids:{text:'', busy:false, res:null, error:'', name:'', n:0}, npcs:null, npcCode:'', npcMsg:null, npcShow:0};   // 2.1.3 Build from IDs, My NPCs
+    untoned:[], ids:{text:'', busy:false, res:null, error:'', name:'', n:0, anyway:{}}, npcs:null, npcCode:'', npcMsg:null, npcShow:0};   // 2.1.3 Build from IDs, My NPCs
   function reset() {
     stopNonstop(); S.look = [blank(), blank()]; S.locks = [new Set(), new Set()]; S.hist = [[], []]; S.redo = [[], []]; S.put = [{}, {}];
     S.wear = [null, null]; S.lp = null; S.lpWait = null; S.msg = null; S.busy = false; S.pop = ''; S.q = ''; S.more = 0; S.lookNo = '';
@@ -306,12 +310,31 @@
     S.hist[n].push(before); if (S.hist[n].length > HIST) S.hist[n].shift(); S.redo[n] = []; S.msg = null;
     return true;
   }
-  // a piece on: what sits at its wardrobe place (or one the game never wears with it) goes; at most MAX_LOOK pieces
+  // a piece on: what sits at its wardrobe place (or one the game never wears with it) goes; at most MAX_LOOK pieces.
+  // 2.1.4 (the owner's screenshot: Lucia's Cuban Shirt and a crop top, both ticked): two pieces stay together only at two different
+  // wardrobe places, which the game layers (a crop top at upper layer 2 under a shirt at upper layer 3: Save Garage's item data, the
+  // hash database's slot names; Lucia's story look Heavy Lifting holds such a pair). A second piece at the SAME place replaces the
+  // first: {off: [{id, why: 'same' | 'colour' | 'never', name}], unknown} tells the line. Tights and underwear may share their place
+  // (the Outfit editor's TIGHTS UNDER UNDERWEAR: lay). A piece whose place is not known replaces nothing (never guessed; unknown)
   function wearOn(h, n, look, id, state) {
-    const X = C(h, n), x = X?.map.get(id), slot = x?.t.slot || null, never = X?.fit?.never || [];
+    const X = C(h, n), x = X?.map.get(id), slot = x?.t.slot || null, never = X?.fit?.never || [], off = [];
     const clash = (a, c) => a && c && never.some(y=>y && ((y.a === a && y.b === c) || (y.a === c && y.b === a)));
-    look.wear = look.wear.filter(([k])=>{ const y = X?.map.get(k), s = y?.t.slot || null; return k !== id && !(slot && s === slot) && !(x && y && y.t === x.t) && !clash(slot, s); });
+    const lays = y => x?.v?.lay && y?.v?.lay && x.v.lay !== y.v.lay;
+    look.wear = look.wear.filter(([k])=>{
+      const y = X?.map.get(k), s = y?.t.slot || null;
+      const why = k === id ? 'again' : slot && s === slot && !lays(y) ? 'same' : x && y && y.t === x.t ? 'colour' : clash(slot, s) ? 'never' : '';
+      if (why && why !== 'again') off.push({id:k, why, name:y?.t.name || k});
+      return !why; });
     if (look.wear.length < MAX_LOOK) look.wear.push([id, state]);
+    return {off, unknown:!slot, name:x?.t.name || id};
+  }
+  // 2.1.4: what "Put in my save" sends: one piece a wardrobe place, the one picked last (a draft from before, My looks); a piece whose
+  // place is not known stays (never guessed). {kits, off: [names]}
+  function oneEach(h, n, wear) {
+    const X = C(h, n), last = new Map(), key = k => { const y = X?.map.get(k), s = y?.t.slot; return s ? s + '|' + (y.v?.lay || '') : null; };
+    wear.forEach(([k], i)=>{ const s = key(k); if (s) last.set(s, i); });
+    const off = [], kits = wear.filter(([k], i)=>{ const s = key(k); if (!s || last.get(s) === i) return true; off.push(X.map.get(k).t.name || k); return false; });
+    return {kits, off};
   }
   const wornOf = (h, n, t) => S.look[n].wear.find(([id])=>t.v.some(v=>v.id === id)) || null;
   const tileOf = (h, n, id) => { const x = C(h, n)?.map.get(id); return x && canV(x.v) ? x : null; };
@@ -467,6 +490,30 @@
       npcNone:'Пока нет NPC. Соберите его из ID.', npcCopy:'Копировать код', npcCopied:'Код скопирован. Поделитесь им с друзьями.', npcAdd:'Добавить код', npcCodePh:'Вставьте код NPC (AXNPC1-…)',
       npcCodeBad:'Это не код NPC.', npcCodeTypo:'В этом коде опечатка.', npcAdded:'Добавлено в «Мои NPC».', npcFor:'Для {who}', trial:'Проба',
       r_head:'Голова', r_eyes:'Глаза', r_eyecaps:'Веки', r_teeth:'Зубы', r_brows:'Брови', r_lashes:'Ресницы', r_hair:'Причёска', r_haircolour:'Цвет волос', r_hands:'Руки', r_feet:'Ступни', r_build:'Телосложение', r_shape:'Форма тела', r_complexion:'Тон кожи', r_overlay:'Деталь кожи', r_decal:'Макияж или отметина', r_skinset:'Кожа', r_bodydecal:'Отметина на теле', r_tattoo:'Тату', r_garment:'Одежда'}};
+  // 2.1.4 Use anyway (Trial; the owner: "say like never seen, but use anyways ... you can confirm"): an ID no table here places can
+  // still go in as the part the user picks; the engine checks the pick again (engine/npc_ids.py USE ANYWAY)
+  const ANY_COPY = {
+    en:{anyNever:'Never seen', anyPick:'Use it as…', anyBtn:'Use anyway', anyFirst:'Pick what the ID is first (Use it as…).',
+      anyWarn:'We have never seen this ID. It may not show or may not work in the game. Keep your backup.', anyUsed:'Never seen · used as {part}'},
+    zh:{anyNever:'从没见过', anyPick:'当作…使用', anyBtn:'仍然使用', anyFirst:'请先选择这个 ID 是什么（当作…使用）。',
+      anyWarn:'我们从没见过这个 ID。它在游戏里可能不显示或不起作用。请保留备份。', anyUsed:'从没见过 · 当作{part}使用'},
+    'zh-TW':{anyNever:'從沒見過', anyPick:'當作…使用', anyBtn:'仍然使用', anyFirst:'請先選擇這個 ID 是什麼（當作…使用）。',
+      anyWarn:'我們從沒見過這個 ID。它在遊戲裡可能不顯示或不起作用。請保留備份。', anyUsed:'從沒見過 · 當作{part}使用'},
+    ja:{anyNever:'見たことがありません', anyPick:'これとして使う…', anyBtn:'それでも使う', anyFirst:'先にこの ID が何かを選んでください（これとして使う…）。',
+      anyWarn:'この ID は見たことがありません。ゲームで表示されない、または動かないかもしれません。バックアップを残してください。', anyUsed:'見たことがありません · {part}として使用'},
+    ko:{anyNever:'본 적 없음', anyPick:'이것으로 쓰기…', anyBtn:'그래도 사용', anyFirst:'먼저 이 ID가 무엇인지 고르세요 (이것으로 쓰기…).',
+      anyWarn:'이 ID는 본 적이 없어요. 게임에서 보이지 않거나 작동하지 않을 수 있어요. 백업을 남겨 두세요.', anyUsed:'본 적 없음 · {part}(으)로 사용'},
+    es:{anyNever:'Nunca visto', anyPick:'Usar como…', anyBtn:'Usar igualmente', anyFirst:'Elige primero qué es el ID (Usar como…).',
+      anyWarn:'Nunca hemos visto este ID. Puede que no se vea o no funcione en el juego. Guarda tu copia de seguridad.', anyUsed:'Nunca visto · usado como {part}'},
+    'pt-BR':{anyNever:'Nunca visto', anyPick:'Usar como…', anyBtn:'Usar mesmo assim', anyFirst:'Escolha primeiro o que é o ID (Usar como…).',
+      anyWarn:'Nunca vimos este ID. Ele pode não aparecer ou não funcionar no jogo. Guarde seu backup.', anyUsed:'Nunca visto · usado como {part}'},
+    de:{anyNever:'Nie gesehen', anyPick:'Benutzen als…', anyBtn:'Trotzdem benutzen', anyFirst:'Wähle zuerst, was die ID ist (Benutzen als…).',
+      anyWarn:'Diese ID haben wir nie gesehen. Sie wird im Spiel vielleicht nicht angezeigt oder funktioniert nicht. Behalte deine Sicherung.', anyUsed:'Nie gesehen · benutzt als {part}'},
+    fr:{anyNever:'Jamais vu', anyPick:'Utiliser comme…', anyBtn:'Utiliser quand même', anyFirst:'Choisissez d’abord ce qu’est l’ID (Utiliser comme…).',
+      anyWarn:'Nous n’avons jamais vu cet ID. Il peut ne pas s’afficher ou ne pas marcher dans le jeu. Gardez votre sauvegarde.', anyUsed:'Jamais vu · utilisé comme {part}'},
+    ru:{anyNever:'Ни разу не видели', anyPick:'Использовать как…', anyBtn:'Всё равно использовать', anyFirst:'Сначала выберите, что это за ID (Использовать как…).',
+      anyWarn:'Мы ни разу не видели этот ID. В игре он может не появиться или не работать. Сохраните резервную копию.', anyUsed:'Ни разу не видели · как {part}'}};
+  for (const [k, v] of Object.entries(ANY_COPY)) Object.assign(NPC_COPY[k], v);
   const nw = (h, k, o) => fill((NPC_COPY[h?.lang?.()] || NPC_COPY.en)[k] ?? NPC_COPY.en[k] ?? k, o || {});
   // a look of ids as the draft keeps it, checked: {name, face, hair, body, outfit: [[id, state]]}, or null
   function cleanNpc(v) {
@@ -479,6 +526,10 @@
     }
     const names = v.names && typeof v.names === 'object' ? Object.entries(v.names).filter(([k, x])=>HEX8.test(k) && typeof x === 'string' && x.length <= 60).slice(0, NPC_MAX.outfit) : [];
     if (names.length) out.names = Object.fromEntries(names);   // (the clothes' names, for the figure's words only: never sent)
+    const ids = new Set(NPC_GROUPS.flatMap(g=>out[g].map(k=>k[0])));   // 2.1.4 Use anyway: {id: part} of never-seen pieces, each in the lists
+    const any = v.anyway && typeof v.anyway === 'object' ? Object.entries(v.anyway) : [];
+    if (any.length > 8 || !any.every(([k, x])=>HEX8.test(k) && ids.has(k) && typeof x === 'string' && NPC_COPY.en['r_' + x])) return null;
+    if (any.length) out.anyway = Object.fromEntries(any);
     return out.face.length ? out : null;
   }
   const npcCount = v => v ? v.face.length + v.hair.length + v.body.length + v.outfit.length : 0;
@@ -552,11 +603,17 @@
     if (probs.length) out += `<ul class="lkb-warnlist" id="lkb-ids-probs">${probs.map(c=>`<li>${e(nw(h, 'p_' + c, {who}))}</li>`).join('')}</ul>`;
     else if (!m?.same) out += `<div class="lkb-ids-npc"><label class="lkb-idsname"><span>${e(nw(h, 'npcName'))}</span><input id="lkb-ids-name" maxlength="40" autocomplete="off" value="${e(X.name)}" placeholder="${e(nw(h, 'npcDefault'))}"></label>`
       + `<button type="button" class="btn primary" id="lkb-ids-npc" data-action="lkbIdsNpc"${off ? ' disabled' : ''}>${h.icon('user')}<span>${e(nw(h, 'useNpc'))}</span></button></div>`;
-    const mark = x => x.why ? nw(h, 'why_' + x.why, {other}) : x.seen === 'looks' && x.by?.length ? nw(h, 'known', {list:x.by.join(', ') + (x.more ? ` +${x.more}` : '')})
+    const mark = x => x.used ? nw(h, 'anyUsed', {part:nw(h, 'r_' + x.used)}) + ' · ' + nw(h, 'trial')   // 2.1.4 Use anyway
+      : x.why === 'unknown' && x.never ? nw(h, 'anyNever') + (x.role && NPC_COPY.en['r_' + x.role] ? ' · ' + nw(h, 'r_' + x.role) : '')
+      : x.why ? nw(h, 'why_' + x.why, {other}) : x.seen === 'looks' && x.by?.length ? nw(h, 'known', {list:x.by.join(', ') + (x.more ? ` +${x.more}` : '')})
       : x.seen === 'own' ? nw(h, 'own', {who}) : x.seen === 'clothes' ? nw(h, 'wear') : x.seen === 'game' ? nw(h, 'game') : nw(h, 'never');
+    const anyway = x => !x.ok && x.never && (x.anyway || []).length && (!x.state || x.state === BASE)   // 2.1.4: Use it as… / Use anyway · Trial
+      ? `<span class="lkb-anyway"><select id="lkb-any-${e(x.id)}" aria-label="${e(nw(h, 'anyPick') + ' ' + x.id)}"><option value="">${e(nw(h, 'anyPick'))}</option>`
+        + x.anyway.filter(p=>NPC_COPY.en['r_' + p]).map(p=>`<option value="${e(p)}"${x.anyway.length === 1 ? ' selected' : ''}>${e(nw(h, 'r_' + p))}</option>`).join('')
+        + `</select><button type="button" class="lkb-btn small" id="lkb-anybtn-${e(x.id)}" data-action="lkbIdsAnyway" data-id="${e(x.id)}"${off ? ' disabled' : ''}>${e(nw(h, 'anyBtn'))} · ${e(nw(h, 'trial'))}</button></span>` : '';
     const role = x => x.role && NPC_COPY.en['r_' + x.role] ? nw(h, 'r_' + x.role) : '';
     const label = x => x.cat === 'clothes' && ADULT.test(x.name || '') ? nw(h, 'wear') : x.name || role(x);   // (nothing 18+ by name, as the shelf)
-    const row = x => `<li class="lkb-idrow${x.ok ? ' ok' : ' no'}"><code>${e(x.id)}${x.state && x.state !== BASE ? '·' + e(x.state) : ''}</code><span>${e(label(x))}</span><small class="${x.ok && !x.seen ? 'never' : ''}">${e(mark(x))}</small></li>`;
+    const row = x => `<li class="lkb-idrow${x.ok ? ' ok' : ' no'}${x.never ? ' unseen' : ''}"><code>${e(x.id)}${x.state && x.state !== BASE ? '·' + e(x.state) : ''}</code><span>${e(label(x))}</span><small class="${(x.ok && !x.seen) || x.never ? 'never' : ''}">${e(mark(x))}</small>${anyway(x)}</li>`;
     for (const c of NPC_CATS) { const L = P.filter(x=>x.cat === c && x.ok); if (L.length) out += `<h4>${e(nw(h, 'c_' + c))} <small>(${L.length})</small></h4><ul class="lkb-idlist" id="lkb-ids-${c}">${L.map(row).join('')}</ul>`; }
     const no = P.filter(x=>!x.ok);
     if (no.length) out += `<h4>${e(nw(h, 'c_out'))} <small>(${no.length})</small></h4><ul class="lkb-idlist" id="lkb-ids-out">${no.map(row).join('')}</ul>`;
@@ -578,7 +635,8 @@
     const n = S.n, X = S.ids, text = X.text, sel = h.selected();
     X.busy = true; X.error = ''; X.res = null; X.n = n; paint(h);
     try {
-      const r = h.MOCK ? window.SaveDemoNpcIds?.(WHO_KEY[n], text) : await h.request('npc_ids', {who:WHO_KEY[n], text});
+      const any = Object.fromEntries(Object.entries(X.anyway || {}).filter(([k])=>text.toLowerCase().includes(k)).slice(0, 8));   // 2.1.4 Use anyway
+      const r = h.MOCK ? window.SaveDemoNpcIds?.(WHO_KEY[n], text, any) : await h.request('npc_ids', {who:WHO_KEY[n], text, ...(Object.keys(any).length ? {anyway:any} : {})});
       if (S.n !== n || h.selected() !== sel) { X.busy = false; return; }
       if (!r || !Array.isArray(r.pieces)) throw new Error('no answer');
       X.res = r.pieces.length ? r : null; X.error = r.pieces.length ? '' : nw(h, 'idsNone');
@@ -944,6 +1002,7 @@
   // ---- "Put in my save": each part to its own writer ---------------------------------------------------------------------------
   async function put(h) {
     const n = S.n, look = JSON.parse(JSON.stringify(S.look[n])), b = barber(h), done = [], sel = h.selected(), P = S.put[n], X = C(h, n);
+    const one = oneEach(h, n, look.wear); look.wear = one.kits;   // 2.1.4: one piece a wardrobe place goes to the save (the last picked)
     const say = (kind, text) => { S.msg = {n, kind, text}; S.busy = false; if (onPage(h)) paint(h); };
     if (h.blocked()) return say('bad', w('wait'));
     if (!plan(h, n).length) return say('bad', w('nothing'));
@@ -1032,7 +1091,8 @@
       if (ink.add.length + ink.off.length) done.push(w('putTat', {n:ink.add.length + ink.off.length}));
     }
     if (!done.length) return say(bad ? 'bad' : 'ok', bad || w('same'));
-    say(bad ? 'bad' : 'ok', [bad, w('ok', {list:done.join(', '), button:h.t('generate')}), look.wear.length ? w('okWear', {k:P.k}) : ''].filter(Boolean).join(' '));
+    say(bad ? 'bad' : 'ok', [bad, w('ok', {list:done.join(', '), button:h.t('generate')}), look.wear.length ? w('okWear', {k:P.k}) : '',
+      one.off.length ? w('putSame', {list:one.off.join(', ')}) : ''].filter(Boolean).join(' '));
     h.render();
   }
 
@@ -1058,6 +1118,11 @@
       case 'lkbMine': S.pop = 'mine'; S.npcMsg = null; redraw(); return true;
       case 'lkbIds': S.pop = 'ids'; redraw(); return true;   // 2.1.3 Build from IDs
       case 'lkbIdsRead': if (!S.ids.busy && S.ids.text.trim()) void idsRead(h); return true;
+      case 'lkbIdsAnyway': {   // 2.1.4 Use anyway (Trial): the part picked for a never-seen ID, after the warning; the engine reads it again
+        const id = String(d.id || ''), x = (S.ids.res?.pieces || []).find(y=>y.id === id), part = h.find('#lkb-any-' + id)?.value || '';
+        if (!x || S.ids.busy || h.blocked() || S.ids.n !== n || !(x.anyway || []).includes(part)) { if (x && !part) { S.ids.error = nw(h, 'anyFirst'); S.ids.n = n; paint(h); } return true; }
+        if (!window.confirm(nw(h, 'anyWarn'))) return true;
+        S.ids.anyway = {...(S.ids.anyway || {}), [id]:part}; void idsRead(h); return true; }
       case 'lkbNpcCode': { const x = npcs().find(y=>String(y.at) === String(d.at)); if (!x) return true; S.npcShow = x.at;
         try { void navigator.clipboard?.writeText?.(npcMake(x.who, x.npc, x.dressed))?.catch?.(()=>{}); } catch { /* the box shows it */ }
         S.npcMsg = {n, kind:'ok', text:nw(h, 'npcCopied')}; redraw(); return true; }
@@ -1115,7 +1180,10 @@
       case 'lkbOffTat': step(l=>{ l.ink = {add:l.ink.add.filter(x=>x !== d.id), off:l.ink.off.filter(x=>x !== d.id)}; }); redraw(); return true;
       case 'lkbOffSet': step(l=>{ if (SET_KINDS.includes(d.slot)) l.sets[d.slot] = l.sets[d.slot].filter(x=>x !== d.id); }); redraw(); return true;
       case 'lkbWear': { const id = String(d.id || ''), x = tileOf(h, n, id); if (!x) return true;
-        const on = wornOf(h, n, x.t); step(l=>{ if (on) l.wear = l.wear.filter(k=>k[0] !== on[0]); else wearOn(h, n, l, id, x.v.state); });
+        let r = null; const on = wornOf(h, n, x.t); step(l=>{ if (on) l.wear = l.wear.filter(k=>k[0] !== on[0]); else r = wearOn(h, n, l, id, x.v.state); });
+        const same = (r?.off || []).filter(o=>o.why === 'same');   // 2.1.4: a second piece at one place replaced the first: say so
+        if (same.length) S.msg = {n, kind:'ok', text:w('samePlace', {name:r.name, list:same.map(o=>o.name).join(', ')})};
+        else if (r?.unknown && S.look[n].wear.length > 1) S.msg = {n, kind:'ok', text:w('placeUnknown', {name:r.name})};
         if (!on && !S.q) { const v = VIEW[C(h, n)?.place(x.t).cat]; if (v && v !== S.cam) cam(v); }
         redraw(); return true; }
       case 'lkbOffWear': step(l=>{ l.wear = l.wear.filter(k=>k[0] !== d.id); }); redraw(); return true;

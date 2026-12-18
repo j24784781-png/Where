@@ -110,7 +110,8 @@ src = open(os.path.join(HERE, 'sgx163', 'SOURCE.txt'), encoding='utf-8').read()
 check('bdf5ee11 Version 1.63.1' in src and 'npcpiecedata.py, npcpieces.py' in src and 'NOTICE-SaveGarage' in src, 'A1 engine/sgx163: Save Garage 1.63.1 (bdf5ee11), its two files, the notice named')
 heads = [open(os.path.join(HERE, 'sgx163', f), encoding='utf-8').read().splitlines()[:4] for f in ('npcpieces.py', 'npcpiecedata.py')]
 check(all('GPL-3.0' in h[0] and 'Copied unchanged' in h[1] and 'NotHGM' in h[3] for h in heads), 'A2 each copied file says where it is from and that it is unchanged but for its imports')
-check(len(SGD.PIECES) == 5688 and len(SGD.PEOPLE) == 1429 and 'COUNTS: 5688 pieces' in SGD.__doc__, 'A3 Save Garage: 5,688 pieces, 1,429 wearers', (len(SGD.PIECES), len(SGD.PEOPLE)))
+# 2.1.4: 5,688 -> 5,700 pieces and 1,429 -> 1,433 wearers: engine/sgx163/npcpiecedata.py is Save Garage 1.64.0's now (12 pieces more)
+check(len(SGD.PIECES) == 5700 and len(SGD.PEOPLE) == 1433 and 'COUNTS: 5700 pieces' in SGD.__doc__, 'A3 Save Garage: 5,700 pieces, 1,433 wearers', (len(SGD.PIECES), len(SGD.PEOPLE)))
 check(len(ND.PIECES) == 10470 and len(ND.PEOPLE) == 1654 and ND.COUNTS['body'] == {'jason': 5800, 'lucia': 4499, 'other': 171}
       and ND.COUNTS['source'] == {'both': 1042, 'kerosene': 4967, 'save garage': 4461}
       and ND.COUNTS['left'] == {'catalogue': 55, 'child body': 1, 'player outfit': 176} and ND.COUNTS.get('notes') == {'model differs (Save Garage kept)': 26}
@@ -177,7 +178,7 @@ try:
                 wrong.append((code, n, r['state']))
 finally:
     M._load, O.garment_catalog, O._closet, O.custom_slots = _load, _gc, _closet, _slots
-check(not errors and sum(states.values()) == 2 * 5688, 'B1 every one of the 5,688 codes looks up, for Lucia and for Jason, without an error', errors[:3])
+check(not errors and sum(states.values()) == 2 * 5700, 'B1 every one of the 5,700 codes looks up, for Lucia and for Jason, without an error', errors[:3])   # 2.1.4: 1.64.0's list
 drop = set(O.catalog().get('dropped', ()))
 check(not wrong and states.get('npc', 0) == 2 * len([c for c in SGD.PIECES if c in ND.PIECES and int(c, 16) not in drop]),
       'B2 a code of the index is npc (one the PS5 deletes after a load: dropped, as before), a catalogue code what the list says', (wrong[:5], states))
@@ -194,7 +195,8 @@ check(g['state'] == 'npc' and g['console'] == {'seen': 'shown', 'platform': 'PS5
 check(N.info('4c172372')['console']['seen'] == 'not_shown', 'C4 4C172372 (the same gilet, another colour): nothing showed on a PS5')
 mh = O.lookup(b0, 1, 'C69879C5')
 check(mh['state'] == 'npc' and mh['console'] is None and mh.get('tryon') is True and N.info('c69879c5').get('tryon') and not N.info('c3eec7e4').get('tryon')
-      and not r.get('tryon') and len([c for c in ND.PIECES if N.info(c).get('tryon')]) == 147, 'C8 the orange mascot head C69879C5: npc, a try-on costume piece (players\' reports differ); Dook\'s jeans not; 147 such pieces', mh)
+      and not r.get('tryon') and len([c for c in ND.PIECES if N.info(c).get('tryon')]) == 152, 'C8 the orange mascot head C69879C5: npc, a try-on costume piece (players\' reports differ); Dook\'s jeans not; 152 such pieces', mh)
+# (2.1.4: 147 -> 152: Save Garage 1.64.0's try-on list, engine/sgx/tryonpieces.py, has five character chains more, all of them in the index)
 sc = O.lookup(b0, 0, '8820ed70')
 check(sc['state'] == 'npc' and sc.get('outfitSeen') == 'Lucia' and sc['refused'] == 'npc_not_kept' and 'outfitSeen' in r and r['outfitSeen'] is None, 'C9 the cap 8820ED70: real saves hold it in Lucia\'s saved outfits (outfitSeen), still no wardrobe row', sc)
 TOPS = next(s['slot'] for s in O.custom_slots() if s['group'] == 'Tops')

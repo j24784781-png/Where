@@ -1618,7 +1618,10 @@ def t16_frozen_data(exe):
     k = rep.get('looks') or [0, 0, 0, 0]
     # 2.0.0: 1272 = Save Garage's 1246 offered looks + the 26 new looks of engine/new_looks.py (the alien, the demons, the farm
     # monster, the ghosts, Mr. Mangrove, the merman and 15 story people; branch f200-swaps)
-    check(k[:3] == [1273, 1273, 4] and k[3] > 1000, 'T16 and the looks of Characters, Niko Bellic too (1.2.3), and the 26 new ones (2.0.0) and Bella (2.1.3)', k)
+    # 2.1.3: 1273 with Bella (Mic Scripts' look). 2.1.4: 1284, the 11 looks Save Garage 1.64.0's table adds that have a head of their
+    # own (the dancers' other faces); of his other 104 new rows 10 have names the page leaves out, 90 the head of a card
+    # (characters._more), and 4 are people our new looks are already (characters.py SAME HEAD)
+    check(k[:3] == [1284, 1284, 4] and k[3] > 1000, 'T16 and the looks of Characters, Niko Bellic too (1.2.3), the 26 new ones (2.0.0), Bella (2.1.3) and Save Garage 1.64.0\'s (2.1.4)', k)
     c = [str(x).lower() for x in rep.get('curl') or ['', '', '']]
     check(c[0].startswith(str(other).lower()) and c[1] == c[2] and c[1].endswith('system32\\curl.exe'),
           'T16 with another curl first in PATH the exe uses Windows\' own for GarlicSaves (1.2.1)', rep.get('curl'))
