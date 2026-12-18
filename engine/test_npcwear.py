@@ -38,7 +38,7 @@ import npcwear as N  # noqa: E402
 import npcwear_data as D  # noqa: E402
 import save_doctor  # noqa: E402
 from sgx import outfiteditor as OE  # noqa: E402
-from sgx161 import charlooks as CL  # noqa: E402
+from sgx164 import charlooks as CL  # noqa: E402
 
 ok = bad = 0
 

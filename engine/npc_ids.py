@@ -3,7 +3,7 @@
 (Mic Scripts' lists on their Discord, a whole message pasted as it is) read into the look of another character for Lucia or Jason:
 each piece sorted into Face, Hair, Body, Skin, Tattoos or Clothes, with what is known of it. NOTHING HERE WRITES A SAVE: such a
 look is written by characters.apply (look 'npc'), the Characters writer with all its checks, exactly as the looks of its cards.
-Astra XO's own code; the tables it reads are Save Garage's (engine/sgx161, engine/sgx, by NotHGM, GPL-3.0), VIce Studio's
+Astra XO's own code; the tables it reads are Save Garage's (engine/sgx164, engine/sgx, by NotHGM, GPL-3.0), VIce Studio's
 (new_looks_data.py, by Loomirr, GPL-3.0) and six.mics.dev's clothes ids (engine/neon/clothes_ids.json, Mic Scripts, with permission).
 
 READING (read(who, text))
@@ -49,7 +49,7 @@ import re
 import characters as CH
 import new_looks
 from sgx import charlooksdata as CD, hairdata, items
-from sgx161 import barber as BB, charlooks as CL
+from sgx164 import barber as BB, charlooks as CL
 
 try:                                                         # the clothes ids of six.mics.dev (Mic Scripts), as typed codes find them
     import neon_outfits

@@ -67,7 +67,8 @@
     const bikes = new Set(raw.bikes || []), bikeWords = new Set(), carWords = new Set(); for (const m of Object.keys(cars)) for (const ws of Object.values(cars[m])) for (const w of ws) (bikes.has(m) ? bikeWords : carWords).add(w);
     const names = Object.assign({}, raw.names); for (const [w, x] of Object.entries(raw.hwords || {})) names[w] = x[1];
     for (const w of ['174ff8a9', '758f0146']) if (!names[w] && raw.xnames && raw.xnames[w]) names[w] = raw.xnames[w];   // 2.1.5: the tail light tints by the game's names
-    return {home, cars, kinds, mount, ids, byHash, bikes, bikeWords, carWords, names, hwords: raw.hwords || {}, places: raw.places || {}, bones: raw.bones || {}, finishes: (raw.finishes || []).map(f => ({...f, n: f.n.replace('Colour', 'Color')})).sort((a, b) => a.n.localeCompare(b.n, 'en', {numeric: true})), looks: raw.looks || [], ready: raw.ready || {}, stats: raw.stats || {}, draws: new Set(chunk(raw.draws)), models: raw.models || {}, donors: new Map(), fit: {more: raw.more || {}, placesOf: raw.placesOf || {}, kept: raw.kept || {}, base: raw.base || {}, handlingPlaces: raw.handlingPlaces || [], dmg: new Set(chunk(raw.dmg || '')), made: raw.made || {}, xnames: raw.xnames || {}, bonehash: raw.bonehash || [], shapePlaces: raw.shapePlaces || null, drops: raw.drops || {}, maxWords: raw.maxWords || 0, proven: raw.proven || null, neverForeign: raw.neverForeign || '', policeKit: raw.policeKit || {}},   // HOOK fit
+    return {home, cars, kinds, mount, ids, byHash, bikes, bikeWords, carWords, names, hwords: raw.hwords || {}, places: raw.places || {}, bones: raw.bones || {}, finishes: (raw.finishes || []).map(f => ({...f, n: f.n.replace('Colour', 'Color')})).sort((a, b) => a.n.localeCompare(b.n, 'en', {numeric: true})), looks: raw.looks || [], ready: raw.ready || {}, stats: raw.stats || {}, draws: new Set(chunk(raw.draws)), models: raw.models || {}, donors: new Map(), fit: {more: raw.more || {}, placesOf: raw.placesOf || {}, kept: raw.kept || {}, base: raw.base || {}, handlingPlaces: raw.handlingPlaces || [], dmg: new Set(chunk(raw.dmg || '')), made: raw.made || {}, xnames: raw.xnames || {}, bonehash: raw.bonehash || [], shapePlaces: raw.shapePlaces || null, drops: raw.drops || {}, maxWords: raw.maxWords || 0, proven: raw.proven || null, neverForeign: raw.neverForeign || '', policeKit: raw.policeKit || {},   // HOOK fit
+        anyPlaces: new Set(raw.anyPlaces || []), anyBike: new Set(raw.anyBike || []), anyAir: new Set(chunk(raw.anyAir || ''))},   // 2.1.8 Any part on any car
       // 2.1.5 (Trial): what the real saves hold per place (engine car_seen_data.py), the game's police versions of each model, the
       // ground gap of the measured models (engine/neon/stance.json); each one may be missing: then the page says less, never more
       seen: raw.seen && raw.seen.records > 0 ? raw.seen : null, police: raw.police || {}, gaps: raw.gaps || {}, stanceShop: raw.stanceShop || null};
@@ -104,7 +105,12 @@
     for (let i = 0; i < more.length; i += 8) if (more.slice(i, i + 8) === w) return true;
     return false;
   }
-  function mayNot(c, w, at) {
+  // 2.1.8 Any part on any car (Trial): engine car_editor.may(anyway=True). With `any` the three untested refusals (a place nobody
+  // proved for parts of other cars, a place this car has not got, a bike part on a car and the other way) go, in a named place of
+  // the body (anyPlaces), never a part only aircraft have; everything known to break stays refused
+  const anyLift = (c, s, w) => !!D.fit.anyPlaces && D.fit.anyPlaces.has(s) && !(D.fit.anyBike.has(s) && !D.bikes.has(c.hash)) && !D.fit.anyAir.has(w);
+  const untested = (c, w, at) => !!mayNot(c, w, at) && !mayNot(c, w, at, true);
+  function mayNot(c, w, at, any = false) {
     const s = D.home.get(w);
     if (!s) return 'unknown';
     if (NEVER.test(s)) {                                               // HOOKS wraps: a body colour of the game's common colours (engine car_editor.may)
@@ -119,15 +125,16 @@
     if (NOT_FOREIGN.test(s)) return 'not_foreign';
     if ((D.fit.policeKit || {})[w]) return 'police_kit';                 // 2.1.5: another model's light bar or marker, also without carfit.js (engine may)
     if (SHELLS.includes(s) && SHELLS.some(x => at.has(x) && at.get(x) !== w)) return 'shell';
-    const bike = D.bikes.has(c.hash), bw = D.bikeWords.has(w), cw = D.carWords.has(w) || !bw;
-    if (bike !== bw && (bike || !cw)) return 'bike';
-    return (window.CarFit && window.CarFit.why({cars: D.cars, draws: D.draws, ...D.fit}, c.hash, s, w, [...at.keys()].filter(p => p !== s).length, [...at.values()])) || '';   // HOOK fit: engine car_editor.may
+    const bike = D.bikes.has(c.hash), bw = D.bikeWords.has(w), cw = D.carWords.has(w) || !bw, lift = any && anyLift(c, s, w);
+    if (!lift && bike !== bw && (bike || !cw)) return 'bike';
+    return (window.CarFit && window.CarFit.why({cars: D.cars, draws: D.draws, ...D.fit}, c.hash, s, w, [...at.keys()].filter(p => p !== s).length, [...at.values()], lift)) || '';   // HOOK fit: engine car_editor.may
   }
   const axle = s => /^(wheel_(?:width|size|rim_size|spacing|camber)|suspension)(_front|_rear)?$/.exec(s);   // HOOK stance: suspension too
   const clash = (a, b) => { const x = axle(a), y = axle(b); return !!x && !!y && a !== b && x[1] === y[1] && (!x[2] || !y[2]); };
 
   // ---- the car that is open
-  const E = {h: null, el: null, id: '', own: '', tab: 'car', open: '', q: '', page: 1, side: 'mine', sideQ: '', fit: true, donor: '', foreign: '', hist: [], redo: [], base: new Map(), stage: null, stageEl: null, only: false, colour: '', code: '', focusWas: null, down: '', back: null, said: ''};
+  const E = {h: null, el: null, id: '', own: '', tab: 'car', open: '', q: '', page: 1, side: 'mine', sideQ: '', fit: true, donor: '', foreign: '', hist: [], redo: [], base: new Map(), stage: null, stageEl: null, only: false, colour: '', code: '', focusWas: null, down: '', back: null, said: '',
+    any: false, ask: null};      // 2.1.8 Any part on any car (Trial): the switch, and {p, w} the part whose warning is open
   const key = () => (E.own ? 'own:' + E.own : E.id);
   const T = (k, v) => { const all = window.CAREDITOR_COPY || {}, s = (all[E.h?.lang] || {})[k] ?? (all.en || {})[k] ?? k; return v ? String(s).replace(/\{(\w+)\}/g, (m, x) => (x in v ? v[x] : m)) : s; };
   const esc = s => E.h.esc(s);
@@ -182,7 +189,8 @@
     fn(s);
     // as the Car Studio: a pick of your own replaces a shared build; Bulletproof goes with it
     if (shared && s.x && (Object.keys(s).some(x => !['x', 'b'].includes(x)))) { if (s.b === '0' && !E.own) delete s.b; delete s.x; }
-    for (const x of ['m', 'f', 'd']) if (s[x] && !Object.keys(s[x]).length) delete s[x];
+    if (s.a) for (const [p, w] of Object.entries(s.a)) if ((s.f || {})[p] !== w) delete s.a[p];       // 2.1.8: a mark only with its part
+    for (const x of ['m', 'f', 'd', 'a']) if (s[x] && !Object.keys(s[x]).length) delete s[x];
     const now = Object.keys(s).length ? s : null, txt = JSON.stringify(now);
     if (txt === was || (!only && !now)) return false;
     if (Object.keys(s.f || {}).length > 60 || Object.keys(s.d || {}).length > 60) { say(T('tooMany')); return false; }
@@ -202,7 +210,7 @@
   function setPart(c, p, w, s) {
     const now = c.now.get(p) || '', fac = c.factory.get(p) || '', k = c.ours.get(p);
     for (const [sl, x] of Object.entries(s.m || {})) if ((D.home.get(x) || D.places[sl]) === p) delete s.m[sl];
-    for (const x of ['f', 'd']) if (s[x]) delete s[x][p];
+    for (const x of ['f', 'd', 'a']) if (s[x]) delete s[x][p];
     if (p === 'livery') delete s.l;
     if (w === null || w === now) return;
     if (w === '') { if (!now || now === fac) return; if (!fac) { (s.d ||= {})[p] = now; return; } w = fac; }
@@ -267,7 +275,7 @@
     return {n: todo.length, out, why};
   }
   // which parts of a code were left out and why, in one line (the old Car Studio's way told it too)
-  const WHY = {unknown: 'whyUnknown', never: 'whyNever', own_only: 'whyOwnOnly', not_foreign: 'whyNotForeign', shell: 'whyShell', bike: 'whyBike', twice: 'whyTwice', rim: 'whyRim', police_kit: 'whyPoliceKit', no_place: 'whyNoPlace', too_many: 'whyTooMany'};
+  const WHY = {unknown: 'whyUnknown', never: 'whyNever', own_only: 'whyOwnOnly', not_foreign: 'whyNotForeign', shell: 'whyShell', bike: 'whyBike', twice: 'whyTwice', rim: 'whyRim', police_kit: 'whyPoliceKit', no_place: 'whyNoPlace', too_many: 'whyTooMany', air_part: 'whyAir'};
   const leftOut = r => (r.out ? T('leftOut', {list: Object.entries(r.why || {}).map(([k, n]) => `${T(WHY[k] || 'whyUnknown')} (${n})`).join('; ')}) : '');
   async function codes() {
     if (window.SGShareCode && window.SGShareData) return window.SGShareCode;
@@ -299,7 +307,7 @@
     const l = keys(), n = l.reduce((a, k) => a + changes(k), 0), m = c && E.own && E.h.mine().find(x => x.k === E.own);
     return `<button type="button" class="ce-x" data-ce="close" aria-label="${esc(T('close'))}" title="${esc(T('close'))}">${IC.x}</button><h1 id="ce-title">${esc(T('title'))} ${chip()}</h1>
       <div class="ce-now">${c ? `<b>${esc(m?.name || c.item.game || c.item.name)}</b><small>${esc(E.own ? m?.where || '' : T('newCar'))}</small>${changes(key()) ? `<em class="ce-edited">${esc(T('edited'))}</em>` : ''}` : ''}</div>
-      <div class="ce-count" role="status">${esc(T('changes', {n}))}<i></i>${esc(T('cars', {n: l.length}))}</div>${btn('undo', 'undo', T('undo'), '', E.hist.length ? '' : 'disabled')}${btn('redo', 'redo', T('redo'), '', E.redo.length ? '' : 'disabled')}${btn('done', 'check', T('done'), ' go')}`;
+      <div class="ce-count" role="status">${esc(T('changes', {n}))}<i></i>${esc(T('cars', {n: l.length}))}</div>${c ? E.h.shareBtn?.(E.id, E.own) || '' : ''}${btn('undo', 'undo', T('undo'), '', E.hist.length ? '' : 'disabled')}${btn('redo', 'redo', T('redo'), '', E.redo.length ? '' : 'disabled')}${btn('done', 'check', T('done'), ' go')}`;
   }
   function listHtml() {
     const mine = E.h.mine(), q = E.h.norm(E.sideQ), all = E.side === 'all';
@@ -311,18 +319,52 @@
       <label class="ce-find">${IC.search}<input id="ce-side-q" type="search" value="${esc(E.sideQ)}" placeholder="${esc(T('findCar'))}" aria-label="${esc(T('findCar'))}" autocomplete="off" spellcheck="false"></label>${all ? `<p class="ce-hint">${esc(T('allNote'))}</p>` : ''}
       <div class="ce-cars" id="ce-cars">${rows || `<p class="ce-none">${esc(T(all || q ? 'noneFound' : 'noCars'))}</p>`}${cars.length > 80 && all ? `<p class="ce-none">${esc(T('typeMore', {n: cars.length - 80}))}</p>` : ''}</div>`;
   }
-  const gradeChip = g => (!g || g === 'own' ? '' : `<em class="ce-g ${g}">${esc(T(g === 'fits' ? 'gFits' : g === 'set' ? 'gSet' : 'gMaybe'))}</em>`);
+  const gradeChip = g => (!g || g === 'own' ? '' : `<em class="ce-g ${g}">${esc(T(g === 'fits' ? 'gFits' : g === 'set' ? 'gSet' : g === 'any' ? 'anyTag' : 'gMaybe'))}</em>`);
   const optBtn = (p, w, label, sub, on, g = '', trial = false) => `<button type="button" class="ce-opt${on ? ' on' : ''}" data-ce="part" data-p="${esc(p)}" data-w="${esc(w)}" aria-pressed="${on}"><b>${esc(label)}${trial ? ' ' + chip() : ''}</b>${sub || (g && g !== 'own') ? `<small>${sub ? `<span>${esc(sub)}</span>` : ''}${gradeChip(g)}</small>` : ''}</button>`;
   const rowBox = (id, p, label, value, small, open, set, body, trial = false) => `<section class="ce-row${open ? ' open' : ''}${set ? ' set' : ''}"><button type="button" class="ce-row-b" id="ce-r-${esc(id)}" data-ce="open" data-p="${esc(p)}" aria-expanded="${open}"><b>${esc(label)}${trial ? ' ' + chip() : ''}</b><span>${esc(value)}${small ? `<small>${esc(small)}</small>` : ''}</span><i aria-hidden="true">${IC.down}</i></button>${open ? body() : ''}</section>`;
   const finder = label => `<label class="ce-find">${IC.search}<input id="ce-q" type="search" value="${esc(E.q)}" placeholder="${esc(label)}" aria-label="${esc(label)}" autocomplete="off" spellcheck="false"></label>`;
   const moreBtn = n => (n > 0 ? `<button type="button" class="ce-more" data-ce="page">${IC.down}<span>${esc(T('showMore', {n}))}</span></button>` : '');
   const none = k => `<p class="ce-none">${esc(T(k))}</p>`, hint = (k, v) => `<p class="ce-hint">${esc(T(k, v))}</p>`;
-  // the parts of other cars for one place, the ones that fit first
+  // the parts of other cars for one place, the ones that fit first; with Any part on any car (2.1.8, Trial) the untested ones last
+  // ('any': each asks first). never: the ones that stay refused, with why ({w, why})
+  const othersOf = (c, p) => { const out = [], seen = new Set(D.cars[c.hash]?.[p] || []), kind = Object.values(D.kinds).find(k => k.s === p); for (const ws of [...Object.keys(D.cars).map(h => D.cars[h][p] || []), kind ? kind.w : []]) for (const w of ws) if (!seen.has(w)) { seen.add(w); out.push(w); } return out; };
   function foreignOf(c, p) {
-    const out = [], seen = new Set(D.cars[c.hash]?.[p] || []), kind = Object.values(D.kinds).find(k => k.s === p);
-    for (const ws of [...Object.keys(D.cars).map(h => D.cars[h][p] || []), kind ? kind.w : []]) for (const w of ws) if (!seen.has(w)) { seen.add(w); if (!mayNot(c, w, c.at)) out.push([w, gradeOf(c.hash, w)]); }
-    const rank = {fits: 0, set: 1, maybe: 2};
+    const out = [];
+    for (const w of othersOf(c, p)) { if (!mayNot(c, w, c.at)) out.push([w, gradeOf(c.hash, w)]); else if (E.any && !mayNot(c, w, c.at, true)) out.push([w, 'any']); }
+    const rank = {fits: 0, set: 1, maybe: 2, any: 3};
     return out.sort((a, b) => rank[a[1]] - rank[b[1]]);
+  }
+  // 2.1.8 (the owner: "it has to fit in the GAME as well"; the save holds no place for a part, so the game puts another car's part
+  // by its own data): this car's OWN part of the place with the same name as a part of another car (it sits right in the game),
+  // else the own part whose name shares the most key words with it ("Flat Wing" -> "Custom Wing"); {w, same} or null
+  // (words that say only the place, a finish or a size are no likeness: "Vented Hood" is not like "Stripped Hood")
+  const TWIN_STOP = new Set(['the', 'and', 'with', 'front', 'rear', 'bumper', 'custom', 'stock', 'standard', 'primary', 'secondary', 'color', 'colour', 'carbon', 'painted', 'matte', 'gloss', 'black', 'chrome', 'large', 'small', 'big', 'type', 'style', 'race', 'street', 'sport', 'sports',
+    'hood', 'bonnet', 'spoiler', 'exhaust', 'exhausts', 'skirt', 'skirts', 'skirting', 'grille', 'grill', 'roof', 'diffuser', 'splitter', 'fender', 'fenders', 'remove', 'removal']);
+  const twinKeys = n => new Set((String(n || '').toLowerCase().match(/[a-z]+/g) || []).filter(x => x.length > 2 && !TWIN_STOP.has(x)));
+  const twinNorm = n => String(n || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  function twinOf(c, p, w) {
+    if (!c || !w || c.air || isOwn(c, w) || !D.names[w]) return null;
+    const n = D.names[w], own = (D.cars[c.hash]?.[p] || []).filter(x => x !== w && D.names[x] && !mayNot(c, x, c.at));
+    const same = own.find(x => twinNorm(D.names[x]) === twinNorm(n));
+    if (same) return {w: same, same: true};
+    const j = fitOf(c, p, w);                         // a look-alike only for a part that does not already sit right here
+    if (j && (j.v === 'fits' || j.v === 'should')) return null;
+    const kw = twinKeys(n);
+    let best = null, score = 0;
+    for (const x of own) { const xk = twinKeys(D.names[x]); let i = 0; for (const k of kw) if (xk.has(k)) i++; const s = i / Math.max(1, kw.size + xk.size - i); if (s > score) { score = s; best = x; } }
+    return best ? {w: best, same: false} : null;
+  }
+  // the line and its one button: "This car has its own Double Rear Bash Bars. They fit in the game. [Use them]"
+  const twinHtml = (c, p, w) => { const t = twinOf(c, p, w); return t ? `<div class="ce-twin" role="note"><span>${esc(T(t.same ? 'twinSame' : 'twinLike', {name: nameOf(c, t.w) || T('otherPart')}))}</span>${btn('twin', 'check', T('twinUse'), ' go', `data-p="${esc(p)}" data-w="${esc(t.w)}"`)}</div>` : ''; };
+  const neverOf = (c, ws) => ws.map(w => [w, mayNot(c, w, c.at, true)]).filter(([, why]) => why).map(([w, why]) => [w, D.fit.anyAir.has(w) && why !== 'police_kit' && why !== 'not_foreign' ? 'air_part' : why]);
+  // 2.1.8 Any part on any car (Trial): the switch, the warning of the part just clicked, and the parts that never go on, with why
+  const anySwitch = () => `<button type="button" class="ce-sw ce-any-sw" role="switch" data-ce="any" aria-checked="${E.any}"><span>${esc(T('anySwitch'))} ${chip()}</span><i></i></button>${E.any ? hint('anyHint') : ''}`;
+  const askCard = (c, p) => { if (!(E.ask && E.ask.p === p)) return ''; const t = twinOf(c, p, E.ask.w);
+    return `<div class="ce-anyask" role="alertdialog" aria-labelledby="ce-anyask-t" aria-describedby="ce-anyask-d"><b id="ce-anyask-t">${esc(fullName(c, E.ask.w))}</b>${t ? twinHtml(c, p, E.ask.w) : ''}<p id="ce-anyask-d">${esc(T('anyWarn'))}</p><div class="ce-acts">${btn('anyYes', 'check', T(t ? 'anyYesStill' : 'anyYes'), t ? '' : ' go', 'id="ce-any-yes"')}${btn('anyNo', 'x', T('anyNo'))}</div></div>`; };
+  function neverHtml(c, ws) {
+    if (!E.any) return '';
+    const l = neverOf(c, ws);
+    return l.length ? `<details class="ce-info ce-never"><summary>${esc(T('anyNever', {n: l.length}))}</summary><ul>${l.slice(0, 40).map(([w, why]) => `<li>${esc(nameOf(null, w) || carName(donorsOf(w)[0]) || T('otherPart'))} · ${esc(T(WHY[why] || 'whyUnknown'))}</li>`).join('')}${l.length > 40 ? `<li>${esc(T('showMore', {n: l.length - 40}))}</li>` : ''}</ul></details>` : '';
   }
   const canOther = (c, p) => !c.air && !OWN_ONLY.includes(c.kind) && !NOT_FOREIGN.test(p);
   function rowHtml(c, p) {
@@ -337,11 +379,11 @@
       if (now && now !== fac) first.push(optBtn(p, '-', T('asItIs'), fullName(c, now), w === now));
       const names = own.map(x => nameOf(c, x)), list = own.filter(x => x !== fac && x !== now), other = E.foreign === p && canOther(c, p) ? foreignOf(c, p) : null;
       const q = E.h.norm(E.q), hits = other && other.filter(([x]) => !q || E.h.norm(`${nameOf(null, x)} ${donorsOf(x).slice(0, 6).map(carName).join(' ')}`).includes(q));
-      return `<div class="ce-opts" role="group" aria-label="${esc(placeText(c, p))}">${first.join('')}${list.map(x => optBtn(p, x, nameOf(c, x), names.filter(n => n === nameOf(c, x)).length > 1 ? T('option', {n: own.indexOf(x) + 1}) : '', w === x, '', tr(x))).join('')}</div>
+      return `${away ? twinHtml(c, p, w) : ''}<div class="ce-opts" role="group" aria-label="${esc(placeText(c, p))}">${first.join('')}${list.map(x => optBtn(p, x, nameOf(c, x), names.filter(n => n === nameOf(c, x)).length > 1 ? T('option', {n: own.indexOf(x) + 1}) : '', w === x, '', tr(x))).join('')}</div>
         ${p === 'tyres_sidewall_sticker' && W('stLetterNote') ? `<p class="ce-hint">${esc(W('stLetterNote'))}</p>` : ''}
         ${[...own, w].some(x => D.draws.has(x)) || /^respray_ext_(bonnet|roof|mirrors|bumper_[fr]|spoiler_body)$|exh_tips|brake_caliper|^suspension/.test(p) ? '' : hint('noDraw')}${p === WINDOW_TINT ? `<p class="ce-hint warn">${esc(T('vw_window'))} ${esc(T('windowTint'))}</p>` : ''}
         ${canOther(c, p) ? `<button type="button" class="ce-more${other ? ' on' : ''}" data-ce="foreign" data-p="${esc(p)}" aria-expanded="${!!other}">${IC.merge}<span>${esc(T('fromOthers'))}</span></button>` : ''}
-        ${other ? `${finder(T('findPart'))}<div class="ce-opts" id="ce-hits">${hits.slice(0, E.page * ONE_PAGE).map(([x, g]) => { const n = nameOf(null, x), from = carName(donorsOf(x)[0]); return optBtn(p, x, n || from || T('otherPart'), n ? from : '', w === x, g); }).join('') || none('noneFound')}</div>${moreBtn(hits.length - E.page * ONE_PAGE)}` : ''}`;
+        ${other ? `${anySwitch()}<p class="ce-hint">${esc(T('gameDecides'))}</p>${askCard(c, p)}${finder(T('findPart'))}<div class="ce-opts" id="ce-hits">${hits.slice(0, E.page * ONE_PAGE).map(([x, g]) => { const n = nameOf(null, x), from = carName(donorsOf(x)[0]); return optBtn(p, x, n || from || T('otherPart'), n ? from : '', w === x, (c.s.a || {})[p] === x ? 'any' : g); }).join('') || none('noneFound')}</div>${moreBtn(hits.length - E.page * ONE_PAGE)}${neverHtml(c, othersOf(c, p))}` : ''}`;
     }, !!mark?.none);
   }
   const GROUP_NOTE = {other: 'otherNote', unseen: 'unseenNote', fit: 'fitNote', handling: 'handNote'};
@@ -406,15 +448,17 @@
     merge(c) {
       if (c.air || OWN_ONLY.includes(c.kind)) return none('ownOnly');
       const on = [...c.at].filter(([p, w]) => !isMine(c, w) && w !== c.factory.get(p) && !NEVER.test(p) && donorsOf(w).length);
-      const mine = `<h3>${esc(T('onThis'))}<small>${on.length}</small></h3>${on.map(([p, w]) => `<div class="ce-pre"><div><b>${esc(placeText(c, p))}</b><small>${esc([nameOf(null, w), carName(donorsOf(w)[0])].filter(Boolean).join(' · '))}</small></div>${btn('off', '', T('takeOff'), '', `data-p="${esc(p)}"`)}</div>`).join('') || none('onNone')}`;
+      const mine = `<h3>${esc(T('onThis'))}<small>${on.length}</small></h3>${on.map(([p, w]) => `<div class="ce-pre"><div><b>${esc(placeText(c, p))}</b><small>${esc([nameOf(null, w), carName(donorsOf(w)[0])].filter(Boolean).join(' · '))}${(c.s.a || {})[p] === w ? ' ' + gradeChip('any') : ''}</small></div>${btn('off', '', T('takeOff'), '', `data-p="${esc(p)}"`)}</div>`).join('') || none('onNone')}`;
       if (E.donor) {
         const d = D.cars[E.donor] || {}, x = itemOf(D.byHash.get(E.donor)), ps = Object.keys(d).filter(p => !HIDE.test(p) && !NOT_FOREIGN.test(p)).sort((a, b) => !placeName(a) - !placeName(b) || placeText(c, a).localeCompare(placeText(c, b)));
-        const rows = ps.map(p => { const l = d[p].filter(w => !isOwn(c, w) && (!mayNot(c, w, c.at) || c.at.get(p) === w)).map(w => [w, gradeOf(c.hash, w)]).filter(([, g]) => !E.fit || g !== 'maybe'); if (!l.length) return ''; const k = 'm:' + p, on1 = l.find(([w]) => c.at.get(p) === w);
-          return rowBox(k, k, placeText(c, p), on1 ? nameOf(null, on1[0]) || T('onIt') : String(l.length), '', E.open === k, !!on1, () => `<div class="ce-opts">${l.map(([w, g], i) => optBtn(p, c.at.get(p) === w ? '-' : w, nameOf(null, w) || T('option', {n: i + 1}), '', c.at.get(p) === w, g)).join('')}</div>`); }).join('');
-        return `${mine}<h3><button type="button" class="ce-back" data-ce="donor" data-v="">${esc(T('back'))}</button></h3>${x ? `<div class="ce-card ce-sum"><span class="ce-pic">${pic(x)}</span><div><b>${esc(x.game || x.name)}</b><small>${esc(E.h.cls(x.cls))}</small></div></div>` : ''}<button type="button" class="ce-sw" role="switch" data-ce="fit" aria-checked="${E.fit}"><span>${esc(T('onlyFits'))}</span><i></i></button>${rows || none('noneFound')}`;
+        const rows = ps.map(p => { const l = d[p].filter(w => !isOwn(c, w) && (!mayNot(c, w, c.at) || c.at.get(p) === w)).map(w => [w, (c.s.a || {})[p] === w ? 'any' : gradeOf(c.hash, w)]).filter(([, g]) => !E.fit || g !== 'maybe');
+          if (E.any) for (const w of d[p]) if (!isOwn(c, w) && c.at.get(p) !== w && untested(c, w, c.at)) l.push([w, 'any']);      // 2.1.8: each asks first
+          if (!l.length) return ''; const k = 'm:' + p, on1 = l.find(([w]) => c.at.get(p) === w);
+          return rowBox(k, k, placeText(c, p), on1 ? nameOf(null, on1[0]) || T('onIt') : String(l.length), '', E.open === k, !!on1, () => `${askCard(c, p)}<div class="ce-opts">${l.map(([w, g], i) => optBtn(p, c.at.get(p) === w ? '-' : w, nameOf(null, w) || T('option', {n: i + 1}), '', c.at.get(p) === w, g)).join('')}</div>`); }).join('');
+        return `${mine}<h3><button type="button" class="ce-back" data-ce="donor" data-v="">${esc(T('back'))}</button></h3>${x ? `<div class="ce-card ce-sum"><span class="ce-pic">${pic(x)}</span><div><b>${esc(x.game || x.name)}</b><small>${esc(E.h.cls(x.cls))}</small></div></div>` : ''}<button type="button" class="ce-sw" role="switch" data-ce="fit" aria-checked="${E.fit}"><span>${esc(T('onlyFits'))}</span><i></i></button>${anySwitch()}<p class="ce-hint">${esc(T('gameDecides'))}</p>${rows || none('noneFound')}${neverHtml(c, ps.flatMap(p => d[p].filter(w => !isOwn(c, w))))}`;
       }
       const q = E.h.norm(E.q), all = donorCars(c), l = all.filter(x => !q || E.h.norm(x.name).includes(q));
-      return `${mine}<h3>${esc(T('takeFrom', {n: all.length}))}</h3>${hint('mergeNote')}${finder(T('findCar'))}<div class="ce-cars wide" id="ce-hits">${l.slice(0, E.page * 40).map(x => `<button type="button" class="ce-car" data-ce="donor" data-v="${x.h}"><span class="ce-pic">${pic(x.item)}</span><span class="ce-txt"><b>${esc(x.name)}</b><small>${esc(T('fitN', {n: x.n}))}</small></span></button>`).join('') || none('noneFound')}</div>${moreBtn(l.length - E.page * 40)}`;
+      return `${mine}<h3>${esc(T('takeFrom', {n: all.length}))}</h3>${hint('mergeNote')}${anySwitch()}${finder(T('findCar'))}<div class="ce-cars wide" id="ce-hits">${l.slice(0, E.page * 40).map(x => `<button type="button" class="ce-car" data-ce="donor" data-v="${x.h}"><span class="ce-pic">${pic(x.item)}</span><span class="ce-txt"><b>${esc(x.name)}</b><small>${esc(T('fitN', {n: x.n}))}${x.u ? ' · ' + esc(`${x.u} ${T('anyTag')}`) : ''}</small></span></button>`).join('') || none('noneFound')}</div>${moreBtn(l.length - E.page * 40)}`;
     },
   };
   // "Changes on this car": each pick on a line of its own (place: part), a small x takes back only that one (1.2.7, the old
@@ -455,6 +499,7 @@
     const fac = c.factory.get(p) || '', seen = D.seen ? D.seen.places[p] || 0 : null, hand = (D.fit.handlingPlaces || []).includes(p), stance = HEIGHT.test(p) || /^wheel_/.test(p);
     if (p === WINDOW_TINT) return ['no', T('vw_window')];
     if (w === fac) return ['yes', T('vw_back')];
+    if ((c.s.a || {})[p] === w) return ['unknown', T('anyWarn')];         // 2.1.8 Any part on any car: on after its warning
     if ((D.fit.drops || {})[p] && !isMine(c, w)) return ['no', T('vw_dropped')];
     if (D.fit.dmg && D.fit.dmg.has(w)) return ['unknown', T('vw_damaged')];          // engine car_names.json: a damaged version
     if (seen === 0 && !hand && !stance) return ['unknown', T('vw_never', {m: D.seen.records.toLocaleString('en-US')})];
@@ -495,7 +540,7 @@
   function picksHtml(c) {
     const l = picksOf(c), g = gameView(c), n = countOf(g), tried = g.find(x => x.v === 'preview');
     const sum = g.length ? `<p class="ce-shows" id="ce-shows" role="status"><b>${esc(T('showsTitle'))}</b> ${V_ORDER.filter(v => n[v]).map(v => `<span class="v-${v}">${esc(T('n_' + v, {n: n[v]}))}</span>`).join('')}</p>` : '';
-    return `<h3>${esc(T('changesOn'))}<small>${l.length}</small></h3>${sum}${l.length ? `<ul class="ce-picks" id="ce-picks">${g.filter(x => x.k).map(({k, text, v, why}) => `<li class="v-${v}"><span>${esc(text)}<small>${vChip(v)} ${esc(why)}</small></span><button type="button" class="ce-ic" data-ce="drop" data-v="${esc(k)}" aria-label="${esc(T('takeBack'))}: ${esc(text)}" title="${esc(T('takeBack'))}">${IC.x}</button></li>`).join('')}</ul>` : hint('noChanges')}
+    return `<h3>${esc(T('changesOn'))}<small>${l.length}</small></h3>${sum}${l.length ? `<ul class="ce-picks" id="ce-picks">${g.filter(x => x.k).map(({k, text, v, why}) => `<li class="v-${v}"><span>${esc(text)}<small>${vChip(v)} ${esc(why)}</small>${k.startsWith('f:') ? twinHtml(c, k.slice(2), c.s.f?.[k.slice(2)]) : ''}</span><button type="button" class="ce-ic" data-ce="drop" data-v="${esc(k)}" aria-label="${esc(T('takeBack'))}: ${esc(text)}" title="${esc(T('takeBack'))}">${IC.x}</button></li>`).join('')}</ul>` : hint('noChanges')}
       ${tried ? `<p class="ce-hint">${vChip('preview')} ${esc(tried.why)}</p>` : ''}${l.length ? `<p class="ce-hint ce-later">${esc(T('savedLater'))}</p>` : ''}`;
   }
   // ---- 2.1.5 Quick setups (Trial): the game's own handling parts (engine car_editor.json handling: Save Garage's data, the handling
@@ -600,10 +645,18 @@
     return parts.length ? `${T('inGame')}: ${parts.join(' · ')}` : '';
   }
   const readyOf = c => ({elegy: chunk(D.ready.elegy?.w).filter(w => D.home.has(w) && !mayNot(c, w, c.at)), steer: chunk(D.ready.steer?.w).filter(w => D.home.has(w) && !mayNot(c, w, c.at)).slice(-1)});
-  // the cars to take parts from, the ones with the most parts that fit this car first
-  let donorMemo = {h: '', l: []};
+  // the cars to take parts from, the ones with the most parts that fit this car first; with Any part on any car (2.1.8, Trial) also
+  // the cars with parts nobody tried on this car (u)
+  let donorMemo = {h: '', any: false, l: []};
   function donorCars(c) {
-    if (donorMemo.h !== c.hash) { const c0 = {...c, at: c.now}; donorMemo = {h: c.hash, l: Object.keys(D.cars).filter(h => h !== c.hash && D.byHash.has(h)).map(h => { let n = 0; for (const [p, ws] of Object.entries(D.cars[h])) if (!HIDE.test(p) && !NOT_FOREIGN.test(p)) for (const w of ws) if (!isOwn(c, w) && !mayNot(c0, w, c.now) && gradeOf(c.hash, w) === 'fits') n++; const item = itemOf(D.byHash.get(h)); return {h, n, item, name: item ? item.game || item.name : ''}; }).filter(x => x.item && x.n).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name))}; }
+    if (donorMemo.h !== c.hash || donorMemo.any !== E.any) {
+      const c0 = {...c, at: c.now};
+      donorMemo = {h: c.hash, any: E.any, l: Object.keys(D.cars).filter(h => h !== c.hash && D.byHash.has(h)).map(h => {
+        let n = 0, u = 0;
+        for (const [p, ws] of Object.entries(D.cars[h])) if (!HIDE.test(p) && !NOT_FOREIGN.test(p)) for (const w of ws) { if (isOwn(c, w)) continue; if (!mayNot(c0, w, c.now)) { if (gradeOf(c.hash, w) === 'fits') n++; } else if (E.any && !mayNot(c0, w, c.now, true)) u++; }
+        const item = itemOf(D.byHash.get(h)); return {h, n, u, item, name: item ? item.game || item.name : ''};
+      }).filter(x => x.item && (x.n || x.u)).sort((a, b) => b.n - a.n || b.u - a.u || a.name.localeCompare(b.name))};
+    }
     return donorMemo.l;
   }
   const tabHtml = c => (TAB[E.tab] ? TAB[E.tab](c) : groupsHtml(c, E.tab)) || none('emptyTab');
@@ -681,7 +734,10 @@
       st.on('off', () => { if (E.stage !== st) return; E.h.off3d(); show(); });
       st.on('colour', d => { E.colour = d.colour; });
       st.on('ready', () => { if (E.stage === st) tools(); });
-      st.on('fit', d => { if (E.stage === st) window.CarFit?.chip(E.stageEl, d, {lang: E.h.lang, name: w => { const c = car(); return c ? fullName(c, w) : w; }, onOff: w => { const c = car(), p = D.home.get(w); if (c && p && c.at.get(p) === w) edit(s => setPart(c, p, c.at.get(p) === c.now.get(p) ? '' : null, s), {whole: true}); }}); });   // HOOK fit (join: Take off removes only the chip's own part)
+      st.on('fit', d => { if (E.stage === st) window.CarFit?.chip(E.stageEl, d, {lang: E.h.lang, name: w => { const c = car(); return c ? fullName(c, w) : w; }, onOff: w => { const c = car(), p = D.home.get(w); if (c && p && c.at.get(p) === w) edit(s => setPart(c, p, c.at.get(p) === c.now.get(p) ? '' : null, s), {whole: true}); },
+        // 2.1.8: this car's own part that fits in the game (the same name, or the nearest look-alike), one button
+        twin: w => { const c = car(), p = D.home.get(w), t = c && p && c.at.get(p) === w ? twinOf(c, p, w) : null; return t ? {name: nameOf(c, t.w), same: t.same} : null; },
+        onTwin: w => { const c = car(), p = D.home.get(w), t = c && p && c.at.get(p) === w ? twinOf(c, p, w) : null; if (t) edit(s => setPart(c, p, t.w, s), {focus: D.draws.has(t.w) ? t.w : ''}); }}); });   // HOOK fit (join: Take off removes only the chip's own part)
     }
     if (E.only) { E.only = false; E.stage.v?.only?.(false); }
     void E.stage.show(lookOf(c, focus, whole));
@@ -729,7 +785,7 @@
   const VIEW = {wheels: 'wheels', interior: 'inside', plate: 'back', lights: 'front', body: 'front', paint: 'front'};
 
   async function pickCar(id, own) {
-    Object.assign(E, {id, own, open: '', q: '', page: 1, donor: '', foreign: '', colour: '', down: E.down === 'none' ? '' : E.down, code: '', said: ''});
+    Object.assign(E, {id, own, open: '', q: '', page: 1, donor: '', foreign: '', colour: '', down: E.down === 'none' ? '' : E.down, code: '', said: '', ask: null});
     draw();
     if (!D) { await load(E.h); if (!E.el) return; draw(); }
     if (D && !own && !E.base.has(id) && D.ids[id]) {
@@ -808,6 +864,7 @@
     if (e.defaultPrevented) return;
     const id = e.target.id || '', text = /^(INPUT|TEXTAREA)$/.test(e.target.tagName || '');
     e.stopPropagation();
+    if (e.key === 'Escape' && E.ask) { e.preventDefault(); E.ask = null; draw('body'); return; }
     if (e.key === 'Escape') { e.preventDefault(); if (E.open) { const p = E.open; E.open = ''; draw('body'); document.getElementById('ce-r-' + ({'#rims': 'rims', '#finish': 'fin'}[p] || p))?.focus?.({preventScroll: true}); } else close(); return; }
     if ((e.ctrlKey || e.metaKey) && !text && /^[zy]$/i.test(e.key)) { e.preventDefault(); step(!(e.shiftKey || /y/i.test(e.key))); return; }
     if (e.key === 'Enter' && id === 'ce-code') { box('[data-ce="preIn"]')?.click(); return; }
@@ -827,7 +884,7 @@
     if (a === 'car') { if ((b.dataset.own ? 'own:' + b.dataset.own : b.dataset.id) !== key()) void pickCar(b.dataset.id, b.dataset.own || ''); return; }
     if (a === 'on3d') { E.down = ''; E.h.on3d(); return show('', true); }
     const c = D && car(); if (!c) return;
-    if (a === 'tab') { const was = E.tab; Object.assign(E, {tab: v, open: '', q: '', page: 1, donor: '', foreign: '', said: ''}); draw('body'); box('.ce-body').scrollTop = 0; if (E.stage?.shown && v !== was) { if (VIEW[v]) E.stage.view(VIEW[v]); else if (VIEW[was]) E.stage.view('front'); } return; }
+    if (a === 'tab') { const was = E.tab; Object.assign(E, {tab: v, open: '', q: '', page: 1, donor: '', foreign: '', said: '', ask: null}); draw('body'); box('.ce-body').scrollTop = 0; if (E.stage?.shown && v !== was) { if (VIEW[v]) E.stage.view(VIEW[v]); else if (VIEW[was]) E.stage.view('front'); } return; }
     if (a === 'open') {
       Object.assign(E, {open: E.open === p ? '' : p, foreign: '', q: '', page: 1}); draw('body'); if (!E.open) return;
       const el = document.getElementById(b.id), y = box('.ce-body'), r = el?.getBoundingClientRect?.(), z = y?.getBoundingClientRect?.(); if (r && z && (r.top > z.bottom - 180 || r.top < z.top)) y.scrollTop += r.top - z.top - 8;
@@ -836,9 +893,20 @@
     }
     if (a === 'foreign') { Object.assign(E, {foreign: E.foreign === p ? '' : p, q: '', page: 1}); return draw('body'); }
     if (a === 'page') { E.page++; return draw('body'); }
-    if (a === 'donor') { Object.assign(E, {donor: v, open: '', q: '', page: 1}); draw('body'); box('.ce-body').scrollTop = 0; return; }
+    if (a === 'donor') { Object.assign(E, {donor: v, open: '', q: '', page: 1, ask: null}); draw('body'); box('.ce-body').scrollTop = 0; return; }
     if (a === 'fit') { E.fit = !E.fit; return draw('body'); }
-    if (a === 'part') { const x = w === '-' ? null : w; return void edit(s => setPart(c, p, x, s), {focus: x && x !== NONE && D.draws.has(x) ? x : ''}); }
+    if (a === 'any') { E.any = !E.any; E.ask = null; return draw('body'); }       // 2.1.8 Any part on any car (Trial)
+    if (a === 'anyNo') { E.ask = null; draw('body'); return; }
+    if (a === 'anyYes' && E.ask) { const {p: p2, w: w2} = E.ask; E.ask = null; return void edit(s => { setPart(c, p2, w2, s); if ((s.f || {})[p2] === w2) (s.a ||= {})[p2] = w2; }, {focus: D.draws.has(w2) ? w2 : ''}); }
+    // 2.1.8: this car's own part instead of another car's (the same name, or the nearest look-alike): it fits in the game
+    if (a === 'twin') { if (!p || !w || !isOwn(c, w) || mayNot(c, w, c.at)) return; E.ask = null; return void edit(s => setPart(c, p, w, s), {focus: D.draws.has(w) ? w : ''}); }
+    if (a === 'part') {
+      const x = w === '-' ? null : w;
+      // a part nobody tried on this car: its warning first, the part goes on with its yes (anyYes)
+      if (x && x !== NONE && c.at.get(p) !== x && untested(c, x, c.at)) { E.ask = {p, w: x}; draw('body'); box('#ce-any-yes')?.focus({preventScroll: false}); return; }
+      E.ask = null;
+      return void edit(s => setPart(c, p, x, s), {focus: x && x !== NONE && D.draws.has(x) ? x : ''});
+    }
     if (a === 'off') return void edit(s => setPart(c, p, c.at.get(p) === c.now.get(p) ? '' : null, s), {whole: true});
     if (a === 'rim') return void edit(s => { if (w && w !== c.now.get('rims')) s.r = w; else delete s.r; }, {focus: w});
     if (a === 'finish') return void edit(s => { if (w === finishNow(c)?.h || s.t === w) delete s.t; else s.t = w; });
@@ -884,12 +952,15 @@
     E.h = E.h || h;
     if (!D) { const n = Object.keys(s.f || {}).length + Object.keys(s.d || {}).length + (s.t ? 1 : 0); return n ? [T('parts', {n})] : []; }
     const at = p => placeName(p) || T('list', {n: p.slice(0, 4).toUpperCase()});
-    return [...Object.entries(s.f || {}).map(([p, w]) => { const n = carbon(D.names[w]) || carName(donorsOf(w)[0]); return at(p) + (n ? ': ' + n : ''); }), ...Object.keys(s.d || {}).map(p => `${at(p)}: ${T('takeOff')}`), ...(s.t ? [`${T('finish')}: ${D.finishes.find(f => f.h === s.t)?.n || ''}`] : [])];
+    return [...Object.entries(s.f || {}).map(([p, w]) => { const n = carbon(D.names[w]) || carName(donorsOf(w)[0]); return at(p) + (n ? ': ' + n : '') + ((s.a || {})[p] === w ? ` (${T('anyTag')})` : ''); }), ...Object.keys(s.d || {}).map(p => `${at(p)}: ${T('takeOff')}`), ...(s.t ? [`${T('finish')}: ${D.finishes.find(f => f.h === s.t)?.n || ''}`] : [])];
   }
   // the place of a slot of the Car Studio; one without a name of its own there (Wheelie Bar): where its first part goes
   const placeOf = slot => { if (!D) return ''; if (D.places[slot] || slot === 'livery') return D.places[slot] || slot;
     for (const i of E.h?.items() || []) { const o = i.studio?.mods?.[slot]?.opts?.[0], p = o && D.home.get(o[0]); if (p) return p; } return ''; };
-  window.CarEditor = {open, close, isOpen: () => !!E.el, tile, summary, placeOf, verdict, words: h => { E.h = h; return {name: T('title'), hint: T('hint')}; },
-    _test: {index, set: d => { D = d; donorMemo = {h: '', l: []}; }, data: () => D, E, T, car, carFor, setPart, edit, step, mayNot, gradeOf, readCode, placeName, whereOf, clash, applyWords, presetOf, lookOf, toggleLook, carbonAll, stock, foreignOf, donorCars, donorsOf, TAB, TABS, GROUPS, LOOK_NAMES, tabHtml, FIT,
-      gameView, partVerdict, perfOf, perfClick, policeClick, tailClick, TAIL, stanceCtx, wheelNotes}};
+  // 2.1.8 HOOK (ui/sharehub.js, Paste a code): the car open here, and a pasted parts code put on it as Import does it (applyWords: its checks, its Undo)
+  const current = () => (E.el && car() ? {id: E.id, own: E.own} : null);
+  const takeCode = text => (current() ? codes().then(api => { const r = readCode(text, api), ok = r.err ? [] : r.w.filter(x => D.home.has(x)).slice(0, 60); if (!ok.length) { say(T(r.err || 'codeBad')); return null; } const got = applyWords(car(), ok); told(got); draw('body'); return got; }).catch(() => null) : Promise.resolve(null));
+  window.CarEditor = {open, close, current, takeCode, isOpen: () => !!E.el, tile, summary, placeOf, verdict, words: h => { E.h = h; return {name: T('title'), hint: T('hint')}; },
+    _test: {index, set: d => { D = d; donorMemo = {h: '', any: false, l: []}; }, data: () => D, E, T, car, carFor, setPart, edit, step, mayNot, gradeOf, readCode, placeName, whereOf, clash, applyWords, presetOf, lookOf, toggleLook, carbonAll, stock, foreignOf, donorCars, donorsOf, TAB, TABS, GROUPS, LOOK_NAMES, tabHtml, FIT,
+      gameView, partVerdict, perfOf, perfClick, policeClick, tailClick, TAIL, stanceCtx, wheelNotes, untested, neverOf, othersOf, twinOf}};
 })();

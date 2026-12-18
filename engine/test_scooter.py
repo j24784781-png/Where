@@ -234,6 +234,82 @@ def over_swaps(b, m):
           'swap_order: a new car where its old car was, other new rows at the end')
 
 
+def free_place_cases(b):
+    """2.1.8 (a user's Replace refused phone_full: the car he replaced stood past the 40th row): on a list past the 40 rows
+    the game keeps, a new car whose old car stood past the 40th takes a place within the first 40 that this Prepare freed
+    (a car of the 40 removed with nothing in its place), before the cars from past the 40th that move up; those stay past
+    it, as before. No car of the first 40 leaves them, nothing else moves; with no free place it is refused (phone_full).
+    The list: save04 (41 rows) with 2 more cars put past the 40th in memory (as older editors did), so 3 cars are past it."""
+    lim = nv.LIMIT
+    nv.LIMIT = lim + 3                                  # only to build the list past the 40th; every case below runs at 40
+    try:
+        big, _ = money.patch(b, [change(b, fresh_ids(b, 2), [])], POL)
+    finally:
+        nv.LIMIT = lim
+    m = sorted(mine_of(big), key=lambda c: c['row'])
+    check(len(m) == lim + 3 and [c['cut'] for c in m] == [r >= lim for r in range(lim + 3)],
+          'free place: the list has %d rows, the last 3 past the 40th (not in the game)' % len(m))
+    shown = [c for c in drive_ok(keep_street(m)) if not c['cut']]
+    late = [c for c in m if c['cut'] and c['swap']]
+    check(len(shown) >= 3 and len(late) == 3, 'free place: cars of the 40 that can go out, and 3 past the 40th that can be swapped')
+    st0 = state_of(big)
+    par0 = money._data(st0['invs'][0][nv.K_PARENTS])
+
+    def cells(st, par, r):
+        p = st['cols']['parent'][r]
+        return tuple((par[p] if 0 <= p < len(par) else ('?', p)) if name == 'parent' else st['cols'][name][r] for _, name, _ in nv.VEH_COLS)
+    before = {st0['cols']['guid'][r]: cells(st0, par0, r) for r in range(st0['rows'])}
+
+    def case(what, outs, ins, want_ok, free=0):
+        """outs: cars removed (Remove); ins: cars swapped (each for a new car). want_ok: written or refused (phone_full)."""
+        new = fresh_ids(big, len(ins))
+        chs = [change(big, new, [c['g'] for c in ins])] + ([remove([c['g'] for c in outs])] if outs else [])
+        try:
+            out, log = money.patch(big, chs, POL)
+        except money.SaveError as e:
+            check(not want_ok and str(e) == 'phone_full', '%s: refused (%s)' % (what, e))
+            return
+        if not want_ok:
+            check(False, '%s: refused (written)' % what)
+            return
+        after = sorted(mine_of(out), key=lambda c: c['row'])
+        gone = {c['g'] for c in outs + ins}
+        old_shown = [c['g'] for c in m if not c['cut'] and c['g'] not in gone]
+        old_late = [c['g'] for c in m if c['cut'] and c['g'] not in gone]
+        at = {c['g']: c for c in after}
+        news = [c for c in after if c['g'] not in {x['g'] for x in m}]
+        check(len(after) == len(m) - len(outs) and sorted(c['id'] for c in news) == sorted(new) and not any(c['cut'] for c in news),
+              '%s: %d rows, every new car within the first 40' % (what, len(after)))
+        check(all(not at[g]['cut'] for g in old_shown) and [g for g in [c['g'] for c in after] if g in set(old_shown)] == old_shown,
+              '%s: every car the game showed stays in the first 40, in its order' % what)
+        check([g for g in [c['g'] for c in after] if g in set(old_late)] == old_late
+              and sum(at[g]['cut'] for g in old_late) == max(0, len(after) - lim),
+              '%s: the cars from past the 40th keep their order; %d of them stay past it' % (what, max(0, len(after) - lim)))
+        sw = next((x for x in log if isinstance(x, dict) and x.get('what') == 'swap_places'), None)
+        check(free == 0 and sw is None or free > 0 and sw is not None and len(sw.get('free') or []) == free,
+              '%s: the log names the free places taken (%d)' % (what, free), )
+        st1 = state_of(out)
+        par1 = money._data(st1['invs'][0][nv.K_PARENTS])
+        check(all(cells(st1, par1, r) == before[st1['cols']['guid'][r]] for r in range(st1['rows']) if st1['cols']['guid'][r] in before),
+              '%s: every cell of every other row is as before' % what)
+        check([v >> 4 for v in money._data(st1['invs'][0][nv.K_ITEMS]) if v & 15 == 2] == list(range(st1['rows']))
+              and phone_row(out)['value'] == st1['rows'] and st1['why'] is None,
+              '%s: the registry keeps the rows in order; the finished save reads again' % what)
+        return out
+    case('free place: a car past the 40th swapped, nothing freed', [], late[2:3], False)
+    out = case('free place: 1 car of the 40 removed + the last car swapped', shown[:1], late[2:3], True, 1)
+    case('free place: 2 of the 40 removed + 2 past the 40th swapped', shown[:2], late[1:3], True, 2)
+    case('free place: 1 of the 40 removed + 2 past the 40th swapped (one place)', shown[:1], late[1:3], False)
+    case('free place: 1 of the 40 removed + 1 of the 40 and 1 past the 40th swapped', shown[:1], [shown[1], late[2]], True, 1)
+    if out is not None:                                  # the finished save: a second Swap on it, of a car of the 40, goes in place
+        a2 = sorted(mine_of(out), key=lambda c: c['row'])
+        c2 = [c for c in drive_ok(keep_street(a2)) if not c['cut']][:1]
+        n2 = fresh_ids(out, 1)
+        out2, _ = money.patch(out, [change(out, n2, [c2[0]['g']])], POL)
+        check([c['row'] for c in mine_of(out2) if c['id'] == n2[0] and c['g'] not in {x['g'] for x in a2}] == [c2[0]['row']],
+              'free place: a second swap on the finished save goes in place')
+
+
 def pair_cases(b):
     """2026-12-10 (car review): a new car that is left out (the save has it already) keeps ITS old car, not another one. 0.8.9:
     a second VERSION of a model is no longer left out (the game's own saves hold several), so the one left out here is a car
@@ -369,6 +445,7 @@ def main():
     m = mine_of(b)
     check(len(m) == nv.LIMIT + 1, 'save04: %d cars (over)' % (nv.LIMIT + 1))
     over_swaps(b, m)
+    free_place_cases(b)
     pair_cases(open(SAVE(1), 'rb').read())
     remove_cases()
     print('test_scooter.py: %d/%d passed (%.1f s)' % (passed, passed + failed, time.time() - t0))

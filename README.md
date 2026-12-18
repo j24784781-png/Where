@@ -10,7 +10,7 @@
 
 ### Edit your GTA VI story-mode save on PS5. No jailbreak. Free.
 
-[![Editor](https://img.shields.io/badge/editor-2.1.7-ff4f9a?style=for-the-badge)](#-everything-in-the-tool)
+[![Editor](https://img.shields.io/badge/editor-2.1.8-ff4f9a?style=for-the-badge)](#-everything-in-the-tool)
 [![App](https://img.shields.io/github/v/release/jazzbuzz/astraxo-gta6-save-editor?style=for-the-badge&label=app&color=7b5cff)](https://github.com/jazzbuzz/astraxo-gta6-save-editor/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/jazzbuzz/astraxo-gta6-save-editor/total?style=for-the-badge&label=downloads&color=2dd4bf)](https://github.com/jazzbuzz/astraxo-gta6-save-editor/releases)
 [![Discord](https://img.shields.io/badge/Discord-join-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/vmpcVMerAN)
@@ -31,6 +31,18 @@ Or use the green **Code** button: in that download, double-click **start.bat**. 
 </div>
 
 ---
+
+## 🆕 New in 2.1.8
+
+- 🎭 **Character Swap** (the old Characters page): every look uses its own real pieces, and the face and hair are written
+  the way the game shows them. Bella gets exactly her own pieces. Save Garage 1.64.0's look writer by NotHGM. *(Trial)*
+- 👗 **Dress any look**: clothes on Vicki, Mandy, Bella or any other look, and the look stays. *(Trial)*
+- 🔗 **Share and Paste codes everywhere**: outfits, single pieces, looks and cars, from Astra XO, Save Garage or
+  six.mics.dev. A pasted code goes to the right place by itself. *(Trial)*
+- 💾 **My saves**: edit a save you already downloaded again, without a new download; keep it as a profile or a file. *(Trial)*
+- 🚗 **Car Editor**: "This car has its own part that fits" with one **Use it** button; any part on any car *(Trial)*.
+- 🏆 **100% completion**: meditation spots, Bret's target decks and every race really complete; hide lines already done.
+- 🛠️ Fixed: the "phone list full" message when replacing a car.
 
 ## 🆕 New in 2.1.7
 

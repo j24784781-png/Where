@@ -1,0 +1,191 @@
+/* Astra XO by JazzBuzz (https://github.com/jazzbuzz/astraxo-gta6-save-editor) - Discord: https://discord.gg/vmpcVMerAN
+   GPL-3.0 with the additional terms in NOTICE.md: whoever copies this keeps these two lines.
+   2.1.8 Trial: Paste a code and Share (ui/sharehub.js). The top bar's two glowing buttons (and their floating copy once the page
+   scrolls), the first-time hint, the paste window with its cards, the share window, the Characters page's "Share a look", the
+   pieces' codes on an outfit card, a car's part codes, and a glow on every Share button of the other pages. Uses the page's
+   tokens (styles.css :root). No files, no web addresses, nothing loaded. Calm with reduced motion and in forced colours. */
+
+/* ---- the top bar ---- */
+.shx-top{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 14px;padding:10px 12px 10px 16px;border-radius:18px;
+  background:linear-gradient(110deg,rgba(255,46,136,.16),rgba(124,77,255,.10) 45%,rgba(43,228,240,.12)),rgba(20,10,40,.72);
+  box-shadow:inset 0 0 0 1px rgba(255,120,181,.38),0 10px 30px -12px rgba(255,46,136,.45)}
+.shx-top-t{display:flex;align-items:center;gap:8px;margin:0;flex:1 1 180px;min-width:0;font-size:15px}
+.shx-top-t b{letter-spacing:.01em}
+.shx-btns{display:flex;flex-wrap:wrap;gap:10px}
+.shx-go{position:relative;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border:0;border-radius:var(--r-pill);font:800 15px/1 var(--font-ui,inherit);letter-spacing:.01em;cursor:pointer;
+  color:var(--ink);transition:transform .15s,box-shadow .2s,filter .2s}
+.shx-go .ico{width:19px;height:19px;flex:none}
+.shx-go:hover{transform:translateY(-1px)}
+.shx-go:active{transform:translateY(0)}
+.shx-go:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+.shx-paste{color:#1B0714;background:var(--g-sunset);box-shadow:0 0 0 1px rgba(255,255,255,.18) inset,0 6px 22px -4px rgba(255,46,136,.75),0 0 26px -2px rgba(255,122,61,.55);animation:shxGlow 2.4s ease-in-out infinite}
+.shx-paste:hover{background:var(--g-sunset-hi)}
+.shx-share{background:rgba(43,228,240,.10);box-shadow:inset 0 0 0 1.5px rgba(43,228,240,.75),0 0 22px -4px rgba(43,228,240,.6)}
+.shx-share .ico{color:var(--cyan-hi)}
+.shx-share:hover{background:rgba(43,228,240,.18)}
+.shx-go.small{min-height:36px;padding:0 14px;font-size:14px}
+@keyframes shxGlow{0%,100%{box-shadow:0 0 0 1px rgba(255,255,255,.18) inset,0 6px 22px -4px rgba(255,46,136,.75),0 0 22px -4px rgba(255,122,61,.5)}
+  50%{box-shadow:0 0 0 1px rgba(255,255,255,.28) inset,0 8px 30px -2px rgba(255,46,136,.95),0 0 38px 2px rgba(255,180,94,.55)}}
+/* the first-time hint: under the buttons, pointing up at them */
+.shx-hint{flex-basis:100%;position:relative;display:flex;align-items:center;gap:12px;margin:4px 0 0;padding:12px 14px;border-radius:14px;background:linear-gradient(120deg,#2b1250,#3a1238);
+  box-shadow:inset 0 0 0 1px rgba(255,200,87,.55),0 10px 26px -10px rgba(0,0,0,.6);animation:shxIn .35s ease-out both}
+.shx-hint::before{content:"";position:absolute;right:150px;top:-7px;width:14px;height:14px;background:#2f1249;transform:rotate(45deg);box-shadow:-1px -1px 0 0 rgba(255,200,87,.55)}
+.shx-hint p{flex:1;margin:0;font-size:15px;line-height:1.4}
+.shx-hint-ico{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:rgba(255,200,87,.16);color:var(--warn)}
+.shx-hint-ok{flex:none;min-height:36px;padding:0 16px;border:0;border-radius:var(--r-pill);background:var(--warn);color:#1B0714;font:800 14px/1 var(--font-ui,inherit);cursor:pointer}
+/* the floating copy: only once the page has scrolled past the tiles (html.cats-rail, app.js spyChapter): two round glowing
+   buttons on the right edge, where they cover nothing; the word slides out on hover and keyboard focus (and is always read out) */
+.shx-float{position:fixed;top:50%;right:12px;z-index:13;visibility:hidden;opacity:0;transform:translate(10px,-50%);transition:opacity .2s,transform .2s,visibility 0s .2s}
+html.cats-rail .shx-float{visibility:visible;opacity:1;transform:translateY(-50%);transition:opacity .2s,transform .2s,visibility 0s}
+.shx-float .shx-btns{flex-direction:column;gap:12px}
+.shx-float .shx-go{justify-content:center;width:54px;height:54px;min-height:0;padding:0;border-radius:50%}
+.shx-float .shx-go .ico{width:24px;height:24px}
+.shx-float .shx-go span{position:absolute;right:64px;top:50%;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.shx-float .shx-go:hover span,.shx-float .shx-go:focus-visible span{width:auto;height:auto;overflow:visible;clip:auto;transform:translateY(-50%);padding:9px 14px;border-radius:var(--r-pill);
+  background:#1b0d33;color:var(--ink);font-size:14px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),0 8px 24px -8px rgba(0,0,0,.8)}
+.shx-float .shx-share{background:#0f2a3a}
+html.ce-on .shx-float{display:none}
+
+/* ---- the windows ---- */
+.shx-layer{position:fixed;inset:0;z-index:60;display:grid;padding:16px;overflow:auto;overscroll-behavior:contain}
+.shx-scrim{position:fixed;inset:0;background:rgba(6,2,16,.72);backdrop-filter:blur(6px)}
+.shx-dlg{position:relative;margin:auto;width:min(780px,100%);display:flex;flex-direction:column;gap:14px;padding:20px;border-radius:24px;outline:0;
+  background:radial-gradient(120% 90% at 0 0,rgba(255,46,136,.16),transparent 55%),radial-gradient(90% 70% at 100% 0,rgba(43,228,240,.12),transparent 60%),#160b2e;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),0 30px 80px -20px rgba(0,0,0,.85),0 0 60px -20px rgba(255,46,136,.6);animation:shxIn .22s ease-out both}
+@keyframes shxIn{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:none}}
+.shx-head{display:flex;align-items:flex-start;gap:14px}
+.shx-head-t{flex:1;min-width:0}
+.shx-head h2{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;font-size:22px}
+.shx-head p{margin:4px 0 0;color:var(--muted);font-size:14px;line-height:1.4}
+.shx-badge{flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:16px;background:var(--g-sunset);color:#1B0714;box-shadow:0 8px 24px -6px rgba(255,46,136,.8)}
+.shx-badge.share{background:linear-gradient(135deg,#2BE4F0,#7C4DFF);color:#fff;box-shadow:0 8px 24px -6px rgba(43,228,240,.7)}
+.shx-badge .ico{width:24px;height:24px}
+.shx-x{flex:none;display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:12px;background:rgba(255,255,255,.06);color:var(--ink);cursor:pointer}
+.shx-x:hover{background:rgba(255,255,255,.12)}
+.shx-box{display:flex;flex-direction:column;gap:10px;min-width:0}
+.shx-label{font-size:13px;color:var(--muted)}
+.shx-text,.shx-code{width:100%;min-height:84px;padding:12px;resize:vertical;font:14px/1.45 var(--font-mono,ui-monospace,monospace);word-break:break-all;border-radius:14px}
+.shx-text{box-shadow:inset 0 0 0 1.5px rgba(255,120,181,.45)}
+.shx-text:focus{box-shadow:inset 0 0 0 2px var(--pink-hi),0 0 0 4px rgba(255,46,136,.18)}
+.shx-code{min-height:70px;box-shadow:inset 0 0 0 1.5px rgba(43,228,240,.5)}
+.shx-acts{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.shx-btn{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:0 16px;border:0;border-radius:12px;font:700 14px/1.1 var(--font-ui,inherit);cursor:pointer;
+  color:var(--ink);background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.shx-btn .ico{width:17px;height:17px;flex:none}
+.shx-btn:hover:not(:disabled){background:rgba(255,255,255,.12)}
+.shx-btn:disabled{opacity:.5;cursor:default}
+.shx-btn.main{color:#1B0714;background:var(--g-sunset);box-shadow:0 6px 20px -6px rgba(255,46,136,.8)}
+.shx-btn.main:hover:not(:disabled){background:var(--g-sunset-hi)}
+.shx-btn.second{background:rgba(43,228,240,.10);box-shadow:inset 0 0 0 1.5px rgba(43,228,240,.6)}
+.shx-btn.second:hover:not(:disabled){background:rgba(43,228,240,.18)}
+.shx-btn.ghost{background:none;box-shadow:none;color:var(--muted)}
+.shx-btn.glow{animation:shxGlow 2.4s ease-in-out infinite}
+.shx-btn.discord{background:#5865F2;color:#fff;box-shadow:0 6px 20px -8px rgba(88,101,242,.9)}
+.shx-btn.discord:hover:not(:disabled){background:#6B77F5}
+.shx-safe{display:flex;align-items:flex-start;gap:8px;margin:0;padding-top:4px;color:var(--muted);font-size:13px}
+.shx-safe .ico{flex:none;width:16px;height:16px;margin-top:1px}
+.shx-more{margin:0;color:var(--muted);font-size:14px}
+.shx-link{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border:0;border-radius:8px;background:none;color:var(--cyan-hi);font:700 13px/1.2 var(--font-ui,inherit);cursor:pointer}
+.shx-link .ico{width:15px;height:15px}
+.shx-link:hover{background:rgba(43,228,240,.12)}
+.shx-wait{display:flex;align-items:center;gap:6px;padding:10px 2px;color:var(--muted)}
+.shx-wait i{width:9px;height:9px;border-radius:50%;background:var(--pink-hi);animation:shxDot 1s ease-in-out infinite}
+.shx-wait i:nth-child(2){animation-delay:.15s}.shx-wait i:nth-child(3){animation-delay:.3s}
+.shx-wait span{margin-left:6px}
+@keyframes shxDot{0%,100%{opacity:.25;transform:translateY(0)}50%{opacity:1;transform:translateY(-4px)}}
+.shx-said{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.4}
+.shx-said>.ico{flex:none;width:17px;height:17px}
+.shx-said>span{flex:1 1 200px;min-width:0}
+.shx-said.ok{background:rgba(77,240,174,.10);box-shadow:inset 0 0 0 1px rgba(77,240,174,.45)}
+.shx-said.ok>.ico{color:var(--good)}
+.shx-said.warn{background:rgba(255,200,87,.10);box-shadow:inset 0 0 0 1px rgba(255,200,87,.45)}
+.shx-said.warn>.ico{color:var(--warn)}
+.shx-said.bad{background:rgba(255,92,122,.10);box-shadow:inset 0 0 0 1px rgba(255,92,122,.5)}
+.shx-said.bad>.ico{color:var(--bad-hi)}
+.shx-trial{flex:none}
+
+/* ---- the cards of what was pasted ---- */
+.shx-cards{display:flex;flex-direction:column;gap:12px}
+.shx-card{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px 16px;padding:14px;border-radius:18px;
+  background:linear-gradient(120deg,rgba(255,255,255,.06),rgba(255,255,255,.02));box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);animation:shxIn .25s ease-out both}
+.shx-card.shx-k-outfit,.shx-card.shx-k-pieces,.shx-card.shx-k-piece{box-shadow:inset 0 0 0 1px rgba(255,120,181,.4)}
+.shx-card.shx-k-car,.shx-card.shx-k-parts{box-shadow:inset 0 0 0 1px rgba(43,228,240,.4)}
+.shx-card.shx-k-look{box-shadow:inset 0 0 0 1px rgba(170,130,255,.5)}
+.shx-card.shx-k-bad{box-shadow:inset 0 0 0 1px rgba(255,92,122,.5)}
+.shx-pic{grid-row:span 2;display:flex;align-items:center;gap:4px;min-width:64px}
+.shx-pic.shx-ico{justify-content:center;width:64px;height:64px;border-radius:16px;background:rgba(255,255,255,.06);color:var(--pink-hi)}
+.shx-pic.shx-ico .ico{width:30px;height:30px}
+.shx-pic.shx-ico .who-face{width:64px;height:64px;margin:0;border-radius:16px}
+.shx-pic-car{width:132px;border-radius:12px;overflow:hidden}
+.shx-pic-car .pic-box{border-radius:12px}
+.shx-strip{max-width:260px}
+.shx-face .who-face{width:56px;height:56px;margin:0;border-radius:14px}
+.shx-mini,.shx-one{display:grid;place-items:center;width:50px;height:50px;border-radius:10px;overflow:hidden;background:rgba(255,255,255,.05)}
+.shx-one{width:64px;height:64px;border-radius:14px}
+.shx-mini .pic-box,.shx-one .pic-box{width:100%;aspect-ratio:1/1;background:none}
+.shx-card-t{display:flex;flex-direction:column;gap:3px;min-width:0}
+.shx-card-t b{font-size:17px;overflow-wrap:anywhere}
+.shx-kind{color:var(--pink-hi);font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.shx-k-car .shx-kind,.shx-k-parts .shx-kind{color:var(--cyan-hi)}
+.shx-k-look .shx-kind{color:#C9B3FF}
+.shx-sub{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.shx-card>.shx-trial{align-self:start}
+.shx-card>.shx-why,.shx-card>.shx-acts,.shx-card>.shx-said{grid-column:2/-1}
+.shx-why{display:flex;align-items:flex-start;gap:8px;margin:0;color:#FFD58A;font-size:14px;line-height:1.4}
+.shx-why .ico{flex:none;width:17px;height:17px;margin-top:1px}
+
+/* ---- the share window ---- */
+.shx-tag{display:flex;align-items:flex-start;gap:8px;margin:0;color:var(--muted);font-size:13px}
+.shx-tag .ico{flex:none;width:16px;height:16px;margin-top:1px;color:#8C95FF}
+.shx-pieces-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:4px}
+.shx-pieces-h b{font-size:15px}
+.shx-pieces{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none;max-height:300px;overflow:auto}
+.shx-pieces li{display:grid;grid-template-columns:minmax(70px,auto) minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.04);font-size:13px}
+.shx-pg{color:var(--pink-hi);font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+.shx-pn{min-width:0;overflow-wrap:anywhere}
+.shx-pc{font:12px var(--font-mono,ui-monospace,monospace);color:var(--muted)}
+.shx-carparts .shx-pieces li{grid-template-columns:minmax(80px,auto) minmax(0,1fr) auto}
+
+/* ---- Characters: Share a look ---- */
+.shx-lookbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:0 0 14px;padding:12px 14px;border-radius:16px;
+  background:linear-gradient(110deg,rgba(124,77,255,.16),rgba(43,228,240,.08)),rgba(20,10,40,.6);box-shadow:inset 0 0 0 1px rgba(170,130,255,.45)}
+.shx-lookbar p{flex:1 1 220px;display:flex;flex-direction:column;gap:2px;margin:0}
+.shx-lookbar p b{display:flex;align-items:center;gap:8px}
+.shx-lookbar p b .ico{width:18px;height:18px;color:var(--cyan-hi)}
+.shx-lookbar p small{color:var(--muted)}
+.shx-lk{display:flex;flex-wrap:wrap;gap:8px}
+.shx-lk-none{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:var(--r-pill);background:rgba(255,255,255,.05);color:var(--muted);font-size:13px}
+
+/* ---- an outfit card's pieces (ui/outfits.js): each its code ---- */
+.oz-pieces li:has(.shx-pcode){flex-wrap:wrap}
+.shx-pcode{display:inline-flex;align-items:center;gap:5px;margin-left:auto;padding:3px 8px;border:0;border-radius:8px;background:rgba(43,228,240,.08);color:var(--cyan-hi);cursor:pointer;
+  font:600 11px/1.2 var(--font-mono,ui-monospace,monospace);box-shadow:inset 0 0 0 1px rgba(43,228,240,.3)}
+.shx-pcode .ico{width:12px;height:12px;opacity:.75}
+.shx-pcode:hover{background:rgba(43,228,240,.18)}
+.oz-parts-h:has(.shx-all-pieces){display:flex;align-items:center;justify-content:space-between;gap:8px}
+.shx-discord-btn{background:#5865F2 !important;color:#fff !important}
+.oz-made .oz-btn.shx-discord-btn{grid-area:auto;grid-column:1/-1;justify-self:start}   /* below the code: Copy code keeps its place beside the label */
+
+/* ---- the Share buttons of the other pages glow too: impossible to miss ---- */
+[data-action="ozShare"],[data-action="ozShareAt"],[data-action="shcShareCar"],.shx-car{position:relative;box-shadow:inset 0 0 0 1.5px rgba(43,228,240,.65),0 0 18px -4px rgba(43,228,240,.55)!important;animation:shxRing 2.6s ease-in-out infinite}
+/* a car row's Share (Vehicles) shows its word, not only the icon: easy to find */
+.sc-btn.sc-share{padding:9px 14px;color:var(--cyan-hi)}
+.sc-btn.sc-share span{position:static;width:auto;height:auto;overflow:visible;clip:auto}
+@keyframes shxRing{0%,100%{box-shadow:inset 0 0 0 1.5px rgba(43,228,240,.55),0 0 14px -6px rgba(43,228,240,.5)}50%{box-shadow:inset 0 0 0 1.5px rgba(43,228,240,.9),0 0 22px -2px rgba(43,228,240,.75)}}
+
+@media (max-width:720px){
+  .shx-top{padding:10px}.shx-btns{width:100%}.shx-btns .shx-go{flex:1 1 0;justify-content:center}
+  .shx-hint::before{right:auto;left:40px}
+  .shx-card{grid-template-columns:auto minmax(0,1fr)}.shx-card>.shx-trial{display:none}
+  .shx-pic-car{width:96px}.shx-strip{max-width:180px}
+  .shx-float,html.cats-rail .shx-float{top:auto;bottom:96px;right:10px;transform:none}
+  .shx-float .shx-go{width:48px;height:48px}
+  .shx-pieces li{grid-template-columns:minmax(0,1fr) auto}.shx-pg,.shx-pc{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .shx-paste,.shx-btn.glow,[data-action="ozShare"],[data-action="ozShareAt"],[data-action="shcShareCar"],.shx-car,.shx-dlg,.shx-card,.shx-hint,.shx-wait i{animation:none!important}
+  .shx-float,.shx-go{transition:none}
+}
+@media (forced-colors:active){
+  .shx-go,.shx-btn,.shx-card,.shx-dlg,.shx-top,.shx-hint{border:1px solid CanvasText}
+}

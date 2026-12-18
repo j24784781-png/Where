@@ -15,8 +15,10 @@ as her main outfit worn, and Save Doctor finds the same problems and score as be
 The row is only in a scan whose policy has 'playas' on (the owner build), and money.patch knows it only there.
 The refusals: an unknown look, a save laid out another way, a stale row; the look in one edit with a saved outfit, a
 saved outfit worn now, a single piece worn now or "wear the main outfit again" for the same character (either order);
-and a saved outfit and each way of "wear it now" for a character who has the look on (playas_look_on), also "wear
-it now" alone for an outfit she held before the look. Each of these
+and each way of "wear it now" for a character who has the look on (playas_look_on), also "wear it now" alone for an
+outfit she held before the look. 2.1.8: a saved outfit added to the wardrobe (nothing worn now) for a character who has the
+look on goes in with the look byte for byte the same (Save Garage's npcdress guard, npc_dress.guard: every look record, the
+look's pieces, drawing entries and pointers in the outfit worn), or is refused (playas_look_on) where the guard can't keep it. Each of these
 changes has the shape the page sends, and each has its control: the same change goes through on that save while the
 look is off. Not refused, with the look on or in the same edit: an outfit for the game's outfit list (the look stays
 byte for byte), clothes for the wardrobe, the other character's saved outfits.
@@ -495,6 +497,7 @@ WITH = ('playas_with_outfits', 'playas_with_outfits')
 NEED = ('lucia_off', 'pick_with', 'pick_on', 'wear_with', 'wear_on', 'main_with', 'wear_held', 'pieces_with', 'pieces_on',
         'named_with', 'named_on', 'jason_with', 'jason_on', 'garment_on', 'oedit_lucia', 'oedit_jason')
 done = dict.fromkeys(NEED, False)
+KEPT = [0]                                       # 2.1.8: saved outfits that went in while the look was on, the look kept
 n_oe, OE_EDITS, oe_seen = 0, 16, {'look_only': [], 'none': 0}
 for p, b, out in cands:
     lp, lp1 = row_of(b, 'presets'), row_of(out, 'presets')
@@ -509,9 +512,17 @@ for p, b, out in cands:
             check(both_ways(b, chg) == WITH, 'the look in one edit with a saved outfit for Lucia: refused whole, in either order', (p, both_ways(b, chg)))
             done['pick_with'] = True
             on_chg = dict(chg, value=lp1['value'], newValue=lp1['value'] + 1)
-            check(raised(money.patch, out, [on_chg], OPOL) == 'playas_look_on', 'Lucia has the look on: a saved outfit for her is refused (playas_look_on)',
-                  (p, raised(money.patch, out, [on_chg], OPOL)))
+            try:                                         # 2.1.8: into the wardrobe while the look is on (npc_dress.guard)
+                got_on, code_on = money.patch(out, [on_chg], OPOL)[0], 'none'
+            except money.SaveError as e:
+                got_on, code_on = None, str(e)
+            import npc_dress as ND
+            kept = got_on is not None and got_on != out and P.read(got_on)[0]['on'] and ND._records(out, ['lucia']) == ND._records(got_on, ['lucia']) \
+                and ND.N.hold(out).get('lucia') == ND.N.hold(got_on).get('lucia') is not None
+            check(kept or code_on == 'playas_look_on', '2.1.8: Lucia has the look on: a saved outfit for her goes in with the look byte for byte the same, or is refused (playas_look_on)',
+                  (p, code_on))
             done['pick_on'] = True
+            KEPT[0] += bool(kept)
             worn = dict(chg, wear=i)
             try:
                 bw = money.patch(b, [worn], OPOL)[0]
@@ -647,6 +658,7 @@ for p, b, out in cands:
     if all(done.values()) and n_oe >= OE_EDITS:
         break
 check(all(done[k] for k in NEED), 'every outfit check really ran, each with its control (a save was found for each)', sorted(k for k in NEED if not done[k]))
+print('2.1.8: saved outfits that went in while the look was on, the look byte for byte the same: %d' % KEPT[0])
 lo = oe_seen['look_only']       # (save, character, code), one for every candidate edit: many a save
 check(not lo, 'an Outfit editor edit that a save takes before the look is taken with the look too (the look does not make the editor refuse it)',
       sorted(set(lo))[:6])
@@ -741,7 +753,8 @@ else:
                   'the owner’s build: the look and an Outfit editor edit for Lucia in one Prepare: both are written, and in the file '
                   'that is made the look reads as on and keeps every byte', (code, made and made[0][2]))
             check(SAVE.read_bytes() == sb, 'the save copy on disk is still unchanged')
-        # a save that has the look: saved outfits for Lucia are refused with the code the page has a text for
+        # a save that has the look: saved outfits for Lucia go in with the look kept (2.1.8, npc_dress.guard), or are refused with
+        # the code the page has a text for; worn now they are refused
         (TMP / 'on').mkdir()
         (TMP / 'on' / SAVE.name).write_bytes(want_out)
         on = slot_of(TMP / 'on' / SAVE.name, mp)
@@ -760,7 +773,14 @@ else:
         if pr is not None and pick is not None:
             del made[:]
             code = job(on, [{'src': 'preset', 'inv': 0, 'idx': 0, 'value': pr['value'], 'newValue': pr['value'] + 1, 'pick': [pick]}])
-            check(code == 'save_playas_look_on' and not made, 'the prepared save: Prepare with that saved outfit for Lucia is refused (save_playas_look_on)', code)
+            import npc_dress as ND
+            kept = code == 'none' and len(made) == 1 and P.read(made[0][1])[0]['on'] and ND._records(want_out, ['lucia']) == ND._records(made[0][1], ['lucia']) \
+                and ND.N.hold(want_out).get('lucia') == ND.N.hold(made[0][1]).get('lucia') is not None
+            check(kept or (code == 'save_playas_look_on' and not made), '2.1.8: the prepared save: Prepare with that saved outfit for Lucia makes the save with the look '
+                  'byte for byte the same, or is refused (save_playas_look_on)', code)
+            del made[:]
+            code = job(on, [{'src': 'preset', 'inv': 0, 'idx': 0, 'value': pr['value'], 'newValue': pr['value'] + 1, 'pick': [pick], 'wear': pick}])
+            check(code == 'save_playas_look_on' and not made, 'the prepared save: Prepare with that saved outfit worn now is refused (save_playas_look_on)', code)
         code = job(on, [CH])
         check(code == 'save_stale_item', 'the prepared save: the card’s old change is stale', code)
         # the owner's library editor edits with the policy without Test mode (policy_now(test=False)): its copies can go

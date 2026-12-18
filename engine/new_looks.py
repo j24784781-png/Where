@@ -22,13 +22,21 @@ WHAT register() DOES TO THE TABLES OF charlooks.py (his files stay as he wrote t
   FIXED    nine looks had parts twice (Donnie: two heads) and 250 lack some: the beard, the make-up (it was never a tattoo),
            brows, lashes, the skin of the face, the shape of the body. Four held hair of the private parts: out.
   STORY    18 people of the story that were among the people of the streets (face and hair only) get their body and clothes.
-  SHADE    the player's own hair colour stayed on nearly every look. The look now brings the barber's colour that comes closest to
-           the character's ('rows'), because the game knows that one for sure, in the place of the character's own kit, which it
-           mostly does not know. BEARD_SHADE: the same for a beard (Jason's looks): the barber has five colours for it.
+  SHADE    2.1.3 to 2.1.7 put the barber's colour that comes closest to the character's in the place of the character's own colour
+           kit, and gave the barber's row that colour (BEARD_SHADE: the same for Jason's beards). 2.1.8 (the owner: "Don't add them
+           randomly ... add them by name"): every look brings its own colour kits by name, as the game's data and Save Garage's table
+           list them (Bella: 45225f28, not Blonde Bleach 002). What those versions wrote is kept ('wasRows'), so that such a look
+           still comes off with the row's own colour put back; characters.py takes the barber's colour row out instead (WHAT ELSE IN
+           THE SAVE there).
+  ONE OF EACH (2.1.8) Save Garage's writer keeps the player's own strand colours and barber colours under another look, as the
+           working saves hold them (charlooks.keeps_own). Where the look brings a colour of that very kind itself (hair, brows,
+           lashes or beard, by the game's own names of the kits: COLOURS of the data file), the player's goes out: one of each
+           kind in a record (Bella's brows colour 103632d5 with Lucia's 776b20b8 beside it was two). A look of a working save
+           stays as he writes it.
   DRAW     206 drawing records: of the new pieces, and of 66 heads whose record named no group. (2.1.4: 193; Save Garage 1.64.0's own
            table has the other 13 now, byte for byte the same.)
   The looks of working saves (Mandy, Vicki, Sexyy Red, Valentina, Nicole, Niko Bellic, the Farm Monster Man of Jason's) keep
-  their pieces; only the barber's entry gets their colour (ROW: colour_rows.py).
+  their pieces (2.1.3 to 2.1.7 gave the barber's entry their colour: ROW, now 'wasRows' too).
 
   A look that changed keeps its old pieces in 'was', by group: a save that an older version wrote must still be told (characters._marks).
 """
@@ -38,7 +46,7 @@ import zlib
 
 import new_looks_data as D
 from sgx import charlooksdata as CD
-from sgx161 import barber as BB, charlooks as CL
+from sgx164 import barber as BB, charlooks as CL
 
 HIDDEN = {'jason': ('8e45b3e6', '612d31ea'), 'lucia': ('c3705dc9', '612d31ea')}      # (kit, the state in which it is not drawn)
 BEARDS = frozenset(D.BEARDS.split()) | {'%08x' % x for x in BB.BEARD_KITS}            # the kits that are a beard, sold or not
@@ -70,8 +78,10 @@ def _in(p, kit, group=None):
         p[group] = p[group] + [kit]
 
 
-def _added(p, key, sg, shades, beards, own_shades):
-    """The look p with its missing pieces, without the ones it had twice, and with the barber's colours."""
+def _added(p, key, sg, shades, beards):
+    """The look p with its missing pieces and without the ones it had twice (FIXED). 2.1.8: no barber colour in the place of the
+    character's own any more (module text, SHADE); what 2.1.3 to 2.1.7 wrote into the barber's rows is kept as 'wasRows', so a
+    look of theirs still comes off with the row's colour put back (characters._their_rows)."""
     out, more = D.FIXED.get(key, ('', ''))
     out, was = set(out.split()), {g: p[g] for g in CL.GROUPS}
     for g in CL.GROUPS:
@@ -81,16 +91,45 @@ def _added(p, key, sg, shades, beards, own_shades):
     rows = {}
     if key in shades:
         rows['colour'] = shades[key]
-        p['hair'] = [x for x in p['hair'] if x[0] not in own_shades or x[0] == shades[key]]
-        _in(p, [shades[key], CL.BASE], 'hair')
     if p['who'] == 'jason' and sg in beards:
         rows['beardColour'] = beards[sg]
-        for kit in beard_colour(beards[sg]):
-            _in(p, kit, 'face')
     if rows:
-        p['rows'] = rows
+        p['wasRows'] = rows
     if any(p[g] != was[g] for g in CL.GROUPS):
         p['was'] = was
+
+
+def colour_kind(kit):
+    """2.1.8 ONE OF EACH (module text): which colour a kit is ('hair', 'brows', 'lashes', 'beard'), by the game's own name of it
+    (tools/gen_new_looks.py COLOURS), or None where no name is known."""
+    return _KIND.get(kit)
+
+
+_KIND = {k: kind for kind, ks in D.COLOURS.items() for k in ks.split()}
+_SG_KEEPS_OWN = CL.keeps_own
+
+
+def keeps_own(who, kit, preset):
+    """Save Garage's keeps_own (the player's own skin marks, strand colours and barber colours stay under another look, as the
+    working saves hold them), less the player's own colour of a kind the look brings itself (module text, ONE OF EACH): Bella's
+    brows colour 103632d5 takes the place of Lucia's 776b20b8, never beside it. A look of a working save stays as he writes it."""
+    if not _SG_KEEPS_OWN(who, kit, preset):
+        return False
+    kind = _KIND.get(kit)
+    if kind is None or preset.get('cw') or preset.get('id') == 'own' or preset.get('src') in ('own', 'story'):
+        return True
+    return kind not in _brings_kinds(who, preset)
+
+
+def _brings_kinds(who, p):
+    """The colour kinds a look brings of its own (not the player's own kits)."""
+    key = (who, p.get('id'), bool(p.get('ownSkin')))
+    if key not in _BROUGHT:
+        _BROUGHT[key] = frozenset(_KIND[k] for g in CL.GROUPS for k, _ in p.get(g) or [] if k in _KIND and k not in CD.OWN[who])
+    return _BROUGHT[key]
+
+
+_BROUGHT = {}
 
 
 def same_head():
@@ -111,7 +150,7 @@ def register():
     CL.ALL_CACHE.update(records())
     shades = {k: s for s, ks in D.SHADE.items() for k in ks.split()}
     beards = {i: s for s, ks in D.BEARD_SHADE.items() for i in ks.split()}
-    own_shades, story = set(D.OWN_SHADES.split()), set(D.STORY.split())
+    story = set(D.STORY.split())
     changed = []
     for who, i, name, aka, kind, model, own, face, hair, body, outfit in D.NEW:
         p = {'id': i, 'model': model, 'who': who, 'fit': 'fr1' if who == 'lucia' else 'mr1', 'name': name, 'about': '', 'src': 'gen',
@@ -121,7 +160,7 @@ def register():
             p['ownBody'] = True
         if tuple(p['hair'][0]) == HIDDEN[who]:
             p['hidden'] = True
-        _added(p, '%s/%s' % (who, i), i, shades, beards, own_shades)
+        _added(p, '%s/%s' % (who, i), i, shades, beards)
         p.pop('was', None)                                   # nobody has written an older one
         if (who, i) in CL.PRESETS:
             raise ValueError('new_looks_data: %s is there already' % i)
@@ -131,13 +170,13 @@ def register():
         key = '%s/%s' % (who, sg)
         if key in D.MONSTER:
             p['kind'] = 'monster'
-        if key in D.ROW:
-            p['rows'] = {'colour': D.ROW[key]}
+        if key in D.ROW:                                     # 2.1.3 to 2.1.7 gave the barber's row this colour
+            p['wasRows'] = {'colour': D.ROW[key]}
         if p.get('new') or p.get('cw') or p.get('recipe') or p.get('community') or p.get('save') or p.get('src') in ('own', 'story'):
             continue
         if sg in story and p.get('kind') == 'people':
             p['kind'] = 'cast'
-        _added(p, key, sg, shades, beards, own_shades)
+        _added(p, key, sg, shades, beards)
         changed.append(p)
     for p in changed:                                        # as his _presets() does it
         p['worn'], p['faceOnly'] = CL.worn_of(p), CL.face_only(p)
@@ -150,3 +189,5 @@ def register():
                 if CL.ROLES.get(k) == 'head' and k not in CD.OWN[p['who']]:
                     BB.LOOK_HEADS[p['who']] |= {int(k, 16)}
     CL._BRINGS.clear()
+    _BROUGHT.clear()
+    CL.keeps_own = keeps_own                                 # 2.1.8 ONE OF EACH (module text)

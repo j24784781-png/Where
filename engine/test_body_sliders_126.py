@@ -38,7 +38,7 @@ import money  # noqa: E402
 import play_as as PA  # noqa: E402
 from play_as import PlayAsError  # noqa: E402
 from sgx import jsonedit as je  # noqa: E402
-from sgx161 import bodysliders, charlooks as CL  # noqa: E402
+from sgx164 import bodysliders, charlooks as CL  # noqa: E402
 
 PASS, FAIL = [], []
 T0 = time.time()

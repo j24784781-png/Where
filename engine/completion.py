@@ -46,6 +46,16 @@ each a Trial, the way his page offers them (ui/completion.js says on each what i
     profile awards, optional tasks recorded as done, and street encounters that never come back (encounters.py, run
     here after his savedit.apply, which in 1.57.0 has no step for it).
 Kenton's undo ('kenton_back') is not offered here: the Save Doctor package of 1.2.7 owns that repair.
+
+2.1.8 (2026-12-18; a user on Discord: "it doesn't remove/complete the meditation and the deck, and all races"; the owner:
+"Can't we just fix them ourselves?"), engine/complete_more.py, each a Trial:
+  * races: after his write, the records of all 41 races (his 25 and 16 found in the game-written saves on this PC),
+    with each race's best finish, in every race series the game has opened; a series not open yet is named, not made;
+  * race challenges: the page writes them whole now (gold in the stats as the game-written saves hold it), and four
+    more of the medals the map reads are raised where the game made them;
+  * Bret's target decks: a normal line now, written only once the story has opened hunting (bret_locked otherwise);
+  * Apply again also for a races or race challenges line a counter alone filled (another tool, or the counter pick):
+    "Complete everything" on the page takes those lines too, so a line that only reads done gets its items.
 """
 import money
 import murals1010
@@ -101,6 +111,7 @@ def readers(b, parts=None):
     from sgx import (activities, activities2, challenges, checklist, collectibles2, compendium, discovery, encounters,
                      fencing, gangs, gyms, heistprep, hideoutwatches, hoops, money as sgmoney, rangerewards, robberies,
                      savedit, sidemissions, socialposts, storyfixes, tasks, vehicles_compendium, missions)
+    import complete_more
     return [('stunts', lambda: savedit.stunts(savedit.section(b, sgmoney.SEC_STAT))),
             ('compendium', lambda: compendium.read(b)), ('discovery', lambda: discovery.read(b)),
             ('challenges', lambda: challenges.read(b)), ('gyms', lambda: gyms.read(b)),
@@ -114,7 +125,9 @@ def readers(b, parts=None):
             ('encounters', lambda: encounters.read(b)), ('awards', lambda: challenges.read_awards(b)),
             ('missions', lambda: missions.read(b)),
             ('cheats', lambda: challenges.read_cheats(b)),
-            ('sidemissions', lambda: sidemissions.read(b)), ('checklist', lambda: checklist.read(b, parts=parts))]
+            ('sidemissions', lambda: sidemissions.read(b)),
+            ('more', lambda: complete_more.read(b)),       # 2.1.8: every race series, the best finishes, Bret's gate
+            ('checklist', lambda: checklist.read(b, parts=parts))]
 
 
 def read(b):
@@ -137,12 +150,41 @@ def read(b):
 # without its label
 # 1.2.7: the stunt ticks ('stunts' 'options') and the range rewards ('rangeRewards') are offered now, so their "Apply
 # again" is offered too (each with its Trial label on the page); Bret's stays out, as above
-NOT_AGAIN = frozenset(('bret',))
+# 2.1.8: Bret's decks are a normal line (a Trial), so their "Apply again" is offered too, once hunting is open
+NOT_AGAIN = frozenset()
+
+
+def _racechal_full():
+    """The pick that writes the race challenges whole: gold on every challenge, the map's medals (his 'full', with
+    unverified_ok as the page sends an inferred line's 'full')."""
+    return {'lines': ['racechallenges'], 'level': {'racechallenges': 'full'}, 'unverified_ok': True}
 
 
 def reapply(b):
-    from sgx import reapply as again
-    return {k: v for k, v in again.check(b).items() if k not in NOT_AGAIN}
+    """His Apply again (sgx/reapply.py), and 2.1.8's: the races line when complete_more would still add records or best
+    finishes in an open series, the race challenges when the whole write (gold in the stats, the map's medals) would
+    still change the save (his offers only the counter there until every challenge is gold, so a line another tool
+    filled with the counter alone was never offered), and Bret's decks only while hunting is open."""
+    from sgx import reapply as again, checklist
+    import complete_more
+    out = {k: v for k, v in again.check(b).items() if k not in NOT_AGAIN}
+    if 'bret' in out and complete_more.bret_open(b) is not True:
+        del out['bret']
+    lines = {x['key']: x for x in checklist.read(b, items=False)['lines']}
+    full = lambda k: k in lines and bool(lines[k].get('done') or (lines[k].get('percent') or 0) >= 100)
+    if full('races') and 'races' not in out:
+        n = complete_more.changes(b, races=True)
+        if n:
+            out['races'] = {'part': 'activities2', 'choice': {'lines': ['races'], 'level': {'races': 'full'}, 'unverified_ok': False},
+                            'changes': n}
+    if full('racechallenges') and 'racechallenges' not in out:
+        try:
+            nb, log = _run(b, {'activities2': _racechal_full()})
+        except money.SaveError:
+            nb, log = b, []
+        if nb != b:
+            out['racechallenges'] = {'part': 'activities2', 'choice': _racechal_full(), 'changes': len(log) or 1}
+    return out
 
 
 def _edits(b, pick):
@@ -181,6 +223,11 @@ def _edits(b, pick):
     enc = pick.get('encounters')
     if enc and (not isinstance(enc.get('families'), list) or not enc['families']):
         raise CompletionError('bad_request', 'encounters')
+    act = pick.get('activities2')
+    if act and 'bret' in (act.get('lines') or []):         # 2.1.8: Bret's decks wait for the story's hunting (complete_more)
+        import complete_more
+        if complete_more.bret_open(b) is not True:
+            raise CompletionError('bret_locked', 'activities2')
     edits, comp = {}, {k: v for k, v in pick.items() if k not in ('stunts', 'encounters') and v}
     st = pick.get('stunts')
     if st:
@@ -246,15 +293,28 @@ def _encounters(b, choice):
     return out, [dict(x, step=x.get('what'), what='completion') for x in log]
 
 
+def _more(b, nb, pick):
+    """(bytes, log) of complete_more for the pick (2.1.8), on nb, his write of save b: the races' records and best
+    finishes in the series open in b, the race challenges' medals. Nothing when the pick has neither at 'full'."""
+    import complete_more
+    if not any(complete_more.wants(pick)):
+        return nb, []
+    try:
+        return complete_more.apply(nb, pick, orig=b)
+    except complete_more.MoreError as e:
+        raise CompletionError(str(e) or 'verify_failed', 'activities2', 'races') from e
+
+
 def _run(b, pick):
     """savedit.apply for a pick; his refusals as a CompletionError that names the part."""
     sv = _sg()
     edits = _edits(b, pick)
     try:
         nb, log = sv.apply(b, edits) if edits else (b, [])
+        nb, races = _more(b, nb, pick)
         nb, enc = _encounters(nb, pick.get('encounters'))
         nb, more = _reset_murals(nb, _murals_back(b, pick))
-        return nb, log + enc + more
+        return nb, log + races + enc + more
     except money.SaveError:
         raise
     except Exception as e:

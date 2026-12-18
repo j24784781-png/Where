@@ -11,7 +11,9 @@ WHERE THE LOOKS ARE FROM
   NOT one of them is his picture or his text: names are the game's, ids and marks are ours.
 
 WHAT IS KNOWN, AND WHAT IS NOT ('seen' of each look)
-  'ps5'     Mandy with her clothes: tested by the owner on his PS5.
+  'ps5'     tested by the owner on his PS5 (2.1.8: none now. Mandy with her clothes was, 2026-12-11, but on 2026-12-18 he saw her
+            body and not her face, and since 2.1.8 she is written by Save Garage's writer, not the block he tested: 'saves', as the
+            other three looks of working saves; WHY THE FACE DID NOT CHANGE).
   'saves'   Vicki, Sexyy Red, Valentina: they get exactly the kits that community saves hold which players report working
             on PS5 and Xbox (his charlooksworn.py). Not loaded on a PS5 by us.
   ''        the other 29 (and Mandy without her clothes is not tried either): no working save is known. The pieces are the
@@ -55,7 +57,8 @@ THE WAY BACK
   in it. A record the game filled with the look's face meanwhile gets her own face, hair and body from the copy; a pointer to
   an outfit that is empty now goes to 9d26590d; the times ($0x3d5b2169) go back only while they are still Mandy's.
 
-THE NEW LOOKS (2026-12-14, Save Garage 1.61.0 by NotHGM: engine/sgx161, seven of his files copied as they are)
+THE NEW LOOKS (2026-12-14, Save Garage 1.61.0 by NotHGM; since 2.1.8 his 1.64.0: engine/sgx164, nine of his files copied as they
+  are, tools/vendor_savegarage.py --beside sgx164, SOURCE.txt there)
   His list has the story's people (one face each, with body and skin) and the people of the streets (kind 'people': face and
   hair only). All but the nudists and the sexual or rude names are here (_more): the ones his older list did not have keep his ids.
   THE BODY SLIDERS: since 1.2.6 they are here too, below.
@@ -81,10 +84,15 @@ WHAT ELSE IN THE SAVE (2026-12-14)
     (section 20c37cf5), as the recipe players use holds them. "Back" with the copy puts both back.
   * 2026-12-16 the barber's colour rows (colour_rows.py): the game keeps the hair colour, and Jason's beard colour, also as a row
     in the inventory, and the row wins over the look records (Save Garage's issues 400, 488, 498: a look with the player's
-    colour). A look that brings a colour ('rows' of new_looks) changes the item of that row, with a new number; Mandy with her
-    clothes, the block the owner tested, changes none. "Back": this save's copy puts its kept rows back exactly ('shades' in
-    'more'); else a row that still has the colour of the look that was on goes back to the own one (the kept one, else what
-    the own look's base record says, _own_colours). A colour bought while the look was on stays.
+    colour). 2.1.3 to 2.1.7 gave that row the barber's colour nearest to the look's. 2.1.8: a look brings its own colour by name
+    (new_looks SHADE), and the hair colour's row goes out of the inventory with the hairstyle's (colour_rows.cut), as the
+    community's "MANDY OG HAIR" save holds it (made from their MANDY save so that her own hair shows: only Lucia's hairstyle,
+    hair colour, nail polish and make-up rows are out of it). Only where "Back" can put that very row back: the copy keeps it
+    whole ('colourRow' in 'more', with_rest makes it for a copy of an older version). "Back": this save's copy puts its kept rows
+    back exactly ('shades', 'colourRow'); else a row that still has the colour of the look that was on (2.1.3 to 2.1.7:
+    'wasRows') goes back to the own one (the kept one, else what the own look's base record says, _own_colours). A colour bought
+    while the look was on stays. Mandy with her clothes is no exception any more: since 2.1.8 she is written by Save Garage's
+    writer like every look (WHY THE FACE DID NOT CHANGE).
 
 MORE CHARACTERS (2026-12-16, new_looks.py with new_looks_data.py, made by tools/gen_new_looks.py from VIce Studio's list of the
 game's story people, by Loomirr, GPL-3.0; NOTICE.md)
@@ -137,10 +145,30 @@ better then him and more advanced! And fix every bug it have")
   entry's RPGData has a number from 0 to 1 and two counters that Save Garage calls sweat and dirt (CL.NK.FIELDS); in the 8 test
   saves they go from 0 to 0.93, so they change while one plays, and nothing shows what a written value would do in the game.
 
+WHY THE FACE DID NOT CHANGE (2.1.8; the owner: "even for Vicki and Mandy, always their faces are like Lucia's. No one is changing,
+  only the body is changing"). Read on the owner's own saves of his PS5 (the sessions of this PC, 2026-12-11 to 12-18, read only):
+  * the face and the hairstyle are drawn from the render cache entries of the pieces in the outfit worn (9d26590d), not from the
+    look records (Save Garage 1.62.0, GitHub 442/427: "her skin, hair colour, body and tattoos changed, her face and hairstyle
+    didn't"; on the owner's PS5 Bella's face showed, written with the head's entry, 2026-12-18);
+  * his slot SARC0000 has held Mandy's look records since 2026-12-11 with NO entry of hers in the cache (that day's write left the
+    cache as it was), and the game kept it so in every save since: Lucia's face on Mandy's body;
+  * his SARC0001 got Mandy's block with the cache on 2026-12-16, beside his bought hairstyle row (the block never took it out);
+    his next save from the game had her head, eyes, hands, feet, lashes and hair out of every record and of the outfit worn, his
+    own back in the base record with the row's hairstyle (bd0ee48c Dutch braid) and its colour, and her body shape, skin,
+    brows and make-up still there: the body changed, the face did not;
+  * Briana on SARC0001 (2026-12-12) was written without any cache entry (an older writer: 1.61.0 skipped the entries on a cache
+    the game had left holes in, which 1.62.0's closed() fixed).
+  So since 2.1.8: Save Garage 1.64.0's writer for every look (its cache entries on such saves too), Mandy with her clothes
+  through it as well (not the block), and both barber rows out with the look's hair. A save written before still reads as that
+  look and asks to be written again ('again'): that puts the entries in. Only a load on the PS5 can show that the game keeps
+  the face now.
+
 BELLA AND BUILD FROM IDS (Trial, editor 2.1.3; the owner: "build their own like [NPC] ... with the hashes", "not a new editor")
   * Bella, the Jack of Hearts dancer, is a look of new_looks_data.py like the others (tools/gen_new_looks.py MIC: Mic Scripts' reading
     of the game's files). Her head is the base head of many street women, and one look of Save Garage's that this page leaves out has
     it too: _faces tells the two apart by the share of each one's pieces the records hold (_SHARED), as his own reader does.
+    2.1.8: every piece of Mic's list by its own name: her hair colour 45225f28 (2.1.3 to 2.1.7 wrote Blonde Bleach 002 in its
+    place and left Lucia's brows colour 776b20b8 beside hers), her three tattoos and her make-up (new_looks ONE OF EACH).
   * A look built from ids (look NPC, 'npc' with its pieces: engine/npc_ids.py checks every one again, custom()) is written by the same
     writer as the looks of the cards: _put_on's way for a look whose clothes nobody has seen work, with Save Garage's plan and extras
     called for a look that is not in his table (_write_look: what his apply() does, with his read-back; test_npc_build.py compares
@@ -163,7 +191,7 @@ import play_as as PA
 import worn_marks as WM
 from play_as import PlayAsError
 from sgx import charlooksdata as CD, featurelib as fl, guns, items, jsonedit as je, levels as LV
-from sgx161 import barber as BB, bodysliders, charlooks as CL
+from sgx164 import barber as BB, bodysliders, charlooks as CL
 import barber_more
 import barber_shop
 
@@ -193,7 +221,7 @@ HEX = re.compile(r'[0-9a-f]{8}')
 INV, DIRECTOR = money.SEC_INV, CL.DIRECTOR                   # the two other sections (module text, WHAT ELSE IN THE SAVE)
 # (inv, our id, Save Garage's preset id, the name on the card, what is known: see the module text)
 _TABLE = (
-    (0, 'mandy', 'mandy', 'Mandy', 'ps5'),
+    (0, 'mandy', 'mandy', 'Mandy', 'saves'),                # (2.1.8: 'ps5' before; module text, WHAT IS KNOWN)
     (0, 'vicki', 'vicki', 'Vicki', 'saves'),
     (0, 'sexyy_red', 'tal_sr', 'Sexyy Red', 'saves'),
     (0, 'valentina', 'valentina', 'Valentina', 'saves'),
@@ -248,7 +276,7 @@ def _more():
     """The looks of Save Garage 1.61.0 that the table above does not name: (inv, his id, his id, the name on the card, what is
     known), the story's people first, each kind by name. Those of _NOT are left out. The people of the streets have the game's
     names for them, without its marks for woman, man, age and gay; the second one of a name gets a 2.
-    2.1.4 (his data of 1.64.0, engine/sgx161 charlooksnpc.py): also left out, his looks whose head another look of this page has
+    2.1.4 (his data of 1.64.0, engine/sgx164 charlooksnpc.py): also left out, his looks whose head another look of this page has
     (no two cards have the same head: the save says which look is on, _HEADS): the other hairstyles of a model on the same face
     and the PTT Youngin$ looks (his SHARED: "charlooks.now() tells them apart by the share of their kits the records hold").
     Their pieces stay in his table: Build from IDs knows them, and a save one of them was written into reads as it does for his
@@ -261,8 +289,9 @@ def _more():
         inv = WHO.index(who)
         if sg == 'own' or (inv, sg) in have or _NOT.search(p['name']):
             continue
-        if sg in shared or {(inv, k) for k in _heads_of(who, p)} & taken:
-            continue
+        if sg in shared or {(inv, k) for k in _heads_of(who, p)} & taken or (who, sg) in getattr(CL, 'EXPERIMENTAL_IDS', ()):
+            continue                                         # (2.1.8: his hand-built 'Redneck Pool (F)' of 1.64.0 has the head of
+                                                             # his Yacht Crew Mid (F): one look a head, as for SHARED)
         name = re.sub(r'\s*\((?:F|M)(?:, \w+)?\)|\s*#\d+(?: \([0-9a-f]{8}\))?$|\bGay\b', '', p['name']).replace('Finalchapter', 'Final Chapter')
         out.append((p.get('kind') == 'people', re.sub(r'\s+', ' ', name).strip().replace("'", '’'), inv, sg))
     rows = []
@@ -323,6 +352,12 @@ def _dressed(inv, look, asked):
 _DRAWN = ('head', 'eyes', 'hair', 'hands', 'feet')
 
 
+# 2.1.8: Vicki's three body kits (1.2.7 VICKI'S OWN BODY below) are in Save Garage 1.64.0's own Vicki look now (his LOOK_BODY_EXTRA),
+# so they are in his table before the marks are made. They never count as a sign of a look, as in 1.2.7 (4f23a9d1 is also the game's
+# own build for a fitness value of 12): left out here by name.
+_NOT_MARKS = frozenset(('4f23a9d1', 'dd500b66', '1da907af'))
+
+
 def _marks(inv, every=False):
     """The kits that only a look puts on this character (module text, WHEN IT IS THE OWN LOOK): not one of them is in the 608
     saves with Lucia's own look, or in the 632 with Jason's, on the development machine. The two hair colours of Lucia's looks
@@ -341,7 +376,7 @@ def _marks(inv, every=False):
         p = _preset(inv, i)
         first = {x for g in CL.GROUPS for x, _ in p.get('was', p)[g]} if k < _FIRST else set()
         for x in first | {x for q in (p, p.get('was', p)) for g in CL.GROUPS for x, _ in q[g]}:
-            if x not in start and int(x, 16) not in sold and (every or x not in CL.SLIDER_KITS) \
+            if x not in start and x not in _NOT_MARKS and int(x, 16) not in sold and (every or x not in CL.SLIDER_KITS) \
                     and (x in first or x not in CD.OWN[who] and (every or CL.ROLES.get(x) in _DRAWN)):
                 out.add(x)
     return frozenset(out)
@@ -933,6 +968,10 @@ def _rest_of_it(b, t, inv):
     shades = {k: v for k, v in CR.rows(_text_of(b, INV) or b'', who).items() if v['item'] != theirs.get(k)}
     if shades and CR.ok(shades, who):
         more['shades'] = shades
+    if 'colour' in shades:                                   # 2.1.8: the whole row, so that "Back" puts it back (CR.cut)
+        c, _ = CR.row_copy(_text_of(b, INV) or b'', who)
+        if c and c['item'] == shades['colour']['item'] and c['guid'] == shades['colour']['guid'] and CR.copy_ok(c, who):
+            more['colourRow'] = c
     marks = WM.kept(_text_of(b, INV) or b'', who)         # 2026-12-16: the wardrobe's worn marks, for an exact way back
     if marks and s['now'] in ('own', 'mixed'):
         more['marks'] = marks
@@ -999,7 +1038,11 @@ def with_rest(c, b, inv):
     which no copy had before 2026-12-16 and no look changed: only where they say the colours of the copy itself."""
     old = c.get('more', {})
     if 'more' in c and 'shades' in old:
-        return None
+        row = _old_colour_row(c, b, inv)                     # 2.1.8: a copy of 2.1.3 to 2.1.7 has the colours, not the whole row
+        if not row:
+            return None
+        c = dict({k: v for k, v in c.items() if k != 'sum'}, more=dict(old, colourRow=row))
+        return dict(c, sum=_sum(c))
     new = {k: v for k, v in rest(b, inv).items() if k != 'records'}
     if 'shades' in new:
         mine = _own_colours(inv, {int(k, 16): _kits({PA.K_KITS: json.loads(v)}) for k, v in c['records'].items()})
@@ -1007,17 +1050,59 @@ def with_rest(c, b, inv):
         if not new['shades']:
             del new['shades']
     more = dict(new, **old) if 'more' not in c else dict(old, **{k: v for k, v in new.items() if k == 'shades'})
+    if 'colourRow' in more and more['colourRow']['item'] != more.get('shades', {}).get('colour', {}).get('item'):
+        del more['colourRow']                                # (only the row of the colour the copy has)
+    if 'colourRow' not in more:
+        row = _old_colour_row(dict(c, more=more), b, inv)
+        if row:
+            more['colourRow'] = row
     if more == old:
         return None
     c = dict({k: v for k, v in c.items() if k != 'sum'}, more=more)
     return dict(c, sum=_sum(c))
 
 
+def _old_colour_row(c, b, inv):
+    """2.1.8 (module text, WHAT ELSE IN THE SAVE): the colour row for the kept copy c of an older version, which has the colour and
+    number of the row only ('shades'), or not even those (a copy of before 2026-12-16): the save's own row with the kept two numbers
+    (2.1.3 to 2.1.7 changed only these two of it); without them, and while a look of 2.1.3 to 2.1.7 is on that gave the row its
+    colour, the row with the colour that the copy's look records say (as their own way back put it, _own_colours) and the number
+    it has now. None when it cannot be told."""
+    more = c.get('more', {})
+    if 'colourRow' in more:
+        return None
+    t = _text_of(b, INV)
+    now, _ = CR.row_copy(t or b'', WHO[inv])
+    if not now:
+        return None
+    kept = more.get('shades', {}).get('colour')
+    if kept:
+        row = now if (now['item'], now['guid']) == (kept['item'], kept['guid']) else CR.with_item(t, WHO[inv], now, kept['item'], kept['guid'])
+    else:
+        try:
+            s = _state(_section(b), inv)
+        except money.SaveError:
+            return None
+        if s['now'] in ('own', 'mixed') or _old_shade(_their_rows(inv, s).get('colour'), _preset(inv, s['now'])) != now['item']:
+            return None
+        mine = _own_colours(inv, {int(k, 16): _kits({PA.K_KITS: json.loads(v)}) for k, v in c['records'].items()}).get('colour')
+        row = CR.with_item(t, WHO[inv], now, mine, now['guid']) if mine else None
+    return row if row and CR.copy_ok(row, WHO[inv]) else None
+
+
+def _old_shade(colour, p):
+    """2.1.8: the colour a look of 2.1.3 to 2.1.7 gave the barber's row ('wasRows', its kit still in the records), or None when the
+    look brings that very kit itself now (a working save's look keeps its colour kit, Vicki's Light Blonde 18661102): then a row
+    with it may be the player's own, and nothing tells it from a row that look wrote."""
+    return None if not colour or colour in {k for g in CL.GROUPS for k, _ in p.get(g) or ()} else colour
+
+
 def _more_ok(more, who):
-    if not isinstance(more, dict) or set(more) - {'row', 'fields', 'director', 'shades', 'marks'} or 'row' in more and not CL._row_copy_ok(who, more['row']) \
-            or 'shades' in more and not CR.ok(more['shades'], who) or 'marks' in more and not WM.kept_ok(more['marks']):
+    if not isinstance(more, dict) or set(more) - {'row', 'fields', 'director', 'shades', 'marks', 'colourRow'} or 'row' in more and not CL._row_copy_ok(who, more['row']) \
+            or 'shades' in more and not CR.ok(more['shades'], who) or 'marks' in more and not WM.kept_ok(more['marks']) \
+            or 'colourRow' in more and not CR.copy_ok(more['colourRow'], who):
         return False
-    rest = {k: v for k, v in more.items() if k not in ('row', 'shades', 'marks')}
+    rest = {k: v for k, v in more.items() if k not in ('row', 'shades', 'marks', 'colourRow')}
     try:
         return not rest or bool(CL._whole_copy(who, rest))
     except fl.FeatureError:
@@ -1226,8 +1311,10 @@ def _dress(t, inv, s, outfit):
 def _put_on(b, t, inv, look, clothes):
     """The look on the section t, whose character has the own look or this one."""
     p = _preset(inv, look)
-    if look == 'mandy' and clothes:
-        return _section(PA.apply(_file(b, t), ['mandy'])[0])     # the writer the owner tested on his PS5, unchanged
+    # 2.1.8: Mandy with her clothes goes through Save Garage's writer too (his confirmed look of the community's Mandy save, with
+    # the part 'outfit'), not play_as.py's block: that block also put the first render-cache entries of another player's save into
+    # hers (7e57da41, bc3515b9: the groups of her own hats and glasses there), and its face did not show on the owner's PS5 (module
+    # text, WHY THE FACE DID NOT CHANGE). play_as.py still reads a save it wrote.
     if p.get('whole'):
         s = _state(t, inv)                                   # his recipe names four records; a fifth with Jason's face (filled in a
         also = [k for k in s['faces'] if '%08x' % k not in CL.NK.RECORDS]      # mission) gets the list of the look records too
@@ -1389,7 +1476,8 @@ def _their_rows(inv, s):
     if s['now'] in ('own', 'mixed'):
         return {}
     base = {x for x, _ in s['kits'][PA.BASE]}
-    return {k: v for k, v in _rows_of(inv, s['now'], s['clothes']).items() if v in base}
+    old = _preset(inv, s['now']).get('wasRows', {}) if (inv, s['now']) in _SG else {}     # 2.1.8: what 2.1.3 to 2.1.7 gave the rows
+    return {k: v for k, v in dict(old, **_rows_of(inv, s['now'], s['clothes'])).items() if v in base}
 
 
 def _own_colours(inv, kits):
@@ -1443,13 +1531,31 @@ def _side(b, txt, w, was, fell=None, their=None):
         # every look of Jason's with hair: his bald ones wear Jason's own shaved hair, and the bought hairstyle came back over it
         # (players; Save Garage 1.61.0 leaves the row for those and for the story face). A character without any hair wears one that
         # is not drawn ('hidden'): the barber's row of that very hairstyle goes out too, or it would be drawn
-        if (CL.cuts_style(who, p, list(CL.GROUPS)) or inv == 1 and p['hair']) and not (look == 'mandy' and w['clothes']) and text(INV):
+        if (CL.cuts_style(who, p, list(CL.GROUPS)) or inv == 1 and p['hair']) and text(INV):
             try:                                             # only the one row that "Back" can put back (no save here has two)
                 if BB.style_row(txt[INV], who)[0]:
                     txt[INV] = BB.cut_style(txt[INV], who, frozenset() if p.get('hidden') else CL.look_styles(who, p))[0]
             except (fl.FeatureError, KeyError, ValueError, IndexError, TypeError):
                 pass                                         # an inventory laid out another way keeps its row
-    elif (was != 'own' or fell) and kept.get('row') and text(INV):
+            # 2.1.8: and the hair colour's row (module text, WHAT ELSE IN THE SAVE), where "Back" can put that very row back
+            row = kept.get('colourRow') if w['here'] or 'colourRow' in w['rest'] else None
+            now, _ = CR.row_copy(txt[INV], who)
+            theirs_ = _old_shade((their or {}).get('colour'), p)
+            if row and now and (now['item'], now['guid']) in ((row['item'], row['guid']), (theirs_, now['guid'])):
+                try:
+                    txt[INV] = CR.cut(txt[INV], who)[0]
+                except (fl.FeatureError, KeyError, ValueError, IndexError, TypeError):
+                    pass
+    elif (was != 'own' or fell) and (kept.get('row') or kept.get('colourRow')) and text(INV):
+        # 2.1.8: the colour row first, the row a look took out last (CR.put_back counts its places without the hairstyle's row
+        # when that one is out too and goes back next)
+        if kept.get('colourRow') and (w['here'] or 'colourRow' in w['rest']) and CR.row_copy(txt[INV], who)[1] == 'none':
+            style_out = kept.get('row') and BB.style_row(txt[INV], who)[1] == 'none' and kept['row'].get('n') == kept['colourRow'].get('n')
+            try:                                             # (both rows of one copy: else the colour row's was taken without the other)
+                txt[INV] = CR.put_back(txt[INV], who, kept['colourRow'], [kept['row']] if style_out else [])
+            except (fl.FeatureError, KeyError, ValueError, IndexError, TypeError):
+                pass                                         # (a list changed meanwhile: the game adds a row when one is bought)
+    if look == 'own' and (was != 'own' or fell) and kept.get('row') and text(INV):
         s = _state(txt[SEC], inv)                            # this save's own row: as it was, also beside other hair (3 of 635 real
         if w['here'] or 'row' in w['rest'] or CL.wears_row(who, {k: s['kits'][k] for k in s['faces']}, kept['row']['item']):     # saves are so)
             new = _put_row(txt[INV], who, kept['row'])
@@ -1632,8 +1738,9 @@ def _main_rows(invs, inv):
     style = {r['pos'] for r in BB._rows(st, CL.STYLE_SLOT)}
     shade = {kind: BB._rows(st, BB.SLOT[kind]) for kind in CR.KINDS[WHO[inv]]}
     free = {r['pos'] for rows in shade.values() for r in rows}
-    return [[None if n in free and k in (items.I, items.G) else c[n] for k, c in cols.items()] for n in range(len(cols[items.I])) if n not in style], \
-        len(style), {kind: ['%08x' % (r['item'] & fl.M32) for r in rows] for kind, rows in shade.items()}
+    hair = {r['pos'] for r in shade['colour']}              # 2.1.8: the hair colour's row may go out with a look, as the hairstyle's
+    return [[None if n in free and k in (items.I, items.G) else c[n] for k, c in cols.items()] for n in range(len(cols[items.I])) if n not in style | hair], \
+        (len(style), len(hair)), {kind: ['%08x' % (r['item'] & fl.M32) for r in rows] for kind, rows in shade.items()}
 
 
 def _check_side(old, new, sec, wants, before):
@@ -1650,8 +1757,9 @@ def _check_side(old, new, sec, wants, before):
         return False
     for w in wants:
         (r0, n0, c0), (r1, n1, c1) = _main_rows(a, w['inv']), _main_rows(z, w['inv'])
-        if r0 != r1 or not (n1 == n0 if w['look'] is None else n1 <= n0 if w['look'] != 'own' else n1 == n0 or (n0, n1) == (0, 1)):
-            return False
+        if r0 != r1 or not all(y == x if w['look'] is None else y <= x if w['look'] != 'own' else y == x or (x, y) == (0, 1)
+                               for x, y in zip(n0, n1)):
+            return False                                     # (the hairstyle's rows, then the hair colour's: 2.1.8)
         wa, wz = WM.rows(old, WHO[w['inv']]), WM.rows(new, WHO[w['inv']])
         if (wa is None) != (wz is None) or wa and [x[:2] for x in wa[1]] != [x[:2] for x in wz[1]] or w['look'] is None and wa != wz:
             return False                                     # the wardrobe: only worn marks, and only with a look

@@ -2734,6 +2734,7 @@ def patch(b, changes, policy=None):
     look_on = {x['inv'] for x in info['items'] if x['kind'] == 'playas' and x['value'] == 1     # ... who has a look on now
                or x['kind'] == 'characters' and x['now'] not in (None, 'own')}
     outfit_for = set()                           # ... whose saved outfits / worn outfit this edit changes
+    look_held = set()                            # 2.1.8 ... who wear a look and get saved outfits only (npc_dress.guard)
     want_props = []                              # 2026-12-04 Trial: Garages & properties to give (neon_properties.apply)
     want_upgrades = {}                           # 2026-12-04 Trial: car upgrades to add {record key: [ids]} (neon_upgrades.apply)
     add_tune = []                                # Car Studio changes to cars already owned (neon_vehicles.tune_entry)
@@ -2803,7 +2804,10 @@ def patch(b, changes, policy=None):
         if it['kind'] in OUTFIT_KINDS:           # 0.4.0 presets, outfitwear, garments: never capped (neon_outfits hook 2)
             if it['kind'] in ('presets', 'outfitwear'):      # 2026-12-10 Play as an NPC: saved outfits and "wear it now"
                 if it['inv'] in look_on:         # write the look records and the worn-outfit slots that look fills. Never
-                    raise SaveError('playas_look_on')        # on a character who has the look on, and never in one edit
+                    if it['kind'] == 'outfitwear' or ch.get('wear') is not None or ch.get('pieces'):
+                        raise SaveError('playas_look_on')    # on a character who has the look on, and never in one edit
+                    look_held.add(it['inv'])     # 2.1.8: saved outfits only (added or taken out, nothing worn now): the
+                                                 # look is held and checked (npc_dress.guard, below)
                 if it['inv'] in [n for n, _ in want_playas] + [w['inv'] for w in want_looks if w['look'] is not None]:    # with a look. The wardrobe's
                     raise SaveError('playas_with_outfits')   # clothes ('garments') and the game's outfit list ('named': only its
                 outfit_for.add(it['inv'])        # own label slots, neon_outfits._put_named) touch none of them: allowed
@@ -3120,6 +3124,13 @@ def patch(b, changes, policy=None):
     if time_seen and len(time_seen) == len(changes):
         return _play_write(b, want_playtime) if want_playtime else (b, [])
     out = _rebuild(head, ents, secs, gaps, tail)
+    if look_held:                                # 2.1.8: saved outfits for a character who wears another character's look
+        import npc_dress                         # (Save Garage's npcdress guard): the look as before, or nothing is written
+        try:
+            out, glog = npc_dress.guard(b, out, look_held)
+        except npc_dress.DressError:
+            raise SaveError('playas_look_on')
+        log.extend(dict(x, what='look_kept') for x in glog)
     if want_tracker:                             # 2026-12-05 Trial: on the finished save; checks itself, all or nothing
         import neon_tracker
         import save_doctor

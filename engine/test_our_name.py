@@ -34,7 +34,7 @@ for f in files:
     m = re.search(r'(?m)^(?:#|//|/\*|\s+)\s*Contains material adapted from', h)
     if m: check(m.start() < at, '%s: the credit of the adapted code stays first' % f)
     if re.search(r'NotHGM|Neon ?Tide|Whiteshark|lm3dptfy|CoreyLyu76', h): check('every other credit in this file' in h or 'keeps these lines' in h, '%s: the line asks to keep the credits of others too' % f)
-for top in ('engine/sgx', 'engine/sgx161', 'engine/sgx163', 'engine/contrib', 'engine/neon', 'vendor', 'ui/vendor', 'ui/sg3d'):
+for top in ('engine/sgx', 'engine/sgx164', 'engine/sgx163', 'engine/contrib', 'engine/neon', 'vendor', 'ui/vendor', 'ui/sg3d'):
     for where, dirs, names in os.walk(os.path.join(ROOT, top)):
         dirs[:] = [d for d in dirs if d != '__pycache__']
         for f in names:

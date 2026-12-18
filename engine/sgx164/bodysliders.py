@@ -1,5 +1,5 @@
 # Save Garage module (Copyright (C) 2026 NotHGM, GPL-3.0 with the additional terms in NOTICE-SaveGarage,
-# https://github.com/NotHGM/save-garage), 81bd97797038. Copied unchanged into Astra XO's engine/sgx161 by
+# https://github.com/NotHGM/save-garage), 81bd97797038. Copied unchanged into Astra XO's engine/sgx164 by
 # tools/vendor_savegarage.py --beside: only its imports of other Save Garage modules were changed.
 # The values of its bodysliders.json.
 DATA = {'v': 1,

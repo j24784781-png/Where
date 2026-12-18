@@ -1,0 +1,15 @@
+Save Garage by NotHGM, https://github.com/NotHGM/save-garage, GPL-3.0 with the additional terms in
+NOTICE-SaveGarage. Commit: 81bd97797038f153862b645191b6e7fe57ac8841 Version 1.64.0
+Copied by tools/vendor_savegarage.py --beside: barber.py, bodysliders.py, charlooks.py, charlookscache.py, charlookshash.py, charlooksnpc.py, charlooksworn.py, lookrepair.py, nikolookdata.py.
+Their imports of each other were made relative, those of other Save Garage modules point to engine/sgx; nothing
+else changed. A data file of his (.json) is a module here, with the same values.
+npcdress.py (Dress an NPC look: clothes worn now over another character's look, and the guard hold()/rekeep()), copied
+for editor 2.1.8 by hand, the way tools/vendor_savegarage.py --beside copies a module: only its twelve import lines were
+changed, nothing else. Its charlooks is the one beside it here (1.64.0, the same commit; imported relative, as above), the
+copy engine/characters.py writes the looks with and extends with this editor's own looks (new_looks.register), so a look
+is read here as it was written. The others come from engine/sgx: charlooksdata, equip, featurelib, garmentdrops,
+jsonedit, outfitdata, player and tryonpieces are the same as 1.64.0's there; items, money and outfiteditor are 1.57.0's,
+and every name npcdress.py uses of them is there (outfiteditor.slot_clash is the same function). RECIPE_PIECES (the
+added pieces of a recipe look, Niko's raid pieces) is that charlooks' own: a worn record holds them only after a pick
+asked for 'addPieces', which no look of this editor does. engine/npc_dress.py (Astra XO's) is the only module that
+imports it.

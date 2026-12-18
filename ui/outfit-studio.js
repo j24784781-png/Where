@@ -576,6 +576,17 @@
     const n = S.n, rows = ids(h, n).map(id=>info(h, n, id)), go = rows.filter(i=>wearable(i.v)).map(i=>i.id), left = {story:0, watch:0};
     for (const i of rows) { const k = leftOut(i.v); if (k === 'story' || k === 'watch') left[k]++; }
     S.say = null; S.cmp = false;
+    // 2.1.8 (Trial): with another character's look on, the whole outfit goes on over that look (the engine checks it first)
+    if (h.dressOn?.(n)) {
+      const c = cur(h, n), d = S.data[n]?.d, kits = c.t.kits.filter(([id])=>go.includes(id)).map(([id, st])=>[id, st]), sel = h.selected();
+      if (!kits.length) { tell(n, 'bad', h=>h.t('ostWearNone'), [], {wear:true}); h.render(); return; }
+      S.dbusy = true; h.render();
+      const r = await h.wearOver(n, {kits, name:(d && labelName(d, c.t, c.o)) || c.o?.name || h.t('ozOne')});
+      S.dbusy = false;
+      if (h.selected() !== sel || S.n !== n) { h.render(); return; }
+      tell(n, r.ok ? 'ok' : 'bad', r.ok ? h=>h.tv('wearOverDone', {look:h.dressOn(n)?.name || '', button:h.t('generate')}) : ()=>r.why, [], {wear:true});
+      h.render(); return;
+    }
     try {
       const r = await h.wearPieces(n, go);
       const added = r?.added || 0, story = left.story + (r?.story || 0), watch = left.watch + (r?.watch || 0), skipped = rows.length - added - story - watch;
@@ -890,10 +901,11 @@
   }
   // the card in the stage's place while 3D is not on: portrait, one line, one big button
   function card3d(h, n) {
-    const W = W3(), who = h.who[n], failed = S.failed3d && on3d(h);
+    const W = W3(), who = h.whoName ? h.whoName(n) : h.who[n], failed = S.failed3d && on3d(h);   // 2.1.8: a look on: its name
     const line = !has3d() ? '' : failed ? W.failed : fill3(W.askNote, {who});
     const btn = !has3d() ? '' : `<button type="button" class="btn primary ost-3d-go" data-action="ost3d" data-go="1">${h.esc(failed ? W.retry || 'Try again' : fill3(W.show, {who}))}</button>`;
-    return `<div class="ost-3d-card${failed ? ' failed' : ''}${line ? '' : ' bare'}"><span class="ost-3d-face">${h.face(n)}</span><span class="ost-fig-who">${h.esc(who)}</span>`
+    const sub = h.whoSub?.(n) || '';   // 2.1.8: "on Lucia" under the look's name, its face (or first letters) in the circle
+    return `<div class="ost-3d-card${failed ? ' failed' : ''}${line ? '' : ' bare'}"><span class="ost-3d-face">${h.whoFace ? h.whoFace(n) : h.face(n)}</span><span class="ost-fig-who">${h.esc(who)}</span>${sub ? `<small class="ost-fig-on">${h.esc(sub)}</small>` : ''}`
       + (line ? `<small class="ost-3d-line"${failed ? ' role="status"' : ''}>${h.esc(line)}</small>` : '') + btn + `</div>`;
   }
   // 2026-12-11 review (real-data-2): the pieces drawn with a stand-in (the nearest model of their kind, the 'ready' event's
@@ -1256,25 +1268,27 @@
       return `<li class="ost-bad many"><span class="ost-bad-pics">${list.slice(0, 3).map(i=>`<span class="ost-look-pic">${pict(h, n, i)}</span>`).join('')}</span><span class="ost-look-t"><b>${h.esc(listText(h, list.map(i=>i.name)))}</b><small>${h.esc(lineOf(p))}</small></span><span class="ost-fix">${can(p) ? h.button(`${h.t('ostKeepThem')} · ${h.t('trialTag')}`, 'ostAllow', 'row-btn', off) : ''}${h.button(h.t('ostTakeThemOff'), 'ostDelAll', 'row-btn primary', off, `data-ids="${h.esc(g.list.map(y=>y.id).join(' '))}"`)}</span></li>`; };
     const go = others.map(o=>`<button type="button" class="bx-chip" data-action="ostGoto" data-who="${o.who}" data-slot="${h.esc(o.slot)}">${h.icon('alert')}${h.esc(`${h.who[o.who]} · ${o.name}`)}</button>`).join('');
     const warn = (x || c.wait) && !bad.length ? soft(h, n, d, c) : '';
-    const list = c.t.kits.map(([id])=>info(h, n, id)), go1 = list.filter(i=>wearable(i.v)).map(i=>i.id), wearOn = !!c.o && !c.wait && h.canWear(n);
+    const list = c.t.kits.map(([id])=>info(h, n, id)), go1 = list.filter(i=>wearable(i.v)).map(i=>i.id), wearOn = !!c.o && !c.wait && h.canWear(n), over = wearOn && h.dressNote ? h.dressNote(n) : '';   // over: 2.1.8 (Trial), the clothes go on over another character's look
     const b = (label, action, ic, no) => `<button type="button" class="btn ghost small-btn" data-action="${action}" ${no ? 'disabled' : ''}>${ic}${h.esc(label)}</button>`;
     // 2026-12-12 (audit): an outfit saved into a place is not worn when the save loads: how to wear it in the game (the place's
     // number, as My wardrobe says it). With another character's look "Wear it now" is there, but off, with why; that look
     // stays on when the save loads (and, where the page knows it, the way out)
-    const wearNo = !!c.o && !wearOn && h.wearOff ? h.wearOff(n) : '', stays = h.lookStays?.(n) || '', first = stays ? h.ownFirst?.(n) || '' : '', at = c.o && c.x?.kits.length && c.o.listed !== false ? numOf(d, c.o) : 0;
+    const wearNo = !!c.o && !wearOn && h.wearOff ? h.wearOff(n) : '', tip = h.lookTip?.(n) || '', at = c.o && c.x?.kits.length && c.o.listed !== false ? numOf(d, c.o) : 0;
     // the page's own wear line (.wear-how): not an .oe-check (those are what the outfit's checks say), not .ost-how (the How box)
     const how = at > 0 && h.wearText ? `<p class="wear-how ost-wear-how" id="ost-wear-how" role="note">${h.icon('shirt')}<span>${h.esc(h.wearText([at]))}</span></p>` : '';
-    const keep = wearNo || stays ? `<p class="oe-check warn ost-look-keep" id="ost-look-keep" role="note">${h.icon('info')}<span>${h.esc([wearNo, stays].filter(Boolean).join(' '))}${first ? ` <b>${h.esc(first)}</b>` : ''}</span></p>` : '';
-    const wearBtn = wearOn ? b(h.t('ostWear'), 'ostWear', h.icon('shirt'), off || !go1.length) : wearNo ? `<button type="button" class="btn ghost small-btn" data-action="ostWear" disabled title="${h.esc(wearNo)}">${h.icon('shirt')}${h.esc(h.t('ostWear'))}</button>` : '';
+    const keep = wearNo || tip ? `<p class="oe-check warn ost-look-keep" id="ost-look-keep" role="note">${h.icon('info')}<span>${h.esc(wearNo || tip)}</span></p>` : '';   // 2.1.8: one line
+    const wearBtn = (wearOn ? b(S.dbusy && over ? h.t('ozChecking') : h.t('ostWear'), 'ostWear', h.icon(S.dbusy && over ? 'clock' : 'shirt'), off || !go1.length || (S.dbusy && !!over)) : wearNo ? `<button type="button" class="btn ghost small-btn" data-action="ostWear" disabled title="${h.esc(wearNo)}">${h.icon('shirt')}${h.esc(h.t('ostWear'))}</button>` : '')
+      + (over && h.dressed?.(n) ? b(h.t('ozUndo'), 'ostUnwear', h.icon('undo'), off) : '');   // 2.1.8: the outfit picked to wear over the look goes out again
+    const overNote = over ? `<p class="ost-dress-note" id="ost-dress-note" role="note">${h.icon('flask')}<span>${h.esc(over)}</span></p>` : '';
     const room = c.wait ? '' : c.o && !c.locked ? b(h.t('ostEmpty'), 'ostEmpty', h.icon('trash'), off || !busy(c.t)) : freePlace(h, n) && c.t.kits.length ? b(h.t('ostCopyFree'), 'ostCopyNow', h.icon('plus'), off) : '';
     return `<section class="ost-save ${state[0]}" id="ost-save"><div class="ost-save-h"><i class="ost-no">3</i><b>${h.esc(h.t('ostStepSave'))}</b><span class="ost-state" role="status">${state[1] ? h.icon(state[1]) : ''}<span>${h.esc(state[2])}</span></span></div>`
       + (groups.length ? `<ul class="ost-bads">${groups.map(g=>g.list.length > 1 ? many(g) : fix(g.list[0])).join('')}</ul>` : '') + (go ? `<p class="ost-others"><span>${h.esc(h.t('ostAlsoNot'))}</span>${go}</p>` : '') + warn
       // wave 3a: this save is prepared, but the page holds no picks for it (the page's rule, app.js picksWarnOn)
       + ((w => w ? `<p class="ost-picks-warn" role="note">${h.icon('alert')}<span>${h.esc(w)}</span></p>` : '')(h.picksWarn ? h.picksWarn() : ''))
       + (press ? `<p class="ost-save-how" id="ost-save-how" role="note" title="${h.esc(h.t('ostSaveSub'))}">${h.icon('save')}<span>${h.esc(h.tv('ostSaveHint', {button:h.t('generate')}))}</span></p>` : '')
-      + `<div class="ost-acts">${b(h.t('shcCopy'), 'ostCopy', glyph('copy'), off || !c.t.kits.length)}${wearBtn}${room}</div>` + how + keep
+      + `<div class="ost-acts">${b(h.t('shcCopy'), 'ostCopy', glyph('copy'), off || !c.t.kits.length)}${wearBtn}${room}</div>` + overNote + how + keep
       // 2026-12-11 review (save-safety-3): before pressing, which worn pieces Wear it now leaves on (not again under its answer)
-      + (wearOn && list.length && !(S.say?.n === n && S.say.wear) ? (t => t ? `<p class="muted small ost-stays">${h.esc(t)}</p>` : '')(staysText(h, staysOn(h, n, go1))) : '') + `</section>`;
+      + (wearOn && !over && list.length && !(S.say?.n === n && S.say.wear) ? (t => t ? `<p class="muted small ost-stays">${h.esc(t)}</p>` : '')(staysText(h, staysOn(h, n, go1))) : '') + `</section>`;
   }
   // "More options": what few need, in the list's place while it is open. The place the game hides: no other name, way of
   // wearing or costume piece there; its "Copy to" is a move (it is emptied, never one outfit more)
@@ -1510,7 +1524,8 @@
       case 'ostFilePick': { const f = S.paste.res?.file; if (f) { S.paste.text = f.text; void apply(h, Number(el.dataset.i)); } return true; }   // another outfit of the same file
       case 'ostResX': S.paste.res = null; if (d) draw(h, [['#ost-code', codeLine(h, n, d)]]); return true;
       case 'ostCopy': if (d) void shareOut(h); return true;
-      case 'ostWear': if (d && !off && S.sel[n] !== 'now') void wear(h); return true;
+      case 'ostWear': if (d && !off && S.sel[n] !== 'now' && !S.dbusy) void wear(h); return true;
+      case 'ostUnwear': if (!off) void h.wearOver?.(n, null).then(()=>{ S.say = null; h.render(); }); return true;   // 2.1.8 (Trial)
       default: return false;
     }
   }

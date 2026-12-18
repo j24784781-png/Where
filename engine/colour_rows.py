@@ -20,11 +20,12 @@ WHAT IT WRITES
   it keeps what it has. put() reads its own text again: nothing else in the inventories differs.
 """
 import copy
+import json
 import re
 
 import money
 from sgx import featurelib as fl, guns, items
-from sgx161 import barber as BB
+from sgx164 import barber as BB
 
 WHO = ('lucia', 'jason')
 KINDS = {'lucia': ('colour',), 'jason': ('colour', 'beardColour')}
@@ -124,5 +125,144 @@ def put(t, who, want):
         main = exp[guns.NTH[who]][guns.LISTS[0]]
         items._column(main[items.I])[pos], items._column(main[items.G])[pos] = int(item), int(guid)
     if exp != invs2 or {k: v for k, v in top.items() if k != guns.K_INVS} != {k: v for k, v in top2.items() if k != guns.K_INVS}:
+        raise fl.FeatureError('verify_failed')
+    return t2
+
+
+# ---- 2.1.8 THE COLOUR ROW OUT (characters.py WHAT ELSE IN THE SAVE) ----
+# A look that brings hair of its own takes the character's barber hair-colour row out of the inventory, as it takes the hairstyle's
+# row out (Save Garage's cut_style), and the way back puts the very same row back. Why: the row's colour wins over the colour kit of
+# the look records (module text, WHY), and since 2.1.8 a look brings the character's own colour kit by name (Bella's 45225f28), no
+# colour of the barber's in its place. The community's "MANDY OG HAIR" save (the owner's Downloads, 2026-12-10), made from their
+# MANDY save to give Mandy her own hair, differs from it only in Lucia's inventory: four rows out, the hairstyle's (1b4dbfc8) and
+# the hair colour's (6fce18c7) among them. The three functions below are Save Garage's style_row, cut_style and put_style
+# (engine/sgx164/barber.py, by NotHGM, GPL-3.0) for the colour's barber slot (barber.SLOT['colour']) in the place of the
+# hairstyle's: one row only (several, or rows under it, stay), every token kept, the same checks.
+COLOUR_SLOT = BB.SLOT['colour']
+
+
+def row_copy(t, who):
+    """(the character's one barber hair-colour row and the copy that puts it back byte for byte, as barber.style_row gives the
+    hairstyle's: {'pos', 'row', 'at', 'entry', 'n', 'items', 'item', 'guid'}, None) or (None, why): 'none', 'several', 'kids',
+    'layout'."""
+    try:
+        top, invs = guns._inventories(t)
+        st = BB._state(invs, who)
+    except _BAD:
+        return None, 'layout'
+    rows_ = BB._rows(st, COLOUR_SLOT)
+    if len(rows_) != 1:
+        return None, 'none' if not rows_ else 'several'
+    r = rows_[0]
+    if st.kids.get(r['guid']):
+        return None, 'kids'
+    try:
+        mem, cols = BB._inv_spans(t, who)
+        toks = [items._array_tokens(t, cvs) for _, cvs, _ in cols]
+        n = len(toks[0])
+        if any(len(x) != n for x in toks) or not 0 <= r['pos'] < n:
+            return None, 'layout'
+        its = items._array_tokens(t, next(vs for k, vs, _ in mem if k == money.K_ITEMS))
+    except _BAD + (StopIteration,):
+        return None, 'layout'
+    want = (r['pos'] << 4) | 1
+    at = [i for i, x in enumerate(its) if int(x) == want]
+    if len(at) != 1:
+        return None, 'layout'
+    row = [x[r['pos']].decode() for x in toks]
+    if not all(BB.ROW_TOKEN.match(x) for x in row + [its[at[0]].decode()]):
+        return None, 'layout'
+    return {'pos': r['pos'], 'row': row, 'at': at[0], 'entry': its[at[0]].decode(), 'n': n, 'items': len(its),
+            'item': '%08x' % (r['item'] & fl.M32), 'guid': str(r['guid'])}, None
+
+
+def copy_ok(c, who):
+    """A kept colour row (row_copy) as it comes from a file: the same form as a kept hairstyle row, with a colour the barber has."""
+    try:
+        from sgx164 import charlooks as CL
+        return CL._row_copy_ok(who, c) and ok({'colour': {'item': c['item'], 'guid': c['guid']}}, who)
+    except (TypeError, KeyError, AttributeError):
+        return False
+
+
+def with_item(t, who, c, item, guid):
+    """The copy c of a colour row with another item and GUID (the columns items.I and items.G of the inventory t): 2.1.3 to 2.1.7
+    changed only these two numbers of the row (put), so a row they changed is the player's own again with the kept two
+    (characters.with_rest). None when t's main list is laid out another way."""
+    try:
+        keys = [k for k, _, _ in BB._inv_spans(t, who)[1]]
+        i, g = keys.index(items.I), keys.index(items.G)
+    except _BAD:
+        return None
+    if len(keys) != len(c['row']) or not _TOKEN.fullmatch(c['row'][i]) or int(c['row'][i]) & fl.M32 != int(c['item'], 16):
+        return None
+    row = list(c['row'])
+    row[i], row[g] = str(int(item, 16)) if not row[i].startswith('-') else str(int(item, 16) - (1 << 32)), guid
+    return dict(c, row=row, item=item, guid=guid)
+
+
+def cut(t, who):
+    """(the inventory text without the character's barber hair-colour row, the copy of it, None) or (t, None, why): items.py's
+    Remove write, checked as Save Garage's cut_style checks it."""
+    c, why = row_copy(t, who)
+    if c is None:
+        return t, None, why
+    top, invs = guns._inventories(t)
+    inv = invs[guns.NTH[who]]
+    t2 = items._remove_edit(t, guns.NTH[who], inv, [c['pos']])
+    if not BB._same_outside(t, t2, who):
+        raise fl.FeatureError('verify_failed')
+    items._remove_verify(inv, guns._inventories(t2)[1][guns.NTH[who]], who, [c['pos']])
+    return t2, c, None
+
+
+def put_back(t, who, c, also=()):
+    """The inventory text with the kept colour row back in its place, every token as it was (the way back of cut), or t when that
+    very row is there. fl.FeatureError('restore_mismatch') when another colour row is there or the inventory changed. also: kept
+    copies of other rows of the main list that are out too and go back after this one (the hairstyle's, barber.put_style): the
+    places are counted without them, so that each comes back exactly where it was."""
+    if also:
+        dp, da = sum(1 for x in also if x['pos'] < c['pos']), sum(1 for x in also if x['at'] < c['at'])
+        c = dict(c, pos=c['pos'] - dp, at=c['at'] - da, n=c['n'] - len(also), items=c['items'] - len(also),
+                 entry=str(((c['pos'] - dp) << 4) | 1) if c['entry'] == str((c['pos'] << 4) | 1) else c['entry'])
+    top, invs = guns._inventories(t)
+    inv = invs[guns.NTH[who]]
+    st = BB._state(invs, who)
+    rows_ = BB._rows(st, COLOUR_SLOT)
+    if rows_:
+        if len(rows_) == 1 and str(rows_[0]['guid']) == c['guid'] and '%08x' % (rows_[0]['item'] & fl.M32) == c['item']:
+            return t
+        raise fl.FeatureError('restore_mismatch', 'colour row')
+    mem, cols = BB._inv_spans(t, who)
+    toks = [items._array_tokens(t, cvs) for _, cvs, _ in cols]
+    ivs = next(vs for k, vs, _ in mem if k == money.K_ITEMS)
+    its = items._array_tokens(t, ivs)
+    pos = c['pos']
+    if (len(cols) != len(c['row']) or any(len(x) != c['n'] - 1 for x in toks) or len(its) != c['items'] - 1
+            or not 0 <= pos < c['n'] or not 0 <= c['at'] < c['items']):
+        raise fl.FeatureError('restore_mismatch', 'colour row')
+    new_its = []
+    for x in its:
+        e = int(x)
+        new_its.append(b'%d' % (((e >> 4) + 1) << 4 | 1) if e & 0xf == 1 and e >> 4 >= pos else x)
+    new_its.insert(c['at'], c['entry'].encode())
+    t2 = t
+    for (ck, cvs, _), old, tok in reversed(list(zip(cols, toks, c['row']))):
+        t2 = items._rewrite_array(t2, cvs, old[:pos] + [tok.encode()] + old[pos:])
+    t2 = items._rewrite_array(t2, ivs, new_its) if ivs < cols[0][1] else t2
+    if ivs > cols[0][1]:                     # Items after the main list: its span moved with the columns' new tokens
+        mem2, _ = BB._inv_spans(t2, who)
+        t2 = items._rewrite_array(t2, next(vs for k, vs, _ in mem2 if k == money.K_ITEMS), new_its)
+    exp = copy.deepcopy(inv)
+    for (ck, _, _), tok in zip(cols, c['row']):
+        v = exp[guns.LISTS[0]][ck]
+        (v if isinstance(v, list) else v['$data']).insert(pos, json.loads(tok))
+    iv = exp[money.K_ITEMS]
+    (iv if isinstance(iv, list) else iv['$data'])[:] = [int(x) for x in new_its]
+    got = guns._inventories(t2)[1][guns.NTH[who]]
+    if got != exp or not BB._same_outside(t, t2, who):
+        raise fl.FeatureError('verify_failed')
+    back, _ = row_copy(t2, who)
+    if back is None or back['guid'] != c['guid'] or back['item'] != c['item']:
         raise fl.FeatureError('verify_failed')
     return t2

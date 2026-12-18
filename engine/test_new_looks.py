@@ -43,7 +43,7 @@ import new_looks_data as D  # noqa: E402
 import own_looks  # noqa: E402
 import play_as as PA  # noqa: E402
 from sgx import guns, items, jsonedit as je  # noqa: E402
-from sgx161 import barber as BB, charlooks as CL  # noqa: E402
+from sgx164 import barber as BB, charlooks as CL  # noqa: E402
 
 PASS, FAIL = [], []
 T0 = time.time()
@@ -99,11 +99,11 @@ def part1():
     else:
         print('(VIce Studio’s list is not on this PC: the generated file is not made again here)')
     recs = N.records()
-    # 2.1.4: 206 -> 193. Save Garage 1.64.0's own table of drawing records (engine/sgx161/charlookscache.py) has 13 of ours now (the
+    # 2.1.4: 206 -> 193. Save Garage 1.64.0's own table of drawing records (engine/sgx164/charlookscache.py) has 13 of ours now (the
     # heads, eyes, brows and hair of Kordell, Francisco, Nate and Raina): the generator takes his, so they left this file. Here: his
     # are byte for byte the records this file had (their checksums as 2.1.3 held them), so no look writes anything else.
     check(len(recs) == len(D.DRAW_SHA) == 193 and all(r.startswith(b'{') for r in recs.values()), 'The 193 drawing records are whole, each with its checksum')
-    from sgx161 import charlookscache as CC
+    from sgx164 import charlookscache as CC
     moved = {'017dfa7f': '460368ec966d6161f4da61c9da5f0f3009df596a346beeb43eab515f19a198a8', '0595e3cb': '626f86c9063e6dce35c689245a0eafd853f8f86b774310e74db761fb31981ab7',
              '2cfab83d': '11ab433b1278a54b2b74f99483720edb75256dfbee7fa94ebdb3e48d979102b6', '2d0e3b60': '23fd237b3eca18b0d811243558bd666f58acb1c4605ea7bb2c1a06342c2165f6',
              '3806c28f': '1bd181ffc4862ad7f82296d195dfbdc88f2bf50a26aafabedf5af78f8309fae1', '46083fcc': '2598a6cb241b83878f89174ccd085365ed0d5edaac72a36c1ed96500dd97fd12',
@@ -193,8 +193,12 @@ def one(path, inv, look, clothes, full):
     if C.apply(out, [{'inv': inv, 'look': look, 'clothes': clothes, 'own': own}]) != (out, []):
         bad.append('the same again changes something')
     want, had, got = C._rows_of(inv, look, log[0]['clothes']), rows(b, who), rows(out, who)
-    if any(got.get(k) != want.get(k, v) for k, v in had.items()):
-        bad.append(('rows', had, got, want))
+    # 2.1.8 (characters.py WHAT ELSE IN THE SAVE): a look with hair of its own takes the hair colour's row out with the hairstyle's,
+    # where the kept copy can put that very row back (a copy kept now has it); every other row stays as it was
+    hair = bool(CL.cuts_style(who, p, list(CL.GROUPS)) or inv == 1 and p['hair'])
+    exp = {k: want.get(k, v) for k, v in had.items() if not (k == 'colour' and hair and own.get('more', {}).get('colourRow'))}
+    if got != exp:
+        bad.append(('rows', had, got, exp))
     recs, ent = kits_of(out, inv)
     recs0 = kits_of(b, inv)[0]
     for k in recs:

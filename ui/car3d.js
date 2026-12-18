@@ -45,11 +45,11 @@
   const roomy = () => { const n = typeof navigator === 'object' && navigator || {}; return !lowEnd() && !(n.deviceMemory <= 4) && !(n.connection && n.connection.saveData); };
   function mark(on) { try { if (on) localStorage.setItem(MARK, '1'); else localStorage.removeItem(MARK); } catch { /* storage off */ } }
   function settings() {
-    const out = {light: 'studio', quality: roomy() ? 'sharp' : 'normal', room: false, spin: false};
+    const out = {light: 'studio', quality: roomy() ? 'sharp' : 'normal', room: false, spin: false, fit: true};      // 2.1.8 fit: the fit preview
     try {
       const j = JSON.parse(localStorage.getItem(VKEY) || 'null') || {};
       for (const k of Object.keys(CHOICES)) if (CHOICES[k].includes(j[k])) out[k] = j[k];
-      for (const k of ['room', 'spin']) if (typeof j[k] === 'boolean') out[k] = j[k];
+      for (const k of ['room', 'spin', 'fit']) if (typeof j[k] === 'boolean') out[k] = j[k];
     } catch { /* storage off, or not ours */ }
     return out;
   }
@@ -247,7 +247,7 @@
       const guide = mine ? fileOf(v.tiers.web.pieces[mine.pieces.find(k => v.tiers.web.pieces[k])].src) : '';
       for (const f of G.foreignFiles(d.v, part, tier, asm.parts)) {
         const file = fileOf(f.src), w = wheel || f.role === 'wheel';
-        files.push({key: file + (w ? '|wheel' : '|fit'), file, size: f.src.size, role: w ? 'wheel' : f.role, siren: false, part, slot: wheel ? 'rims' : d.v.slotNames[d.slot] || '', fit: w ? 'wheel' : 'bones', guide});
+        files.push({key: file + (w ? '|wheel' : '|fit'), file, size: f.src.size, role: w ? 'wheel' : f.role, siren: false, part, slot: wheel ? 'rims' : d.v.slotNames[d.slot] || '', fit: w ? 'wheel' : 'bones', guide, donor: d.hash || ''});
       }
     }
     // 2026-12-16 (fit check): the factory panels inside the body that a part of another place replaces (panelsOf)
@@ -279,6 +279,7 @@
     const mats = o => [].concat(o.material || []);
     function freeRec(r) {
       each(r.obj, o => { o.geometry.dispose(); for (const m of mats(o)) { for (const x of Object.values(m)) if (x && x.isTexture) x.dispose(); m.dispose(); } });
+      if (r.homeObj) each(r.homeObj, o => o.geometry.dispose());          // 2.1.8: the part as its own car has it (same materials)
     }
     function forget() { for (const r of KEPT.values()) freeRec(r); KEPT.clear(); kept = 0; }
 
@@ -504,6 +505,7 @@
           seen.add(o.geometry.attributes.position);
           for (const m of mats(o)) for (const x of Object.values(m)) if (x && x.isTexture && x.image && !seen.has(x.image)) { seen.add(x.image); r.size += (x.image.width || 0) * (x.image.height || 0) * 5.34; }
         });
+        if (r.homeObj) each(r.homeObj, o => { r.size += o.geometry.index.count * 4 + (seen.has(o.geometry.attributes.position) ? 0 : o.geometry.attributes.position.count * 36); seen.add(o.geometry.attributes.position); });
         KEPT.set(r.key, r); kept += r.size;
         return r;
       }
@@ -566,8 +568,15 @@
             if (j) { const m = new THREE.Matrix4(); if (j.length >= 12) m.set(j[3], j[6], j[9], j[0] / 100, j[4], j[7], j[10], j[1] / 100, j[5], j[8], j[11], j[2] / 100, 0, 0, 0, 1); else m.makeTranslation(j[0] / 100, j[1] / 100, j[2] / 100); rig.at.set(b.name, m); }
             else { lost.add(f.part); r.lostJ.push(b.name); this.lostJoints.set(f.part, [...(this.lostJoints.get(f.part) || []), b.name]); }
           }
-          // where the part sits on its own car (the fit check's "made for the middle" test)
-          if (!r.home) { const h = bake(r.raw, {at: new Map(), up: new Map()}, false), bx = new THREE.Box3(); h.obj.traverse(o => { if (o.isMesh) { bx.union(o.geometry.boundingBox); o.geometry.dispose(); } }); r.home = bx.isEmpty() ? null : [bx.min.x, bx.min.y, bx.min.z, bx.max.x, bx.max.y, bx.max.z]; }
+          // where the part sits on its own car (the fit check's "made for the middle" test); 2.1.8: kept as it is there, for the
+          // fit preview (the part fitted to this car's body without this car's joints bending it), with its points for the fit
+          if (!r.home) {
+            const h = bake(r.raw, {at: new Map(), up: new Map()}, false), bx = new THREE.Box3(), pts = [];
+            h.obj.traverse(o => { if (o.isMesh) { bx.union(o.geometry.boundingBox); const p = o.geometry.attributes.position.array, step = Math.max(1, Math.floor(p.length / 3 / 600)) * 3; for (let i = 0; i + 2 < p.length; i += step) pts.push(p[i], p[i + 1], p[i + 2]); } });
+            r.home = bx.isEmpty() ? null : [bx.min.x, bx.min.y, bx.min.z, bx.max.x, bx.max.y, bx.max.z];
+            r.homeObj = r.home ? h.obj : null; r.homePts = Float32Array.from(pts);
+            if (!r.home) h.obj.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
+          }
         }
         this.noMount = [...lost];
         for (const f of [...raw, ...all.filter(x => x.role !== 'body')]) {
@@ -585,6 +594,7 @@
           s.all.union(b);
           if (rimFiles.has(f.file)) s.rim = (s.rim || new THREE.Box3()).union(b);
         }
+        this.spotBoxes = spots;                                            // 2.1.8: the fit preview's wheels (car space)
         // the change itself: what stays stays, what is new comes in, what is gone goes. Until it is ready to draw the last picture stays
         this.warming = (this.warming || 0) + 1;
         try {
@@ -595,11 +605,18 @@
         for (const [k, x] of [...this.kids]) if (!want.has(k)) { car.remove(x.obj); dropMats(x.obj); this.kids.delete(k); }
         for (const [k, f] of want) {
           if (this.kids.has(k)) { this.kids.get(k).f = f; continue; }
-          const r = recs.get(f), obj = f.fit === 'wheel' ? this.wheels(r, spots) : copy(r);
+          const r = recs.get(f);
+          let obj = f.fit === 'wheel' ? this.wheels(r, spots) : copy(r), game = null, fitG = null;
+          // 2.1.8 fit preview: a part of another car comes twice, as the game's rule puts it (shown) and as its own car has it
+          // (hidden until it is fitted to this car: fitShow)
+          if (f.fit === 'bones' && r.homeObj) {
+            game = obj; fitG = new THREE.Group(); fitG.add(copy({obj: r.homeObj})); fitG.visible = false; fitG.userData.c3Fit = true; game.userData.c3Game = true;
+            obj = new THREE.Group(); obj.add(game, fitG);
+          }
           obj.userData.sgRole = f.role; obj.userData.sgSiren = !!f.siren; obj.userData.c3Part = f.part;
           this.dressUp(obj, f.role);
           car.add(obj);
-          this.kids.set(k, {obj, f, home: r.home || null});
+          this.kids.set(k, {obj, f, home: r.home || null, game, fitG, homePts: r.homePts || null});
           fresh.push(obj);
         }
         this.trim(new Set(recs.values()));
@@ -827,15 +844,60 @@
         });
       }
       // the triangles of what is shown, in car space (metres, 9 numbers a triangle): kids -> Float32Array (the fit check)
-      trisOf(kids) {
-        const car = this.vehicle.root, list = [];
+      trisOf(kids) { return this.trisAs(kids); }
+      // 2.1.8 the fit preview. trisAs: the triangles of kids, as: 'game' (a part of another car as the game's rule puts it), 'fit' (as
+      // fitted to this car) or '' (what is shown); local: in the car's own space, without the height and tilt of the stance
+      trisAs(kids, as = '', local = false) {
+        const car = this.vehicle.root, list = [], seen = (o, top) => { for (let p = o; p && p !== top; p = p.parent) { const v = p.userData.c3Fit ? (as ? as === 'fit' : p.visible) : p.userData.c3Game ? (as ? as === 'game' : p.visible) : p.visible; if (!v) return false; } return true; };
         car.updateMatrixWorld(true);
         let n = 0;
-        for (const {obj} of kids) obj.traverse(o => { if (o.isMesh && o.geometry.index && shown(o, car)) { list.push(o); n += o.geometry.index.count; } });
-        const out = new Float32Array(n * 3), v = new THREE.Vector3();
+        for (const {obj} of kids) { const back = local ? obj.matrixWorld.clone().invert() : null; obj.traverse(o => { if (o.isMesh && o.geometry.index && seen(o, car)) { list.push([o, back]); n += o.geometry.index.count; } }); }
+        const out = new Float32Array(n * 3), v = new THREE.Vector3(), m = new THREE.Matrix4();
         let k = 0;
-        for (const o of list) { const ix = o.geometry.index.array, P = o.geometry.attributes.position; for (let i = 0; i < ix.length; i++) { v.fromBufferAttribute(P, ix[i]).applyMatrix4(o.matrixWorld); out[k++] = v.x; out[k++] = v.y; out[k++] = v.z; } }
+        for (const [o, back] of list) { const ix = o.geometry.index.array, P = o.geometry.attributes.position; if (back) m.multiplyMatrices(back, o.matrixWorld); else m.copy(o.matrixWorld); for (let i = 0; i < ix.length; i++) { v.fromBufferAttribute(P, ix[i]).applyMatrix4(m); out[k++] = v.x; out[k++] = v.y; out[k++] = v.z; } }
         return out;
+      }
+      // what of this car the fit preview needs (ui/carfit.js target), in the car's own space: the body as shown with the car's own
+      // parts, the joints the whole body's triangles hang on, the boxes of its own parts (kept per car: a part replaced later still
+      // says where its place is), the panels a part replaces, the measured boxes, the wheels, the joints
+      fitTarget(hash) {
+        const CF = window.CarFit, keep = this.ownSeen ||= new Map(), at = keep.get(this.carId) || {}, own = {}, box = new THREE.Box3(), b = new THREE.Box3(), m = new THREE.Matrix4();
+        const kids = [...this.kids.values()], bodyKids = kids.filter(k => k.f.role !== 'wheel' && k.f.role !== 'decal' && k.f.fit !== 'bones');
+        for (const {obj, f} of kids) {
+          if (f.fit || f.role === 'body' || f.role === 'wheel' || f.role === 'decal' || !f.slot) continue;
+          box.makeEmpty(); const back = obj.matrixWorld.clone().invert();
+          obj.traverse(o => { if (o.isMesh && o.geometry.boundingBox) box.union(b.copy(o.geometry.boundingBox).applyMatrix4(m.multiplyMatrices(back, o.matrixWorld))); });
+          if (!box.isEmpty()) own[f.slot] = [box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z];
+        }
+        keep.set(this.carId, Object.assign(at, own));
+        // the joint of each triangle of the whole body (the panels a new part hides too)
+        const meshes = [];
+        let nt = 0;
+        for (const {obj, f} of kids) if (f.role === 'body') { obj.updateMatrixWorld(true); const back = obj.matrixWorld.clone().invert(); obj.traverse(o => { const g = o.isMesh && (o.userData.c3Full || o.geometry); if (g && g.index) { meshes.push([o, g, back]); nt += g.index.count / 3 | 0; } }); }
+        const tris = new Float32Array(nt * 9), names = new Array(nt), v = new THREE.Vector3();
+        let t9 = 0, ti = 0;
+        for (const [o, g, back] of meshes) {
+          const ix = g.index.array, P = g.attributes.position, bone = g.userData.bone, nm = g.userData.names || [];
+          m.multiplyMatrices(back, o.matrixWorld);
+          for (let t = 0; t + 2 < ix.length; t += 3) { for (let q = 0; q < 3; q++) { v.fromBufferAttribute(P, ix[t + q]).applyMatrix4(m); tris[t9++] = v.x; tris[t9++] = v.y; tris[t9++] = v.z; } names[ti++] = bone ? nm[bone[ix[t]]] || '' : ''; }
+        }
+        const whole = CF.bonesOf(tris, names);
+        const wheels = Object.values(this.spotBoxes || {}).map(s => s.all).filter(x => x && !x.isEmpty()).map(x => [x.min.x, x.min.y, x.min.z, x.max.x, x.max.y, x.max.z]);
+        const joints = {}; for (const [n, x] of (this.rig && this.rig.at) || []) joints[n] = [x.elements[12], x.elements[13], x.elements[14]];
+        const panels = {}; for (const [s, x] of Object.entries(this.panelBox || {})) if (!x.isEmpty()) panels[s] = [x.min.x, x.min.y, x.min.z, x.max.x, x.max.y, x.max.z];
+        const geoP = ((((CF.geo || {}).cars || {})[hash] || {}).P) || null, shown = this.trisAs(bodyKids, '', true);
+        const T = CF.target({tris: shown, own: Object.assign({}, at), panels, geoP, wheels, ground: wheels.length ? Math.min(...wheels.map(x => x[1])) : null, joints});
+        T.bones = whole.bones; T.count = whole.count; T.tris = shown;
+        return T;
+      }
+      // a part of another car as fitted to this car (on) or as the game's rule puts it (off): only where the fit is the better one
+      fitShow(on) {
+        this.fitOn = !!on;
+        let n = 0;
+        for (const k of this.kids.values()) if (k.fitG) { const use = !!on && !!(k.fitRes && k.fitRes.use); k.fitG.visible = use; k.game.visible = !use; if (use) n++; }
+        this.fitted = n;
+        if (this.vehicle) { this.measure(); this.floorDraw(); if (this.renderer.shadowMap.enabled) this.renderer.shadowMap.needsUpdate = true; this.run(); }
+        return n;
       }
       // another car's wheels on this car's wheel places: each corner's own side, moved there and made as big
       wheels(r, spots) {
@@ -1039,7 +1101,8 @@
       viewOfPart(part) {
         const b = new THREE.Box3(), x = new THREE.Box3();
         let wheel = false, decal = false;
-        for (const {obj, f} of this.kids.values()) if (f.part === part) { if (f.role === 'wheel') wheel = true; if (f.role === 'decal') decal = true; obj.updateMatrixWorld(true); obj.traverse(o => { if (o.isMesh) b.union(x.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); }); }
+        // (2.1.8: the version of a part of another car that is shown, not the one the fit preview hides)
+        for (const {obj, f} of this.kids.values()) if (f.part === part) { if (f.role === 'wheel') wheel = true; if (f.role === 'decal') decal = true; obj.updateMatrixWorld(true); obj.traverse(o => { if (o.isMesh && shown(o, obj)) b.union(x.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); }); }
         if (b.isEmpty() || decal) return null;
         if (wheel) return this.viewOf('wheels');
         const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()), o = c.clone().sub(this.centre), S = this.size;
@@ -1273,7 +1336,8 @@ ${kind === 3 ? `  vec2 g = p / ${size} / 2.6, c = floor(g); float best = 9.0, v 
     settings: svg('<path d="M4 7h9M17.5 7H20M4 17h2.5M11 17h9"/><circle cx="15.2" cy="7" r="2.3"/><circle cx="8.8" cy="17" r="2.3"/>'),
     big: svg('<path d="M3.8 9V3.8H9M15 3.8h5.2V9M20.2 15v5.2H15M9 20.2H3.8V15"/><path d="M3.8 3.8l5.6 5.6M20.2 3.8l-5.6 5.6M20.2 20.2l-5.6-5.6M3.8 20.2l5.6-5.6"/>'),
     close: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
-    info: svg('<circle cx="12" cy="12" r="8.6"/><path d="M12 11.2v5M12 7.9v.1"/>')};
+    info: svg('<circle cx="12" cy="12" r="8.6"/><path d="M12 11.2v5M12 7.9v.1"/>'),
+    fit: svg('<path d="M4 15.5v-3l2.2-.8L8.6 8h6.8l3.2 3.7 1.9.8v3"/><path d="M8.3 15.6h7.4"/><circle cx="6.6" cy="15.8" r="1.6"/><circle cx="17.4" cy="15.8" r="1.6"/><path d="M12 2.6v3.6M10.4 4.6 12 6.2l1.6-1.6"/>')};
   const VIEWS = ['front', 'side', 'back', 'top', 'wheels', 'inside'];
   const bigOk = () => { try { return typeof document.createElement('dialog').showModal === 'function'; } catch { return false; } };
 
@@ -1324,6 +1388,7 @@ ${kind === 3 ? `  vec2 g = p / ${size} / 2.6, c = floor(g); float best = 9.0, v 
 .c3-ask .c3-pic{width:min(340px,86%)}
 .c3-ask small{max-width:430px;font-size:12px;line-height:1.45;opacity:.76}
 .c3-off{all:unset;cursor:pointer;font-size:12px;font-weight:600;text-decoration:underline;text-underline-offset:3px;opacity:.8}
+
 .c3-off:hover{opacity:1}`;
     document.head.append(s);
   }
@@ -1477,30 +1542,66 @@ ${kind === 3 ? `  vec2 g = p / ${size} / 2.6, c = floor(g); float best = 9.0, v 
     async fitCheck(car, files) {
       const CF = window.CarFit, v = this.v, n = this.fitSeq = (this.fitSeq || 0) + 1;
       if (!CF || !v || !v.vehicle) return;
-      const kids = [...v.kids.values()], parts = new Map(), out = [], rest = () => new Promise(ok => setTimeout(ok, 0));
-      for (const k of kids) if (k.f.fit === 'bones' && !(v.noMount || []).includes(k.f.part)) { if (!parts.has(k.f.part)) parts.set(k.f.part, []); parts.get(k.f.part).push(k); }
+      const kids = [...v.kids.values()], parts = new Map(), out = [], rest = () => new Promise(ok => setTimeout(ok, 0)), lost = new Map();
+      for (const k of kids) if (k.f.fit === 'bones') { if (!parts.has(k.f.part)) parts.set(k.f.part, []); parts.get(k.f.part).push(k); }
       const slotOf = w => (((files && files.files) || []).find(x => x.part === w) || {}).slot || '';
-      // not drawn: no mount when the joints this car is known to have lack them all, else not known (its files are not here)
-      for (const w of v.noMount || []) { const js = (v.lostJoints && v.lostJoints.get(w)) || [], no = js.length > 0 && js.every(n => CF.lacks && CF.lacks(car.hash, n)); out.push({part: w, place: slotOf(w), j: no ? {v: 'off', why: 'noMount'} : {v: 'unknown', why: 'notChecked'}, joints: js}); }
+      // not drawn where it belongs: no mount when the joints this car is known to have lack them all, else not known (its files are
+      // not here). 2.1.8: such a part is fitted by the preview like the others (the game's rule puts it in the car's middle)
+      for (const w of v.noMount || []) { const js = (v.lostJoints && v.lostJoints.get(w)) || [], no = js.length > 0 && js.every(n => CF.lacks && CF.lacks(car.hash, n)); lost.set(w, {part: w, place: slotOf(w), j: no ? {v: 'off', why: 'noMount'} : {v: 'unknown', why: 'notChecked'}, joints: js}); }
+      for (const w of lost.keys()) if (!parts.has(w)) out.push(lost.get(w));
       if (parts.size) {
         await rest();
         if (n !== this.fitSeq || this.disposed) return;
-        const body = {tris: v.trisOf(kids.filter(k => k.f.role !== 'wheel' && k.f.role !== 'decal' && k.f.fit !== 'bones'))}, ride = v.rideY || 0;
+        const body = {tris: v.trisAs(kids.filter(k => k.f.role !== 'wheel' && k.f.role !== 'decal' && k.f.fit !== 'bones'))}, ride = v.rideY || 0;
         const geoP = ((((CF.geo || {}).cars || {})[car.hash] || {}).P) || {};
+        // 2.1.8 fit preview: this car as the fit wants it, once (in its own space, without the stance)
+        let FT = null;
+        if (CF.fitPart && [...parts.values()].some(l => l[0].fitG)) { await rest(); if (n !== this.fitSeq || this.disposed) return; try { FT = v.fitTarget(car.hash); } catch { FT = null; } }
         for (const [w, list] of parts) {
           await rest();
           if (n !== this.fitSeq || this.disposed) return;
           const place = list[0].f.slot || '', pb = (v.panelBox || {})[place], gp = geoP[place];
           const own = pb && !pb.isEmpty() ? [pb.min.x, pb.min.y + ride, pb.min.z, pb.max.x, pb.max.y + ride, pb.max.z] : gp ? gp.map((x, i) => x / 100 + (i % 3 === 1 ? ride : 0)) : null;
           const home = list.find(k => k.home)?.home || null;
-          const m = CF.measure({pts: v.trisOf(list), place, home: home && home.map((x, i) => x + (i % 3 === 1 ? ride : 0))}, body, own ? {box: own} : null, {ground: v.ground});
-          out.push({part: w, place, m, j: CF.judge(m)});
+          const m = lost.has(w) ? null : CF.measure({pts: v.trisAs(list, 'game'), place, home: home && home.map((x, i) => x + (i % 3 === 1 ? ride : 0))}, body, own ? {box: own} : null, {ground: v.ground});
+          const x = lost.has(w) ? lost.get(w) : {part: w, place, m, j: CF.judge(m)};
+          // the part fitted to this car's body (ui/carfit.js fitPart), measured the same way: shown only where it is the better one
+          // 2.1.8: a part of several files (a pair of side pipes, a bumper and its brackets) is fitted as one: the box of them all
+          // and the points of them all, the same move for each (one file alone gave the others its move: a pipe under the car)
+          const ks = list.filter(k => k.fitG && k.homePts && k.homePts.length && k.home), k0 = ks[0];
+          const hb = ks.length ? ks.reduce((b, k) => [0, 1, 2, 3, 4, 5].map(i => i < 3 ? Math.min(b[i], k.home[i]) : Math.max(b[i], k.home[i])), ks[0].home.slice()) : null;
+          const hp = ks.length > 1 ? Float32Array.from(ks.flatMap(k => Array.from(k.homePts))) : k0 ? k0.homePts : null;
+          if (FT && k0) {
+            await rest();
+            if (n !== this.fitSeq || this.disposed) return;
+            try {
+              const dj = ((((CF.geo || {}).cars || {})[k0.f.donor] || {}).J) || null, joints = dj ? Object.fromEntries(Object.entries(dj).map(([k, p]) => [k, [p[0] / 100, p[1] / 100, p[2] / 100]])) : null;
+              // (a part with no mount point stands in the car's middle by the game's rule: where it stood on its own car is the better guess)
+              const game = lost.has(w) ? [Infinity] : CF.boxOf(v.trisAs(list, 'game', true)), fit = CF.fitPart({place, box: hb, pts: hp, game: game[0] <= game[3] ? game : null, joints}, FT);
+              if (fit) {
+                const ownL = pb && !pb.isEmpty() ? [pb.min.x, pb.min.y, pb.min.z, pb.max.x, pb.max.y, pb.max.z] : gp ? gp.map(q => q / 100) : null;
+                const jf = CF.judge(CF.measure({pts: CF.fitApply(hp, fit), place, home: hb}, {tris: FT.tris}, ownL ? {box: ownL} : null, {ground: FT.ground}));
+                const use = x.j.v !== 'fits' && CF.better(jf, x.j) < 0;
+                for (const k of list) if (k.fitG) { k.fitRes = {fit, j: jf, use}; k.fitG.scale.set(fit.k[0], fit.k[1], fit.k[2]); k.fitG.position.set(fit.t[0], fit.t[1], fit.t[2]); }
+                x.fit = {use, j: jf, rule: fit.rule, from: fit.from};
+              }
+            } catch { /* this part stays as the game's rule puts it */ }
+          }
+          out.push(x);
         }
       }
       if (n !== this.fitSeq || this.disposed) return;
       for (const x of out) CF.remember?.(car.hash, x.part, x.j);
       this.fit = out;
-      this.emit('fit', {hash: car.hash, id: car.id, parts: out, focus: (this.look && this.look.focus) || ''});
+      this.fitMarks();
+      this.emit('fit', {hash: car.hash, id: car.id, parts: out, focus: (this.look && this.look.focus) || '', fitted: !!(this.v && this.v.fitOn), fitOn: this.opt.fit !== false});
+    }
+    // 2.1.8 the fit preview's switch, shown while a part of another car is on the stage; its line is the first of the note under the car
+    fitMarks() {
+      const v = this.v, any = !!v && [...v.kids.values()].some(k => k.fitG);
+      if (v) v.fitShow(any && this.opt.fit !== false);
+      if (this.fitBtn) { this.fitBtn.hidden = !any; this.fitBtn.setAttribute('aria-pressed', String(this.opt.fit !== false)); }
+      if (this.noteWas) this.note(...this.noteWas);
     }
     busy(done, total) {
       this.$('.s3d-bar i').style.width = `${Math.round(100 * done / Math.max(1, total))}%`;
@@ -1509,8 +1610,11 @@ ${kind === 3 ? `  vec2 g = p / ${size} / 2.6, c = floor(g); float best = 9.0, v 
     // under the car: picked parts no file has, and the places where the car looks different from the game (plan: differs). At most
     // four names (the newest picks), then how many more: a long list would cover the car. The whole list is its tooltip
     note(parts, names, differs, place) {
+      this.noteWas = [parts, names, differs, place];
       const say = (list, fn, text, all) => { const l = [...new Set((list || []).map(p => (typeof fn === 'function' ? fn(p) : '') || ''))].filter(Boolean); const more = all ? 0 : Math.max(0, l.length - 4); return l.length ? fill(text, {list: l.slice(more).join(', ') + (more ? ` +${more}` : '')}) : ''; };
-      const text = all => [say(parts, names, this.W.notDrawn, all), say(differs, place, this.W.standIn, all)].filter(Boolean).join(' · '), el = this.$('.s3d-note');
+      // 2.1.8: a part of another car fitted to this car (the fit preview) says first that the game may place it otherwise
+      const fit = this.v && this.v.fitted > 0 && this.opt.fit !== false ? this.W.fitNote || '' : '';
+      const text = all => [fit, say(parts, names, this.W.notDrawn, all), say(differs, place, this.W.standIn, all)].filter(Boolean).join(' · '), el = this.$('.s3d-note');
       el.textContent = text(false); el.title = text(true);
       this.room();
     }
@@ -1550,10 +1654,13 @@ ${kind === 3 ? `  vec2 g = p / ${size} / 2.6, c = floor(g); float best = 9.0, v 
       });
       const top = this.$('.s3d-top:not(.s3d-tl)'), tog = (icon, label, tip, fn) => { const b = make('', ICONS[icon] + '<b></b>', tip); b.querySelector('b').textContent = label; b.addEventListener('click', fn); return b; };
       this.sirenBtn = tog('lamp', W.siren, W.sirenTip, () => { this.v?.setSirens(!this.v.sirens.on); this.marks(); });
+      // 2.1.8: parts of other cars fitted to this car in the 3D view, or as the game's rule puts them
+      this.fitBtn = tog('fit', W.fitBtn || 'Fit to this car', W.fitTip || '', () => this.set({fit: this.opt.fit === false}));
+      this.fitBtn.hidden = true;
       this.doorBtn = tog('doors', W.doors, W.doorsTip, () => { this.v?.setOpen(!this.v.openTo); this.marks(); });
       this.setBtn = tog('settings', W.settings, W.settings, () => this.panel(!this.panelOpen));
       this.sirenBtn.hidden = this.doorBtn.hidden = true;
-      top.append(this.sirenBtn, this.doorBtn, this.setBtn);
+      top.append(this.fitBtn, this.sirenBtn, this.doorBtn, this.setBtn);
       if (bigOk()) { this.bigBtn = make('s3d-bigb', '', W.bigTip); this.bigBtn.addEventListener('click', () => this.big(!this.isBig)); top.append(this.bigBtn); this.bigMark(); }
       this.away = e => { if (this.panelOpen && !this.$('.s3d-set').contains(e.target) && !this.setBtn.contains(e.target)) this.panel(false); };
     }
@@ -1627,13 +1734,14 @@ ${kind === 3 ? `  vec2 g = p / ${size} / 2.6, c = floor(g); float best = 9.0, v 
     set(x) {
       const was = this.opt, now = this.opt = Object.assign({}, was);
       for (const k of Object.keys(CHOICES)) if (CHOICES[k].includes(x[k])) now[k] = x[k];
-      for (const k of ['room', 'spin']) if (typeof x[k] === 'boolean') now[k] = x[k];
+      for (const k of ['room', 'spin', 'fit']) if (typeof x[k] === 'boolean') now[k] = x[k];
       keep(now);
       this.marks();
       const v = this.v;
       if (!v || this.disposed) return now;
       if (now.light !== was.light) { v.hall(now.light); v.floorDraw(); v.run(); }
       if (now.spin !== was.spin) v.setSpin(now.spin);
+      if (now.fit !== was.fit) { this.fitMarks(); this.emit('fit', {hash: this.carNow || '', id: this.car?.id || '', parts: this.fit || [], focus: '', fitted: !!v.fitOn, fitOn: now.fit !== false}); }
       if (now.room !== was.room) void v.roomOn(now.room, this.car?.room).then(ok => { if (!ok && now.room && !this.disposed) this.note([]); });
       if (now.quality !== was.quality) { this.noSharp.clear(); v.setQuality(now.quality === 'sharp' ? 'hd' : 'web'); if (this.look) void this.show(this.look); }
       return now;

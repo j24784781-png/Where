@@ -2,7 +2,7 @@
 code before 1.2.7 and passes now; part A needs no save, part B runs on the real saves of this PC (read into memory only,
 nothing is written; the maintainer's PC).
   1. the Hair editor ran Save Garage's 1.57.0 Barber (engine/sgx): a story hairstyle left Lucia's bought hairstyle row
-     beside it, so the game could bring the old hair back. Now it runs the 1.61.0 one characters.py runs (engine/sgx161,
+     beside it, so the game could bring the old hair back. Now it runs the 1.61.0 one characters.py runs (engine/sgx164,
      the same module object), with our items shim (item_over takes who) and the words for its new refusals;
   2. thirteen beards the barbers sell were not offered as the game writes them: ten the game wears as other kits, three
      as story stubbles with the barber's row (barber_shop.py WORN, STUBBLES);
@@ -74,7 +74,7 @@ def main():
 
     # ---------------------------------------------------------------- A. no save needed
     BB, FE = app._barber_mod()
-    check(BB is C.BB and BB.__name__ == 'sgx161.barber', '1: the Hair editor runs the Barber characters.py runs (sgx161, the same module)')
+    check(BB is C.BB and BB.__name__ == 'sgx164.barber', '1: the Hair editor runs the Barber characters.py runs (sgx164, the same module)')
     check(BB.items.item_over(1, 1, 'lucia') is False and BB.items.item_over(1, 1) is False and BB.items.ITEMS is __import__('sgx.items').items.ITEMS,
           '1: the items shim takes who as the newer Barber passes it, and is the items module otherwise')
     check(0x49ac91c5 in BB.ALL_STYLES and getattr(BB, '_more_beards', False), '1: Vicki’s bun is still read as hair, and the more beards are still added')

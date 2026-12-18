@@ -36,7 +36,7 @@ import money  # noqa: E402
 import new_looks_data as D  # noqa: E402
 import npc_ids as N  # noqa: E402
 import play_as as PA  # noqa: E402
-from sgx161 import charlooks as CL  # noqa: E402
+from sgx164 import charlooks as CL  # noqa: E402
 
 OK, BAD = [], []
 T0 = time.time()
@@ -66,7 +66,7 @@ Tattoos (kit -> decoration preset, tag d9f1087b)
 - 0x83129B21 -> 0x47F9A760 floral feather (tintable)
 - 0x2F1B9CE7 -> 0xBCFB1049 heart, dagger and roses with a banner (tintable)
 - 0xCBC16C0C -> 0x7361AAAA full-colour snake'''
-LEFT_OUT = {'83129b21', '2f1b9ce7', 'cbc16c0c', 'a5c67adc'}  # tools/gen_new_looks.py MIC_LEFT_OUT: no table of ours places them
+LEFT_OUT = {'83129b21', '2f1b9ce7', 'cbc16c0c', 'a5c67adc'}  # 2.1.3 to 2.1.7 left these out (MIC_LEFT_OUT); 2.1.8 places them by role (MIC_ROLES)
 
 
 def check(ok, name, detail=''):
@@ -189,14 +189,14 @@ def per_save(path, k):
         if dressed:
             readers(b, out, 0, name + ' Bella')
             rows = {kk: v['item'] for kk, v in C.CR.rows(C._text_of(out, C.INV), 'lucia').items()}
-            check(rows.get('colour') in (None, 'f9eb6d74'), '%s: the barber’s colour row is Bella’s Bleach Blonde (or the save has none)' % name, rows)
+            check(rows.get('colour') is None, '%s: the barber’s hair colour row is out with her hair (2.1.8: her own colour 45225f28 by name, no barber colour)' % name, rows)
         back, blog = C.apply(out, [{'inv': 0, 'look': 'own', 'own': own}])
         check(same_file(back, b) and blog and blog[0].get('back') == 'copy', '%s: back with the kept copy: the save byte for byte' % name)
         if k < 6:
             back2, _ = C.apply(out, [{'inv': 0, 'look': 'own', 'own': None}])
             s2 = state(back2, 0)
             left = {x for f in s2['faces'] for x, _ in s2['kits'][f]} & {x for g in CL.GROUPS for x, _ in groups[g] if x not in C.CD.OWN['lucia']}
-            check(C.read(back2)[0]['now'] == 'own' and not left - {'f9eb6d74'}, '%s: back without a copy: the own look, no piece of Bella’s face, hair or body' % name, left)
+            check(C.read(back2)[0]['now'] == 'own' and not left, '%s: back without a copy: the own look, no piece of Bella’s face, hair or body' % name, left)
     # B. Build from IDs: the posted list reads into the card's pieces; written as a look of its own, the same writer
     rd = N.read('lucia', BELLA_TEXT)
     m = rd['match'] or {}
@@ -305,7 +305,7 @@ def texts():
     check(len(N.parse(many)) == N.MAX_IDS, 'parse: at most MAX_IDS ids from one text')
     rd = N.read('lucia', BELLA_TEXT)
     by = {x['id']: x for x in rd['pieces']}
-    check(all(not by[k]['ok'] and by[k]['why'] == 'unknown' for k in LEFT_OUT), 'Bella’s tattoos and make-up stay out: no table places them', {k: by[k].get('why') for k in LEFT_OUT})
+    check(all(by[k]['ok'] for k in LEFT_OUT), 'Bella’s tattoos and make-up are known now (2.1.8, gen_new_looks MIC_ROLES: the role Save Garage gives their category)', {k: (by[k].get('ok'), by[k].get('why'), by[k].get('cat')) for k in LEFT_OUT})
     check(all(by[k]['why'] == 'deco' for k in ('47f9a760', 'bcfb1049', '7361aaaa', 'b0cb92ca', 'e9a4a230')), 'decorations and prints are no pieces')
     check(rd['counts']['clothes'] == 8 and all(by[k]['ok'] and by[k]['cat'] == 'clothes' for k in ('7ed2fc44', '1b02918e', 'd6744d94', '57a36742', '932b8c0a', '2e08e739', 'fd95910d', '59ccbec6')),
           'her 8 clothes are clothes for Lucia', rd['counts'])
@@ -313,18 +313,18 @@ def texts():
     check(by['a392aad2']['cat'] == 'face' and by['9e2dd625']['cat'] == 'hair' and by['3fb179c9']['cat'] == 'body' and by['f9b17643']['cat'] == 'skin'
           and by['39ea9a83']['cat'] == 'tattoos', 'each piece in its part of the page')
     card = C._preset(0, 'bella')
-    got = {g: {k for k, _ in rd['npc'][g] if C._role('lucia', k) != 'haircolour'} for g in CL.GROUPS}
-    want = {g: {k for k, _ in card[g] if C._role('lucia', k) != 'haircolour' and CL._bkind('lucia', k) != 'colour'} for g in CL.GROUPS}
-    check(got == want and {k for k, _ in rd['npc']['outfit']} == {k for k, _ in card['outfit']}, 'the posted list gives the pieces of the card (but its colour, the barber’s nearest)', (got, want))
+    got = {g: {k for k, _ in rd['npc'][g]} for g in CL.GROUPS}
+    want = {g: {k for k, _ in card[g]} for g in CL.GROUPS}
+    check(got == want and {k for k, _ in rd['npc']['outfit']} == {k for k, _ in card['outfit']}, 'the posted list gives exactly the pieces of the card, her colours too (2.1.8: no barber colour in the card)', (got, want))
     sys.path.insert(0, str(HERE.parent / 'tools'))
     try:
         import gen_new_looks as G
     finally:
         sys.path.remove(str(HERE.parent / 'tools'))
-    check(G.NOT.pattern == C._NOT.pattern and set(G.MIC_LEFT_OUT['bella']) == LEFT_OUT and C._SHARED[0].get('a392aad2', [(0, '')])[0][1] == 'bella'
+    check(G.NOT.pattern == C._NOT.pattern and not G.MIC_LEFT_OUT and set(G.MIC_ROLES) == LEFT_OUT and C._SHARED[0].get('a392aad2', [(0, '')])[0][1] == 'bella'
           and (0, 'ped_73a079d7') not in C._OURS, 'the generator leaves out what characters.py leaves out; Bella’s head is shared with a look the page leaves out')
-    check(D.NEW[-1][1] == 'bella' and 'six.mics.dev' in D.MIC_SOURCE and not any(k in LEFT_OUT for g in (*CL.GROUPS, 'outfit') for k, _ in card[g]),
-          'the data: Bella last, Mic Scripts named, nothing left out is in her look')
+    check(D.NEW[-1][1] == 'bella' and 'six.mics.dev' in D.MIC_SOURCE and LEFT_OUT <= {k for g in CL.GROUPS for k, _ in card[g]},
+          'the data: Bella last, Mic Scripts named, her tattoos and make-up in her look (2.1.8)')
     j = N.read('jason', BELLA_TEXT)
     jb = {x['id']: x for x in j['pieces']}
     check('no_head' in j['problems'] and all(jb[k]['why'] == 'other' for k in ('a392aad2', '9489247f', '9e2dd625', '7ed2fc44', '1b02918e')),

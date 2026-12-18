@@ -60,7 +60,7 @@ import neon_outfits as NO
 import npcwear_data as D
 import play_as as PA
 from sgx import featurelib as fl
-from sgx161 import charlooks as CL
+from sgx164 import charlooks as CL
 
 SEC_LOOKS, SEC_INV = 0x9653b39d, 0xd3f59a5e
 WHO = ('lucia', 'jason')

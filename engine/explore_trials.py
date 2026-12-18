@@ -77,8 +77,15 @@ class _Mods:
                    'activities': activities_complete, 'fishing': fishing_log, 'explore': explore_unlock}
 
     def run(self, fid, b):
-        """Feature fid on b -> (bytes, his log). The choice is a copy: a module may keep what it is given."""
-        return self.by[fid].apply(b, copy.deepcopy(CHOICE[fid]))
+        """Feature fid on b -> (bytes, his log). The choice is a copy: a module may keep what it is given.
+        2.1.8: after the races card (alone or in the bundle), the records of every race and the race challenges' map
+        medals that Save Garage's tables lack (engine/complete_more.py, only in race series the game has opened)."""
+        out, log = self.by[fid].apply(b, copy.deepcopy(CHOICE[fid]))
+        if fid in ('activities', 'explore') and isinstance(out, (bytes, bytearray)):
+            import complete_more
+            out, more = complete_more.apply(bytes(out), orig=b, races=True, medals=True)
+            log = list(log or []) + more
+        return out, log
 
     def allowed(self, fid):
         """The sections feature fid may change (hashes). Everything else must keep its bytes (_verify)."""

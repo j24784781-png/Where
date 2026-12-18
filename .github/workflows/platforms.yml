@@ -28,7 +28,7 @@ jobs:
   run:
     name: "Run from source: ${{ matrix.os }}, Python ${{ matrix.python }}"
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:

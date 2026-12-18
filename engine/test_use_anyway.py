@@ -70,7 +70,7 @@ import hashdb_save as HDB  # noqa: E402
 from sgx import gamewardrobeitems as GW  # noqa: E402
 from sgx import hairdata, items, tattoodata  # noqa: E402
 from sgx import outfiteditor as OE  # noqa: E402
-from sgx161 import charlooks as CL  # noqa: E402
+from sgx164 import charlooks as CL  # noqa: E402
 from sgx163 import npcpiecedata as NPD  # noqa: E402
 
 WHO, GENERIC, BASE = ('lucia', 'jason'), 'cbe62f7c', I.BASE

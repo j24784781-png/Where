@@ -1717,6 +1717,142 @@ async function carEditor215Checks() {
   await press('[data-ce="close"]');
   console.log('PASS: 2.1.5 Car Editor (Trial): what the game will show (each change, the summary, the Review line), Quick setups (on, off, Undo), Tough and the true Max line, the police card (no police spec, the game\'s own versions, kit refused with why, Undo), tail lights, the wheels\' notes, Stance presets in one Undo step, 10 languages, the neon note.');
 }
+// 2.1.8 Car Editor (Trial): Any part on any car (the owner, 2026-12-18: "Even like parts that doesn't go on the car, people still
+// can add them, but they say like not tested yet"), each part behind its own warning, marked in the changes and the Review, sent as
+// a= beside f=; what is known to break stays refused with why; the honest line; the fit preview's words (3D view and chip)
+async function carEditor218Checks() {
+  const flush = () => new Promise(resolve=>setImmediate(resolve)), settle = async (n = 8) => { for (let k = 0; k < n; k++) await flush(); };
+  const deep = el => el ? el.textContent + ' ' + el.children.map(deep).join(' ') : '', text = el => deep(el).replace(/\s+/g,' ').trim(), J = x => JSON.stringify(x);
+  const L = ['en','zh','zh-TW','ja','ko','es','pt-BR','de','fr','ru'];
+  const h = withEditor(createHarness(), ['carfit.locales.js','carfit.js','careditor.locales.js','careditor.js']);
+  h.scenario('car_studio'); await settle();
+  const ce = () => h.doc.body.querySelector('#ce-root'), C = s=>ce()?.querySelector(s) || null, CA = s=>ce() ? ce().querySelectorAll(s) : [];
+  const fire = (el) => { assert.ok(el, 'Car Editor 2.1.8: no target'); for (const fn of ce().listeners.click || []) fn({target:el, preventDefault(){}, stopPropagation(){}}); };
+  const press = async sel => { fire(typeof sel === 'string' ? C(sel) : sel); await settle(); }, tab = k => press(`[data-ce="tab"][data-v="${k}"]`);
+  const X = h.sandbox.CarEditor._test, CO = h.sandbox.CAREDITOR_COPY, W = CO.en, pick = () => X.E.h.studio.get(X.E.own ? 'own:' + X.E.own : X.E.id) || null, D = X.data();
+  // the words: the owner's sentence, nothing about a backup, 10 languages of their own
+  check(W.anyWarn === 'Not tested on this car. It may not show, may sit in the wrong place, or the game may remove it.' && !L.some(l=>/backup|back up|Sicherung|respaldo|備份|备份|バックアップ|백업|sauvegarde de secours|резерв/i.test(CO[l].anyWarn)),'2.1.8: the warning is the owner\'s sentence, in no language a line about a backup');
+  check(L.every(l=>['anySwitch','anyHint','anyTag','anyWarn','anyYes','anyNo','anyNever','whyAir','gameDecides'].every(k=>CO[l][k] && (l === 'en' || CO[l][k] !== W[k]))),'2.1.8: the new words in 10 languages of their own');
+  // the demo: a high SUV (the Toros) with its 3D words, the places of Any part on any car
+  check(D.cars.ba5334ac && D.cars['3c4e2113'] && D.fit.anyPlaces.has('bumper_f_canards') && D.fit.anyPlaces.has('spoiler') && D.fit.anyBike.has('bike_forks'),'2.1.8: the demo has the Toros, the \'64 Coquette\'s parts and the any places');
+  await h.sandbox.CarEditor.open(X.E.h, 'toros', '', 'merge'); await settle();
+  check(X.E.id === 'toros' && !X.E.own && X.car() && X.E.tab === 'merge','2.1.8: the Car Editor opens on the Toros, at Merge', J([X.E.id, X.E.tab]));
+  const sw = C('[data-ce="any"]'), c = X.car(), cand = Object.entries(D.cars['1044926f']).flatMap(([p, ws])=>ws.map(w=>[p, w])).find(([p, w])=>p === 'bumper_f_canards' && X.untested(c, w, c.at));
+  check(sw && sw.attrs.role === 'switch' && sw.attrs['aria-checked'] === 'false' && sw.querySelector('.trial-chip') && !C('[data-ce="donor"][data-v="1044926f"]'),'A the switch is there, off, Trial; the Tempesta (no part of it fits the Toros) is not among the cars to take from');
+  check(cand,'A the Tempesta\'s canards: no such place on the Toros, nobody tried them there', J(cand));
+  await press('[data-ce="any"]');
+  check(C('[data-ce="any"]').attrs['aria-checked'] === 'true' && text(ce()).includes(W.anyHint) && C('[data-ce="donor"][data-v="1044926f"]') && text(C('[data-ce="donor"][data-v="1044926f"]')).includes(W.anyTag),'A on: the Tempesta is there, with how many of its parts are not tested', text(C('#ce-hits')).slice(0, 200));
+  await press('[data-ce="donor"][data-v="1044926f"]');
+  const [p, w] = cand;
+  check(C('[data-ce="any"]')?.attrs['aria-checked'] === 'true' && text(ce()).includes(W.gameDecides) && C(`#ce-r-m:${p}`),'A its parts: the switch stays on, the honest line (the game decides where another car\'s part sits), a row for the canards', text(C('.ce-body')).slice(0, 300));
+  await press(`#ce-r-m:${p}`);
+  const btn = C(`[data-ce="part"][data-p="${p}"][data-w="${w}"]`); check(btn && btn.querySelector('.ce-g.any') && text(btn).includes(W.anyTag),'A the canards are offered, marked Not tested');
+  const was = J(pick()); await press(btn);
+  check(C('.ce-anyask') && text(C('.ce-anyask')).includes(W.anyWarn) && C('[data-ce="anyYes"]') && C('[data-ce="anyNo"]') && J(pick()) === was,'A a click shows the warning first, with Put it on and Cancel; nothing is picked yet', J(pick()));
+  await press('[data-ce="anyNo"]'); check(!C('.ce-anyask') && J(pick()) === was,'A Cancel: no warning, no part');
+  await press(`[data-ce="part"][data-p="${p}"][data-w="${w}"]`); await press('[data-ce="anyYes"]');
+  check(pick()?.f?.[p] === w && pick()?.a?.[p] === w && !C('.ce-anyask'),'A Put it on: the part is on, marked as untested (a)', J(pick()));
+  check(J(X.partVerdict(X.car(), p, w)) === J(['unknown', W.anyWarn]),'A what the game will show: not checked, with the warning\'s words');
+  const sum = h.sandbox.CarEditor.summary(X.E.h, pick());
+  check(sum.some(l=>l.includes(`(${W.anyTag})`)),'A the Review names it Not tested', J(sum));
+  check(h.sandbox.CarEditor.verdict(X.E.h, 'toros').includes(W.n_unknown.replace('{n}', '1')),'A the Review line: 1 not checked', h.sandbox.CarEditor.verdict(X.E.h, 'toros'));
+  await press('[data-ce="undo"]'); check(!pick(),'A Undo takes it off, mark and all', J(pick()));
+  await press('[data-ce="redo"]'); check(pick()?.a?.[p] === w,'A Redo puts it back with its mark');
+  // another part of that place takes the mark away; a pick of the Car Studio's slot takes both away (app.js ceDrop)
+  { const s = {f:{[p]: w}, a:{[p]: w}}; X.setPart(X.car(), p, null, s); check(!s.f[p] && !(s.a || {})[p],'A a new pick of the place takes the mark away', J(s)); }
+  // the tune the page sends (ui/app.js studioPick): a= beside f=, only words of f=
+  { const src = fs.readFileSync(path.join(here,'app.js'),'utf8'), fn = /function studioPick\(id, as = id\) \{[\s\S]*?\n  \}/.exec(src)?.[0];
+    const box = {studio:new Map([['k1', {f:{spoiler:'aaaa0001', bumper_f_canards:w}, a:{bumper_f_canards:w, roof:'bbbb0002'}}]])}; vm.createContext(box); new vm.Script(fn + '\nout = studioPick("k1", "0000a1b2");').runInContext(box);
+    check(fn && box.out === `0000a1b2|f=aaaa0001,${w}|a=${w}`,'A the tune carries a= with the untested words of f= only (engine: every word of a must be one of f)', box.out); }
+  // never: what is known to break stays refused, with why
+  const nev = C('.ce-never'); check(nev && /\(\d+\)/.test(text(nev.querySelector('summary'))) && text(nev).includes(W.whyPoliceKit),'A "Never on this car": the police kit of another car, with why', text(nev).slice(0, 200));
+  await press('[data-ce="any"]'); { const marked = CA('[data-ce="part"]').filter(x=>x.querySelector('.ce-g.any'));
+    check(!C('.ce-never') && marked.length >= 1 && marked.every(x=>x.attrs['data-w'] === '-' || x.attrs['data-w'] === w),'A off again: no other untested part is offered; the one already on keeps its mark', marked.map(x=>x.attrs['data-w'])); }
+  // the fit preview's words: the 3D view's button, its tip and the line; the chip's words
+  { const box = createHarness().sandbox; for (const f of ['car3d.locales.js','carfit.locales.js']) new vm.Script(fs.readFileSync(path.join(here,f),'utf8'),{filename:f}).runInContext(box); const C3 = box.CAR3D_COPY, CF = box.CARFIT_COPY;
+    check(L.every(l=>['fitBtn','fitTip','fitNote'].every(k=>C3[l][k] && (l === 'en' || C3[l][k] !== C3.en[k]))) && C3.en.fitNote === 'Preview: in the game it may sit differently','2.1.8: the fit preview\'s button and its line in 10 languages ("Preview: in the game it may sit differently")');
+    check(L.every(l=>CF[l].fit_fitted && CF[l].fit_inGame.includes('{why}')),'2.1.8: the chip of a fitted part in 10 languages'); }
+  { const src = fs.readFileSync(path.join(here,'car3d.js'),'utf8');
+    check(/this\.fitBtn = tog\('fit'/.test(src) && /set\(\{fit: this\.opt\.fit === false\}\)/.test(src) && /this\.W\.fitNote/.test(src) && /fitShow\(/.test(src) && /CF\.fitPart\(/.test(src),'2.1.8: the 3D view has the Fit to this car switch, its line under the car and the fit of every part of another car'); }
+  // 2.1.8 (the owner: "it has to fit in the GAME as well"): this car's own part with the same name (or the nearest look-alike) is
+  // offered first, one button; it is the car's own part (no mark, no Trial warning) and Undo takes it back
+  { const X2 = h.sandbox.CarEditor._test, cT = X2.car();
+    const tw = X2.twinOf(cT, 'bumper_r', '3fedca1e'), tl = X2.twinOf(cT, 'exhaust', '9d156c90');
+    check(tw && tw.w === '1dc91d8f' && tw.same === true && tl && tl.w === '66c2eb62' && tl.same === false && X2.twinOf(cT, 'bumper_r', '1dc91d8f') === null,
+      '2.1.8 twin: the Toros has its own Double Rear Bash Bars for the Emperor\'s (same name); Perforated Tips for Dual Perforated Muscle Pipes (look-alike); none for its own part', J([tw, tl]));
+    await X2.edit(s => X2.setPart(X2.car(), 'bumper_r', '3fedca1e', s));
+    if (X2.E.tab !== 'body') { await press('[data-ce="tab"][data-v="body"]'); }
+    if (!C('#ce-r-bumper_r') || C('#ce-r-bumper_r').attrs['aria-expanded'] !== 'true') await press('#ce-r-bumper_r');
+    const tb = C('[data-ce="twin"][data-w="1dc91d8f"]');
+    check(tb && text(C('.ce-twin')).includes('This car has its own Double Rear Bash Bars') && text(C('.ce-twin')).includes(W.twinUse || 'Use it'),
+      '2.1.8 twin: the rear bumper row says "This car has its own Double Rear Bash Bars. It fits in the game." with one button');
+    await press('[data-ce="twin"][data-w="1dc91d8f"]');
+    const sNow = J(X2.E.h.studio.get(X2.E.id));
+    check(X2.car().at.get('bumper_r') === '1dc91d8f' && !(X2.E.h.studio.get(X2.E.id)?.a || {}).bumper_r && !C('[data-ce="twin"][data-w="1dc91d8f"]'),
+      '2.1.8 twin: Use it puts the car\'s own part on (no mark of a part nobody tried), the offer is gone', sNow);
+    await press('[data-ce="undo"]');
+    check(X2.car().at.get('bumper_r') === '3fedca1e','2.1.8 twin: Undo brings the other car\'s part back');
+    await press('[data-ce="undo"]'); }
+  { const ROWS = h.sandbox.CAREDITOR_COPY, FROWS = h.sandbox.CARFIT_COPY, bad = /backup|sauvegarde|copia de seguridad|Sicherung|резервн|备份|備份|バックアップ|백업/i;
+    check(['twinSame', 'twinLike', 'twinUse', 'anyYesStill'].every(k => Object.keys(ROWS).length === 10 && Object.values(ROWS).every(c => c[k] && !bad.test(c[k])))
+      && ['fit_twinSame', 'fit_twinLike', 'fit_twinUse'].every(k => Object.values(FROWS).every(c => c[k] && !bad.test(c[k]))) && /\{name\}/.test(ROWS.de.twinSame),
+      '2.1.8 twin: its words in all 10 languages (Car Editor and the 3D chip)'); }
+  await press('[data-ce="close"]');
+  console.log('PASS: 2.1.8 Car Editor (Trial): this car\'s own part with the same name first (one button), Any part on any car (the switch, each untested part behind the owner\'s warning, Cancel, Put it on, marked in the changes and the Review, Undo and Redo, a= beside f=, never what is known to break, with why), the honest line, the fit preview\'s words in 10 languages.');
+}
+// 2.1.8 (a user's Replace refused "The phone list is full"): the words say what to do; the page counts the room as
+// money.patch does (a Garage copy is a new row at the end: it takes a swap's room, never a swapped car's place); on a list
+// past 40, Swap follows the engine's place_swapped (a car past the 40th can be swapped when a removed car of the 40 freed a
+// place: its new car takes that place, the other cars from past the 40th stay past it)
+async function phoneFull218Checks() {
+  const flush = () => new Promise(resolve=>setImmediate(resolve));
+  const deep = el => el ? el.textContent + ' ' + el.children.map(deep).join(' ') : '';
+  const H = createHarness(), D = H.sandbox.SaveDemo, U = H.sandbox.UI_COPY, msg = U.en.errors.save_phone_full;
+  check(msg === 'Your phone list shows 40 vehicles and it’s full. Remove one first, or replace one of the 40.' && Object.keys(U).length === 10
+    && Object.entries(U).every(([l, c]) => /40/.test(c.errors?.save_phone_full || '') && (l === 'en' || c.errors.save_phone_full !== msg)
+      && !/backup|sauvegarde|copia de seguridad|Sicherung|резервн|备份|備份|バックアップ|백업/i.test(c.errors.save_phone_full)),
+    '2.1.8 phone full: "Your phone list shows 40 vehicles and it’s full. Remove one first, or replace one of the 40." in all 10 languages');
+  { const src = fs.readFileSync(path.join(here, 'app.js'), 'utf8'), fn = (src.match(/\n  function phoneNow\(\) \{[\s\S]*?\n  \}\n/) || [''])[0];
+    const run = (rows, n, g, sw, gone) => { const P = {rows, cars:rows, limit:40, rule:'rows', room:Math.max(0, 40 - rows), why:rows >= 40 ? 'full' : null, itemsMax:null, itemsNow:100};
+      const ctx = {Number, Math, Set, Array, Infinity, vehCat:()=>({phone:P}), pol:()=>({phone:{}}), basket:{veh:new Set(Array.from({length:n}, (_, i)=>'c' + i))},
+        garageUse:()=>({rows:g, cars:g}), replOut:()=>Array.from({length:sw}, (_, i)=>'g' + i), gpGone:new Set(Array.from({length:gone}, (_, i)=>'r' + i)), scGone:new Set()};
+      vm.createContext(ctx); vm.runInContext(fn + '\nthis.out = phoneNow();', ctx); return ctx.out; };
+    check(fn && run(40, 1, 0, 1, 0).left === 0 && run(41, 1, 0, 1, 0).left === 0 && run(39, 1, 1, 1, 0).left === 0 && run(42, 1, 0, 1, 2).left === 0,
+      '2.1.8 room: a Swap fits on a full list (40), past 40 (41: in place), beside a Garage copy with room (39), with 2 removed (42)');
+    check(run(40, 1, 1, 1, 0).left === -1 && run(40, 1, 1, 1, 0).why === 'picks' && run(41, 1, 1, 1, 0).left === -1 && run(41, 2, 0, 1, 0).left === -1,
+      '2.1.8 room: a Swap beside a Garage copy on a full list (40) or past it (41), or 2 in for 1 out: past the room, Prepare held back (the engine says phone_full)'); }
+  const st = D.create('vehicles').state, cat = D.catalog('vehicles',0,'vehicles',st.policy), sent = [], base = cat.mine;
+  cat.mine = Array.from({length:43}, (_, k)=>({...base[k % base.length], g:String(7800000000000 + k), row:k, cut:k >= 40, k:'', drive:[], driveN:{}, last:false, spot:false,
+    street:k === 0, where:k === 0 ? 'personal' : 'exclusive', garage:null, swap:true, pending:false, plateWhy:'not_parked', plateTrial:false, name:`Test car ${k}`, game:null, app:null, ver:null}));
+  cat.garages = []; cat.phone = {...cat.phone, rows:43, cars:43, pending:0, room:0, why:'full'};
+  Object.assign(st.slots[0].items.find(i=>i.kind === 'phonecars'), {value:43, max:43, rows:43, cars:43, pending:0, room:0, why:'full'});
+  const r = createHarness(false); await flush();
+  r.sandbox.fetch = async(url,options = {})=>{ if (options.method === 'POST') { const body = JSON.parse(options.body || '{}'); sent.push({url,body});
+      return {ok:true,json:async()=>url === '/api/catalog' ? JSON.parse(JSON.stringify(body.kind === 'vehicles' ? cat : D.catalog(body.kind,body.inv,'vehicles',st.policy))) : url === '/api/patch' ? {job:'j-218p'} : {}}; }
+    return {ok:true,json:async()=>JSON.parse(JSON.stringify(st))}; };
+  await r.timeouts.pop().fn(); r.click('[data-action="edCat"][data-cat="vehicles"]'); await flush(); await flush();
+  const Q = s => r.root.querySelector(s), QA = s => r.root.querySelectorAll(s), has = (x, k)=>(x?.attrs.class || '').split(/\s+/).includes(k);
+  const li = k => QA('.sc-car').find(x=>deep(x.querySelector('.sc-text b')).trim() === `Test car ${k}`), cutAt = k => (deep(li(k)?.querySelector('.sc-cut')).match(/#(\d+)/) || [])[1];
+  const swapOf = k => li(k)?.querySelector('[data-action="rpOpen"]');
+  check(QA('.sc-car').length === 43 && [40, 41, 42].every(k=>has(li(k), 'cut') && !swapOf(k)) && cutAt(42) === '43','2.1.8 past 40: 43 cars, the 3 past the 40th say so and have no Swap');
+  r.dispatch('click', li(5).querySelector('[data-action="scGo"]')); await flush();
+  check(!has(li(40), 'cut') && cutAt(41) === '41' && cutAt(42) === '42' && swapOf(42) && /takes place #40/.test(swapOf(42).attrs.title || ''),
+    '2.1.8 one car of the 40 removed: the 41st comes into the game; the last car can be swapped now, its new car takes place #40');
+  r.dispatch('click', swapOf(42)); await flush(); await flush();
+  const pk = QA('.rp [data-action="rpIn"]')[0], inId = pk?.attrs['data-id'];
+  r.dispatch('click', pk); await flush(); r.click('[data-action="rpDone"]'); await flush();
+  check(inId && has(li(42), 'out') && deep(li(42).querySelector('.sc-place')).includes('Keeps place #40') && cutAt(40) === '41' && cutAt(41) === '42',
+    '2.1.8 swapped: its new car keeps place #40; the 2 other cars from past the 40th stay past it (#41, #42), as the engine puts them');
+  r.click('[data-action="patch"]'); await flush();
+  { const chs = sent.filter(x=>x.url === '/api/patch').at(-1)?.body.changes || [], ph = chs.find(c=>c.src === 'phone'), gm = chs.find(c=>c.src === 'garagemove');
+    check(ph && JSON.stringify(ph.pick) === JSON.stringify([inId]) && JSON.stringify(ph.swap) === JSON.stringify([String(7800000000042)]) && gm && JSON.stringify(gm.swap) === JSON.stringify([String(7800000000005)]),
+      '2.1.8 Prepare sends the swap of the last car and the Remove of car 5 together'); }
+  r.dispatch('click', li(5).querySelector('[data-action="scKeep"]')); await flush();
+  check(has(li(42), 'cut') && li(42).querySelector('.sc-cut')?.attrs.title === msg && !li(42).querySelector('.sc-place'),
+    '2.1.8 the Remove undone: the swapped car is past the 40th again, and its tag says what to do ("' + msg + '")');
+  console.log('PASS: 2.1.8 phone list full: the words say what to do (10 languages); a Garage copy takes a swap\'s room, as the engine counts; past 40 a removed car of the 40 frees a place for the new car of a car past the 40th; a swapped car pushed past the 40th says what to do.');
+}
+
 // 2026-12-11 Characters (Trial; engine characters.py and own_looks.py, page ui/characters.js; every build since 1.0.5): its own
 // category after Character & Skills, where the old "Play as Mandy" card's group went. One pick for each character, the switch
 // "With their clothes", the way back, the marks, the pictures, saved outfits and a look never together, Max everything and
@@ -1743,7 +1879,7 @@ async function charactersChecks() {
   // the page file and the picture go with the engine's files (until 1.0.5 the build left all of them out of every snapshot but
   // the owner's; since then every build has them) and the build runs this test in every snapshot, so: all of them are there, or none
   // 2026-12-11: engine/sgx is the whole of Save Garage 1.57.0, so storyhair157.py is gone (charlooks.py imports its storyhair.py, which every build ships)
-  const mods = ['play_as.py','play_as_looks.py','characters.py','own_looks.py','sgx/charlooks.py','sgx/charlooksdata.py','sgx/charlooksworn.py','sgx161/charlooks.py','sgx161/charlooksnpc.py','sgx161/charlooksworn.py','sgx161/charlookscache.py','sgx161/barber.py','sgx161/bodysliders.py','sgx161/nikolookdata.py'].map(f=>fs.existsSync(path.join(here,'../engine',f)));
+  const mods = ['play_as.py','play_as_looks.py','characters.py','own_looks.py','sgx/charlooks.py','sgx/charlooksdata.py','sgx/charlooksworn.py','sgx164/charlooks.py','sgx164/charlooksnpc.py','sgx164/charlooksworn.py','sgx164/charlookscache.py','sgx164/barber.py','sgx164/bodysliders.py','sgx164/nikolookdata.py','sgx164/charlookshash.py','sgx164/lookrepair.py'].map(f=>fs.existsSync(path.join(here,'../engine',f)));
   const pf = path.join(here,'playas-mandy.webp'), pb = fs.existsSync(pf) ? fs.readFileSync(pf) : null;
   check(mods.every(m=>m === mods[0]) && !!pb === mods[0] && HAVE === mods[0],'Characters: the page file and the picture are in ui exactly where the engine files are in engine (the source and every build since 1.0.5)', mods.join());
   check(!pb || (pb.length > 2000 && pb.length < 65536 && pb.slice(0,4).toString('latin1') === 'RIFF' && pb.slice(8,12).toString('latin1') === 'WEBP'),'Characters: where the picture of Mandy ships, it is a WebP under 64 KB');
@@ -1765,7 +1901,7 @@ async function charactersChecks() {
     && EN.errors.look_not_kept === 'Their own look could not be kept on this PC first, so nothing was changed. Check the free space on this PC and try again.','The Characters error texts in English, as written');
   // About & credits: no line in a users' build
   h.scenario('about');
-  { const a = deep(h.root.querySelector('.main-card')); check(a.includes('Exploration pack (Trial)') && !a.includes('Characters (Trial)') && !a.includes('Mandy'),'About, a users’ build: the credits are drawn, with no line for Characters'); }
+  { const a = deep(h.root.querySelector('.main-card')); check(a.includes('Exploration pack (Trial)') && !a.includes('Characters (Trial)') && !a.includes('Character Swap (Trial)') && !a.includes('Mandy'),'About, a users’ build: the credits are drawn, with no line for Characters'); }
   if (!HAVE) { console.log('PASS: 2026-12-11 Characters (Trial): this build does not have it (owner only): no tile, no error, nothing asked for, the old card gone.'); return; }
 
   // ---- the owner's build
@@ -1793,7 +1929,7 @@ async function charactersChecks() {
     const z = await withLook('edit', 'briana'); go(z, 'bodyed'); await settle(); z.click('#bd-tab-hair'); await settle();
     check(deep(el(z, 'bd-panel')).includes('wears another character’s look now') && el(z, 'bd-panel').querySelector(P), 'Hair: a save with another look on: her hair can be picked, and the page says her own look keeps her own hair'); }
   const order = tiles(g);
-  check(order.includes('characters') && g.root.querySelectorAll('#mn-sub-looks .mn-stab').at(-1)?.id === 'cat-characters' && el(g, 'cat-characters').querySelector('.trial-chip') && deep(el(g, 'cat-characters')).includes('Characters') && el(g, 'cat-characters').attrs.title === C.hint,'Characters: its own sub tab, the last of Looks, marked as a Trial, its line on the mouse');
+  check(order.includes('characters') && g.root.querySelectorAll('#mn-sub-looks .mn-stab').at(-1)?.id === 'cat-characters' && el(g, 'cat-characters').querySelector('.trial-chip') && deep(el(g, 'cat-characters')).includes('Character Swap') && el(g, 'cat-characters').attrs.title === C.hint,'Characters: its own sub tab, the last of Looks, marked as a Trial, its line on the mouse');
   check(el(g, 'ecat-pane-characters') && !el(g, 'ecat-pane-characters').querySelector('.ch-card') && !g.root.querySelector('[data-feature="playas"]'),'Closed, the category draws no cards; there is no old card');
   go(g, 'characters');
   const pane = () => el(g, 'ecat-pane-characters'), grid = n => g.root.querySelectorAll('.ch-part')[n], cards = n => grid(n).querySelectorAll('.ch-card');
@@ -1867,10 +2003,11 @@ async function charactersChecks() {
     q.click('#ch-0-andrea'); check(!q.root.querySelector('img') && rl(q).includes('<img src=x onerror=alert(1)>'),'... in the Review too');
     const m = await withLook('edit', 'mandy'); go(m, 'characters'); const sw = el(m, 'ch-clothes-0'); sw.checked = false; m.dispatch('change', sw);
     check(el(m, 'ch-0-mandy').disabled && deep(el(m, 'ch-0-mandy')).includes(C.onNow) && !el(m, 'ch-0-own').disabled,'The switch off with only the copy of another save: her own clothes are not known, so the look that is on offers nothing to take off'); }
-  // saved outfits and a look never go together (the engine refuses both ways): the page does not offer it
+  // saved outfits and a look picked in this edit never go together (the engine refuses both ways): the page does not offer it.
+  // 2.1.8: with a look the save has (and the engine can keep: npc_dress.guard), saved outfits go in as for her own look
   { const OUT = 'Saved outfits for Lucia', note = q=>q.doc.getElementById('playas-off'), pressed = (q, id)=>q.root.querySelector(`[data-feature="${id}"]`)?.attrs['aria-pressed'] === 'true';
-    for (const v of ['', 'mandy']) { const q = await withLook('edit', v); q.click('[data-action="maxEverything"]'); await settle();
-      check(rl(q).includes('Bank account') && rl(q).includes('100,000') && rl(q).includes('New clothes for Lucia') && rl(q).includes(OUT) === !v,v ? 'The look on: Max everything adds no saved outfits for Lucia, but her clothes and the money' : 'Control, her own look: Max everything adds saved outfits for Lucia'); }
+    for (const v of ['', 'mandy', 'mixed']) { const q = await withLook('edit', v); q.click('[data-action="maxEverything"]'); await settle();
+      check(rl(q).includes('Bank account') && rl(q).includes('100,000') && rl(q).includes('New clothes for Lucia') && rl(q).includes(OUT) === (v !== 'mixed'),v === 'mandy' ? '2.1.8, Mandy’s look in the save: Max everything adds saved outfits for Lucia too (the engine keeps the look), her clothes and the money' : v ? 'A look in the save the engine can’t keep (parts of looks): Max everything adds no saved outfits for Lucia, but her clothes and the money' : 'Control, her own look: Max everything adds saved outfits for Lucia'); }
     { const q = await withLook('edit'); card(q); q.click('[data-action="maxEverything"]'); await settle();
       check(rl(q).includes('Lucia → Vicki') && rl(q).includes('New clothes for Lucia') && !rl(q).includes(OUT),'A look picked, then Max everything: the look stays, no saved outfits for Lucia'); }
     // every outfit of the open character, one after the other with the arrow of the pop-out card: the ones that offer "Wear now"
@@ -1879,16 +2016,19 @@ async function charactersChecks() {
     const walk = (q, pick) => { const z = ozKit(q), out = []; toOutfits(q); z.open(z.ids()[0]); for (;;) { if (pick(z)) out.push(z.Q('.pop-in').attrs.id.slice(7)); if (!z.Q('.pop-nav.next')) break; q.click('.pop-nav.next'); } z.shut(); return out; };
     const wearable = q => walk(q, z=>z.btn('ozWear', ':not(:disabled)')), OFFW = '“Wear now” is off while Lucia has another character’s look.';
     const wearOffs = q => walk(q, z=>{ const b = z.btn('ozWear'); return !!b && b.disabled && z.text(b).includes(OFFW); });
-    const KEEP = 'New outfits still go into the wardrobe, but Lucia keeps another character’s look when the save loads.', FIRST = 'To wear saved outfits again, put Lucia’s own look back first: “Back to Lucia”.', said = e => deep(e).replace(/\s+/g,' ');
+    const TIP = 'Tip: in the game, a wardrobe outfit can bring Lucia’s face back. Use “Wear now” here instead.', said = e => deep(e).replace(/\s+/g,' ').trim();   // 2.1.8: one short tip in place of the long note
     const noteNow = q => { toOutfits(q, 'mine'); return note(q); };   // the reason stands in My wardrobe
     { const q = await withLook('outfit_presets'), z = ozKit(q), on = ()=>{ toOutfits(q); return z.on('n1005'); }, could = wearable(q), SAYS = 'The look of Vicki is picked for Lucia in this edit. Saved outfits and “Wear it now” do not go with a look, so they are off for Lucia here.';
       check(on() && rl(q).includes('Workout (worn)') && !noteNow(q) && ['n1005','p17'].every(id=>could.includes(id)),'Control: Workout is picked for Lucia, no note, her outfits have "Wear now"');
       check(!wearOffs(q).length && !q.doc.getElementById('oz-look-keep'),'Control: no "Wear now" is off for a look, and no note that a look stays');
       card(q); await flush();
-      check(rl(q).includes('Lucia → Vicki') && !rl(q).includes('Workout') && !on() && deep(noteNow(q)).includes(SAYS) && !wearable(q).length,'A look picked takes them out: a note in My wardrobe says why, and no outfit of hers has "Wear now"');
-      { const offs = wearOffs(q), keep = said(noteNow(q) && q.doc.getElementById('oz-look-keep')); check(could.length > 0 && could.every(id=>offs.includes(id)) && keep.includes(KEEP) && !keep.includes(FIRST),'2026-12-12: a look picked: every outfit that had "Wear now" shows it off, with why; My wardrobe says the look stays when the save loads (no way back to name: it is not in the save)', offs.join()); }
-      toOutfits(q); z.open('p17'); check(z.pop().includes(SAYS),'A look picked: an outfit that can only be worn says why it cannot'); z.shut();
-      { const was = rl(q); z.force('ozWear', {id:'p17'}); check(rl(q) === was && !z.on('p17') && z.toast().startsWith('! The look of Vicki is picked for Lucia in this edit.'),'A look picked: a forced "Wear now" changes nothing and says why'); }
+      // 2.1.8 Wear now over a look (Trial): "Wear now" stays, and puts the outfit on over the look picked (it goes in first, in the same Prepare)
+      const OVER = 'Trial: clothes go on over Vicki’s look. Not tested on a PS5 yet.', overs = q => walk(q, z=>z.btn('ozWear', ':not(:disabled)') && said(z.Q('#pop-card .oz-dress-note')).trim() === OVER);
+      check(rl(q).includes('Lucia → Vicki') && !rl(q).includes('Workout') && !on() && !noteNow(q),'A look picked takes her "Wear now" pick out (Workout); 2.1.8: no "off" note, as "Wear now" goes on over the look');
+      { const offs = wearOffs(q), over = overs(q); noteNow(q); const keep = said(q.doc.getElementById('oz-look-keep')); check(could.length > 0 && could.every(id=>over.includes(id)) && !offs.length && keep === TIP,'2.1.8: a look picked: every outfit that had "Wear now" still has it, with the Trial note that names the look; My wardrobe has the one short tip (a wardrobe outfit in the game can bring her face back)', over.join() + ' / ' + keep); }
+      toOutfits(q); z.open('p17'); check(!z.pop().includes(SAYS) && z.pop().includes(OVER),'A look picked: an outfit that can only be worn says it goes on over the look'); z.shut();
+      { const was = rl(q); z.force('ozWear', {id:'p17'}); await settle(); const now = rl(q); check(now !== was && now.includes('Lucia wears Crop top and cargo pants over Vicki’s look') && z.on('p17') && !q.fetches?.some?.(f=>/npc_dress_check/.test(String(f))),'2.1.8: a look picked: "Wear now" puts the outfit on over it, without asking the engine (the save has the look only after Prepare)', now);
+        z.force('ozWear', {id:'p17'}); await settle(); check(rl(q) === was && !z.on('p17'),'... and a second press takes it out again'); }
       go(q, 'characters'); check(deep(el(q, 'ch-held-0')).includes('Your saved outfits and “Wear it now” picks for Lucia are out of this edit') && deep(el(q, 'ch-held-0')).includes('They come back when you take the look off again.') && !el(q, 'ch-held-1'),'The category says what it took out, and that it comes back');
       q.click('#ch-0-andrea'); check(el(q, 'ch-held-0') && rl(q).includes('Lucia → Andrea') && !rl(q).includes('Workout'),'Another look in its place: they stay out'); toOutfits(q);
       q.click('[data-action="ozWho"][data-who="1"]'); await settle(); check(!noteNow(q),'Jason keeps his saved outfits: no note for him');
@@ -1926,15 +2066,17 @@ async function charactersChecks() {
       await settle(); const mid = rl(q); card(q); await settle();
       check(worn && mid.includes('Lucia → Vicki') && !rl(q).includes('Vicki') && !rl(q).includes('(worn)') && !rl(q).includes(OUT),`A piece set to "Wear it now", a look picked, ${how}, the look off again: the piece is not worn`); }
     { const q = await withLook('outfit_presets', 'mandy', {}, withEditor), z = ozKit(q);
-      check(deep(noteNow(q)).includes('Lucia has the look of Mandy in this save. Saved outfits and “Wear it now” do not go with a look, so they are off for Lucia here.') && !wearable(q).length && !z.on('n1005') && !rl(q).includes('Workout'),'A save with the look on: the note, no "Wear now" to press, nothing picked');
-      { const offs = wearOffs(q); check(['n1005','p17'].every(id=>offs.includes(id)) && said(noteNow(q) && q.doc.getElementById('oz-look-keep')).includes(KEEP + ' ' + FIRST),'2026-12-12: a save with the look on: "Wear now" is there but off, with why, and My wardrobe says the look stays when the save loads, and how to get her own back', offs.join()); }
+      const OVERM = 'Trial: clothes go on over Mandy’s look. Not tested on a PS5 yet.';
+      check(!noteNow(q) && rl(q).includes('Workout') && !rl(q).includes('Workout (worn)') && !rl(q).includes('(worn)'),'2.1.8: a save with Mandy’s look on: no "off" note; Workout stays as a saved outfit for her wardrobe (the engine keeps the look), but is not worn the old way (that goes over the look with "Wear now")', rl(q));
+      { const offs = wearOffs(q), over = walk(q, z=>z.btn('ozWear', ':not(:disabled)') && said(z.Q('#pop-card .oz-dress-note')).trim() === OVERM); noteNow(q);
+        check(['n1005','p17'].every(id=>over.includes(id)) && !offs.length && said(q.doc.getElementById('oz-look-keep')) === TIP,'2.1.8: a save with the look on: "Wear now" can be pressed, with the Trial note that names Mandy, and My wardrobe has the one short tip', over.join()); }
       toOutfits(q, 'make'); await settle(); const OFFS = '“Wear it now” is off while Lucia has another character’s look.';
-      check(q.root.querySelectorAll('.ost-of [data-slot]').filter(b=>b.attrs['data-slot'] !== 'now').length === 11 && q.root.querySelector('#ost-code-in') && !q.root.querySelector('[data-action="ostWear"]:not(:disabled)') && said(q.doc.getElementById('ost-look-keep')).includes(KEEP + ' ' + FIRST),'A save with the look on: Create stays (the 11 outfit places, the code box), without a "Wear it now" to press; 2026-12-12: it says the look stays when the save loads');
+      check(q.root.querySelectorAll('.ost-of [data-slot]').filter(b=>b.attrs['data-slot'] !== 'now').length === 11 && q.root.querySelector('#ost-code-in') && !q.root.querySelector('[data-action="ostWear"]:not(:disabled)') && said(q.doc.getElementById('ost-look-keep')) === TIP,'A save with the look on: Create stays (the 11 outfit places, the code box), without a "Wear it now" to press before an outfit is picked; 2.1.8: the one short tip');
       q.click('[data-action="ostPick"][data-slot="e251a9c6"]'); await settle(); { const w = q.root.querySelector('[data-action="ostWear"]');   // an outfit of the save
-        check(!q.root.querySelector('[data-action="ostWear"]:not(:disabled)') && w && w.disabled && w.attrs.title === OFFS && said(q.doc.getElementById('ost-look-keep')).includes(OFFS + ' ' + KEEP + ' ' + FIRST),'2026-12-12: an outfit of the save picked in Create: its "Wear it now" is there but off and says why (it was hidden), and that the look stays'); }
+        check(w && !w.disabled && said(q.doc.getElementById('ost-dress-note')) === OVERM && !said(q.doc.getElementById('ost-look-keep')).includes(OFFS) && said(q.doc.getElementById('ost-look-keep')) === TIP,'2.1.8: an outfit of the save picked in Create: its "Wear it now" can be pressed, the Trial note says it goes on over Mandy’s look, and the one short tip'); }
       card(q, 'own'); await settle(); check(rl(q).includes('Back to Lucia') && deep(noteNow(q)).includes('“Back to Lucia” is picked in this edit.') && !wearable(q).length && !q.doc.getElementById('oz-look-keep'),'Back to Lucia picked: still no saved outfits in the same edit, and the note says why (but not that a look stays)'); }
-    for (const v of ['', 'mandy']) { const q = await withLook('clothing_names', v), b = q.root.querySelector('#ward-search'); b.value = 'crop top'; q.dispatch('input',b); q.click(colours);
-      check(q.root.querySelectorAll('[data-ward]').length > 0 && (q.root.querySelectorAll('[data-wearpiece]').length > 0) === !v,v ? 'The look on: clothes can be added, none has "Wear it now"' : 'Control, her own look: clothes have "Wear it now"'); }
+    for (const v of ['', 'mandy', 'mixed']) { const q = await withLook('clothing_names', v), b = q.root.querySelector('#ward-search'); b.value = 'crop top'; q.dispatch('input',b); q.click(colours);
+      check(q.root.querySelectorAll('[data-ward]').length > 0 && (q.root.querySelectorAll('[data-wearpiece]').length > 0) === (v !== 'mixed'),v === 'mandy' ? '2.1.8, Mandy’s look in the save: clothes can be added, and have "Wear it now" (over the look)' : v ? 'A look the engine can’t dress (parts of looks): clothes can be added, none has "Wear it now"' : 'Control, her own look: clothes have "Wear it now"'); }
     // the Outfit studio's own "Wear it now" (ui/outfit-studio.js asks the page: host.canWear, and host.wearPieces = studioWear).
     // 5fad3a5b is the demo wardrobe's second piece (Sneakers, Style 1, colour 2): not owned, not worn
     for (const v of ['', 'mandy']) { let host = null;
@@ -1944,13 +2086,13 @@ async function charactersChecks() {
       const JAS = 'Saved outfits for Jason', jason = await wearIt(1);
       check(jason?.added === 1 && rl(q).includes(JAS) && !rl(q).includes(OUT),(v ? 'The look on' : 'Her own look') + ': a piece worn for Jason through the studio is in Review');
       const got = await wearIt();
-      const offWear = () => { const w = q.root.querySelector('[data-action="ostWear"]'); return !has('[data-action="ostWear"]:not(:disabled)') && !!w && w.disabled && w.attrs.title === '“Wear it now” is off while Lucia has another character’s look.'; };   // 2026-12-12: off, with why (it was hidden)
-      if (v) { check(offWear() && saveStays() && !host.canWear(0) && host.canWear(1) && String(got?.detail).startsWith('Lucia has the look of Mandy in this save.') && !rl(q).includes(OUT) && rl(q).includes(JAS),'The look on: the Outfit studio has no "Wear it now" to press for Lucia, it is off and says why (Save stays), the page refuses the call and says why, nothing is picked for her; Jason’s piece stays'); continue; }
+      const overWear = name => has('[data-action="ostWear"]:not(:disabled)') && said(q.doc.getElementById('ost-dress-note')).trim() === `Trial: clothes go on over ${name}’s look. Not tested on a PS5 yet.`;   // 2.1.8: Wear it now goes on over the look
+      if (v) { check(overWear('Mandy') && saveStays() && host.canWear(0) && host.canWear(1) && String(got?.detail).startsWith('Lucia has the look of Mandy in this save.') && !rl(q).includes(OUT) && rl(q).includes(JAS),'2.1.8, the look on: the Outfit studio’s "Wear it now" can be pressed for Lucia, over Mandy’s look (the Trial note says so; Save stays); the single-piece way (wearPieces) is still refused and says why, nothing is picked for her; Jason’s piece stays'); continue; }
       check(has('[data-action="ostWear"]:not(:disabled)') && saveStays() && host.canWear(0) && got?.added === 1 && rl(q).includes(OUT) && rl(q).includes('Sneakers · Style 1 · colour 2 (worn)'),'Control, her own look: the Outfit studio has "Wear it now", and a piece worn through it is in Review');
       card(q); await settle();   // a look picked in this edit, the studio still open
       const late = await wearIt();
       check(rl(q).includes('Lucia → Vicki') && !rl(q).includes(OUT) && rl(q).includes(JAS),'A look picked after a studio piece was worn: Lucia’s piece is taken out, Jason’s stays');
-      check(offWear() && saveStays() && !host.canWear(0) && String(late?.detail).startsWith('The look of Vicki is picked for Lucia in this edit.') && !rl(q).includes(OUT) && rl(q).includes(JAS),'A look picked: the studio\'s "Wear it now" is off and says why (Save stays), and the page refuses the call');
+      check(overWear('Vicki') && saveStays() && host.canWear(0) && String(late?.detail).startsWith('The look of Vicki is picked for Lucia in this edit.') && !rl(q).includes(OUT) && rl(q).includes(JAS),'2.1.8, a look picked: the studio\'s "Wear it now" can be pressed, over Vicki’s look (Trial note; Save stays); the single-piece way is refused and says why');
       card(q); await settle();
       check(!rl(q).includes('Vicki') && rl(q).includes(OUT) && rl(q).includes('Sneakers · Style 1 · colour 2 (worn)') && rl(q).includes(JAS) && has('[data-action="ostWear"]:not(:disabled)') && host.canWear(0),'The look off again: Lucia’s studio piece is worn again, the studio has "Wear it now" back'); } }
   // saved picks (a preload kept in this browser) never pick a look, also not one that was kept with the old card on
@@ -1968,9 +2110,9 @@ async function charactersChecks() {
     for (const lang of Object.keys(g.sandbox.UI_LANGUAGES)) { const T = CT[lang], bad = T && Object.keys(C).filter(k=>!T[k] || (lang !== 'en' && T[k] === C[k]) || marks(T[k]) !== marks(C[k]));
       check(T && Object.keys(T).sort().join() === K && !bad.length,`${lang}: every word of Characters is there and translated`, (bad || []).join()); }
     check(!/customer/i.test(JSON.stringify(CT)) && !/Save Garage|NotHGM/.test(JSON.stringify(CT)),'Characters: "user" words only, and no credit on the cards');
-    g.language('de'); go(g, 'characters'); check(deep(pane()).includes(CT.de.warnText) && deep(el(g, 'cat-characters')).includes('Charaktere') && deep(el(g, 'ch-h-0')).includes('Für Lucia'),'The language of the page is used'); g.language('en'); }
+    g.language('de'); go(g, 'characters'); check(deep(pane()).includes(CT.de.warnText) && deep(el(g, 'cat-characters')).includes('Charaktertausch') && deep(el(g, 'ch-h-0')).includes('Für Lucia'),'The language of the page is used'); g.language('en'); }
   // About & credits: Save Garage is named for it in this build
-  { const a = deep((await withLook('about', '', {owner:true})).root.querySelector('.main-card')); check(a.includes('Characters (Trial)') && a.includes('come from Save Garage by NotHGM, GPL-3.0 (engine/sgx161, unchanged: its writer of 1.61.0, its tables of looks of 1.64.0).')   /* 2.1.4: his looks' tables of 1.64.0 */ && a.includes('Nicole is from a community save by 1djj.') && !a.includes('Mandy'),'About, the owner’s build: the Characters line names Save Garage by NotHGM');
+  { const a = deep((await withLook('about', '', {owner:true})).root.querySelector('.main-card')); check(a.includes('Character Swap (Trial)') && a.includes('come from Save Garage by NotHGM, GPL-3.0 (engine/sgx164, unchanged: its writer and its tables of looks of 1.64.0).')   /* 2.1.4: his looks' tables of 1.64.0; 2.1.8: his writer too */ && a.includes('Nicole is from a community save by 1djj.') && !a.includes('Mandy'),'About, the owner’s build: the Characters line names Save Garage by NotHGM');
     // 2.1.4: Save Garage 1.64.0's game data and the GTA 6 hash database (MIT) are credited
     check(a.includes('the game data of Save Garage 1.64.0 (commit 81bd977)') && a.includes('GTA 6 hash database') && a.includes('GTA 6 hash database by NotHGM, under the MIT licence')
       && a.includes('github.com/NotHGM/gta6-hash-database'), 'About: Save Garage 1.64.0 and the GTA 6 hash database by NotHGM (MIT) are credited'); }
@@ -2551,7 +2693,7 @@ function createHarness(mock = true, storage = new Map(), failStartup = false, qu
   const winListeners = {};
   sandbox.window = sandbox;
   const context = vm.createContext(sandbox);
-  for (const file of ['i18n.js','locales.js','outfit-studio.locales.js','ps5-paths.js','mock.js','completion.js','completion-127.locales.js','popcard.js','community.js','outfits.js','garage-page.locales.js','garage-page.js','money-page.locales.js','money-page.js','vehicles-127.locales.js','transfer-127.locales.js','world-127.locales.js','barber-127.locales.js','npcwear.locales.js','npcwear.js','maskwheel.locales.js','maskwheel.js','codes.locales.js','codes.js','characters.js',...more,'testing.locales.js','testing.js','body-page.locales.js','body-page.js','look-builder-data.js','look-builder.js','help.locales.js','help.js','app.js'].filter(f=>!late.includes(f) && (f !== 'characters.js' || fs.existsSync(path.join(here,f))))) new vm.Script(fs.readFileSync(path.join(here,file),'utf8'),{filename:file}).runInContext(context);
+  for (const file of ['i18n.js','locales.js','outfit-studio.locales.js','ps5-paths.js','mock.js','completion.js','completion-127.locales.js','popcard.js','community.js','outfits.js','garage-page.locales.js','garage-page.js','money-page.locales.js','money-page.js','vehicles-127.locales.js','transfer-127.locales.js','world-127.locales.js','barber-127.locales.js','npcwear.locales.js','npcwear.js','maskwheel.locales.js','maskwheel.js','codes.locales.js','codes.js','characters.js',...more,'testing.locales.js','testing.js','body-page.locales.js','body-page.js','look-builder-data.js','look-builder.js','help.locales.js','help.js','mysaves.locales.js','mysaves.js','app.js'].filter(f=>!late.includes(f) && (f !== 'characters.js' || fs.existsSync(path.join(here,f))))) new vm.Script(fs.readFileSync(path.join(here,file),'utf8'),{filename:file}).runInContext(context);
   function dispatch(type,target,extra = {}) { assert.ok(target,`Missing ${type} target`); if (target.disabled && type === 'click') return; for (const fn of root.listeners[type] || []) fn({target,preventDefault(){},...extra}); }
   function scenario(id) { const select = doc.getElementById('scenario'); select.value = id; dispatch('change',select); }
   function language(id) { const select = doc.getElementById('language'); select.value = id; dispatch('change',select); }
@@ -3683,6 +3825,7 @@ async function main() {
   await npcBuildChecks();   // 2.1.3 Bella and Build from IDs (Trial): a card, a pasted list of ids, my NPCs
   await shareCodesChecks();
   await sharePostChecks();   // 2026-12-16 Easy sharing (Trial): paste anything, Ctrl+V anywhere, Copy for Discord, Make a picture
+  await shareHubChecks();   // 2.1.8 Paste a code and Share (Trial): the top bar, the one paste box, Share a look, piece and part codes, Copy for Discord
   await outfitsPageChecks();
   await maskWheelChecks();   // 2026-12-16 Mask wheel (Trial)
   await closeBlockChecks();   // 2.0.2 X closes Astra XO again
@@ -3698,9 +3841,12 @@ async function main() {
   await carEditorChecks();   // 2026-12-14 the Car Editor: a category of its own
   await carEditorPageChecks();   // 1.2.7 one car editor: every Modify opens it; what the old Car Studio dialog did, it does
   await carEditor215Checks();   // 2.1.5 (Trial): what the game will show, quick setups, police, tail lights, Stance presets
+  await carEditor218Checks();   // 2.1.8 (Trial): Any part on any car, the fit preview's words
+  await phoneFull218Checks();   // 2.1.8: the phone list full words, the room with Garage copies, Swap past 40 (place_swapped)
   await moneyPageChecks();
   await outfitGuideChecks();   // 2026-12-12 (audit): how to wear a new outfit, Wear now with a look, save numbers, no In the game box
   await testingChecks();   // 2026-12-16 Testing (ui/testing.js)
+  await mySavesChecks();   // 2.1.8 My saves (Trial, ui/mysaves.js)
   await saveTimeChecks();   // 2026-12-12 (the owner: "the game save and in tool should show the same timing!"): times and order as the game lists them
   await takeOutChecks();   // 1.2.7 (a user: "Option to get rid of some items in wardrobe"): Take out on the Clothes page
   await radioChecks();   // 1.2.7 (a user: "Be able to inject radio stations"): the Radio page
@@ -3709,6 +3855,126 @@ async function main() {
   console.log(`PASS: ${scenarios.length} scenarios × 10 languages; ${assertions} assertions.`);
   console.log('PASS: HTML structure, JavaScript parsing, mock isolation, controls, validation, countdown, and normal GET-only startup.');
   console.log('NOT CHECKED: browser layout and real-console operations. No network requests were made.');
+}
+// 2.1.8 My saves (Trial, ui/mysaves.js; users on Discord: "how can I edit again without having to download the save game again
+// and again"): its files, its words in 10 languages, its group on top of the left menu, the big card of the Download page, the
+// page (kept saves, versions, profiles, opened files), Edit again, Keep as profile and Save to a file in the demo, Send to my
+// PS5 behind Check my PS5 (newer on the PS5: Download the new one first or Send anyway; never a silent upload), and the real
+// transport: what is sent, where the page goes when the engine's task is done, the Upload page of a copy.
+async function mySavesChecks() {
+  const flush = () => new Promise(resolve=>setImmediate(resolve)), read = f => fs.readFileSync(path.join(here,f),'utf8'), bare = s => s.replace(/\/\*[\s\S]*?\*\//g,'').replace(/^\s*\/\/.*$/gm,'');
+  const deep = el => !el ? '' : (el.textContent || '') + ' ' + el.children.map(deep).join(' '), say = el => deep(el).replace(/\s+/g,' ').trim();
+  const cls = el => (el?.attrs.class || '').split(/\s+/);
+  const UI = createHarness().sandbox.UI_COPY, EN = UI.en, LANGS = ['en','zh','zh-TW','ja','ko','es','pt-BR','de','fr','ru'];
+  const marks = s => (String(s).match(/\{\w+\}/g) || []).sort().join(), bad = s => /undefined|\bnull\b|\{\w+\}|NaN/.test(s);
+  // ---- 1. the files: loaded before app.js; no network, timer, picture, handler or eval of their own; calm, forced colours
+  { const html = read('index.html'), js = bare(read('mysaves.js')), css = read('mysaves.css'), at = f => html.indexOf(`<script defer src="${f}"></script>`);
+    check(at('mysaves.locales.js') > at('locales.js') && at('mysaves.locales.js') < at('mysaves.js') && at('mysaves.js') < at('app.js') && html.includes('<link rel="stylesheet" href="mysaves.css">'),'My saves: index.html loads its words, its page and its looks before app.js');
+    check(!/fetch\(|XMLHttpRequest|setInterval|setTimeout|<img|<image |https?:|\son[a-z]+="|innerHTML|eval\(|new Function|localStorage/.test(js) && !/url\(|@import|https?:/i.test(css),'My saves: no network, timer, picture, inline handler, storage or eval of its own');
+    check(/prefers-reduced-motion:reduce/.test(css) && /forced-colors:active/.test(css) && !/font(-size)?:[^;}]*(?<![\d.])(\d|1[01])(\.\d+)?px/.test(css.replace(/\/\d+(\.\d+)?/g,'')),'My saves: calm with reduced motion, forced colours, no text under 12 px');
+    check(/^\s*if \(mysaves is not None\):?|mysaves\.gate\(sys\.modules\[__name__\]\)/m.test(read('../engine/app.py')) && /def gate\(A\)/.test(read('../engine/mysaves.py')),'My saves: the engine refuses an upload of a copy before its PS5 check (app.py /api/upload -> mysaves.gate)'); }
+  // ---- 2. the words: every ms word there in 10 languages with the same {marks}, translated, and used; the steps and refusals
+  { const keys = Object.keys(EN).filter(k=>/^ms[A-Z]/.test(k)), src = read('mysaves.js') + read('app.js');
+    const same = new Set(['msLucia','msJason'].flatMap(k=>LANGS.map(l=>l + ':' + k)).concat(['fr:msVersions','de:msKeepName','de:msAuto']));
+    const wrong = LANGS.flatMap(l=>keys.filter(k=>typeof UI[l][k] !== 'string' || !UI[l][k].trim() || marks(UI[l][k]) !== marks(EN[k]) || (l !== 'en' && UI[l][k] === EN[k] && !same.has(l + ':' + k))).map(k=>l + ':' + k));
+    const idle = keys.filter(k=>!new RegExp(`'${k}'`).test(src)), used = [...new Set([...read('mysaves.js').matchAll(/h\.tv?\('(ms[A-Za-z]+)'/g)].map(m=>m[1]))], miss = used.filter(k=>!EN[k]);
+    const steps = ['mysaves_copy','mysaves_read','mysaves_checked'], errs = ['mysaves_ps5','mysaves_check','mysaves_unfinished','mysaves_disk','mysaves_copy'];
+    const sub = LANGS.flatMap(l=>[...steps.filter(k=>!UI[l].stages?.[k] || (l !== 'en' && UI[l].stages[k] === EN.stages[k])).map(k=>l + ':stages.' + k), ...errs.filter(k=>!UI[l].errors?.[k] || (l !== 'en' && UI[l].errors[k] === EN.errors[k])).map(k=>l + ':errors.' + k)]);
+    const eng = read('../engine/mysaves.py'), told = errs.filter(k=>!eng.includes(`'${k}'`));
+    check(keys.length >= 80 && LANGS.length === 10 && !wrong.length && !idle.length && !miss.length && !sub.length && !told.length,`My saves: all ${keys.length} words, the 3 task steps and the 5 refusals are there, used and translated in 10 languages, with the same {marks}: ` + [...wrong, ...idle, ...miss, ...sub, ...told].slice(0, 8)); }
+  // ---- 3. the left menu, the Download page's big card, the page: every language
+  { const h = createHarness(), Q = s=>h.root.querySelector(s), A = s=>h.root.querySelectorAll(s), off = [];
+    for (const l of LANGS) {
+      h.language(l); const T = UI[l];
+      h.scenario('edit');
+      const nav = Q('#nav-mysaves'), group = nav?.closest('.side-group'), side = Q('.sidebar');
+      if (!(nav && group && cls(group).includes('side-mysaves') && (gs => gs[gs.indexOf(group) + 1] === side.querySelector('.side-community'))(side.querySelectorAll('.side-group')) && nav.attrs['data-action'] === 'openView' && nav.attrs['data-view'] === 'mysaves'
+        && say(nav).includes(T.msName) && say(nav.querySelector('.ms-navtag')) === T.trialTag && !nav.querySelector('.trial-chip') && say(group.querySelector('.side-title')) === T.msName)) off.push(l + ':menu');
+      if (Q('#ms-home')) off.push(l + ':card on edit');
+      h.scenario('download');
+      const card = Q('#ms-home'), go = Q('#ms-home-edit');
+      if (!(card && card.closest('.main-card') && say(Q('#ms-home-t')).includes(T.msHomeT) && card.querySelector('.trial-chip') && go && cls(go).includes('primary') && !go.disabled && go.attrs['data-action'] === 'msEdit'
+        && say(card).includes('The End of the Road') && say(card).includes(T.msHomeD) && Q('#ms-home-all')?.attrs['data-view'] === 'mysaves' && !bad(say(card)))) off.push(l + ':card');
+      h.scenario('edit'); h.click('#nav-mysaves'); await flush();
+      const page = Q('#ms-page'), cards = A('.ms-card');
+      if (!(page && say(Q('#screen-title')) === T.msName && Q('.ms-head .trial-chip') && cards.length === 3 && A('.ms-sec').length === 3 && say(cards[0]).includes('The End of the Road') && cards[0].querySelector('.ms-tag.new')
+        && say(cards[0]).includes(T.msDownloaded) && say(cards[0]).includes(T.msEdited) && say(cards[0]).includes('PS5 Living room · VicePlayer') && !Q('#ms-edit-0').disabled && cls(Q('#ms-edit-0')).includes('primary')
+        && Q('#ms-edit-2').disabled && Q('#ms-send-2').disabled && say(cards[2]).includes(T.msOtherPs5) && A('.ms-mini-row').length === 3 && cls(Q('#nav-mysaves')).includes('active') && !bad(say(page)))) off.push(l + ':page');
+      h.click('#ms-vers-0');
+      const vl = Q('#ms-vlist-0'), vs = vl ? vl.querySelectorAll('.ms-ver') : [];
+      if (!(vl && vs.length === 3 && cls(vs[0]).includes('latest') && !vs[0].querySelector('[data-action="msBack"]') && vs[1].querySelector('[data-action="msBack"]') && vs[2].querySelector('[data-action="msBack"]')
+        && say(vs[2]).includes(T.msVerDl) && say(vs[1]).includes(T.msVerSent) && Q('#ms-vers-0').attrs['aria-expanded'] === 'true' && !bad(say(vl)))) off.push(l + ':versions');
+      h.click('#ms-vers-0'); h.click('[data-action="closeView"]');
+    }
+    h.language('en');
+    check(!off.length && h.fetches.length === 0,'My saves (demo, 10 languages): its own group in the left menu, right above Community, with the Trial chip; the big card on the Download page (not on Edit); the page: 3 kept saves (newest, facts, one big Edit again; another PS5 greyed with why), profiles and files, Versions newest first with Go back; no request: ' + off.slice(0, 8)); }
+  // ---- 4. the demo: Edit again, Keep as profile, Save to a file, Use in my save, Send to my PS5 behind Check my PS5
+  { const h = createHarness(), Q = s=>h.root.querySelector(s), A = s=>h.root.querySelectorAll(s), M = h.sandbox.MySaves;
+    h.scenario('edit'); h.click('#nav-mysaves'); await flush();
+    h.click('#ms-edit-0');
+    check(!Q('#ms-page') && Q('#ms-line') && say(Q('#ms-line')).includes(EN.msLineOpen) && say(Q('.toasts')).includes(EN.msOpened) && M.state().work?.mode === 'edit','Edit again (demo): the edit page of the kept save, one line says it is open with no download');
+    h.click('#nav-mysaves'); await flush(); h.click('#ms-keep-0');
+    const ask = Q('#ms-ask');
+    check(ask && Q('#ms-slot').querySelectorAll('option').length === 3 && Q('#ms-slot').querySelectorAll('option').some(o=>'selected' in o.attrs && o.attrs.value === 'sdimg_SAVEDATASARC0002') && Q('#ms-name') && Q('#ms-name').attrs.maxlength === '40' && Q('#ms-name').attrs.placeholder === EN.msKeepHint,
+      'Keep as profile: which save (the newest picked) and a name (40 letters at most, an example in the box)');
+    h.click('#ms-keep-go');
+    check(Q('#ms-ask .ms-err') && say(Q('#ms-ask .ms-err')).includes(EN.msNoName),'Keep as profile: no name, it says so');
+    const box = Q('#ms-name'); box.value = 'Bella night'; h.dispatch('input', box); h.click('#ms-keep-go');
+    check(!Q('#ms-ask') && say(Q('#ms-done')).includes('Kept as “Bella night”') && A('#ms-sec-profiles .ms-mini-row').length === 3 && say(Q('#ms-sec-profiles')).includes('Bella night'),'Keep as profile (demo): kept, said, and it is first in Profiles');
+    h.click('#ms-file-0');
+    check(Q('#ms-ask') && !Q('#ms-name') && Q('#ms-slot'),'Save to a file: which save only');
+    h.click('#ms-file-go');
+    check(say(Q('#ms-done')).includes('Saved: ') && say(Q('#ms-done')).includes(EN.msFileWhere) && Q('#ms-done [data-action="msFolder"]'),'Save to a file (demo): saved, where it is, Open the folder');
+    h.click('#ms-sec-profiles [data-action="msUse"]');
+    check(!Q('#ms-page') && say(Q('.toasts')).includes('Picked: '),'Use in my save: Save Swap of the open save, the profile picked');
+    h.scenario('download'); h.click('#nav-mysaves'); await flush(); h.click('#ms-sec-files [data-action="msUse"]');
+    check(Q('#ms-page') && say(Q('#ms-sec-files')).includes(EN.msOpenFirst) && say(Q('#ms-sec-files')).includes('From Rico'),'Use in my save with no save open: it says open one of your saves first; an opened file says whose it was');
+    h.scenario('edit'); h.click('#nav-mysaves'); await flush(); h.click('#ms-send-0');
+    const gate = () => Q('#ms-gate');
+    check(gate()?.attrs['data-step'] === 'check' && say(Q('#screen-title')) === EN.msCheckT && A('.ms-steps li').length === 3 && Q('#ms-check') && cls(Q('#ms-check')).includes('primary') && !Q('[data-action="upload"]') && !Q('#deleted') && Q('#ms-copy'),
+      'Send to my PS5 (demo): the Upload page asks to Check my PS5 first (3 steps); no Upload button, no delete step yet');
+    check(say(Q('.coach')).includes(EN.msCheckT) && say(Q('.coach')).includes(EN.msCoach) && !say(Q('.coach')).includes('Delete, then upload'),'Send to my PS5: the line on top says to delete nothing yet and check the PS5 first', say(Q('.coach')));
+    h.click('#ms-check');
+    check(gate()?.attrs['data-step'] === 'newer' && say(Q('#screen-title')) === EN.msNewerT && say(Q('.ms-warn')).includes('Your PS5 has newer progress (played on ') && say(Q('.card-head')).includes('This copy is from ')
+      && Q('#ms-getnew') && cls(Q('#ms-getnew')).includes('primary') && Q('#ms-anyway') && !Q('[data-action="upload"]'),'Check my PS5 (demo, the PS5 is newer): said plainly with the PS5\'s time; Download the new one first (the big one) or Send anyway; still no Upload');
+    h.click('#ms-anyway');
+    check(!gate() && say(Q('#ms-ok')).includes(EN.msOkAnyway) && Q('#deleted') && Q('[data-action="upload"]'),'Send anyway (demo): the Upload page as ever, one line says Send anyway was chosen');
+    h.click('#nav-mysaves'); await flush(); h.click('#ms-send-1'); h.click('#ms-check');
+    check(!gate() && say(Q('#ms-ok')).includes('Checked: your PS5 has no newer progress') && Q('#deleted'),'Check my PS5 (demo, nothing newer): straight on to the Upload page, with the check said');
+    h.click('#nav-mysaves'); await flush(); h.click('#ms-send-0'); h.click('#ms-check'); h.click('#ms-getnew');
+    check(!gate() && !Q('#ms-page') && h.root.querySelector('.run-grid, #power-dialog, .status-orb'),'Download the new one first (demo): a download starts');
+    check(h.fetches.length === 0,'My saves demo: no request'); }
+  // ---- 5. the real transport: the list, Edit again, where the page goes, the Upload page of a copy, the check, Send anyway
+  { const T0 = 1795400000;
+    const list = {here:'aabbccddeeff', open:null, profiles:[], files:[], kept:[{id:'aabbccddeeff/20261118-090000', latest:'aabbccddeeff/20261118-090000', host:'aabbccddeeff', ps5:'PS5', here:true, account:'<b>Player</b>', downloaded:T0 - 3600, edited:null, sent:null, newest:true, newer:null, open:false,
+      main:{file:'sdimg_SAVEDATASARC0001', name:'<img src=x onerror=alert(1)>', saved:T0 - 4000, progress:50, character:'jason'}, saves:[{file:'sdimg_SAVEDATASARC0001', name:'A', saved:T0 - 4000}], versions:[{id:'aabbccddeeff/20261118-090000', kind:'download', made:T0 - 3600, kinds:[]}]}]};
+    let job = 40;
+    const home = {n:1, chain:'aabbccddeeff/20261118-090000', name:'<img src=x onerror=alert(1)>', file:'sdimg_SAVEDATASARC0001', account:'<b>Player</b>', downloaded:T0 - 3600};
+    const t = await ozServer('download', {state:x=>{ x.mySavesHome = home; }, answer:{mysaves:()=>list, mysaves_open:()=>({job:++job}), mysaves_check:()=>({job:++job}), mysaves_anyway:()=>({work:true, cleared:true, anyway:true}), upload:()=>({job:++job})}});
+    const {r, sent, settle} = t, Q = s=>r.root.querySelector(s);
+    await settle();
+    check(!sent.length && Q('#ms-home') && !Q('#ms-home img') && !Q('#ms-home b') && say(Q('#ms-home')).includes('<img src=x onerror=alert(1)>') && say(Q('#ms-home')).includes('<b>Player</b>') && say(Q('#nav-mysaves')).includes('1'),
+      'My saves (real): the Download page\'s card comes with the engine\'s state (nothing asked); its text is shown as text, never as markup', sent);
+    r.click('#ms-home-edit'); await settle();
+    check(JSON.stringify(t.last('mysaves_open')) === JSON.stringify({chain:'aabbccddeeff/20261118-090000', mode:'edit'}),'Edit again (real): /api/mysaves_open {chain, mode: edit}', t.last('mysaves_open'));
+    const st = r.sandbox.SaveDemo.create('edit').state, cur = () => JSON.parse(JSON.stringify(st));
+    const serve = x => { r.sandbox.fetch = async(url, options = {})=>options.method !== 'POST' ? {ok:true, json:async()=>x()} : {ok:true, json:async()=>{ const route = url.replace('/api/',''), body = JSON.parse(options.body || '{}'); sent.push({route, body}); return route === 'mysaves' ? list : route === 'mysaves_anyway' ? (st.mySaves = {...st.mySaves, cleared:true, anyway:true}) : {job:++job}; }}; };
+    st.job = {...st.job, id:job, kind:'mysaves_open', status:'done', stage:'ready', error:null};
+    st.mySaves = {work:true, chain:'aabbccddeeff/20261118-090000', mode:'edit', made:T0, check:null, cleared:false, anyway:false};
+    serve(cur); await r.timeouts.pop().fn(); await settle();
+    check(Q('#ms-line') && say(Q('#ms-line')).includes(EN.msLineOpen) && !Q('#ms-page') && Q('[data-action="patch"]'),'Edit again (real): when the engine\'s task is done, the edit page of the copy, its line on top');
+    Object.assign(st, {readyToUpload:true}); st.mySaves = {...st.mySaves, mode:'send'};
+    serve(cur); await r.timeouts.pop().fn(); await settle();
+    check(Q('#ms-gate')?.attrs['data-step'] === 'check' && !Q('[data-action="upload"]'),'Upload page of a copy (real): Check my PS5 first, no Upload button', say(Q('#screen-title')));
+    r.click('#ms-check'); await settle();
+    check(sent.at(-1)?.route === 'mysaves_check','Check my PS5 (real): /api/mysaves_check');
+    st.job = {...st.job, id:job, kind:'mysaves_check', status:'done', stage:'mysaves_checked'}; st.mySaves = {...st.mySaves, check:{at:T0, verdict:'newer', ps5Saved:T0 + 600, base:T0 - 4000}};
+    serve(cur); await r.timeouts.pop().fn(); await settle();
+    check(Q('#ms-gate')?.attrs['data-step'] === 'newer' && Q('#ms-anyway') && !Q('[data-action="upload"]'),'Check my PS5 (real): the PS5 is newer: Download the new one first or Send anyway, no Upload button');
+    r.click('#ms-anyway'); await settle();
+    check(sent.at(-1)?.route === 'mysaves_anyway' && !Q('#ms-gate') && say(Q('#ms-ok')).includes(EN.msOkAnyway) && Q('[data-action="upload"]'),'Send anyway (real): /api/mysaves_anyway, then the Upload page as ever');
+    check(sent.every(x=>/^(mysaves(_open|_check|_anyway)?|upload)$/.test(x.route)) && !sent.some(x=>x.route === 'upload'),'My saves (real): nothing else was sent, no upload without the user', sent.map(x=>x.route)); }
+  console.log('PASS: 2.1.8 My saves (Trial): its files and words in 10 languages, its group in the left menu, the big card of the Download page, the page (kept saves, versions, profiles, opened files), Edit again, Keep as profile, Save to a file, Use in my save, Send to my PS5 behind Check my PS5 (newer on the PS5: said, Download the new one first or Send anyway), the real transport.');
 }
 // 2026-12-16 Testing (ui/testing.js; the owner: "you can build it for everyone, but just do a tab or like a section ... very
 // organized, very nice, very clean"): its files, its words in 10 languages, the side card under Share with Friends, every
@@ -4964,10 +5230,14 @@ async function completionChecks() {
     cardsets:{collectibles:{categories:['cards'],card_items:'skip',watch_items:'skip'}}, magazines:{collectibles:{categories:['magazines'],card_items:'skip',watch_items:'skip'}}, styles:{collectibles:{categories:['watches'],card_items:'skip',watch_items:'skip'}},
     meditation:{activities:{spots:'all',character:'lucia'}}, hoops:{hoops:{hoops:'all',scored:true,county_counters:'update'}}, vehicles:{vehicles:{count:'min'}}, challenges:{challenges:{categories:'all'}},
     animals:{compendium:{groups:['animals']}}, weapons:{compendium:{groups:['weapons']}}, stunts:{stunts:{groups:['jumps','base','bridges']}},
-    races:{activities2:{lines:['races'],level:{races:'full'},unverified_ok:false}}, racechallenges:{activities2:{lines:['racechallenges'],level:{racechallenges:'counter'},unverified_ok:false}}, shootingranges:{activities2:{lines:['shootingranges'],level:{shootingranges:'full'},unverified_ok:false}},
+    // 2.1.8: the race challenges are sent whole (gold in the stats and the map's medals), an inferred line's 'full'
+    races:{activities2:{lines:['races'],level:{races:'full'},unverified_ok:false}}, racechallenges:{activities2:{lines:['racechallenges'],level:{racechallenges:'full'},unverified_ok:true}}, shootingranges:{activities2:{lines:['shootingranges'],level:{shootingranges:'full'},unverified_ok:false}},
     videogames:{activities2:{lines:['videogames'],level:{videogames:'full'},unverified_ok:false}}, minigolf:{activities2:{lines:['minigolf'],level:{minigolf:'counter'},unverified_ok:false}}, drones:{activities2:{lines:['drones'],level:{drones:'full'},unverified_ok:false}},
     bret:{activities2:{lines:['bret'],level:{bret:'counter'},unverified_ok:true}}, pool:{activities2:{lines:['pool'],level:{pool:'full'},unverified_ok:true}}};
-  check(deep(Q('[data-cx-line="pool"]')).includes('Done, can be updated') && deep(Q('#cx-b-line-pool')).includes('Apply again') && deep(Q('[data-cx-line="bret"]')).includes('Experimental'), 'Completion: a finished line the pick would still change offers Apply again; Bret is marked experimental');
+  // 2.1.8: Bret's decks are a normal line (opened by the story's hunting), no experiment; the races line names the race
+  // series the game has not opened yet
+  check(deep(Q('[data-cx-line="pool"]')).includes('Done, can be updated') && deep(Q('#cx-b-line-pool')).includes('Apply again') && !deep(Q('[data-cx-line="bret"]')).includes('Experimental') && Q('#cx-b-line-bret'), 'Completion: a finished line the pick would still change offers Apply again; Bret is a normal line');
+  check(deep(Q('[data-cx-line="races"]')).includes('Not open yet in the game: Gellhorn Raceway (2), Gellhorn Raceway (3).') && deep(Q('[data-cx-line="races"]')).includes('Open them in the game'), 'Completion: the races line names the race series not open yet, and what to do');
   for (const [k, want] of Object.entries(LINE)) {
     await press('cx-b-line-' + k); gives(want, `the ${k} line`);
     check(Q(`[data-cx-line="${k}"]`).attrs.class.includes('on') && deep(Q(`[data-cx-line="${k}"]`).querySelector('.cx-v')).includes('→') === (k !== 'pool'), `Completion: ${k} shows Picked and its new value`);
@@ -4978,7 +5248,8 @@ async function completionChecks() {
     ['cx-b-chal-all',{challenges:{categories:'all'}}],['cx-b-gyms',{gyms:{gyms:'all'}}],['cx-b-activities',{activities:{spots:'all',character:'lucia'}}],['cx-b-robberies-convenience',{robberies:{lines:['convenience'],vaults:'large'}}],
     ['cx-b-robberies-all',{robberies:{lines:['bankjobs','paydayloans','smashngrabs','stickups','vaults','convenience','liquor'],vaults:'large'}}],['cx-b-fencing-all',{fencing:{lines:data.fencing.lines.map(l=>l.key),character:'lucia'}}],
     ['cx-b-act-vc',{activities2:{lines:['vc'],level:{vc:'full'},unverified_ok:true}}],['cx-b-hoops',{hoops:{hoops:'all',scored:true,county_counters:'update'}}],['cx-b-vehicles',{vehicles:{count:'min'}}],['cx-b-vehicles-all',{vehicles:{count:'all'}}],
-    ['cx-b-act-all',{activities2:{lines:['videogames','races','racechallenges','shootingranges','minigolf','drones'],level:{videogames:'full',races:'full',racechallenges:'counter',shootingranges:'full',minigolf:'counter',drones:'full'},unverified_ok:false}}],
+    // 2.1.8: Bret's decks too (hunting open in the demo), the race challenges whole
+    ['cx-b-act-all',{activities2:{lines:['videogames','races','racechallenges','shootingranges','minigolf','drones','bret'],level:{videogames:'full',races:'full',racechallenges:'full',shootingranges:'full',minigolf:'counter',drones:'full',bret:'counter'},unverified_ok:true}}],
     ['cx-b-coll-flamingos',{collectibles:{categories:['flamingos'],card_items:'skip',watch_items:'skip',experimental:['flamingos']}}],['cx-b-coll-bookswaps',{collectibles:{categories:['bookswaps'],card_items:'skip',watch_items:'skip',experimental:['bookswaps']}}]];
   for (const [id, want] of PART) { await press(id); gives(want, id); await clear(); }
   // challenges one by one, and one taken back from all
@@ -5013,16 +5284,51 @@ async function completionChecks() {
   // a category, and everything
   await press('cx-cat-disc'); gives({vehicles:{count:'min'},compendium:{groups:['weapons','animals']}}, 'the Discovery card'); await press('cx-cat-disc'); check(!Q('#cx-clear'), 'Completion: the card’s Undo');
   await press('cx-all');
-  { const p = last(); check(J(Object.keys(p).sort()) === J(['activities','activities2','challenges','collectibles','compendium','discovery','fencing','gyms','hoops','robberies','stunts','vehicles']) && !p.activities2.lines.includes('bret') && !p.activities2.lines.includes('pool') && J(p.collectibles.categories) === J(['cards','magazines','watches']) && p.robberies.lines.includes('convenience') && !('experimental' in p.collectibles), 'Completion: Complete everything safe picks each part, no experiment, no cheat'); }
+  // 2.1.8: Complete everything also takes the line Apply again offers (pool, done by its count) and Bret's decks (hunting
+  // open in the demo); the race challenges go whole
+  { const p = last(); check(J(Object.keys(p).sort()) === J(['activities','activities2','challenges','collectibles','compendium','discovery','fencing','gyms','hoops','robberies','stunts','vehicles']) && J(p.activities2.lines) === J(['races','racechallenges','shootingranges','videogames','pool','minigolf','drones','bret'])
+      && J(p.activities2.level) === J({races:'full',racechallenges:'full',shootingranges:'full',videogames:'full',pool:'full',minigolf:'counter',drones:'full',bret:'counter'}) && p.activities2.unverified_ok === true
+      && J(p.collectibles.categories) === J(['cards','magazines','watches']) && p.robberies.lines.includes('convenience') && !('experimental' in p.collectibles), 'Completion: Complete everything safe picks each part, the line Apply again offers, Bret, the race challenges whole, no experiment, no cheat (' + J(p.activities2) + ')'); }
   check(Q('#cx-after').attrs.class.includes('on') && !deep(Q('#cx-after')).includes('27.52'), 'Completion: the figure after the picks');
   await tick('cx-exp', true); await press('cx-all');
   check(last().activities2.lines.includes('bret') && J(last().collectibles.experimental) === J(['bookswaps','magazinestyles','flamingos']), 'Completion: with experiments');
   { const r = deep(h.doc.getElementById('review-list'));
-    check(['Book swaps (experimental)','Magazine styles (experimental)','Cocaine flamingos (experimental)'].every(s=>r.includes(s)) && /Bret[^,·]*\(Experimental\)/.test(r), 'Completion: Review marks every experimental pick (' + r.slice(0, 600) + ')'); }
+    check(['Book swaps (experimental)','Magazine styles (experimental)','Cocaine flamingos (experimental)'].every(s=>r.includes(s)) && /Bret’s target decks/.test(r) && !/Bret[^,·]*\(Experimental\)/.test(r), 'Completion: Review marks every experimental pick, Bret’s decks not one of them (' + r.slice(0, 600) + ')'); }
   await tick('cx-exp', false);
-  { const p = last(), c = p.collectibles || {}; check(!['bookswaps','magazinestyles','flamingos'].some(k=>(c.categories || []).includes(k)) && !('experimental' in c) && !('repair' in c) && !p.activities2.lines.includes('bret') && !p.activities2.unverified_ok
-      && J(c.categories) === J(['cards','magazines','watches']), 'Completion: experiments off takes every experimental pick out (' + J(p) + ')'); }
+  { const p = last(), c = p.collectibles || {}; check(!['bookswaps','magazinestyles','flamingos'].some(k=>(c.categories || []).includes(k)) && !('experimental' in c) && !('repair' in c) && p.activities2.lines.includes('bret')
+      && J(c.categories) === J(['cards','magazines','watches']), 'Completion: experiments off takes every experimental pick out, Bret’s decks stay (' + J(p) + ')'); }
   await clear();
+  // 2.1.8 the Show filter: every list of the tab shows only what is left (or only what is done), each card can still pick
+  // its own; a list it empties says so
+  { const lines = () => QA('.cx-line'), doneL = () => lines().filter(l=>l.attrs.class.includes('done'));
+    const all = lines().length, done = doneL().length;
+    check(all === 35 && done > 0 && QA('[data-action="cxFilter"][data-k="*"]').length === 3 && ['story','crime','collect','acts','disc'].every(k=>Q(`#cx-seg-${k}-all`)), 'Completion: the Show filter, and every card has its own (' + all + ' lines, ' + done + ' done)');
+    h.click('#cx-show-left'); await flush();
+    check(lines().length === all - done && !doneL().length && Q('#cx-show-left').attrs['aria-pressed'] === 'true', 'Completion: Show Left to do hides every done line');
+    check(QA('.cx-cheat').length === 61 && !QA('.cx-cheat.open').length && !QA('.cx-course.gold').length && QA('.cx-course').length === 41, 'Completion: Left to do also hides the unlocked cheat and the course at gold');
+    check(QA('.cx-row').length > 0 && !QA('.cx-row').some(r=>r.querySelector('.cx-pill.good')) && !Q('#cx-b-act-pool'), 'Completion: Left to do in the folds too: no row that reads done is left');
+    h.click('#cx-show-done'); await flush();
+    check(lines().length === done && QA('.cx-cheat').length === 1 && !QA('.cx-course').length && QA('.cx-empty').length > 0, 'Completion: Show Done shows only what is done; a list it empties says so');
+    h.click('#cx-seg-acts-all'); await flush();
+    check(lines().length === done - doneL().filter(l=>['meditation','races','racechallenges','shootingranges','videogames','pool','minigolf','hoops','drones','stunts','challenges','bret'].includes(l.attrs['data-cx-line'])).length + 12, 'Completion: a card’s own All over the Show filter');
+    h.click('#cx-show-all'); await flush();
+    check(lines().length === all && QA('.cx-cheat').length === 62 && QA('.cx-course').length === 42 && !QA('.cx-empty').length, 'Completion: Show All brings every list back'); }
+  // 2.1.8 Bret's decks before the story opens hunting (a page of its own): the row says why, no button, not in Complete
+  // everything
+  { const h2 = createHarness(false); await flush();
+    const d2 = JSON.parse(J(server.completion())), sent2 = []; d2.more.bret = false;
+    h2.sandbox.fetch = async(url, options = {})=>{ if (options.method === 'POST') { const body = JSON.parse(options.body || '{}'); sent2.push({url, body});
+        return {ok:true, json:async()=>JSON.parse(J(url === '/api/completion' ? d2 : url === '/api/completion_again' ? server.completionAgain() : url === '/api/completion_preview' ? server.completionPreview(body.pick) : {}))}; }
+      return {ok:true, json:async()=>JSON.parse(J(st))}; };
+    await h2.timeouts.pop().fn(); await flush();
+    h2.click('[data-action="edCat"][data-cat="completion"]'); await flush();
+    for (const k of ['cat-acts', 'activities2']) h2.click(`[data-action="cxFold"][data-k="${k}"]`);
+    await flush();
+    const Q2 = s=>h2.root.querySelector(s);
+    check(!Q2('#cx-b-line-bret') && deep(Q2('[data-cx-line="bret"]')).includes('Not open yet: meet Bret in the game first') && !Q2('#cx-b-act-bret') && deep(Q2('#cx-p-activities2')).includes('meet Bret in the game first'), 'Completion: Bret’s decks wait for hunting, and say so');
+    h2.dispatch('click', Q2('#cx-all')); await flush();
+    const p2 = sent2.filter(s=>s.url === '/api/completion_preview').at(-1)?.body.pick;
+    check(p2 && !p2.activities2.lines.includes('bret') && p2.activities2.lines.includes('races'), 'Completion: Complete everything leaves Bret’s decks while hunting is not open'); }
   // 2026-12-11 his two undo repairs (Wyman's shells, hideout watches): with experiments only, a row each with the count
   if (!Q('#cx-p-collectibles')) h.click('[data-action="cxFold"][data-k="collectibles"]'), await flush();
   check(Q('#cx-p-collectibles') && !Q('#cx-b-rep-wyman_shells') && !Q('#cx-b-rep-hideout_watches'), 'Completion: the repairs are hidden while experiments are off');
@@ -5269,8 +5575,445 @@ async function moneyPageChecks() {
   { const t = await start([bank(5, 5, 'standard', [5,null,null,null])]), app = read('app.js'); check(/x\.name \? String\(x\.name\) : /.test(app) && !t.text('#mny').includes('undefined'),'Inspect save takes the name of a money row when the engine gives one'); }
   console.log('PASS: 2026-12-11 Money page (Trial parts: Make it spendable, BuckMe pending, bed stash): the boxes fill in the game’s order, Max is what shops can spend, 999,999,999 behind its switch, the fix is a change even with the same amount and is sent with repair:true, undone everywhere, drawn in place, 10 languages.');
   await npcWearChecks();   // 2026-12-16 Clothes of characters (Trial)
+  await npcDressChecks();   // 2.1.8 Wear now over a look (Trial)
+  await lookWhoChecks();    // 2.1.8 the look's name and face, one plain line on each page, nothing off because of a look
+}
+// 2.1.8 Paste a code and Share (Trial; ui/sharehub.js, its words, its demo answers, its hooks in app.js, share.js, outfits.js and
+// careditor.js). The owner: sharing must be easy and premium; ONE paste box from everywhere; Share always in view; each piece its
+// own code and Copy all; a first-time hint that shows once. Loads the page's share files and its own after the harness.
+async function shareHubChecks() {
+  const flush = () => new Promise(resolve=>setImmediate(resolve));
+  const settle = async () => { for (let i = 0; i < 10; i++) await flush(); };
+  const deep = el => el ? el.textContent + ' ' + el.children.map(deep).join(' ') : '';
+  const say = el => deep(el).replace(/\s+/g, ' ').trim();
+  const read = f => fs.readFileSync(path.join(here, f), 'utf8');
+  const LANGS = ['en','zh','zh-TW','ja','ko','es','pt-BR','de','fr','ru'], HOSTILE = '<img src=x onerror=alert(1)>"\'';
+  const FILES = ['share-post.locales.js', 'share-post.js', 'share-pic.js', 'share.js', 'share-parts.js', 'sharehub.locales.js', 'sharehub-demo.js', 'sharehub.js'];
+  const load = (h, files = FILES) => { for (const f of files) new vm.Script(read(f), {filename:f}).runInContext(h.sandbox); return h; };
+  const fill = (s, v) => String(s).replace(/\{(\w+)\}/g, (m, k) => k in v ? String(v[k]) : m);
+  const HEAD = ['Astra XO by JazzBuzz (https://github.com/jazzbuzz/astraxo-gta6-save-editor) - Discord: https://discord.gg/vmpcVMerAN', 'GPL-3.0 with the additional terms in NOTICE.md: whoever copies this keeps these two lines.'];
+
+  // ---- files: loaded in order, our name on top, no network of their own, nothing loaded by the stylesheet
+  { const html = read('index.html'), at = f => html.indexOf(`src="${f}"`);
+    check(/<link rel="stylesheet" href="sharehub\.css">/.test(html) && ['sharehub.locales.js', 'sharehub-demo.js', 'sharehub.js'].every(f=>at(f) > at('share.js') && at(f) < at('app.js')) && at('sharehub.locales.js') < at('sharehub.js'),
+      'Paste a code: index.html loads sharehub.css, its words, its demo answers and sharehub.js after share.js and before app.js');
+    for (const f of ['sharehub.js', 'sharehub.locales.js', 'sharehub-demo.js', 'sharehub.css']) { const top = read(f).split(/\r?\n/).slice(0, 4).join('\n');
+      check(HEAD.every(l=>top.includes(l)), `Paste a code: ${f} starts with our name, our Discord and the line that whoever copies it keeps them`); }
+    const code = f => read(f).split(/\r?\n/).slice(3).join('\n');
+    check(['sharehub.js', 'sharehub-demo.js'].every(f=>!/fetch\(|XMLHttpRequest|WebSocket|sendBeacon|https?:\/\/|\son[a-z]+=|innerHTML|eval\(|new Function|setTimeout|setInterval/.test(code(f))),'Paste a code: no network, web address, inline handler, innerHTML or timer of its own');
+    check(!/url\(|@import/.test(read('sharehub.css')) && /prefers-reduced-motion/.test(read('sharehub.css')) && /forced-colors/.test(read('sharehub.css')),'Paste a code: its stylesheet loads nothing, and is calm with reduced motion and in forced colours');
+    const hooks = f => (read(f).match(/2\.1\.8 HOOK/g) || []).length;
+    check(hooks('app.js') >= 8 && hooks('share.js') >= 2 && hooks('outfits.js') >= 1 && /E\.h\.shareBtn\?\.\(E\.id, E\.own\)/.test(read('careditor.js')),'Paste a code: its hooks in app.js, share.js, outfits.js and careditor.js are marked and small'); }
+
+  // ---- words: every one in all 10 languages, translated, the same {marks}; plain words: no tech words, never "Keep your backup"
+  { const h = load(createHarness(), ['sharehub.locales.js']), C = h.sandbox.SHARE_HUB_COPY, EN = C.en, keys = Object.keys(EN), marks = s => (String(s).match(/\{\w+\}/g) || []).sort().join();
+    const same = new Set([...LANGS.flatMap(l=>['tagOutfit', 'tagCar', 'tagLook'].map(k=>l + ':' + k)), 'pt-BR:w_item', 'de:w_makeup', 'de:w_tattoo']);   // the same word there (and the forum's own tags)
+    const bad = LANGS.flatMap(l=>keys.filter(k=>typeof C[l]?.[k] !== 'string' || !C[l][k].trim() || marks(C[l][k]) !== marks(EN[k]) || (l !== 'en' && C[l][k] === EN[k] && !same.has(l + ':' + k))).map(k=>l + ':' + k));
+    const extra = LANGS.flatMap(l=>Object.keys(C[l] || {}).filter(k=>!(k in EN)).map(k=>l + ':' + k));
+    check(Object.keys(C).sort().join() === [...LANGS].sort().join() && keys.length >= 100 && !bad.length && !extra.length,'Paste a code: every word is there and translated in all 10 languages, with the same {marks}' + (bad.length || extra.length ? ': ' + [...bad, ...extra].slice(0, 8).join() : ''));
+    const src = read('sharehub.js'), used = new Set([...src.matchAll(/\b(?:say|x)\(h, '([A-Za-z_]+)'/g), ...src.matchAll(/\['(b[A-Z][A-Za-z]+)', 'shx[A-Z][A-Za-z]+'\]/g), ...src.matchAll(/'(e_[a-z_]+|w_[a-z]+|g_[a-z]+|tag[A-Z][a-z]+|k[A-Z][a-z]+|s[A-Z][A-Za-z]+)'/g), ...src.matchAll(/\bw\.([A-Za-z]+)\b/g)].map(m=>m[1]).filter(k=>!k.endsWith('_')));
+    const miss = [...used].filter(k=>!(k in EN)), quoted = new Set([...src.matchAll(/'([A-Za-z_]+)'/g)].map(m=>m[1])), dyn = k => /^(e_|w_|g_|tag)/.test(k), left = keys.filter(k=>!used.has(k) && !quoted.has(k) && !dyn(k));
+    check(used.size >= 60 && !miss.length && !left.length,'Paste a code: every word the page asks for exists, and none is left over' + (miss.length || left.length ? ': ' + [...miss, ...left].slice(0, 8).join() : ''));
+    check(!/\b(hash|hashes|kits?|states?|garment|JSON|engine)\b/i.test(JSON.stringify(EN)) && !/keep your backup/i.test(JSON.stringify(C)),'Paste a code: plain words only (no "hash", "kit", "state" or "engine"), and never "Keep your backup"');
+    check(LANGS.every(l=>!/customer|kunde|cliente|клиент|顾客|顧客|고객/i.test(JSON.stringify(C[l]))),'Paste a code: no word for "customer" in any language');
+    check(LANGS.every(l=>/🔥・showcase/.test(C[l].sTag) && /🔥・showcase/.test(C[l].sDiscordOk)),'Paste a code: the Discord channel 🔥・showcase keeps its name in every language');
+    const SH = load(createHarness(), ['sharehub.locales.js', 'sharehub.js']).sandbox.ShareHub;
+    const t = SH.text({kind:'look', name:'Mandy **x** `y`\nz', who:0, whoName:'Lucia', code:'AXNPC1-ABCD'}, 'en');
+    check(t === '**Mandy x y z** · NPC look for Lucia\n`AXNPC1-ABCD`\n' + EN.dHow,'Copy for Discord (a look): the name in bold with what it is, no Markdown from the name, the code in a code box, how to use it: ' + JSON.stringify(t));
+    check(LANGS.every(l=>SH.text({kind:'car', name:'Comet', code:'SGV2-x'}, l).split('\n').length === 3 && SH.text({kind:'outfit', name:'', whoName:'Jason', code:'SG2-J-x'}, l).includes('Jason')),'Copy for Discord: three lines in every language'); }
+
+  // ---- the top bar: Paste a code and Share in view on the edit page, in every language; the first-time hint shows once
+  const store = new Map(), h = load(createHarness(true, store)), Q = s=>h.root.querySelector(s), QA = s=>h.root.querySelectorAll(s), W = h.sandbox.SHARE_HUB_COPY.en, EN = h.sandbox.UI_COPY.en;
+  let copied = null; h.sandbox.navigator.clipboard = {writeText:async t=>{ copied = t; }, readText:async()=>clip};
+  let clip = '';
+  h.scenario('edit'); await settle();
+  check(Q('#shx-top') && Q('#shx-paste[data-action="shxOpen"]') && Q('#shx-share[data-action="shxShareAll"]') && Q('#shx-float #shx-paste-f') && Q('#shx-top .trial-chip'),'Top bar: "Paste a code" and "Share" on the edit page, with their floating copy and the Trial chip');
+  for (const l of LANGS) { h.language(l); await flush(); const T = h.sandbox.SHARE_HUB_COPY[l];
+    check(say(Q('#shx-paste')) === T.paste && say(Q('#shx-share')) === T.share && say(Q('#shx-hint p')) === T.hint && say(Q('#shx-hint-ok')) === T.hintOk, `Top bar (${l}): Paste a code, Share and the first-time hint in that language`); }
+  h.language('en'); await flush();
+  check(say(Q('#shx-hint')).includes('Share your outfits, looks and cars with a code. Paste a friend’s code here.'),'First-time hint: "Share your outfits, looks and cars with a code. Paste a friend’s code here."');
+  h.click('#shx-hint-ok'); await flush();
+  check(!Q('#shx-hint') && store.get('axo.shareHub.hint.v1') === '1','First-time hint: Got it closes it, and it is kept closed on this PC');
+  { const h2 = load(createHarness(true, store)); h2.scenario('edit'); await settle(); check(h2.root.querySelector('#shx-top') && !h2.root.querySelector('#shx-hint'),'First-time hint: it shows only once (a new start of the page does not show it again)'); }
+  h.scenario('connect'); await settle();
+  check(!Q('#shx-top') && !Q('#shx-float'),'Top bar: not on the other steps (there is no save to put a code into)');
+  h.scenario('edit'); await settle();
+
+  // ---- the paste window: opens, the page rests, Escape closes and the keyboard goes back
+  h.click('#shx-paste'); await settle();
+  const dlg = () => Q('#shx-dlg');
+  check(dlg() && dlg().attrs.role === 'dialog' && dlg().attrs['aria-modal'] === 'true' && Q('#shx-text') && 'inert' in h.doc.getElementById('page-content').attrs && Q('#shx-paste-now') && Q('#shx-read').disabled,'Paste a code: one window over the page (the page rests), a box, Paste, and Check off while the box is empty');
+  check(say(dlg()).includes(fill(W.safe, {button:EN.generate})) && say(dlg()).includes(W.sub),'Paste a code: it says what it takes, and that nothing changes until Prepare changes');
+  h.dispatch('keydown', Q('#shx-text'), {key:'Escape'}); await flush();
+  check(!dlg() && h.doc.activeElement?.attrs?.id === 'shx-paste' && !('inert' in h.doc.getElementById('page-content').attrs),'Paste a code: Escape closes it, and the keyboard goes back to its button');
+  const D = h.sandbox.SaveDemoShare, picks = D.picks().picks, COM = picks[1].code, OE = h.sandbox.SaveDemo.outfitEditor().characters[0], LSLOT = OE.slots.find(s=>s.kits.length);
+  const LCODE = D.outfitCode({who:0, outfit:LSLOT.slot}).code;
+  const typeIt = async text => { const box = Q('#shx-text'); box.value = text; h.dispatch('input', box); await flush(); h.click('#shx-read'); await settle(); };
+  h.click('#shx-paste'); await settle();
+  await typeIt('Beach day: ' + LCODE + '\nCop Comet ' + COM);
+  const cards = () => QA('.shx-card');
+  check(cards().length === 2 && cards()[0].attrs['data-kind'] === 'outfit' && cards()[1].attrs['data-kind'] === 'car','Paste a code: a Discord message with an outfit and a car code gives two cards, in its order');
+  { const o = cards()[0], c = cards()[1];
+    check(say(o).includes('Beach day') && say(o).includes(fill(W.kOutfit, {who:'Lucia'})) && say(o).includes(fill(W.nPieces, {n:LSLOT.kits.length})) && o.querySelector('[data-action="shxAdd"]') && say(o.querySelector('[data-action="shxAdd"]')) === W.bOutfits && say(o.querySelector('[data-action="shxWear"]')) === W.bWear && o.querySelector('.trial-chip'),
+      'Paste a code: the outfit card says "Outfit for Lucia", its name and pieces, with ONE main button "Add to my outfits" and the second choice "Wear now" (Trial)');
+    check(say(c).includes('Comet') && say(c.querySelector('[data-action="shxAdd"]')) === W.bCars && !c.querySelector('[data-action="shxWear"]'),'Paste a code: the car card names the car, with one button "Add to my cars"'); }
+  // Add: Share codes' own Add (a free outfit place through the Outfit editor); Undo takes exactly that back
+  const count = () => say(h.doc.getElementById('change-count')), none = count();
+  h.click('#shx-shxAdd-0'); await settle(); await settle();
+  { const m = say(Q('#shx-card-0 .shx-said'));
+    check(m.includes(fill(EN.shcOeAdded, {who:'Lucia', n:4, button:EN.generate}).split('.')[0]) && Q('#shx-undo-0') && Q('#shx-show-0') && count() !== none && Q('#shx-shxAdd-0').disabled,'Paste a code: Add to my outfits puts it into a free outfit place the Share codes way; the card says where, with Undo and Show me: ' + m.slice(0, 120));
+    h.click('#shx-undo-0'); await settle();
+    check(say(Q('#shx-card-0 .shx-said')).includes(W.undone) && count() === none,'Paste a code: Undo takes the outfit out again (no change left)'); }
+  h.click('#shx-shxAdd-1'); await settle(); await settle();
+  check(say(Q('#shx-card-1 .shx-said')).includes(EN.shcCarWhy_notListed) && count() === none,'Paste a code: Add to my cars goes the Share codes way, and a car this save cannot take says why (nothing added)');
+  // a look: the card it is, through Characters' own pick; Undo takes it back
+  { const r = load(createHarness(true, new Map(), false, '&ch=1')), RQ = s=>r.root.querySelector(s), cnt = () => say(r.doc.getElementById('change-count'));
+    r.scenario('edit'); await settle(); const was = cnt();
+    r.click('#shx-paste'); await settle(); const box = RQ('#shx-text'); box.value = 'Mandy: AXNPC1-ABCD-EFGH'; r.dispatch('input', box); await flush(); r.click('#shx-read'); await settle();
+    r.click('#shx-shxLook-0'); await settle();
+    check(say(RQ('#shx-card-0 .shx-said')).includes(fill(W.okLook, {who:'Lucia', button:EN.generate})) && cnt() !== was,'Paste a code: Use this look picks the look on Characters (its own pick), to be written with Prepare changes');
+    r.click('#shx-undo-0'); await settle();
+    check(cnt() === was,'Paste a code: Undo takes the look back');
+    r.click('#shx-shxLook-0'); await settle(); r.click('#shx-show-0'); await settle();
+    check(!RQ('#shx-dlg') && r.doc.getElementById('ecat-pane-characters') && !('hidden' in r.doc.getElementById('ecat-pane-characters').attrs),'Paste a code: Show me opens Characters, where the look is picked'); }
+  // what each button hands on, and to which writer (a stand-in page, so every way is seen)
+  { const SH = load(createHarness(), ['sharehub.locales.js', 'sharehub.js']).sandbox.ShareHub, S = SH._state, log = [];
+    const host = {esc:s=>String(s).replace(/[&<>"']/g, c=>'&#' + c.charCodeAt(0) + ';'), icon:()=>'', t:k=>({trialTag:'Trial', generate:'Prepare changes'})[k] || '', who:['Lucia', 'Jason'], lang:()=>'en', render:()=>{}, find:()=>null, here:()=>true, blocked:()=>false, selected:()=>'s', rev:()=>'1',
+      wearNow:async (n, ids)=>{ log.push(['wear', n, ids]); return {added:ids.length, undo:()=>log.push(['wearUndo', n])}; },
+      wardAdd:async (n, id)=>{ log.push(['ward', n, id]); return id === '00000001' ? {why:'owned'} : {ok:true, undo:()=>log.push(['wardUndo', n, id])}; },
+      openCat:id=>log.push(['cat', id]), findCar:q=>log.push(['car', q]), partsTake:t=>log.push(['parts', t]), bodyCode:c=>log.push(['body', c]), openPiece:c=>log.push(['create', c]), openIds:(n, t)=>log.push(['ids', n, t])};
+    const it = (kind, x) => ({kind, who:0, name:'', n:1, go:'', also:'', code:'', read:null, problem:'', detail:'', ...x});
+    const run = async (items, action, i = 0) => { S.win = 'paste'; S.res = {items}; S.msgs.clear(); SH.action(action, {dataset:{i:String(i)}}, host); for (let k = 0; k < 6; k++) await flush(); return S.msgs.get(i); };
+    let m = await run([it('outfit', {who:1, read:{kits:[{item:'0000000a'}, {item:'0000000b'}, {item:'bad'}]}})], 'shxWear');
+    check(JSON.stringify(log.at(-1)) === JSON.stringify(['wear', 1, ['0000000a', '0000000b']]) && m?.kind === 'ok' && m.text.includes('Jason'),'Wear now (an outfit): its pieces go to "Wear it now" for that character');
+    S.msgs.get(0).undo(); check(log.at(-1)[0] === 'wearUndo','Wear now: Undo puts back what was worn');
+    m = await run([it('piece', {read:{id:'0000ABCD'}})], 'shxWear'); check(JSON.stringify(log.at(-1)) === JSON.stringify(['wear', 0, ['0000abcd']]),'Wear now (one piece): that piece alone');
+    m = await run([it('piece', {read:{id:'00000002'}})], 'shxWard'); check(log.at(-1)[0] === 'ward' && m.kind === 'ok' && m.text === fill(W.okWard, {who:'Lucia', button:'Prepare changes'}),'Add to wardrobe: the Clothes page\'s own pick, and it says so');
+    m = await run([it('piece', {read:{id:'00000001'}})], 'shxWard'); check(m.kind === 'warn' && m.text === fill(W.wardOwned, {who:'Lucia'}),'Add to wardrobe: a piece the character has already says to wear it now');
+    await run([it('parts', {code:'SGP3-X'})], 'shxParts'); check(JSON.stringify(log.at(-1)) === '["parts","SGP3-X"]' && !S.win,'Car parts: Choose a car takes the code to Share codes (its "Put on this car")');
+    host.carEd = () => ({id:'emerus', own:'0000a1b2', name:'Progen Emerus'}); host.partsHere = async t => { log.push(['here', t]); return {n:1, out:0}; };
+    S.win = 'paste'; S.res = {items:[it('parts', {code:'SGP3-Y'})]};
+    check(SH.html(host).includes('data-action="shxPartsHere"') && SH.html(host).includes(fill(W.bPartsHere, {name:'Progen Emerus'})) && !SH.html(host).includes('data-action="shxParts"'),'Car parts with the Car Editor open: ONE button "Put on this car (Progen Emerus)"');
+    await run([it('parts', {code:'SGP3-Y'})], 'shxPartsHere'); check(JSON.stringify(log.at(-1)) === '["here","SGP3-Y"]' && !S.win,'Car parts with the Car Editor open: the code goes to the car being edited, and the editor stays open (only this window closes)');
+    delete host.carEd; delete host.partsHere;
+    await run([it('body', {code:'AXBODY1-X'})], 'shxBody'); check(JSON.stringify(log.at(-1)) === '["body","AXBODY1-X"]','A body code: the Body Editor, with the code in its box');
+    await run([it('unknown', {code:'0xDEAD1234', go:'create', problem:'unknown_id'})], 'shxCreate'); check(JSON.stringify(log.at(-1)) === '["create","0xDEAD1234"]','An id nobody knows: Create your outfit, with the id in its box (its Use anyway is there)');
+    await run([it('unknown', {who:1, code:'0x1 0x2', go:'lookbuilder', problem:'ids_none'})], 'shxIds'); check(JSON.stringify(log.at(-1)) === '["ids",1,"0x1 0x2"]','A list nobody knows: Build from IDs for that character, with the list in its box');
+    for (const [go, want] of [['weapons', '["cat","weapons"]'], ['styles', '["cat","styles"]'], ['tattoos', '["cat","tattoos"]'], ['vehicles', '["car","Akane"]']]) { await run([it('item', {go, name:'Akane', problem:'not_clothing'})], 'shxGo'); check(JSON.stringify(log.at(-1)) === want, 'Not clothing (' + go + '): its own page' + (go === 'vehicles' ? ', with the car searched' : '')); }
+    const btns = items => { S.res = {items}; return [...SH.html({...host, here:()=>true}).matchAll(/data-action="(shx[A-Za-z]+)" data-i/g)].map(x=>x[1]).join(); };
+    S.win = 'paste';
+    check(btns([it('outfit')]) === 'shxAdd,shxWear' && btns([it('pieces')]) === 'shxAdd,shxWear' && btns([it('piece')]) === 'shxWard,shxWear' && btns([it('car')]) === 'shxAdd' && btns([it('look')]) === 'shxLook'
+      && btns([it('parts')]) === 'shxParts' && btns([it('body')]) === 'shxBody' && btns([it('bad', {problem:'share_not_code'})]) === '' && btns([it('car', {problem:'share_tracker'})]) === '' && btns([it('look', {problem:'npc_refused', go:'lookbuilder'})]) === 'shxIds',
+      'Paste a code: ONE main button per thing, a second one only for outfits and clothes (Add / Wear now), none where nothing can go in');
+    // Undo only for what this paste added: Share codes' "already there" (no 'added') gets none
+    const said = new Map(), host2 = {...host, said:k=>said.get(k) || null};
+    S.win = 'paste'; S.res = {items:[it('outfit'), it('car', {read:{pick:'comet|x=00000001'}})]}; S.msgs.clear();
+    said.set(`hub:${S.run}:0`, {kind:'ok', text:'There already.', go:{who:0, slot:'0000000a'}}); said.set(`hub:${S.run}:1`, {kind:'ok', added:true, text:'Added.', go:'cars'});
+    const page = SH.html(host2);
+    check(!page.includes('id="shx-undo-0"') && page.includes('id="shx-undo-1"') && page.includes('id="shx-show-0"'),'Paste a code: Undo only for what this paste added (an outfit that was there already gets none, so nothing older is taken back)');
+    S.win = ''; }
+  // a clothing id: Add to wardrobe or Wear now; a bad text: a plain reason and no button; hostile text is only text
+  await typeIt('0x404D9E19');
+  check(cards().length === 1 && cards()[0].attrs['data-kind'] === 'piece' && say(cards()[0].querySelector('[data-action="shxWard"]')) === W.bWardrobe && say(cards()[0].querySelector('[data-action="shxWear"]')) === W.bWear,'Paste a code: one clothing id (as six.mics.dev lists it) is a piece: "Add to wardrobe" or "Wear now"');
+  await typeIt('hello ' + HOSTILE);
+  check(cards().length === 1 && cards()[0].attrs['data-kind'] === 'bad' && say(cards()[0]).includes(W.e_share_not_code) && !cards()[0].querySelector('.shx-btn') && !QA('img').length,'Paste a code: a text with no code says what to do next, has no button, and shows nothing of it as HTML');
+  await typeIt('AXNPC1-ABCD-EFGH');
+  check(cards()[0].attrs['data-kind'] === 'look' && say(cards()[0].querySelector('[data-action="shxLook"]')) === W.bLook,'Paste a code: our look code is a look: "Use this look"');
+  h.click('#shx-clear'); await flush();
+  check(!cards().length && Q('#shx-text').textContent === '' && Q('#shx-read').disabled,'Paste a code: Clear empties the box and the cards');
+  h.click('#shx-paste-now'); await settle();
+  check(say(dlg()).includes(W.clipEmpty),'Paste a code: Paste with an empty clipboard says to copy the code first');
+  clip = COM; h.click('#shx-paste-now'); await settle();
+  check(Q('#shx-text').textContent === COM && cards()[0]?.attrs['data-kind'] === 'car','Paste a code: Paste reads the clipboard on the click and checks it at once');
+  h.click('#shx-x'); await flush();
+  check(!dlg(),'Paste a code: the X closes it');
+
+  // ---- Ctrl+V anywhere on the edit page opens the one paste box (Share codes' own boxes still read what is pasted into them)
+  const pasteEvt = async (text, target = h.doc.body || null) => { let stopped = false; const ev = {type:'paste', target, clipboardData:{getData:k=>k === 'text/plain' ? text : '', files:[]}, preventDefault(){ stopped = true; }, stopPropagation(){}};
+    for (const fn of h.winListeners.paste || []) fn(ev); await settle(); return stopped; };
+  check(!(await pasteEvt('hello there')) && !dlg(),'Ctrl+V anywhere: a text with no code does nothing');
+  check(await pasteEvt('look at this ' + COM) && dlg() && Q('#shx-text').textContent === 'look at this ' + COM && cards()[0]?.attrs['data-kind'] === 'car','Ctrl+V anywhere: a code opens Paste a code with it read, right where the user is');
+  h.click('#shx-x'); await flush();
+  check(await pasteEvt('0x54C397B0') && dlg() && cards().length === 1,'Ctrl+V anywhere: an item id from six.mics.dev opens it too');
+  h.click('#shx-x'); await flush();
+  { const field = Q('#ecat-pane-money input') || Q('input'); check(field && !(await pasteEvt('x ' + COM, field)) && !dlg(),'Ctrl+V into a text field of the page: the code stays there'); }
+  h.click('#shx-paste'); await settle(); await typeIt('0x404D9E19');
+  check(await pasteEvt('again ' + COM, Q('#shx-x')) && Q('#shx-text').textContent === 'again ' + COM && cards()[0]?.attrs['data-kind'] === 'car','Ctrl+V with the window open (the keyboard on one of its buttons): the text goes into its box and is checked');
+  h.click('#shx-x'); await flush();
+
+  // ---- Characters: Share a look (the look picked), Copy code, Copy for Discord, each piece its code, Copy all
+  { const r = load(createHarness(true, new Map(), false, '&ch=1')), RQ = s=>r.root.querySelector(s);   // the demo with Characters on
+    let got = null; r.sandbox.navigator.clipboard = {writeText:async t=>{ got = t; }, readText:async()=>''};
+    r.scenario('edit'); await settle();
+    r.click('[data-action="edCat"][data-cat="characters"]'); await settle();
+    if (RQ('#shx-lookbar')) {
+      const card = r.doc.getElementById('ch-0-vicki') || RQ('[data-action="chPick"][data-who="0"]');
+      check(!RQ('#shx-look-0') && say(RQ('#shx-lookbar')).includes(fill(W.lkOwn, {who:'Lucia'})),'Characters: with the own look on, "Share a look" says to pick one first');
+      if (card) { r.dispatch('click', card); await settle(); }
+      const btn = RQ('#shx-look-0');
+      check(btn && say(btn).startsWith('Share'),'Characters: "Share a look" stands above the looks, with a glowing Share for the look picked');
+      if (btn) { r.dispatch('click', btn); await settle(); await settle();
+        const win = RQ('#shx-dlg');
+        check(win && RQ('#shx-code')?.textContent.startsWith('AXNPC1-') && RQ('#shx-copy') && RQ('#shx-discord') && r.root.querySelectorAll('.shx-pieces li').length >= 3 && RQ('#shx-all'),'Share a look: the code, Copy code, Copy for Discord, each piece with its own code, Copy all');
+        r.click('#shx-copy'); await settle(); check(got && got.startsWith('AXNPC1-'),'Share a look: Copy code copies the code');
+        r.click('#shx-discord'); await settle(); check(got && got.split('\n').length === 3 && got.includes('AXNPC1-') && got.startsWith('**'),'Share a look: Copy for Discord copies the ready text (nothing is posted)');
+        r.click('#shx-one-0'); await settle(); check(/^0x[0-9A-F]{8}$/.test(got || ''),'Share a look: a piece\'s Copy copies its own code: ' + got);
+        r.click('#shx-all'); await settle(); check((got || '').split('\n').length >= 3,'Share a look: Copy all copies every piece\'s code');
+        r.click('#shx-x'); await flush(); }
+    } else check(false, 'Characters: the "Share a look" bar is there');
+  }
+
+  // ---- an outfit card: each piece its own code, Copy all, and Copy for Discord once the code is made
+  { const r = load(createHarness()), oz = ozKit(r);
+    let got = null; r.sandbox.navigator.clipboard = {writeText:async t=>{ got = t; }, readText:async()=>''};
+    r.scenario('edit'); await settle(); toOutfits(r); await settle();
+    const id = oz.ids()[0]; oz.open(id); await settle();
+    const chips = r.root.querySelectorAll('#pop-card [data-action="shxPiece"]');
+    check(chips.length >= 1 && chips.every(c=>/^0x[0-9A-F]{8}$/.test(say(c.querySelector('code')))),'Outfit card: each piece shows its own code (0x…), ready to copy alone');
+    r.dispatch('click', chips[0]); await settle();
+    check(got === say(chips[0].querySelector('code')),'Outfit card: a piece\'s code copies alone');
+    const all = r.root.querySelector('#pop-card [data-action="shxPieces"]');
+    if (chips.length > 1) { r.dispatch('click', all); await settle(); check(all && (got || '').split('\n').length === chips.length,'Outfit card: Copy all copies every piece\'s code'); }
+    const share = oz.btn('ozShare');
+    if (share) { r.dispatch('click', share); await settle(); await settle();
+      const post = r.root.querySelector('#pop-card [data-action="shxPost"]');
+      check(post && say(post) === W.sDiscord,'Outfit card: after Share code, "Copy for Discord" stands beside Copy code');
+      if (post) { r.dispatch('click', post); await settle(); check(got && got.split('\n').length === 3 && /`SG[12]-[LJ]-/.test(got),'Outfit card: Copy for Discord copies the ready text with the outfit code'); } }
+    oz.shut(); }
+
+  // ---- a car's code window (Vehicles, Garage): each part with its own code
+  { const r = load(createHarness()), RQ = s=>r.root.querySelector(s);
+    let got = null; r.sandbox.navigator.clipboard = {writeText:async t=>{ got = t; }, readText:async()=>''};
+    r.scenario('edit'); await settle();
+    r.click('[data-action="edCat"][data-cat="vehicles"]'); await settle();
+    const b = RQ('#page-content [data-action="shcShareCar"]');
+    if (b) { r.dispatch('click', b); await settle(); await settle(); await settle();
+      const parts = r.root.querySelectorAll('#shc-dlg [data-action="shxPart"]');
+      check(RQ('#shc-dlg') && parts.length >= 1,'A car\'s code window: each part of the car has its own code');
+      if (parts.length) { r.dispatch('click', parts[0]); await settle(); check(/^SGP3-/.test(got || ''),'A car\'s code window: a part\'s Copy copies that part\'s own code'); }
+    } else check(false, 'A car\'s code window: a Share button on a car');
+  }
+
+  // ---- the Car Editor: a pasted parts code goes on the car being edited (the editor's own Import: its checks, its Undo)
+  { const r = load(withEditor(createHarness(), ['careditor.locales.js', 'careditor.js']));
+    Object.assign(r.sandbox, {TextEncoder, TextDecoder});   // as a browser has them (Save Garage's code reader uses them)
+    for (const f of ['sg3d/sharecode2-data.js', 'sg3d/sharecode2.js']) new vm.Script(read(f), {filename:f}).runInContext(r.sandbox);
+    r.scenario('car_versions'); await settle(); r.click('[data-action="scClose"]'); await settle();
+    const ce = () => r.doc.body.querySelector('#ce-root'), CE = r.sandbox.CarEditor, X = CE._test;
+    const b = r.root.querySelector('.sc-car [data-action="carEditor"][data-own]'); r.dispatch('click', b); await settle();
+    const now = CE.current(), pickNow = () => X.E.h.studio.get('own:' + now?.own) || null;
+    check(ce() && now && now.own === b.attrs['data-own'] && ce().querySelector('#shx-car-paste[data-shx-paste]') && ce().querySelector('#shx-car[data-shx-car]'),'Car Editor: its head has "Paste a code" and "Share this car"; it tells which car is open');
+    // a code of one real part this car takes (the editor's own lists: a part of one of its mod slots), made as Save Garage makes it
+    const c = X.car(), Dd = X.data(), w = [...Dd.home.keys()].find(y=>{ const p = Dd.home.get(y); return p && p !== 'rims' && p !== 'livery' && !X.mayNot(c, y, new Map(c.at)); });
+    const CODE = r.sandbox.SGShareCode.presetEncode({name:'Street part', model:c.hash, items:[['', w]]}), has = () => JSON.stringify(pickNow() || {}).includes(w);
+    const got = await CE.takeCode(CODE); await settle();
+    check(w && got && got.n === 1 && has() && ce(),'Car Editor: a pasted parts code is put on the car being edited (one of its own parts), and the editor stays open');
+    const undo = ce().querySelector('[data-ce="undo"]'); for (const fn of ce().listeners.click || []) fn({target:undo, preventDefault(){}, stopPropagation(){}}); await settle();
+    check(!has(),'Car Editor: its own Undo takes the pasted parts back');
+    const OWN = 'SGP3-08J9K-7P3N9-4F3H9-R0Z6H-A9AKA-DJRG0-0005G';   // the demo's made-up rim: no part of the editor's lists
+    check(await CE.takeCode(OWN) === null && await CE.takeCode('SGP3-NOT-A-CODE') === null && !has(),'Car Editor: a code with no part of its lists, or a broken one, changes nothing');
+    for (const fn of r.doc.listeners.click || []) fn({target:ce().querySelector('#shx-car-paste'), stopPropagation(){}}); await settle();
+    check(r.root.querySelector('#shx-dlg') && r.root.querySelector('#shx-text'),'Car Editor: its "Paste a code" opens the paste window over the editor');
+    const box = r.root.querySelector('#shx-text'); box.value = 'my part: ' + CODE; r.dispatch('input', box); await flush(); r.click('#shx-read'); await settle();
+    const put = r.root.querySelector('#shx-shxPartsHere-0');
+    check(put && say(put).startsWith(W.bPartsHere.split('(')[0].trim()) && say(put).includes('Emerus') && !r.root.querySelector('#shx-shxParts-0'),'Paste a code over the Car Editor: the parts card says "Put on this car (…)" with the car being edited');
+    r.dispatch('click', put); await settle(); await settle();
+    check(!r.root.querySelector('#shx-dlg') && ce() && has(),'Paste a code over the Car Editor: one press puts the parts on that car; the window closes, the editor stays');
+    if (ce()) { const x = ce().querySelector('[data-ce="close"]'); for (const fn of ce().listeners.click || []) fn({target:x, preventDefault(){}, stopPropagation(){}}); await settle(); }
+    check(!CE.current(),'Car Editor: closed, no car is open for a code'); }
+
+  // ---- the Car Editor: Share this car, from its own window (outside the page)
+  { const SH = h.sandbox.ShareHub, host = {esc:s=>String(s), icon:()=>'', who:['Lucia', 'Jason'], lang:()=>'en'};
+    const html = SH.carBtn(host, 'emerus', '0000a1b2');
+    check(/data-shx-car="0000a1b2"/.test(html) && /data-shx-id="emerus"/.test(html) && html.includes(W.carShare) && /data-shx-paste="1"/.test(html) && html.includes(W.paste) && !SH.carBtn(host, '', ''),'Car Editor: "Paste a code" and "Share this car" for the car that is open (none without a car)'); }
+
+  // ---- reading: what the engine answers is only ever text on the page (a stranger's code, names and all)
+  { const keep = h.sandbox.SaveDemoShareHub;
+    h.sandbox.SaveDemoShareHub = {detect:()=>({items:[{kind:'outfit', who:0, name:HOSTILE, n:3, go:'outfits', also:'wear', code:HOSTILE, read:{kits:[{item:HOSTILE, name:HOSTILE}]}, problem:'', detail:''},
+      {kind:'<b>x</b>', who:7, name:HOSTILE, n:'lots', problem:HOSTILE, detail:HOSTILE}, HOSTILE, null]})};
+    h.click('#shx-paste'); await settle(); await typeIt('anything');
+    check(cards().length === 2 && !QA('#shx-dlg img').length && !QA('#shx-dlg b b').length && say(cards()[0]).includes(HOSTILE) && cards()[1].attrs['data-kind'] === 'bad' && !cards()[1].querySelector('.shx-btn'),
+      'Paste a code: a hostile answer is shown as text only; an unknown kind is a card with no button');
+    h.click('#shx-x'); await flush(); h.sandbox.SaveDemoShareHub = keep; }
+  console.log('PASS: 2.1.8 Paste a code and Share (Trial): the top bar in 10 languages, the first-time hint once, one paste window (outfit, car, clothing id, look, bad text), Ctrl+V anywhere, Share a look, piece codes and Copy all, Copy for Discord, part codes, the Car Editor\'s Paste and Share (a parts code goes on the car being edited, its own Undo), plain words.');
 }
 main().catch(error=>{console.error(error);process.exitCode = 1;});
+
+// 2.1.8 Wear now over a look (Trial; engine/npc_dress.py with Save Garage 1.64.0's npcdress by NotHGM): with another character's
+// look in the save, "Wear now" puts an outfit on over that look (the engine checks it first: /api/npc_dress_check) and Create's
+// "Wear it now" does the same with its pieces; where the engine can't, "Wear now" stays off and says the way out. The Review names
+// it, Undo takes it out, Prepare sends 'npcDress'. Its words in 10 languages, its styles
+// 2.1.8 (the owner: "the save has to detect Vicki ... don't unhighlight, don't say only Lucia"; users always understand what they
+// change): with another character's look on, the outfit pages show that look (its name, its face or first letters, "on Lucia"),
+// one plain line says what an outfit is and that the look stays (Characters: what a look is), one short tip, and nothing is off
+// because of the look: single pieces go on over it too (npcDress 'add'), saved outfits stay for a look the save has
+async function lookWhoChecks() {
+  const flush = () => new Promise(resolve=>setImmediate(resolve)), settle = async (n = 16) => { for (let k = 0; k < n; k++) await flush(); };
+  const LANGS = ['en','zh','zh-TW','ja','ko','es','pt-BR','de','fr','ru'], read = f => fs.readFileSync(path.join(here,f),'utf8'), J = x => JSON.parse(JSON.stringify(x)), S = JSON.stringify;
+  const deepText = el => el ? el.textContent + ' ' + el.children.map(deepText).join(' ') : '';
+  const say = el => !el ? '' : (el.outerHTML !== undefined ? decode(el.outerHTML.replace(/<svg[\s\S]*?<\/svg>/g,'').replace(/<[^>]+>/g,'')) : decode(deepText(el))).replace(/\s+/g,' ').trim();
+  const fill = (s, v = {}) => String(s).replace(/\{(\w+)\}/g,(m, k)=>Object.hasOwn(v, k) ? String(v[k]) : m), UI = createHarness().sandbox.UI_COPY, EN = UI.en;
+  const KEYS = ['lookCustom','lookOnWho','ozWhat','ozWhatLook','ozWhatCustom','clWhat','chWhat','lookTip','wearOverNoPiece'];
+  // ---- the words: 10 languages, translated, the same {marks}, short, plain (no tech words), never "backup" or "customer", each used
+  { const marks = s => [...new Set(String(s).match(/\{\w+\}/g) || [])].sort().join(), src = read('app.js') + read('outfits.js') + read('outfit-studio.js');
+    const bad = LANGS.flatMap(l=>KEYS.filter(k=>typeof UI[l][k] !== 'string' || !UI[l][k].trim() || marks(UI[l][k]) !== marks(EN[k]) || (l !== 'en' && UI[l][k] === EN[k]) || /backup|customer/i.test(UI[l][k])).map(k=>l + ':' + k));
+    check(!bad.length && KEYS.every(k=>src.includes(`'${k}'`)),'The look’s name and the plain lines: their words in 10 languages, translated, with the same {marks}, never "backup" or "customer", each used: ' + bad.join());
+    check(KEYS.every(k=>EN[k].length <= 120 && !/\b(kit|slot|record|hash|engine|byte|pointer|cache|json)s?\b/i.test(EN[k])),'... short (one line each) and plain: no tech words');
+    check(EN.chWhat === 'Look = who they are: face, hair, skin, body. Outfit = what they wear.' && EN.ozWhatLook === '{look}’s look stays. You only change the clothes.' && EN.lookTip === 'Tip: in the game, a wardrobe outfit can bring {who}’s face back. Use “{wear}” here instead.','The lines in English as the owner asked'); }
+  // ---- the demo: Lucia has a look in the first save (v; '' her own), or picks one in this edit (pick)
+  const page = async (v = 'vicki', {pick = '', who = 0, live = true} = {}) => { const q = createHarness(true, new Map(), false, '&ch=1', live), D = q.sandbox.SaveDemo;   // live: outerHTML (the reading order); the Clothes page's search needs the plain one
+    q.sandbox.SaveDemo = {...D, create:id=>{ const f = {...D.create(id)}; f.state = J(f.state); const row = f.state.slots[0]?.items.find(i=>i.kind === 'characters' && i.inv === who); if (row && v) Object.assign(row, {now:v, clothes:true}); return f; }};
+    withEditor(q); q.sandbox.requestAnimationFrame = fn=>setImmediate(fn);
+    q.scenario('test_mode'); await settle();
+    if (pick) { q.click('[data-action="edCat"][data-cat="characters"]'); await settle(); q.click(`[data-action="chPick"][data-who="${who}"][data-look="${pick}"]`); await settle(); }
+    return q; };
+  const faceOf = b => b.querySelectorAll('.who-face')[0] || null, nameOf = b => b.children.find(c=>c.tagName === 'SPAN' && !c.matches('.who-face')) || null;
+  const bar = q => q.root.querySelectorAll('.oz-who').map(b=>{ const f = faceOf(b), look = !!f && f.matches('.who-look'); return {name:say(nameOf(b)), sub:say(nameOf(b)?.querySelector('small')), face:look ? say(f.querySelector('b')) : '', pic:look ? f.querySelector('image')?.attrs.href || '' : '', dyln:!!f && !look}; });
+  const what = q => say(q.root.querySelector('#oz-what')), line = (l, who, look) => fill(UI[l].ozWhat, {who, wear:UI[l].ozWear, add:UI[l].ozAdd}) + (look ? ' ' + look : '');
+  { const q = await page(''); toOutfits(q); await settle(); const b = bar(q);
+    check(b.length === 2 && b[0].name === 'Lucia' && !b[0].sub && b[0].dyln && b[1].name === 'Jason' && what(q) === line('en', 'Lucia', ''),'Her own look: the Outfits bar shows Lucia and Jason with their faces; the line says what an outfit is and what the two buttons do: ' + what(q)); }
+  for (const [v, pick, name, letters, pic] of [['vicki', '', 'Vicki', 'V', ''], ['', 'vicki', 'Vicki', 'V', ''], ['mandy', '', 'Mandy', 'M', 'playas-mandy.webp'], ['sexyy_red', '', 'Sexyy Red', 'SR', '']]) {
+    const q = await page(v, {pick}), how = pick ? 'picked in this edit' : 'in the save', bad = [];
+    for (const l of LANGS) { q.language(l); toOutfits(q); await settle(); const b = bar(q), want = line(l, name, fill(UI[l].ozWhatLook, {look:name}));
+      if (!(b[0].name === name + ' ' + fill(UI[l].lookOnWho, {who:'Lucia'}) && b[0].sub === fill(UI[l].lookOnWho, {who:'Lucia'}) && b[0].face === letters && b[0].pic === pic && !b[0].dyln && b[1].name === 'Jason' && what(q) === want)) bad.push(l + ': ' + S([b[0], what(q)])); }
+    q.language('en');
+    check(!bad.length,`${name}’s look ${how}: the bar shows ${name} (its face, or its first letters "${letters}"), "on Lucia" under it, and the line says the look stays, in 10 languages: ` + bad.join(' / '));
+    for (const tab of ['mine', 'make']) { toOutfits(q, tab); await settle(); }
+    const card = q.root.querySelector('.ost-3d-card');
+    check(say(card?.querySelector('.ost-fig-who')) === name && say(card?.querySelector('.ost-fig-on')) === 'on Lucia' && say(card?.querySelector('.who-look b')) === letters && what(q) === line('en', name, fill(EN.ozWhatLook, {look:name})),`Create, ${name}’s look ${how}: the card says ${name}, "on Lucia" under it (no "LUCIA"), and the line is there on this tab too`);
+    q.click('[data-action="edCat"][data-cat="clothing"]'); await settle(); const cw = q.root.querySelectorAll('.cl-w')[0];
+    check(say(cw?.querySelector('.cl-w-on')) === 'on Lucia' && say(cw?.querySelector('.who-look b')) === letters && say(cw).includes(name + ' on Lucia') && say(q.root.querySelector('#cl-what')) === fill(EN.clWhat, {who:name, wear:EN.outfitWearNow}) + ' ' + fill(EN.ozWhatLook, {look:name}),`The Clothes page, ${name}’s look ${how}: the person button says ${name}, "on Lucia"; its line says what a piece is and that the look stays: ` + say(q.root.querySelector('#cl-what'))); }
+  // the texts of the outfit pages name the look too (Vicki will wear it), but the story's outfits stay Lucia's; the card shows its face
+  { const q = await page('vicki'), z = ozKit(q); toOutfits(q); await settle(); q.click('[data-action="ozGroup"][data-g="story"]'); await settle(); const story = say(q.root.querySelector('#oz-page')); q.click('[data-action="ozGroup"][data-g="all"]'); await settle();
+    z.open('n1005'); q.click('#pop-card [data-action="ozWear"]'); await settle(); const pop = say(z.Q('#pop-card')), eye = z.Q('#pop-card .oz-eyebrow .who-look b');
+    check(pop.includes(fill(EN.ozWillWear, {who:'Vicki', button:EN.generate})) && say(eye) === 'V' && story.includes(fill(EN.ozStorySub, {who:'Lucia'})) && !story.includes(fill(EN.ozStorySub, {who:'Vicki'})),
+      'Vicki’s look: the outfit card says "Vicki will wear it" and shows her face (letters); the story group still says the story outfits are Lucia’s', pop.slice(0, 200)); z.shut(); }
+  { const q = await page('mixed'); toOutfits(q); await settle(); const b = bar(q);
+    check(b[0].name === 'Custom look on Lucia' && b[0].face === 'CL' && !b[0].pic && what(q) === line('en', 'Lucia', EN.ozWhatCustom),'Parts of looks (or one built from ids, no name): "Custom look", "on Lucia", and the line names Lucia: ' + what(q)); }
+  { const q = await page('castro', {who:1}); toOutfits(q); await settle(); q.click('[data-action="ozWho"][data-who="1"]'); await settle(); const b = bar(q);
+    check(b[0].name === 'Lucia' && b[1].name === 'Castro on Jason' && b[1].face === 'C' && what(q) === line('en', 'Castro', fill(EN.ozWhatLook, {look:'Castro'})),'Jason with Castro’s look: his button says Castro, "on Jason"; Lucia stays Lucia: ' + S(b)); }
+  { const q = await page('vicki', {pick:'own'}); toOutfits(q, 'mine'); await settle(); const b = bar(q);
+    check(b[0].name === 'Lucia' && b[0].dyln && !q.root.querySelector('#oz-look-keep') && what(q) === line('en', 'Lucia', ''),'Vicki in the save, "Back to Lucia" picked: the bar shows Lucia again, no tip, the line without a look: ' + S(b[0])); }
+  // ---- Characters: one line, what a look is and what an outfit is, in 10 languages
+  { const q = await page(''), bad = []; q.click('[data-action="edCat"][data-cat="characters"]'); await settle();
+    for (const l of LANGS) { q.language(l); await settle(); if (say(q.root.querySelector('#ch-what')) !== UI[l].chWhat) bad.push(l + ': ' + say(q.root.querySelector('#ch-what'))); }
+    check(!bad.length,'Characters: the line at the top says what a look is and what an outfit is, in 10 languages: ' + bad.join(' / ')); }
+  // ---- nothing is off because of the look: every button of the outfit pages is there and pressable as with her own look
+  { const acts = async q => { const z = ozKit(q), got = []; toOutfits(q); await settle(); got.push(...q.root.querySelectorAll('#oz-pane [data-action]').map(e=>e.attrs['data-action'] + ('disabled' in e.attrs ? ' off' : '')));
+      z.open(z.ids()[0]); for (;;) { got.push(...q.root.querySelectorAll('#pop-card [data-action]').map(e=>e.attrs['data-action'] + ('disabled' in e.attrs ? ' off' : ''))); if (!z.Q('.pop-nav.next')) break; q.click('.pop-nav.next'); } z.shut();
+      for (const tab of ['mine', 'make']) { toOutfits(q, tab); await settle(); got.push(...q.root.querySelectorAll('#oz-pane [data-action]').map(e=>e.attrs['data-action'] + ('disabled' in e.attrs ? ' off' : ''))); }
+      q.click('[data-action="ostPick"][data-slot="e251a9c6"]'); await settle(); got.push(...q.root.querySelectorAll('#oz-pane [data-action]').map(e=>e.attrs['data-action'] + ('disabled' in e.attrs ? ' off' : '')));
+      q.click('[data-action="edCat"][data-cat="clothing"]'); await settle(); const s = q.root.querySelector('#ward-search'); s.value = 'crop top'; q.dispatch('input', s); await settle(); q.click('.bx-hit[data-action="wardColours"]'); await settle();
+      got.push(...q.root.querySelectorAll('#cl-page [data-action], #cl-page [data-ward], #cl-page [data-wearpiece]').map(e=>(e.attrs['data-action'] || (e.attrs['data-ward'] ? 'ward' : 'wearpiece')) + ('disabled' in e.attrs ? ' off' : '')));
+      const c = {}; for (const x of got) c[x] = (c[x] || 0) + 1; return c; };
+    const own = await acts(await page('', {live:false})), vicki = await acts(await page('vicki', {live:false})), keys = [...new Set([...Object.keys(own), ...Object.keys(vicki)])].filter(k=>!/^(ozWho|wardWho)/.test(k));
+    const diff = keys.filter(k=>(own[k] || 0) !== (vicki[k] || 0));
+    check(Object.keys(own).length > 10 && (own.wearpiece || 0) > 0 && !diff.length,'Vicki’s look in the save: Outfits (every card), My wardrobe, Create and the Clothes page have the same buttons, none off, as with her own look (Wear now, Copy code, Add, Create, Wear it now): ' + diff.map(k=>`${k} ${own[k] || 0}/${vicki[k] || 0}`).join(', ')); }
+  // ---- single pieces over the look (the Clothes page's "Wear it now"): checked by the engine, in the Review, sent as npcDress 'add'
+  const real = async answer => { const r = createHarness(false, new Map(), false, '&ch=1'), D = r.sandbox.SaveDemo, srv = J(D.create('edit').state), sent = [];
+    Object.assign(srv.slots[0].items.find(i=>i.kind === 'characters' && i.inv === 0), {now:'vicki', clothes:true}); await flush();
+    r.sandbox.fetch = async (url, options = {}) => { if (options.method !== 'POST') return {ok:true,json:async()=>J(srv)};
+      const body = JSON.parse(options.body || '{}'); sent.push({url, body});
+      if (url === '/api/catalog') return {ok:true,json:async()=>({...J(D.catalog(body.kind, body.inv, 'test_mode', srv.policy)), ...(body.kind === 'outfits' ? {dress:body.inv === 0 ? {look:'vicki', name:'Vicki', on:true, why:null} : null} : {})})};
+      if (url === '/api/wardrobe_list') return {ok:true,json:async()=>({items:J(D.wardrobe(body.inv, srv))})};
+      if (url === '/api/npc_dress_check') return {ok:true,json:async()=>answer(body)};
+      return {ok:true,json:async()=>url === '/api/patch' ? {job:'j-x'} : {}}; };
+    await r.timeouts.pop().fn(); await settle(); toOutfits(r); await settle(); r.click('[data-action="edCat"][data-cat="clothing"]'); await settle(24);
+    const s = r.root.querySelector('#ward-search'); if (s) { s.value = 'crop top'; r.dispatch('input', s); await settle(); } r.click('.bx-hit[data-action="wardColours"]'); await settle(); return {r, sent}; };
+  const rv = q => say(q.doc.getElementById('review-list'));
+  { const {r, sent} = await real(()=>({ok:true})), w = r.root.querySelector('[data-wearpiece]'), [n, i] = (w?.attrs['data-wearpiece'] || '').split(':').map(Number);
+    w.checked = true; r.dispatch('change', w); await settle();
+    const ask = sent.filter(x=>x.url === '/api/npc_dress_check'), item = ask[0]?.body?.add?.[0]?.[0];
+    check(n === 0 && ask.length === 1 && J(ask[0].body.add).length === 1 && /^[0-9a-f]{8}$/.test(item || '') && ask[0].body.add[0][1] === '44e21c90' && !('kits' in ask[0].body) && !('preset' in ask[0].body),'Vicki’s look: a piece set to "Wear it now" is checked by the engine first (/api/npc_dress_check with add: [[piece, way]])', S(ask));
+    check(rv(r).includes('Lucia wears') && rv(r).includes('over Vicki’s look') && rv(r).includes(EN.reviewTrial) && !rv(r).includes('(worn)'),'... the Review says Lucia wears it over Vicki’s look, as a Trial (not the old single-piece way)', rv(r));
+    r.click('[data-action="patch"]'); await settle(); const p = sent.find(x=>x.url === '/api/patch')?.body;
+    check(p && JSON.stringify(p.npcDress) === JSON.stringify([{inv:0, add:[[item, '44e21c90']]}]) && !(p.changes || []).some(c=>c.inv === 0 && c.src === 'preset' && (c.pieces || c.wear != null)),'Prepare sends npcDress [{inv:0, add}] and no single piece the old way', JSON.stringify(p && p.npcDress)); }
+  { const {r, sent} = await real(b=>b.add ? {ok:false, code:'npc_only', piece:b.add[0][0], text:'x'} : {ok:true}), w = r.root.querySelector('[data-wearpiece]');
+    w.checked = true; r.dispatch('change', w); await settle();
+    check(sent.some(x=>x.url === '/api/npc_dress_check') && !rv(r).includes('over Vicki’s look') && !r.root.querySelector('[data-wearpiece]:checked') && deepText(r.doc.getElementById('toasts')).includes(EN.wearOverNoPiece),'A piece the engine refuses goes out again; the page says to pick another one', deepText(r.doc.getElementById('toasts'))); }
+  // ---- the looks: a rule for each new part, no text under 12px
+  { const css = (read('styles.css') + read('outfits.css') + read('outfit-studio.css') + read('clothes.css')).replace(/\/\*[\s\S]*?\*\//g,''), rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m=>[m[1].trim(), m[2]]);
+    const mine = ['.who-face.who-look', '.oz-what', '.oz-who.oz-who-look>span small', '.cl-what', '.cl-w .cl-w-on', '.ost-fig-on', '.ch-what'], got = mine.map(s=>rules.find(([sel])=>sel === s));
+    check(got.every(Boolean) && got.every(([, body])=>[...body.matchAll(/font(?:-size)?:[^;}]*?([\d.]+)px/g)].every(m=>Number(m[1]) >= 12)),'The look’s name and the plain lines: each new part has its style, no text under 12px: ' + mine.filter((s, i)=>!got[i]).join()); }
+  console.log('PASS: 2.1.8 the look on the outfit pages: its name and face with "on Lucia" (Outfits, Create, Clothes; "Custom look" without a name), one plain line on each page (and Characters) in 10 languages, the short tip, nothing off because of a look, single pieces over the look checked by the engine and sent as npcDress add.');
+}
+
+async function npcDressChecks() {
+  const flush = () => new Promise(resolve=>setImmediate(resolve)), settle = async (n = 16) => { for (let k = 0; k < n; k++) await flush(); };
+  const LANGS = ['en','zh','zh-TW','ja','ko','es','pt-BR','de','fr','ru'], read = f => fs.readFileSync(path.join(here,f),'utf8'), J = x => JSON.parse(JSON.stringify(x));
+  const deepText = el => el ? el.textContent + ' ' + el.children.map(deepText).join(' ') : '';   // a page without text nodes (real transport)
+  const say = el => !el ? '' : (el.outerHTML !== undefined ? decode(el.outerHTML.replace(/<svg[\s\S]*?<\/svg>/g,'').replace(/<[^>]+>/g,'')) : decode(deepText(el))).replace(/\s+/g,' ').trim();
+  const fill = (s, v = {}) => String(s).replace(/\{(\w+)\}/g,(m, k)=>Object.hasOwn(v, k) ? String(v[k]) : m), UI = createHarness().sandbox.UI_COPY, EN = UI.en;
+  const KEYS = ['wearOverLook','wearOffFix','wearOverNo','wearOverSame','wearOverLine','wearOverDone','ndKind','lookAny'];
+  // ---- the words: every language, translated, the same {marks}, each used; never "backup" or "customer"
+  { const marks = s => [...new Set(String(s).match(/\{\w+\}/g) || [])].sort().join(), src = read('app.js') + read('outfits.js') + read('outfit-studio.js');
+    const bad = LANGS.flatMap(l=>[...KEYS.map(k=>[k, UI[l][k], EN[k]]), ['errors.npcdress_refused', UI[l].errors?.npcdress_refused, EN.errors.npcdress_refused]]
+      .filter(([, v, e])=>typeof v !== 'string' || !v.trim() || marks(v) !== marks(e) || (l !== 'en' && v === e) || /backup|customer/i.test(v)).map(([k])=>l + ':' + k));
+    check(!bad.length && KEYS.every(k=>src.includes(`'${k}'`)),'Wear now over a look: its words in 10 languages, translated, with the same {marks}, never "backup" or "customer", each used: ' + bad.join());
+    check(EN.wearOverLook === 'Trial: clothes go on over {look}’s look. Not tested on a PS5 yet.' && read('app.js').includes("NEW_KIND_LABEL.npcdress = 'ndKind'"),'The Trial note in English as asked; the History names the change'); }
+  // ---- the demo: Lucia has Vicki's look in the first save (v), with what the row says besides (more)
+  const page = async (v = 'vicki', more = {}, studio = false) => { const q = createHarness(true, new Map(), false, '&ch=1', true), D = q.sandbox.SaveDemo;
+    q.sandbox.SaveDemo = {...D, create:id=>{ const f = {...D.create(id)}; f.state = J(f.state); const row = f.state.slots[0]?.items.find(i=>i.kind === 'characters' && i.inv === 0); if (row && v) Object.assign(row, {now:v, clothes:true}, more); return f; }};
+    if (studio) { withEditor(q); q.sandbox.requestAnimationFrame = fn=>setImmediate(fn); }
+    q.scenario('test_mode'); await settle(); return q; };
+  const OVER = fill(EN.wearOverLook, {look:'Vicki'}), rv = q => say(q.doc.getElementById('review-list'));
+  { const q = await page(), z = ozKit(q); toOutfits(q); z.open('n1005'); const b = z.btn('ozWear', ':not(:disabled)');
+    check(b && say(z.Q('#pop-card .oz-dress-note')) === OVER && !z.pop().includes(fill(EN.wearOffLook, {button:EN.ozWear, who:'Lucia'})),'A save with Vicki’s look: an outfit’s "Wear now" can be pressed, and its card says, as a Trial, that it goes on over Vicki’s look');
+    q.click('#pop-card [data-action="ozWear"]'); await settle();
+    const line = fill(EN.wearOverLine, {who:'Lucia', outfit:'Workout', look:'Vicki'});
+    check(z.on('n1005') && rv(q).includes(line) && rv(q).includes(EN.reviewTrial) && z.btn('ozWear') && say(z.btn('ozWear')).includes(EN.ozWillOn),'Pressed: the engine (the demo) takes it, the card is on, the Review says "' + line + '", as a Trial', rv(q));
+    z.shut(); toOutfits(q, 'mine'); await settle(); const row = q.root.querySelector('.oz-dress-box .oz-dress');
+    check(row && say(row).includes('Workout') && say(row).includes(OVER) && row.querySelector('[data-action="ozUndress"]'),'My wardrobe lists it with Undo');
+    q.click('[data-action="ozUndress"]'); await settle(); check(!rv(q).includes(line) && !q.root.querySelector('.oz-dress-box .oz-dress'),'Undo takes it out (the Review and My wardrobe)');
+    toOutfits(q); z.open('p3'); q.click('#pop-card [data-action="ozWear"]'); await settle();
+    check(!z.on('p3') && say(z.Q('#pop-card .oz-state.bad')) === EN.wearOverNo && !rv(q).includes('Diving gear'),'An outfit the engine refuses (the demo: Diving gear, a piece only other characters wear): its card says so and what to do, nothing is picked');
+    z.open('n1005'); q.click('#pop-card [data-action="ozWear"]'); await settle(); z.open('p6'); q.click('#pop-card [data-action="ozWear"]'); await settle();
+    check(!z.on('n1005') && z.on('p6') && rv(q).includes(fill(EN.wearOverLine, {who:'Lucia', outfit:'Beach', look:'Vicki'})) && !rv(q).includes('Workout'),'One outfit at a time: another one takes its place'); z.shut();
+    q.click('[data-action="ozWho"][data-who="1"]'); await settle(); toOutfits(q); const jz = ozKit(q); jz.open(jz.ids().find(id=>id[0] === 'p'));
+    check(!jz.Q('#pop-card .oz-dress-note'),'Jason, with his own look: no note, "Wear now" as before'); jz.shut(); }
+  // ---- a look the engine can't dress (made by an older version, mixed, or the game took it off): "Wear now" off, with the way out
+  for (const [v, more, what] of [['vicki', {again:true}, 'a look to put on again'], ['mixed', {}, 'parts of a look']]) {
+    const q = await page(v, more), z = ozKit(q), bad = [];
+    for (const l of LANGS) { q.language(l); toOutfits(q); z.open('n1005'); const b = z.btn('ozWear'), want = fill(UI[l].wearOffLook, {button:UI[l].ozWear, who:'Lucia'}) + ' ' + fill(UI[l].wearOffFix, {who:'Lucia'});
+      if (!(b && b.disabled && say(b) === UI[l].ozWear + want && !z.Q('#pop-card .oz-dress-note'))) bad.push(l + ': ' + say(b)); z.shut(); }
+    check(!bad.length,`${what}: "Wear now" is off and says why and what to do, in 10 languages: ` + bad.join(' / ')); }
+  // ---- Create: "Wear it now" with the pieces of the outfit picked, the Trial note, the answer, Undo
+  { const q = await page('vicki', {}, true); toOutfits(q, 'make'); await settle(); q.click('[data-action="ostPick"][data-slot="e251a9c6"]'); await settle();
+    const w = q.root.querySelector('[data-action="ostWear"]');
+    check(w && !w.disabled && say(q.root.querySelector('#ost-dress-note')) === OVER && !q.root.querySelector('.ost-stays'),'Create, Vicki’s look: "Wear it now" can be pressed, the Trial note under it; no "stays on" line (the whole outfit goes on)');
+    q.click('[data-action="ostWear"]'); await settle(24);
+    check(rv(q).includes('Lucia wears') && rv(q).includes('over Vicki’s look') && say(q.root.querySelector('#ost-app') || q.root).includes(fill(EN.wearOverDone, {look:'Vicki', button:EN.generate})) && q.root.querySelector('[data-action="ostUnwear"]'),'Create: pressed, the Review names it and the page says it goes on over Vicki’s look when Prepare is pressed; an Undo is there', rv(q));
+    q.click('[data-action="ostUnwear"]'); await settle(); check(!rv(q).includes('over Vicki’s look') && !q.root.querySelector('[data-action="ostUnwear"]'),'Create: Undo takes it out'); }
+  // ---- real transport (memory only): the engine's 'dress' in the outfits list, its check, and what Prepare sends
+  const real = async (dress, answer) => { const r = createHarness(false, new Map(), false, '&ch=1'), D = r.sandbox.SaveDemo, srv = J(D.create('edit').state), sent = [];
+    Object.assign(srv.slots[0].items.find(i=>i.kind === 'characters' && i.inv === 0), {now:'vicki', clothes:true}); await flush();
+    r.sandbox.fetch = async (url, options = {}) => { if (options.method !== 'POST') return {ok:true,json:async()=>J(srv)};
+      const body = JSON.parse(options.body || '{}'); sent.push({url, body});
+      if (url === '/api/catalog') return {ok:true,json:async()=>({...J(D.catalog(body.kind, body.inv, 'test_mode', srv.policy)), ...(body.kind === 'outfits' ? {dress:body.inv === 0 ? dress : null} : {})})};
+      if (url === '/api/wardrobe_list') return {ok:true,json:async()=>({items:J(D.wardrobe(body.inv, srv))})};
+      if (url === '/api/npc_dress_check') return {ok:true,json:async()=>answer(body)};
+      return {ok:true,json:async()=>url === '/api/patch' ? {job:'j-x'} : {}}; };
+    await r.timeouts.pop().fn(); await settle(); toOutfits(r); await settle(); return {r, sent, z:ozKit(r)}; };
+  { const {r, sent, z} = await real({look:'vicki', name:'Vicki', on:true, why:null}, b=>b.preset === 3 ? {ok:false, code:'npc_only', piece:'115b0a2f', text:'x'} : b.preset === 17 ? {ok:false, code:'already'} : {ok:true});
+    z.open('n1005'); r.click('#pop-card [data-action="ozWear"]'); await settle();
+    const ask = sent.filter(x=>x.url === '/api/npc_dress_check');
+    check(ask.length === 1 && J(ask[0].body) && ask[0].body.inv === 0 && ask[0].body.preset === 5 && !('kits' in ask[0].body) && ask[0].body.slot && z.on('n1005'),'The engine’s own answer: "Wear now" asks /api/npc_dress_check with the outfit’s number only (never its pieces), and takes it when it says yes', J(ask));
+    z.open('p17'); r.click('#pop-card [data-action="ozWear"]'); await settle();
+    check(!z.on('p17') && z.on('n1005') && say(z.Q('#pop-card .oz-state.bad')) === fill(EN.wearOverSame, {who:'Lucia'}),'An outfit she wears already: the card says so, the one picked stays');
+    z.shut(); r.click('[data-action="patch"]'); await settle(); const p = sent.find(x=>x.url === '/api/patch')?.body;
+    check(p && J(p.npcDress) && JSON.stringify(p.npcDress) === JSON.stringify([{inv:0, preset:5}]) && !(p.changes || []).some(c=>c.inv === 0 && ['presets','outfitwear'].includes(c.src)),'Prepare sends npcDress [{inv, preset}] and no saved outfit for her', JSON.stringify(p && p.npcDress)); }
+  { const {r, z} = await real({look:'mixed', name:null, on:true, why:null}, ()=>({ok:true})); z.open('n1005');
+    check(z.btn('ozWear', ':not(:disabled)') && say(z.Q('#pop-card .oz-dress-note')) === fill(EN.wearOverLook, {look:EN.lookAny}),'A look the engine dresses but names none (built from ids, parts of looks): "Wear now" says it goes on over another character’s look'); }
+  { const {r, z} = await real({look:'vicki', name:'Vicki', on:false, why:'again'}, ()=>({ok:true})); z.open('n1005'); const b = z.btn('ozWear');
+    check(b && b.disabled && say(b).includes(EN.wearOffFix.replace('{who}', 'Lucia').split(',')[0]) && !z.Q('#pop-card .oz-dress-note'),'The engine says this look can’t take clothes: "Wear now" is off, with the way out'); }
+  { const {r, sent, z} = await real(null, ()=>({ok:true})); z.open('n1005'); const b = z.btn('ozWear');
+    check(b && b.disabled && !sent.some(x=>x.url === '/api/npc_dress_check'),'An engine without the state (an older one): "Wear now" stays off, nothing asked'); }
+  // ---- the looks: a rule for each new part, no text under 12px
+  { const css = (read('outfits.css') + read('outfit-studio.css')).replace(/\/\*[\s\S]*?\*\//g,''), rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m=>[m[1].trim(), m[2]]);
+    const mine = ['.oz-dress-note', '.ost .ost-dress-note'], got = mine.map(s=>rules.find(([sel])=>sel === s));
+    check(got.every(Boolean) && got.every(([, body])=>[...body.matchAll(/font-size:\s*([\d.]+)px/g)].every(m=>Number(m[1]) >= 12)),'Wear now over a look: each new part has its style, no text under 12px'); }
+  console.log('PASS: 2.1.8 Wear now over a look (Trial): "Wear now" over another character’s look with its Trial note (Outfits, My wardrobe, Create), checked by the engine first, refusals and "on already" said on the card, one outfit at a time, Undo, the Review, Prepare\'s npcDress, off with the way out where the engine can\'t, 10 languages.');
+}
 
 // Astra XO save limits: one save = one upload that carries an edit; the page shows what is left and blocks only paid uploads.
 async function savesChecks() {
@@ -6736,7 +7479,7 @@ async function catalogChecks() {
     check(rules.length > 0,'catalog.css and styles.css parse into rules'); }
   const app = fs.readFileSync(path.join(here,'app.js'),'utf8');
   check(!/class="pic-credit"/.test(app),'no picture draws a source label (owner, 2026-12-03: the sources are in About & credits)');
-  check((app.match(/<image href=/g) || []).length === 4 && /function picBox\(/.test(app) && /const ptImg = f => PT_FILES\.has\(f\)/.test(app) && /const catPic = \(id, frames\) => frames\.map\(k=>`<svg class="ecat-f"[^`]*<image href="cats\/\$\{id\}\.webp"/.test(app),'one function (picBox) writes every picture; the brand mark, ptImg (the two dyln paintings) and catPic (the category photos, 2026-12-11) are the only other images');
+  check((app.match(/<image href=/g) || []).length === 4 && /function picBox\(/.test(app) && /const ptImg = f => PT_FILES\.has\(f\)/.test(app) && /const catPic = \(id, frames\) => frames\.map\(k=>`<svg class="ecat-f"[^`]*<image href="cats\/\$\{id\}\.webp"/.test(app),'one function (picBox) writes every picture; the brand mark, ptImg (the two dyln paintings; 2.1.8: and a look\'s face, a file of the Characters cards) and catPic (the category photos, 2026-12-11) are the only other images');
   check((app.match(/PT_FILES = new Set\(\[([^\]]*)\]\)/) || [])[1] === "'dyln-lucia.webp','dyln-jason.webp'" && (app.match(/ptImg\('/g) || []).length === 2 && (app.match(/ptImg\(/g) || []).length === 4 && !/\bpic:'|playas-mandy/.test(app),'ptImg shows only the two dyln paintings (owner got the artist’s permission 2026-12-05; credit in About & credits)');
   // 2026-12-11 the pictures of the Characters cards: one place in ui/characters.js, and only files of this build by their name
   if (fs.existsSync(path.join(here,'characters.js'))) { const ch = fs.readFileSync(path.join(here,'characters.js'),'utf8');
@@ -7018,8 +7761,8 @@ async function catalogChecks() {
     for (const x of w) { const k = x.fam || (x.name && x.style != null ? `${x.name}#${x.style}` : `i${x.i}`); if (!fams.has(k)) fams.set(k,[]); fams.get(k).push(x); }
     const F = [...fams.values()], cards = () => qa('.cl-card'), cardOf = i => cards().find(c=>c.querySelector(`#wp-0-${i}`)), hitOf = i => cardOf(i).querySelector('.bx-hit'), isOn = i => cls(cardOf(i)).includes('on');
     check(cards().length === F.length && F.length > 20 && allIn('ward-chips','.bx-cat').length > 3,'Clothing: one card per garment, group buttons', [cards().length, F.length]);
-    check(p && !('hidden' in p.attrs) && p.children.length === 1 && p.children[0] === page && page.children.map(x=>cls(x)[0]).join() === 'bx-top,bx' && q('#ecat-pane-clothing').children.filter(x=>!('hidden' in x.attrs) && !x.querySelector('.ecat-subtab')).length === 1 && !p.querySelector('.feature') && !p.querySelector('[data-money]') && !p.querySelector('[data-action="rowMax"]') && !p.querySelector('table'),
-      'The Clothes panel holds the Clothes page and nothing else: no All clothing box, no New features, no number rows, no Max', [p?.children.length, page?.children.map(x=>x.attrs.class)]);
+    check(p && !('hidden' in p.attrs) && p.children.length === 1 && p.children[0] === page && page.children.map(x=>cls(x)[0]).join() === 'bx-top,cl-what,bx' && q('#ecat-pane-clothing').children.filter(x=>!('hidden' in x.attrs) && !x.querySelector('.ecat-subtab')).length === 1 && !p.querySelector('.feature') && !p.querySelector('[data-money]') && !p.querySelector('[data-action="rowMax"]') && !p.querySelector('table'),
+      'The Clothes panel holds the Clothes page and nothing else (2.1.8: its bar, the one line that says what a piece is, the clothes): no All clothing box, no New features, no number rows, no Max', [p?.children.length, page?.children.map(x=>x.attrs.class)]);
     // the whole card is the button: one colour goes in and out with a click, more colours open under the card
     check(cards().every(c=>c.querySelectorAll('.bx-hit').length === 1 && c.querySelector('.bx-hit').tagName === 'BUTTON' && c.querySelector('.bx-hit').attrs['aria-label']) && page.querySelectorAll('.pic-hit').every(x=>x.tagName === 'DIV'),'Every card is one button with a spoken name; its picture is no second one');
     const one = F.find(f=>f.length === 1 && !f[0].owned && f[0].i < 2060)[0].i, many = F.find(f=>f.length === 4 && f.some(x=>!x.owned) && f[0].style === 3), M = many[0].i, r0 = wardTo();
@@ -12334,7 +13077,7 @@ async function outfitGuideChecks() {
   const LANGS = ['en','zh','zh-TW','ja','ko','es','pt-BR','de','fr','ru'], UI = createHarness().sandbox.UI_COPY, EN = UI.en, read = f => fs.readFileSync(path.join(here,f),'utf8');
   const fill = (s, v = {}) => String(s).replace(/\{(\w+)\}/g,(m, k)=>Object.hasOwn(v, k) ? String(v[k]) : m), J = JSON.stringify;
   const say = el => el ? decode(el.outerHTML.replace(/<svg[\s\S]*?<\/svg>/g,'').replace(/<[^>]+>/g,'')).replace(/\s+/g,' ').trim() : '';   // its text in reading order (the live page), no icons
-  const KEYS = ['gwSync','wearOne','wearMany','wearAny','wearOffLook','lookStays'], GONE = ['gwIn','gwLoadWord','gwContWord','gwNot'];
+  const KEYS = ['gwSync','wearOne','wearMany','wearAny','wearOffLook','lookTip'], GONE = ['gwIn','gwLoadWord','gwContWord','gwNot','lookStays'];   // 2.1.8: lookTip in place of the long note (lookStays)
   // a demo page as a browser draws it; mod(state, scene) changes a scene's state; ch: the look rows are sent (owner: and characters.js is there)
   const page = async (scene, {mod = null, ch = false, owner = false, studio = false, lang = 'en'} = {}) => {
     const q = createHarness(true, new Map(), false, ch ? '&ch=1' : '', true, ch && !owner ? ['characters.js'] : []), D = q.sandbox.SaveDemo;
@@ -12347,7 +13090,7 @@ async function outfitGuideChecks() {
   { const marks = s => [...new Set(String(s).match(/\{\w+\}/g) || [])].sort().join(), app = read('app.js');
     const bad = LANGS.flatMap(l=>KEYS.filter(k=>typeof UI[l][k] !== 'string' || !UI[l][k].trim() || marks(UI[l][k]) !== marks(EN[k]) || (l !== 'en' && UI[l][k] === EN[k])).map(k=>l + ':' + k));
     check(!bad.length && KEYS.every(k=>app.includes(`'${k}'`)),'Outfit guide: its texts are there in all 10 languages, translated, with the same {marks}, and each is used: ' + bad.join());
-    check(!/Play as|Mandy|Vicki|Characters|customer/i.test(J(LANGS.map(l=>KEYS.map(k=>UI[l][k])))) && !/\bPlay as\b|Mandy/.test(read('outfits.js') + read('outfit-studio.js')),'Outfit guide: no text names the owner-only looks feature (they say "another character’s look"), and none says "customer"');
+    check(!/Play as|Mandy|Vicki|Characters|Character Swap|customer/i.test(J(LANGS.map(l=>KEYS.map(k=>UI[l][k])))) && !/\bPlay as\b|Mandy/.test(read('outfits.js') + read('outfit-studio.js')),'Outfit guide: no text names the owner-only looks feature (they say "another character’s look"), and none says "customer"');
     check(!app.includes("so it is the newest in the game's list"),'Outfit guide: app.js no longer says an edited save is the newest in the game’s list');
     check(LANGS.every(l=>!Object.hasOwn(UI[l], 'gwOldDate') && !Object.hasOwn(UI[l], 'gwSaved')) && !/'gwOldDate'|'gwSaved'|gw-date/.test(app),'In the game (2026-12-12): the old-date line and "saved {time}" are gone from the texts and the page');
     check(LANGS.every(l=>GONE.every(k=>!Object.hasOwn(UI[l], k))) && !/gameWhere\(|class="game-where|'gwIn'|'gwLoadWord'|'gwContWord'|'gwNot'|gw-not|gw-time/.test(app) && !/\.game-where/.test(read('styles.css')),
@@ -12420,28 +13163,30 @@ async function outfitGuideChecks() {
   // ---- another character's look: "Wear now" is shown off, with why; the note that the look stays. A users' build (no characters.js)
   { const q = await page('test_mode', {mod:lookOn(), ch:true, studio:true}), z = ozKit(q), bad = [], offTxt = l => fill(UI[l].wearOffLook, {button:UI[l].ozWear, who:'Lucia'});
     check(!q.sandbox.CharactersTab && !q.root.querySelector('[data-cat="characters"]'),'A users’ build with a look in the save: no Characters (the file is not there)');
-    for (const l of LANGS) { q.language(l); toOutfits(q); z.open('p17'); const b = z.btn('ozWear'), card = say(b); z.shut(); toOutfits(q, 'mine'); await settle();
-      if (!(b && b.disabled && !z.btn('ozWear', ':not(:disabled)') && card === UI[l].ozWear + offTxt(l) && say(q.root.querySelector('#oz-look-keep')) === fill(UI[l].lookStays, {who:'Lucia'}))) bad.push(l + ': ' + J([card, say(q.root.querySelector('#oz-look-keep'))])); }
-    check(!bad.length,'A look in the save (users’ build), 10 languages: an outfit’s "Wear now" is there but off and says why; My wardrobe says new outfits go in, but the look stays when the save loads (no way back named): ' + bad.join(' / '));
-    q.language('en'); toOutfits(q, 'make'); await settle(); q.click('[data-action="ostPick"][data-slot="e251a9c6"]'); await settle(); const w = q.root.querySelector('[data-action="ostWear"]'), why = fill(EN.wearOffLook, {button:EN.ostWear, who:'Lucia'});
-    check(w && w.disabled && w.attrs.title === why && say(q.root.querySelector('#ost-look-keep')) === why + ' ' + fill(EN.lookStays, {who:'Lucia'}),'Create, a look in the save: "Wear it now" is there but off, and the save box says why and that the look stays');
+    // 2.1.8 Wear now over a look (Trial): "Wear now" can be pressed and says it goes on over the look (npcDressChecks has the rest)
+    for (const l of LANGS) { q.language(l); toOutfits(q); z.open('p17'); const b = z.btn('ozWear', ':not(:disabled)'), note = say(z.Q('#pop-card .oz-dress-note')), off = z.btn('ozWear', ':disabled'); z.shut(); toOutfits(q, 'mine'); await settle();
+      if (!(b && !off && note === fill(UI[l].wearOverLook, {look:'Mandy'}) && !say(z.Q('#oz-page')).includes(offTxt(l)) && say(q.root.querySelector('#oz-look-keep')) === fill(UI[l].lookTip, {who:'Lucia', wear:UI[l].ozWear}))) bad.push(l + ': ' + J([note, say(q.root.querySelector('#oz-look-keep'))])); }
+    check(!bad.length,'2.1.8, a look in the save (users’ build), 10 languages: an outfit’s "Wear now" can be pressed and says, as a Trial, that the clothes go on over Mandy’s look; My wardrobe has the one short tip (a wardrobe outfit in the game can bring her face back; use "Wear now" here): ' + bad.join(' / '));
+    q.language('en'); toOutfits(q, 'make'); await settle(); q.click('[data-action="ostPick"][data-slot="e251a9c6"]'); await settle(); const w = q.root.querySelector('[data-action="ostWear"]');
+    check(w && !w.disabled && say(q.root.querySelector('#ost-dress-note')) === fill(EN.wearOverLook, {look:'Mandy'}) && say(q.root.querySelector('#ost-look-keep')) === fill(EN.lookTip, {who:'Lucia', wear:EN.ozWear}),'2.1.8, Create, a look in the save: "Wear it now" can be pressed, the save box says the clothes go on over Mandy’s look (Trial), with the one short tip');
     q.click('[data-action="ozWho"][data-who="1"]'); await settle(); toOutfits(q, 'mine'); await settle(); check(!q.root.querySelector('#oz-look-keep'),'Jason, who has his own look: no note');
     const c = await page('test_mode', {ch:true, studio:true}), y = ozKit(c); toOutfits(c); y.open('p17'); const on = y.btn('ozWear', ':not(:disabled)'); y.shut(); toOutfits(c, 'mine'); await settle(); const keep = c.root.querySelector('#oz-look-keep');
     toOutfits(c, 'make'); await settle(); c.click('[data-action="ostPick"][data-slot="e251a9c6"]'); await settle();
     check(on && !keep && c.root.querySelector('[data-action="ostWear"]:not(:disabled)') && !c.root.querySelector('#ost-look-keep'),'Control, her own look: "Wear now" can be pressed, in the card and in Create, and there is no note'); }
-  // the owner's build names the way back (characters.js: ownFirst), only while the look is in the save and the way back is not picked
+  // the owner's build: the same one tip (2.1.8: no longer the way back, "Wear now" here is the way to change her clothes), only while
+  // the look is in the save and the way back is not picked
   if (fs.existsSync(path.join(here,'characters.js'))) { const q = await page('test_mode', {mod:lookOn(), ch:true, owner:true, studio:true}), CT = q.sandbox.CharactersTab.COPY, bad = [];
-    for (const l of LANGS) { q.language(l); toOutfits(q, 'mine'); await settle(); const want = fill(UI[l].lookStays, {who:'Lucia'}) + ' ' + fill(CT[l].ownFirst, {who:'Lucia'}); if (say(q.root.querySelector('#oz-look-keep')) !== want) bad.push(l + ': ' + say(q.root.querySelector('#oz-look-keep'))); }
+    for (const l of LANGS) { q.language(l); toOutfits(q, 'mine'); await settle(); const want = fill(UI[l].lookTip, {who:'Lucia', wear:UI[l].ozWear}), got = say(q.root.querySelector('#oz-look-keep')); if (got !== want || got.includes(fill(CT[l].ownFirst, {who:'Lucia'}))) bad.push(l + ': ' + got); }
     q.language('en'); toOutfits(q, 'make'); await settle(); q.click('[data-action="ostPick"][data-slot="e251a9c6"]'); await settle();
-    const ost = say(q.root.querySelector('#ost-look-keep')).endsWith(fill(CT.en.ownFirst, {who:'Lucia'}));
+    const ost = say(q.root.querySelector('#ost-look-keep')) === fill(EN.lookTip, {who:'Lucia', wear:EN.ozWear});
     q.click('[data-action="edCat"][data-cat="characters"]'); q.click('#ch-0-own'); toOutfits(q, 'mine'); await settle();
-    check(!bad.length && ost && !q.root.querySelector('#oz-look-keep') && LANGS.every(l=>CT[l].ownFirst && (l === 'en' || CT[l].ownFirst !== CT.en.ownFirst)),'The owner’s build, 10 languages: the note names the way back ("Back to Lucia"), in My wardrobe and Create; with the way back picked the note goes: ' + bad.join(' / ')); }
+    check(!bad.length && ost && !q.root.querySelector('#oz-look-keep'),'The owner’s build, 10 languages: the one short tip in My wardrobe and Create (no long note, no way back named); with the way back picked the tip goes: ' + bad.join(' / ')); }
 
   // ---- the looks: a rule for each new part, no text under 12px
   { const css = (read('styles.css') + read('outfits.css') + read('outfit-studio.css')).replace(/\/\*[\s\S]*?\*\//g,''), rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m=>[m[1].trim(), m[2]]);
     const mine = ['.wear-how', '.gw-sync', '.review-list li.basket-wear', '.done-saves', '.oz-how', '.oz-look-keep b', '.ost-save .wear-how'], got = mine.map(s=>rules.find(([sel])=>sel === s));
     check(got.every(Boolean) && got.every(([, body])=>[...body.matchAll(/font-size:\s*([\d.]+)px/g)].every(m=>Number(m[1]) >= 12)),'Outfit guide: each new part has its style, and no text under 12px: ' + mine.filter((s, i)=>!got[i]).join()); }
-  console.log('PASS: 2026-12-12 Outfit guide: how to wear a new outfit in the game (Create, My wardrobe, its card, Review, Upload pages, with its place), "Wear now" off with why while another look is on, saves numbered as the game does, no "In the game" box, PS Plus auto-sync once, 10 languages.');
+  console.log('PASS: 2026-12-12 Outfit guide: how to wear a new outfit in the game (Create, My wardrobe, its card, Review, Upload pages, with its place), "Wear now" over another look with its Trial note (2.1.8; before: off, with why), saves numbered as the game does, no "In the game" box, PS Plus auto-sync once, 10 languages.');
 }
 // 2026-12-12: a save's time as the game's Load menu shows it, written as each page language writes a date (Intl: 2-digit year,
 // 24 h). Hard-coded here, so a change of the page's format shows. t: UTC seconds; tz: the PS5's zone in minutes east of UTC

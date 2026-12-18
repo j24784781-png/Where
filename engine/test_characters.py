@@ -1,7 +1,7 @@
 """Characters (Trial, 2026-12-11, engine/characters.py): every look on and off, on the 8 real saves, both characters.
 Uses the saves of testdata/learn read only (or the folder given with --saves); nothing is written back or sent.
 
-2026-12-14: about 1,260 looks, written by Save Garage 1.61.0's writer (engine/sgx161). The first 33 run on all 8 saves, as
+2026-12-14: about 1,260 looks, written by Save Garage 1.61.0's writer (engine/sgx164). The first 33 run on all 8 saves, as
 they did; each new one on one save (its place in the list says which), Niko Bellic on all 8.
 
 PART 1, the engine, in several processes. For each look, with and without the look's clothes:
@@ -13,7 +13,8 @@ PART 1, the engine, in several processes. For each look, with and without the lo
   ones the copied data names (compared here with charlooksworn / charlooks, not with the module's own helpers); read()
   says the look is on; the same again changes nothing; "back" with the kept copy gives the WHOLE save back byte for byte;
   "back" without a copy reads as the own look again and leaves no piece of the look, and Lucia has her six body kits that
-  Mandy's block takes out (engine/play_as.py names them). Mandy with her clothes is byte for byte play_as.apply().
+  Mandy's block takes out (engine/play_as.py names them). Mandy with her clothes is byte for byte Save Garage's own writer (2.1.8;
+  play_as.apply() before).
   Without the look's clothes she keeps her own outfit, not one that is on for a while only (save03 was made in one).
   A look an older version of this editor wrote (Save Garage 1.57.0's writer, engine/sgx): read() says it can be put on again,
   that gives the bytes of a look put on now, and the way back still gives the whole save.
@@ -33,7 +34,8 @@ PART 3, the editor, on every save (money.py): the two rows, only where the polic
   writes; a change made on another look, or not in the page's form, is stale. The rules with saved outfits, for Lucia and
   for Jason, each with its control (the same change goes through without the look): a saved outfit, the same one worn now,
   "wear the main outfit again" in one edit with a look (playas_with_outfits, either order), and while a look is on
-  (playas_look_on); the other character's outfits go through.
+  (playas_look_on; 2.1.8: a saved outfit added to the wardrobe goes in with the look byte for byte the same, as Save Garage's
+  npcdress guard keeps it, npc_dress.guard; refused only where it can't keep it); the other character's outfits go through.
   The editor's own path (app.py, the import stood in, a data folder of its own): a users' build and the library editor have
   no rows, no table and refuse the change by name; the owner's build keeps the own look in a file BEFORE the new save is
   made, and puts exactly that back; a friend's save swapped into the slot (app._use_base): both Lucias are kept, each save
@@ -74,7 +76,7 @@ def ward_max_only(x, y):
 
 
 from sgx import charlooks as CL0, charlooksdata as CD, guns, items, jsonedit as je  # noqa: E402
-from sgx161 import barber as BB, charlooks as CL, charlookscache as CC, charlooksworn as CW, nikolookdata as NK  # noqa: E402
+from sgx164 import barber as BB, charlooks as CL, charlookscache as CC, charlooksworn as CW, nikolookdata as NK  # noqa: E402
 
 PASS, FAIL = [], []
 T0 = time.time()
@@ -93,16 +95,17 @@ COPIED = {'charlooks.py': 'a0e98037c33d1ce5b6fb3a6098a92e3721a1ac94f2e16de187804
 
 
 # 2026-12-14: the files of Save Garage 1.61.0 (tools/vendor_savegarage.py --beside): only the header and the import lines differ, and
-# bodysliders.py is his bodysliders.json as a module
-BESIDE = {'barber.py': '271d73b9b2dd792090983c743292f8e6eca960873f624d9c28e23114cf1c3929',
-          'charlooks.py': '345121b6dd9721e17da8e1674ddb7e9718d57ed747aaa80994640a4b1e796e5c',
-          # 2.1.4: these three are Save Garage 1.64.0's now (tools/vendor_savegarage.py --beside sgx161 --update, commit 81bd9779): his
-          # data tables only (115 looks more, their roles and drawing records; three body sliders named), his writer stays 1.61.0's
-          'charlookscache.py': '8d073f97ab071a1943541fa730472ce02ffa907e925110587fda2a9b7b09432e',
-          'charlooksnpc.py': '18cffd42cf94a979264e22c3d54eb70c2993a9d84228c419f55cafeb9710272b',
-          'charlooksworn.py': '735937fec8db7a9459f0800d0c3a7af30dbe16f8b67431154ea8a1b8b5ef8f38',
-          'bodysliders.py': 'd10fb49cda73ef167e86f054ef62e324a993008615e3a0ffdaf76c4ca47dc6ce',
-          'nikolookdata.py': 'dd60a9a0f7ef901b96173a4fb552878e9a7c245e5eaae670767bc5ed1b5e7c8f'}
+# bodysliders.py is his bodysliders.json as a module. 2.1.8: all of them Save Garage 1.64.0's (commit 81bd9779), in engine/sgx164
+# (tools/vendor_savegarage.py --beside sgx164, SOURCE.txt there), with his charlookshash.py and lookrepair.py, which his writer reads
+BESIDE = {'barber.py': 'adda2ae03d98fe17db50d776d8c931d83a77e9655704d384b5e92852ba27339d',
+          'charlooks.py': '973a1ec915234ed52de5c9f57d922646c251e5639bcec12eb592a184ccf8b752',
+          'charlookscache.py': '5f71daa910a086dfafb49d1325b6a09dc0cfba3e4519ac6f8a79a02287d92204',
+          'charlooksnpc.py': '32586b39b09c8332a59ffe7d16066f9e43274a1628e2f32b91d7fe9f317ea1e8',
+          'charlooksworn.py': '3cc88ae2281a6b96afac0af5759f92b9b82df142b6537f0e2308a62160dc66dd',
+          'bodysliders.py': 'b7e601c64e03adac23d7c9d54e1c4880d361346c38e0a82ee80b527629999489',
+          'nikolookdata.py': '65de9e34a28baf2001fcf5a82f9ab300dbd4202f2db2a96524d053530a28dfec',
+          'charlookshash.py': 'ab8cdb5bb6abdceaa1227691a029ec3e61828c826c92a916d6fb262a0628caf1',
+          'lookrepair.py': '68845179168522510e4b4dfff7bb2d22be9cb2e7228a81464412fa593a2805c5'}
 NIKO = {NK.ARMOUR[0], CL.K_RPG}                              # two more fields of Jason's entry, for Niko Bellic alone
 KNOWN_CACHE = {k: v.encode() for k, v in CC.entries().items()}        # the game's drawing data of a piece, as the save has it
 # 2026-12-16 (engine/new_looks.py, DRAW): 66 heads whose record in Save Garage's data names no group (0x00000000) get the record of
@@ -276,18 +279,26 @@ def marks_right(b, out, inv):
     return f1 == want
 
 
+def hair_out(inv, look):
+    """2.1.8: the look brings hair of its own, so the barber's hair colour row goes out with the hairstyle's (characters.py WHAT ELSE
+    IN THE SAVE), where the kept copy has it."""
+    p = C._preset(inv, look)
+    return bool(CL.cuts_style(C.WHO[inv], p, list(CL.GROUPS)) or inv == 1 and p['hair'])
+
+
 def colours_right(b, out, inv, look, clothes):
-    """The colour rows of out: the look's colours where it brings one (Mandy with her clothes, the block the owner tested, brings
-    none), the rest as in b; for the own look (look None) the start colours where b had the colour of the look that was on."""
+    """The colour rows of out: since 2.1.8 no look brings a colour of the barber's; the hair colour's row goes out with a look that
+    brings hair (hair_out: where the copy can put it back, the one this test passes), the rest as in b; for the own look (look None)
+    the start colours where b had the colour of a look of 2.1.3 to 2.1.7 that was on ('wasRows')."""
     had, got = colours(b, inv), colours(out, inv)
-    if set(had) != set(got):
-        return False
     if look is None:
+        if set(had) != set(got):
+            return False
         now = next((r['now'] for r in C.read(b) if r['inv'] == inv), None)
-        theirs = C._preset(inv, now).get('rows', {}) if now not in (None, 'own', 'mixed') and (inv, now) in C._SG else {}
+        theirs = C._preset(inv, now).get('wasRows', {}) if now not in (None, 'own', 'mixed') and (inv, now) in C._SG else {}
         return all(got[k] == (CR_START[C.WHO[inv]][k] if had[k] == theirs.get(k) else had[k]) for k in had)
-    brings = {} if look == 'mandy' and clothes else C._preset(inv, look).get('rows', {})
-    return all(got[k] == brings.get(k, had[k]) for k in had)
+    gone = {'colour'} if hair_out(inv, look) and 'colour' in had and 'colour' not in got else set()
+    return set(got) == set(had) - gone and all(got[k] == had[k] for k in got)
 
 
 def no_colour_guids(b):
@@ -328,7 +339,7 @@ def other_sections(b, out, inv, look, clothes, name, where):
     diff = {ids[k] for k, (x, y) in enumerate(zip(s0, s1)) if x != y} - {PA.SEC}
     style = style_rows(b, inv)
     hers = {k for k, _ in C._preset(inv, look)['hair']}              # the look wears the very hairstyle that was bought: it may stay
-    goes = len(style) == 1 and not (look == 'mandy' and clothes) and not any('%08x' % (int(v) & 0xffffffff) in hers for v in style[0] if v.lstrip('-').isdigit())
+    goes = len(style) == 1 and not any('%08x' % (int(v) & 0xffffffff) in hers for v in style[0] if v.lstrip('-').isdigit())
     extra = colours(b, inv) != colours(out, inv) or _cols(b, inv)[1] != _cols(out, inv)[1]     # 2026-12-16: colour rows, worn marks
     check(diff - {C.DIRECTOR} == ({money.SEC_INV} if goes or extra else set()) and (look == 'hitman' or C.DIRECTOR not in diff),
           '%s: beside PlayerAppearance only the hairstyle row (and Niko’s director rows) change' % name, (where, ['%08x' % x for x in diff], len(style)))
@@ -337,9 +348,15 @@ def other_sections(b, out, inv, look, clothes, name, where):
     if money.SEC_INV in diff:
         a, z = inventory(b), inventory(out)
         ca, cz = calm(b, inv), calm(out, inv)
+        out_ = colours(b, inv).keys() - colours(out, inv).keys()              # 2.1.8: the hair colour's row with it (colours_right)
+        slot = list(_cols(b, inv)[0]).index(money.K_SLOT)
+        crow = [r for r in ca[0] if r[slot] is not None and int(r[slot]) & 0xffffffff == BB.SLOT['colour']] if out_ else []
         if goes:
-            check(a[1 - inv] == z[1 - inv] and ca[1] == cz[1] and [r for r in ca[0] if r != style[0]] == cz[0] and len(cz[0]) == len(ca[0]) - 1
-                  and cz[2] == ca[2] - 1, '%s: the one row of her hairstyle goes out of the inventory, nothing else' % name, where)
+            check(a[1 - inv] == z[1 - inv] and ca[1] == cz[1] and [r for r in ca[0] if r != style[0] and r not in crow] == cz[0] and len(cz[0]) == len(ca[0]) - 1 - len(crow)
+                  and cz[2] == ca[2] - 1 - len(crow), '%s: the one row of her hairstyle (and of her hair colour) goes out of the inventory, nothing else' % name, where)
+        elif crow:
+            check(a[1 - inv] == z[1 - inv] and ca[1] == cz[1] and [r for r in ca[0] if r not in crow] == cz[0] and len(cz[0]) == len(ca[0]) - 1
+                  and cz[2] == ca[2] - 1, '%s: the one row of her hair colour goes out of the inventory, nothing else' % name, where)
         else:
             check(a[1 - inv] == z[1 - inv] and ca == cz, '%s: in the inventory only the colour rows and the worn marks' % name, where)
 
@@ -530,13 +547,12 @@ def one_save(job):
             check(CL.read(out)['characters'][C.WHO[inv]]['now'] == C._SG[(inv, look)], '%s: Save Garage’s reader sees the same look' % name, n)
             check(C.own(out, inv) is None and C.own(out, 1 - inv) == copies[1 - inv], '%s: no copy of an own look is taken from it' % name, n)
             if look == 'mandy' and clothes:
-                # 2026-12-16: PlayerAppearance and every other section byte for byte what play_as writes; in the inventory only the
-                # worn marks move with the outfit worn (the armour report; worn_marks.py), which play_as never wrote
-                pa = PA.apply(b, ['mandy'])[0]
-                (ids0, s0), (ids1, s1) = sections(out), sections(pa)
-                check(ids0 == ids1 and all(x == y for i_, x, y in zip(ids0, s0, s1) if i_ != money.SEC_INV) and calm(out, inv) == calm(pa, inv)
-                      and inventory(out)[1 - inv] == inventory(pa)[1 - inv] and colours(out, inv) == colours(pa, inv) and marks_right(b, out, inv),
-                      'mandy with clothes: byte for byte what play_as writes, but for the worn marks', n)
+                # 2.1.8 (characters.py WHY THE FACE DID NOT CHANGE): PlayerAppearance byte for byte what Save Garage's own writer
+                # writes for his confirmed Mandy with her clothes (the part 'outfit'); play_as.py's block wrote it before
+                sg = CL.apply(b, {'experimental': True, 'lucia': {'preset': 'mandy', 'parts': ['face', 'hair', 'body', 'outfit']}})[0]
+                (ids0, s0), (ids1, s1) = sections(out), sections(sg)
+                check(ids0 == ids1 and s0[ids0.index(PA.SEC)] == s1[ids1.index(PA.SEC)],
+                      'mandy with clothes: PlayerAppearance byte for byte what Save Garage’s writer writes', n)
             again, log2 = C.apply(out, [{'inv': inv, 'look': look, 'clothes': clothes}])
             check(again == out and log2 == [], '%s: the same again changes nothing' % name, (n, log2))
             if clothes and not fresh or look == 'hitman':
@@ -555,19 +571,18 @@ def one_save(job):
     # one look to another: first the kept copy, else the start look, comes back
     for inv, first, then in ((0, 'mandy', 'vicki'), (0, 'mandy', 'andrea'), (0, 'mandy', 'celine'), (0, 'andrea', 'valentina'), (0, 'vicki', 'mandy'), (0, 'story_face_36', 'jaylah'), (1, 'billy', 'bush'), (1, 'erjon', 'story_face_35')):
         on = C.apply(b, [{'inv': inv, 'look': first}])[0]
-        direct = C.apply(b, [{'inv': inv, 'look': then}])[0]
+        # 2.1.8: with the same kept copy (the app always has one): only with it does the hair colour's row go out (colours_right)
+        direct = C.apply(b, [{'inv': inv, 'look': then, 'own': copies[inv]}])[0]
         got, log = C.apply(on, [{'inv': inv, 'look': then, 'own': copies[inv]}])
-        if then == 'mandy' and style_rows(b, 0):                # the tested block leaves the hairstyle row; the look before took it out
-            check(inventory(got)[0][0] == [r for r in inventory(direct)[0][0] if r not in style_rows(b, 0)] and appearance(got) == appearance(direct), '%s, then mandy with the copy: as mandy on the own look, but for the hairstyle row' % first, n)
-            got = direct
         check(same_rows(got, direct) and log[0]['was'] == first, '%s, then %s with the copy: the same bytes as %s on the own look' % (first, then, then), n)
         got, log = C.apply(on, [{'inv': inv, 'look': then}])
         kits = {k for k, _ in entry(got, inv)[3][PA.BASE]}
         check(C.read(got)[inv]['now'] == then and C.apply(got, [{'inv': inv, 'look': then}]) == (got, []), '%s, then %s without a copy: it reads as %s, and is settled' % (first, then, then), n)
         if inv == 0 and then != 'mandy':             # Mandy's block takes her second Hand piece out; the other looks keep it
             check(all('343c3d48' in [k for k, _ in entry(x, 0)[3][f]] for x in (direct, got) for f in with_face(0, entry(b, 0)[3])), '%s, then %s without a copy: her second Hand piece is there, as with %s at once' % (first, then, then), n)
-        if then in PROVEN and then != 'mandy':       # the looks of the working saves keep her own teeth, eye caps and skin
-            check({k for k, r in CD.OWN['lucia'].items() if r in ('teeth', 'eyecaps') and k in CL.OWN_LOOK['lucia']['face']} | {'c4a50ff5'} <= kits,
+        if then in PROVEN and then != 'mandy':       # the looks of the working saves keep her own teeth, eye caps and skin (2.1.8: but
+            # Vicki's own upper-body skin in the place of hers, Save Garage 1.63.0's DROP_OWN_KEEP, as her working save holds it)
+            check({k for k, r in CD.OWN['lucia'].items() if r in ('teeth', 'eyecaps') and k in CL.OWN_LOOK['lucia']['face']} | {'c4a50ff5'} - CL.DROP_OWN_KEEP.get(('lucia', PROVEN[then]), frozenset()) <= kits,
                   '%s, then %s without a copy: the own teeth, eye caps and skin the look builds on are there' % (first, then), n)
     # a look that is only half gone: her own head is back, the rest of the look is not
     for inv, look, then in ((0, 'vicki', 'celine'), (0, 'andrea', 'mandy'), (0, 'mandy', 'vicki'), (0, 'story_face_36', 'andrea'), (1, 'billy', 'bush')):
@@ -579,12 +594,13 @@ def one_save(job):
         start, log = C.apply(half, [{'inv': inv, 'look': 'own'}])
         check((log[0]['was'], log[0]['back']) == ('mixed', 'start'), '%s: back without a copy says so' % name, (n, log))
         start_right(b, start, inv, look, name, n)
-        got, direct = C.apply(half, [{'inv': inv, 'look': then, 'own': copies[inv]}])[0], C.apply(b, [{'inv': inv, 'look': then}])[0]
-        check(same_rows(got, direct) or then == 'mandy' and style_rows(b, 0) and not style_rows(got, 0) and appearance(got) == appearance(direct), '%s, then %s with the copy: the same bytes as %s on the own look' % (name, then, then), n)
+        got, direct = C.apply(half, [{'inv': inv, 'look': then, 'own': copies[inv]}])[0], C.apply(b, [{'inv': inv, 'look': then, 'own': copies[inv]}])[0]
+        check(same_rows(got, direct), '%s, then %s with the copy: the same bytes as %s on the own look' % (name, then, then), n)
     # the same look, its clothes on and off
     on = C.apply(b, [{'inv': 0, 'look': 'vicki', 'clothes': True}])[0]
     bare = C.apply(b, [{'inv': 0, 'look': 'vicki', 'clothes': False}])[0]
-    check(C.apply(on, [{'inv': 0, 'look': 'vicki', 'clothes': False, 'own': copies[0]}])[0] == bare, 'vicki’s clothes off again, with the copy: as if they were never on', n)
+    bare_c = C.apply(b, [{'inv': 0, 'look': 'vicki', 'clothes': False, 'own': copies[0]}])[0]     # 2.1.8: with the copy, as below
+    check(C.apply(on, [{'inv': 0, 'look': 'vicki', 'clothes': False, 'own': copies[0]}])[0] == bare_c, 'vicki’s clothes off again, with the copy: as if they were never on', n)
     check(C.apply(on, [{'inv': 0, 'look': 'vicki', 'clothes': False}]) == (on, []), 'vicki’s clothes off again without a copy: nothing to do (her own are not known)', n)
     check(entry(C.apply(bare, [{'inv': 0, 'look': 'vicki', 'clothes': True}])[0], 0)[3] == entry(on, 0)[3], 'vicki’s clothes on later: the same kits as at once', n)
     # both characters in one edit
@@ -692,7 +708,7 @@ def older_version(b, copies, whole, n):
         check(C.with_rest(full or copies[inv], was, inv) is None and C.with_rest(old_copy, C.apply(b, [{'inv': 1, 'look': 'hitman'}])[0], 1) is None, '... once, and never Niko’s', n)
         for what, c in (('the old copy', full or old_copy), ('a new copy', copies[inv])):
             now, log = C.apply(was, [{'inv': inv, 'look': look, 'clothes': False, 'own': c}])
-            check(kits_alike(now, C.apply(b, [{'inv': inv, 'look': look, 'clothes': False}])[0], inv) and log and C.read(now)[inv]['again'] is False,
+            check(kits_alike(now, C.apply(b, [{'inv': inv, 'look': look, 'clothes': False, 'own': c}])[0], inv) and log and C.read(now)[inv]['again'] is False,
                   '%s, picked again (%s): every piece of a look put on now, the own skin marks too' % (name, what), n)
             check(C.apply(now, [{'inv': inv, 'look': 'own', 'own': c}])[0] == whole, '%s, picked again, then back (%s): the whole save' % (name, what), n)
         check(C.apply(was, [{'inv': inv, 'look': 'own', 'own': old_copy}])[0] == whole, '%s, then back with its old copy: the whole save' % name, n)
@@ -708,7 +724,7 @@ def older_version(b, copies, whole, n):
             now, log = C.apply(worn, [dict({'inv': inv, 'look': look, 'clothes': asked}, **c)])
             r = C.read(now)[inv]
             check(log and (r['now'], r['clothes'], r['again']) == (look, True, False) and not style_rows(now, inv), '%s with clothes, picked again (%s, clothes %s): repaired, the clothes stay on' % (name, what, asked), (n, r, log))
-            check('own' not in c or kits_alike(now, want, inv), '%s with clothes, picked again (%s): every piece as put on now' % (name, what), n)
+            check('own' not in c or kits_alike(now, C.apply(b, [dict({'inv': inv, 'look': look}, **c)])[0], inv), '%s with clothes, picked again (%s): every piece as put on now' % (name, what), n)
         check(C.apply(C.apply(worn, [{'inv': inv, 'look': look, 'own': copies[inv]}])[0], [{'inv': inv, 'look': 'own', 'own': copies[inv]}])[0] == whole, '%s with clothes, picked again, then back: the whole save' % name, n)
         # no copy of this save, only what it has of the other parts (own_looks.py keeps that): that comes back
         kept = C.rest(was, inv)
@@ -856,7 +872,12 @@ def shopping(b, copies, n):
         txt, who = sections(on)[1][sections(on)[0].index(money.SEC_INV)], C.WHO[inv]
         invs = guns._inventories(txt)[1]
         st = BB._state(invs, who)
-        pos = next(r['pos'] for r in reversed(st.view['rows']) if r['list'] == 1 and r['parent_guid'] == st.wardrobe and not st.kids.get(r['guid']))
+        # (2.1.8: a piece that is sold, not the hair colour's row: since the hairstyle's row is out, the last row may be that one,
+        # which a look with hair takes out where a copy is kept and "Back" puts back)
+        pos = next((r['pos'] for r in reversed(st.view['rows']) if r['list'] == 1 and r['parent_guid'] == st.wardrobe and not st.kids.get(r['guid'])
+                    and r['slot'] != BB.SLOT['colour']), None)
+        if pos is None:
+            continue
         fewer = C._file(on, {money.SEC_INV: items._remove_edit(txt, guns.NTH[who], invs[guns.NTH[who]], [pos])})
         back = C.apply(fewer, [{'inv': inv, 'look': 'own', 'own': copies[inv]}])[0]
         a, z = calm(fewer, inv), calm(back, inv)                # 2026-12-16: the colour rows and worn marks are checked apart (the copy's)
@@ -944,7 +965,7 @@ def part2(b):
     ink = '02c0568e'
     check(items.ITEMS[int(ink, 16)]['k'] == 'tattoo' and CL.SHAPE_LAYER.get('4f23a9d1') and ink not in [k for k, _ in recs[PA.BASE]], 'control: a tattoo, and a body shape')
     hers = rebuilt(b, put([PA.K_RECS, at[PA.BASE], PA.K_KITS], CL._text([*recs[PA.BASE], (ink, CL.BASE), ('4f23a9d1', CL.BASE)])))
-    for who, stays in (('vicki', True), ('andrea', True), ('mandy', False)):
+    for who, stays in (('vicki', True), ('andrea', True), ('mandy', True)):    # (2.1.8: Mandy by Save Garage's writer keeps it too)
         inked = C.apply(hers, look(look=who))[0]
         back = [k for k, _ in entry(C.apply(inked, look(look='own'))[0], 0)[3][PA.BASE]]
         check((ink in back) is stays and '4f23a9d1' not in back, 'a tattoo of her own after %s and back without a copy: %s' % (who, 'it stays' if stays else 'Mandy’s block has no place for it'))
@@ -1151,7 +1172,9 @@ def editor_save(path):
         mandy = {'src': 'playas', 'inv': 0, 'idx': 0, 'value': 0, 'newValue': 1}         # the older row (engine/play_as.py) is still in money.py
         got = [edited(b, x)[1] for x in ([mandy, pick(0, 'vicki')], [pick(0, 'vicki'), mandy])]
         check(got == ['playas_unknown'] * 2, 'patch: the older "Play as" row and a look for Lucia in one edit: refused, in either order', got)
-        check(edited(b, [mandy, pick(1, 'billy')])[0] == edited(b, [pick(0, 'mandy'), pick(1, 'billy')])[0], 'patch: ... and with a look for Jason: both are written')
+        # 2.1.8: the older row still writes play_as.py's block; Mandy of the Characters page is Save Garage's writer now
+        both, jason, block = edited(b, [mandy, pick(1, 'billy')])[0], edited(b, [pick(1, 'billy')], ROWS)[0], PA.apply(b, ['mandy'])[0]
+        check(entry(both, 0)[2] == entry(block, 0)[2] and entry(both, 1)[2] == entry(jason, 1)[2], 'patch: ... and with a look for Jason: both are written')
         bad = rebuilt(b, appearance(b).replace(b'"$key":"0xa714bf1a"', b'"$key":"0xa714bf1b"'))
         check([x['problem'] for x in rows_of(bad, 'characters')] == ['layout'] * 2 and edited(bad, [pick(0, 'vicki', None)], ROWS)[1] == 'playas_layout', 'a save laid out another way: the rows say so, a look is refused')
         real = sys.modules.pop('characters')
@@ -1166,7 +1189,16 @@ def editor_save(path):
     return list(PASS), list(FAIL), seen
 
 
-NEED = tuple('%s %s' % (what, who) for who in C.WHO for what in ('saved outfit', 'worn now', 'main again', 'other character'))
+NEED = tuple('%s %s' % (what, who) for who in C.WHO for what in ('saved outfit', 'worn now', 'main again', 'other character', 'saved outfit with the look'))
+
+
+def same_look(a, z, inv):
+    """2.1.8: the look of character inv in z exactly as in a: every look record, its pieces, drawing entries and pointers in the
+    outfit worn (npc_dress: Save Garage's hold), and what the Characters reader says is on."""
+    import npc_dress as ND
+    who = ND.WHO[inv]
+    return ND._records(a, [who]) == ND._records(z, [who]) and ND.N.hold(a).get(who) == ND.N.hold(z).get(who) is not None \
+        and C._state(C._section(a), inv)['now'] == C._state(C._section(z), inv)['now']
 
 
 def outfit_rules(b, inv, look, n, seen):
@@ -1187,10 +1219,25 @@ def outfit_rules(b, inv, look, n, seen):
         check(fine and fine != b, 'control: %s for %s goes through without a look' % (what, name), (n, code))
         got = [edited(b, x)[1] for x in ([chg, pick(inv, look)], [pick(inv, look), chg], [chg, pick(inv, 'own', own=C.own(b, inv))])]
         check(got == ['playas_with_outfits'] * 3, '%s for %s in one edit with a look, or with the own look back: refused, in either order' % (what, name), (n, got))
-        check(edited(on, [chg_on])[1] == 'playas_look_on', '%s for %s while a look is on: refused' % (what, name), (n, edited(on, [chg_on])[1]))
+        out_on, code_on = edited(on, [chg_on])
+        if what == 'saved outfit':                       # 2.1.8: into the wardrobe (nothing worn now) while a look is on
+            kept = out_on is not None and out_on != on and same_look(on, out_on, inv)
+            check(kept or code_on == 'playas_look_on', '2.1.8: %s for %s while a look is on: goes in with the look byte for byte the same, or is refused' % (what, name), (n, code_on))
+            seen['saved outfit with the look ' + who] += kept
+        else:
+            check(code_on == 'playas_look_on', '%s for %s while a look is on: refused' % (what, name), (n, code_on))
         seen['%s %s' % (what, who)] += 1
         return fine
     rule('saved outfit', put(i, v), put(i, v_on))
+    # 2.1.8: a ready outfit that is no body set (those hold a head and body: the guard refuses them while a look is on) goes in
+    # while the look is on, and the look stays byte for byte (npc_dress.guard)
+    import neon_outfits as NO_
+    j = next((j for j in range(56) if j not in NO_.BODY_SETS and edited(b, [put(j, v)])[0]), None)
+    if j is not None:
+        out_on, code_on = edited(on, [put(j, v_on)])
+        kept = out_on is not None and out_on != on and same_look(on, out_on, inv)
+        check(kept, '2.1.8: ready outfit %d (no body set) for %s while a look is on: goes in, the look byte for byte the same' % (j, name), (n, code_on))
+        seen['saved outfit with the look ' + who] += kept
     if edited(b, [put(i, v, wear=i)])[0]:
         worn = rule('worn now', put(i, v, wear=i), put(i, v_on, wear=i))
         if [x['value'] for x in rows_of(worn, 'outfitwear', OUTFITS) if x['inv'] == inv] == [1]:
@@ -1310,18 +1357,19 @@ def part3_app(path):
         check(fake and fake != her and job(on, pick(0, 'own', 'vicki', own=fake, here=False)) == ('none', whole) == job(on, pick(0, 'own', 'vicki', own=dict(fake, game=her['game']), here=False)),
               'a copy sent with the change is thrown away, and whose it is: the kept one is used')
         first = f.read_bytes()
-        got, direct = job(on, pick(0, 'mandy', 'vicki')), C.apply(b, [{'inv': 0, 'look': 'mandy'}])[0]       # Vicki took the hairstyle row out; Mandy's
-        check(got[0] == 'none' and appearance(got[1]) == appearance(direct) and inventory(got[1])[1] == inventory(direct)[1]                  # block leaves that row alone
-              and inventory(got[1])[0][0] == [r for r in inventory(direct)[0][0] if r not in style_rows(b, 0)] and f.read_bytes() == first,
-              'from one look to another: as from the own look (but for the hairstyle row), and the file stays as it is')
+        # 2.1.8: Mandy is written by Save Garage's writer, which takes the hairstyle row out too; and with the kept copy (the app has
+        # it) the hair colour's row goes out with both (colours_right): so as Mandy from the own look with that copy
+        got, direct = job(on, pick(0, 'mandy', 'vicki')), C.apply(b, [{'inv': 0, 'look': 'mandy', 'own': her}])[0]
+        check(got[0] == 'none' and same_rows(got[1], direct) and f.read_bytes() == first,
+              'from one look to another: as from the own look, and the file stays as it is')
         got = job(on, pick(0, 'andrea', 'vicki'))              # (byte for byte but for the colour rows' GUID numbers: same_rows)
-        check(got[0] == 'none' and same_rows(got[1], C.apply(b, [{'inv': 0, 'look': 'andrea'}])[0]) and f.read_bytes() == first, 'from one look to a third: byte for byte as from the own look')
+        check(got[0] == 'none' and same_rows(got[1], C.apply(b, [{'inv': 0, 'look': 'andrea', 'own': her}])[0]) and f.read_bytes() == first, 'from one look to a third: byte for byte as from the own look')
         # only the head went back to her own (an older editor, another tool): this look is not kept in place of the good copy
         half = slot_of(own_head(b, vicki, 0))
         kept = kept_for(half)
         check([x['now'] for x in half['items'] if x['kind'] == 'characters'] == ['mixed', 'own'] and (kept['here'], kept['same']) == (True, False), 'a half-gone look: the save says so, and the kept copy is offered', kept)
         got = job(half, pick(0, 'andrea', 'mixed'))
-        check(got[0] == 'none' and same_rows(got[1], C.apply(b, [{'inv': 0, 'look': 'andrea'}])[0]) and f.read_bytes() == first, 'the next look on a half-gone one: as from the own look, and the good copy stays the only one')
+        check(got[0] == 'none' and same_rows(got[1], C.apply(b, [{'inv': 0, 'look': 'andrea', 'own': her}])[0]) and f.read_bytes() == first, 'the next look on a half-gone one: as from the own look, and the good copy stays the only one')
         check(job(half, pick(0, 'own', 'mixed')) == ('none', whole), 'back from a half-gone look: the whole save again, byte for byte')
         # a look this editor's older versions wrote, with the copy they kept (no hairstyle row in it, and the save still has it)
         bare = {k: v for k, v in her.items() if k not in ('more', 'sum')}
@@ -1331,18 +1379,19 @@ def part3_app(path):
         was = slot_of(by_older(b, 0, 'andrea'))
         check([x['again'] for x in was['items'] if x['kind'] == 'characters'] == [True, False] and kept_for(was)['here'], 'a look of an older version: the page is told')
         check(job(was, pick(0, 'andrea', 'andrea', clothes=False)) == ('none', C.apply(by_older(b, 0, 'andrea'), [{'inv': 0, 'look': 'andrea', 'clothes': False, 'own': her}])[0])
-              and kits_alike(made[0][0], C.apply(b, [{'inv': 0, 'look': 'andrea', 'clothes': False}])[0], 0), '... picked again: every piece of a look put on now')
+              and kits_alike(made[0][0], C.apply(b, [{'inv': 0, 'look': 'andrea', 'clothes': False, 'own': her}])[0], 0), '... picked again: every piece of a look put on now')
         now = OL.copies(folder, acct, 0)
         # (2026-12-16: and the colour rows, which an older version never changed: colour_rows.py)
-        check([(x['at'], x['slot'], x['look']['more']) for x in now] == [(1795000000, one, {k: her['more'][k] for k in ('row', 'shades') if k in her['more']})], '... its copy got the hairstyle row before that row went out, with its old date', now and now[-1]['at'])
+        # (2.1.8: and the hair colour's whole row, colourRow, which a look now takes out with the hair)
+        check([(x['at'], x['slot'], x['look']['more']) for x in now] == [(1795000000, one, {k: her['more'][k] for k in ('row', 'shades', 'colourRow') if k in her['more']})], '... its copy got the hairstyle row before that row went out, with its old date', now and now[-1]['at'])
         check(job(slot_of(made[0][0]), pick(0, 'own', 'andrea')) == ('none', whole), '... and back: the whole save again, byte for byte')
         f.write_bytes(good)
         # the same, and no copy of this save: what it has of the other parts is kept alone, and comes back
         f.unlink()
         older = by_older(b, 0, 'andrea')
         was = slot_of(older)
-        rest = {k: her['more'][k] for k in ('row', 'shades') if k in her['more']}      # 2026-12-16: the colour rows are kept too
-        check(kept_for(was) is None and job(was, pick(0, 'andrea', 'andrea', clothes=False)) == ('none', C.apply(older, [{'inv': 0, 'look': 'andrea', 'clothes': False}])[0]) and not style_rows(made[0][0], 0),
+        rest = {k: her['more'][k] for k in ('row', 'shades', 'colourRow') if k in her['more']}      # 2026-12-16: the colour rows are kept too (2.1.8: the whole one)
+        check(kept_for(was) is None and job(was, pick(0, 'andrea', 'andrea', clothes=False)) == ('none', C.apply(older, [{'inv': 0, 'look': 'andrea', 'clothes': False, 'rest': rest}])[0]) and not style_rows(made[0][0], 0),
               'a save that came with an older version’s look, no copy: picked again, it is repaired')
         check(json.loads(f.read_text('utf-8')) == {'v': 2, 'copies': [], 'left': [{'slot': one, 'game': her['game'], 'rest': rest}]} and OL.copies(folder, acct, 0) == [] and OL.left(folder, acct, one, 0, her['game']) == rest
               and OL.left(folder, acct, 'x', 0, her['game']) == OL.left(folder, acct, one, 0, 'x') == {} and kept_for(slot_of(made[0][0])) is None, '... its hairstyle row is kept, and that is no copy of a look')
@@ -1358,7 +1407,7 @@ def part3_app(path):
         had1 = f1.read_bytes() if f1.is_file() else None
         f1.unlink(missing_ok=True)
         told = lambda sl: (app.STATE.update(slots=[sl]), app.public_state()['characters'])[1]                  # noqa: E731
-        check(job(slot_of(billy), pick(1, 'hitman', 'billy')) == ('none', C.apply(billy, [{'inv': 1, 'look': 'hitman'}])[0]) and OL.left(folder, acct, one, 1, g1) == own1 and 'records' in own1,
+        check(job(slot_of(billy), pick(1, 'hitman', 'billy')) == ('none', C.apply(billy, [{'inv': 1, 'look': 'hitman', 'rest': own1}])[0]) and OL.left(folder, acct, one, 1, g1) == own1 and 'records' in own1,
               'Niko over a look that came with the save: Jason’s look records are kept first')
         niko = made[0][0]
         v = told(slot_of(niko))
@@ -1439,8 +1488,14 @@ def part3_app(path):
         check(job(jason, pick(1, 'bush', clothes=False)) == ('none', C.apply(b, [{'inv': 1, 'look': 'bush', 'clothes': False}])[0]) and C.copy_ok(OL.find(folder, '7', 'x', 1, C.game(b, 1))['look'], 1), 'Jason the same way')
         worn = slot_of(vicki)
         row = next(x for x in worn['items'] if x['kind'] == 'presets' and x['inv'] == 0)
-        code = job(worn, {'src': 'preset', 'inv': 0, 'idx': 0, 'value': row['value'], 'newValue': row['value'] + 1, 'pick': [0]})
-        check(code == ('save_playas_look_on', None), 'a saved outfit while a look is on: refused with the code the page knows', code)
+        for i in range(56):                              # 2.1.8: the first ready outfit Prepare takes, or refuses for the look
+            code = job(worn, {'src': 'preset', 'inv': 0, 'idx': 0, 'value': row['value'], 'newValue': row['value'] + 1, 'pick': [i]})
+            if code[0] in ('none', 'save_playas_look_on'):
+                break
+        check(code == ('save_playas_look_on', None) or (code[0] == 'none' and code[1] is not None and same_look(vicki, code[1], 0)),
+              '2.1.8: a saved outfit while a look is on: goes in with the look byte for byte the same, or is refused with the code the page knows', code[0])
+        code = job(worn, {'src': 'preset', 'inv': 0, 'idx': 0, 'value': row['value'], 'newValue': row['value'] + 1, 'pick': [0], 'wear': 0})
+        check(code == ('save_playas_look_on', None), 'a saved outfit worn now while a look is on: refused with the code the page knows', code)
     finally:
         app.DATA, app.OWNER_BUILD, app._import_slot, app.tested_doc = keep[:4]
         app.same_subnet = keep[5]
@@ -1498,7 +1553,7 @@ def main():
     new = {k for k, p in CL.PRESETS.items() if p.get('new')}
     check(len(new) == 27 and new == {(x[0], x[1]) for x in NL.D.NEW} and {(C.WHO[x['inv']], x['id']) for x in looks} >= new,
           'the 27 new looks are in the table and on the cards')
-    # 2.1.4: 1311 -> 1422, the 115 looks Save Garage 1.62.0 to 1.64.0 added to his table (engine/sgx161 charlooksnpc.py, 1.64.0) less
+    # 2.1.4: 1311 -> 1422, the 115 looks Save Garage 1.62.0 to 1.64.0 added to his table (engine/sgx164 charlooksnpc.py, 1.64.0) less
     # his Kordell, Francisco, Nate and Raina, whose heads our new looks of VIce Studio's have: characters.py takes those 4 out of his
     # table in memory (SAME HEAD, new_looks.same_head). Left out are the nudists and the sexual or rude names, as before, and now also
     # his looks whose head a card has (characters._more): his own SHARED list (other hairstyles of a model on the same face, the PTT
@@ -1508,16 +1563,19 @@ def main():
     aside = {k for k in left if not words.search(CL.PRESETS[k]['name'] + ' ')}
     his_heads = lambda k: {(C.WHO.index(k[0]), x) for x, _ in CL.PRESETS[k]['face'] if role(k[0], x) == 'head'}   # noqa: E731
     gone = {('jason', 'kordell_grant'), ('jason', 'francisco_delgado'), ('jason', 'nate_bozer'), ('lucia', 'raina_koleva')}
-    check(left and len(aside) == 90 and all(his_heads(k) and his_heads(k) <= card_heads for k in aside) and not gone & set(CL.PRESETS)
-          and {k for k in CL.PRESETS if k[1] in CL.NPC.SHARED} <= left and len(left) + len(looks) - len(new) + 2 == len(CL.PRESETS) - len(new) == 1422,
-          'every look of Save Garage 1.64.0 is there but the nudists, the sexual or rude names, the 90 whose head a card has and the 4 our new looks are', (len(left), len(aside), len(looks)))
+    # 2.1.8: his writer of 1.64.0 brings one hand-built look more (charlooks.EXPERIMENTAL, 'Redneck Pool (F)', redneck17b), with the head
+    # of his Yacht Crew Mid (F): left out the same way (characters._more), so 91 and 1423
+    check(left and len(aside) == 91 and ('lucia', 'redneck17b') in aside and set(CL.EXPERIMENTAL_IDS) <= aside
+          and all(his_heads(k) and his_heads(k) <= card_heads for k in aside) and not gone & set(CL.PRESETS)
+          and {k for k in CL.PRESETS if k[1] in CL.NPC.SHARED} <= left and len(left) + len(looks) - len(new) + 2 == len(CL.PRESETS) - len(new) == 1423,
+          'every look of Save Garage 1.64.0 is there but the nudists, the sexual or rude names, the 91 whose head a card has and the 4 our new looks are', (len(left), len(aside), len(looks)))
     check(not [x['name'] for x in looks if words.search(x['name'] + ' ') or C.re.search(r'[()#]', x['name'])], 'no card has such a name, or a mark of the game’s own')
     check(len({(x['inv'], x['name'].lower()) for x in looks}) == len(looks) == len(by) == len({x['id'] for x in looks}), 'no two looks of a character have the same name, no two looks the same id')
     heads = [(x['inv'], k) for x in looks for k, _ in C._preset(x['inv'], x['id'])['face'] if role(C.WHO[x['inv']], k) == 'head']
     check(len(set(heads)) == len(heads) and {(x['inv'], x['id']) for x in looks} == {(i, C._HEADS[i][k]) for i, k in heads}, 'every look has a head, and no two have the same one: the save says which look is on')
-    check({x['id']: x['seen'] for x in looks if x['seen']} == {'mandy': 'ps5', 'vicki': 'saves', 'sexyy_red': 'saves', 'valentina': 'saves',
+    check({x['id']: x['seen'] for x in looks if x['seen']} == {'mandy': 'saves', 'vicki': 'saves', 'sexyy_red': 'saves', 'valentina': 'saves',
           'andrea': 'players', 'nicole': 'players', 'drequan': 'players', 'hitman': 'players', 'ped_a701323b': 'one', 'ped_62e3ca83': 'one', 'nastydimez_roxyrashad': 'one',
-          'cal': 'part', 'raul': 'part', 'tal_kb': 'part', 'bones': 'part', 'viper': 'part'}, 'only Mandy is marked as tested on the PS5; what players told of the others is marked as theirs')
+          'cal': 'part', 'raul': 'part', 'tal_kb': 'part', 'bones': 'part', 'viper': 'part'}, 'no look is marked as tested on the PS5 (2.1.8: Mandy is a look of working saves, as the other three); what players told of the others is marked as theirs')
     check([x['seen'] for x in looks] == sorted((x['seen'] for x in looks), key=C.SEEN.index), 'the best known come first')
     check({x['id'] for x in looks if C._preset(x['inv'], x['id']).get('confirmed')} >= set(PROVEN) and set(CW.LOOKS) == set(PROVEN.values()), 'the four looks with a working save behind them are those four')
     check({x['id'] for x in looks if x['clothes'] and not x.get('try')} == set(PROVEN) | {'nicole', 'hitman', 'tal_kb'} and [x['id'] for x in looks if x.get('whole')] == ['hitman'],
@@ -1527,8 +1585,8 @@ def main():
     check(all(C.re.fullmatch(r'[a-z0-9_]{2,24}', x['id']) for x in old) and all(C.re.fullmatch(r'[a-z0-9_]{2,60}', x['id']) for x in looks), 'ids that suit a file name (the pictures: ui/characters/<id>.webp)')
     sums = {n: hashlib.sha256((HERE / 'sgx' / n).read_bytes().replace(b'\r\n', b'\n')).hexdigest() for n in COPIED}
     check(sums == COPIED, 'the four copied files are the ones that were copied', sums)
-    sums = {n: hashlib.sha256((HERE / 'sgx161' / n).read_bytes().replace(b'\r\n', b'\n')).hexdigest() for n in BESIDE}
-    check(sums == BESIDE, 'the files of Save Garage 1.61.0 are the ones that were copied', sums)
+    sums = {n: hashlib.sha256((HERE / 'sgx164' / n).read_bytes().replace(b'\r\n', b'\n')).hexdigest() for n in BESIDE}
+    check(sums == BESIDE, 'the files of Save Garage 1.64.0 are the ones that were copied', sums)
     saves = learn()
     check(len(saves) == 8, 'the 8 real saves were found')
     if saves:

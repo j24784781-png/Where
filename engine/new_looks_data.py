@@ -1,20 +1,23 @@
 # Data only: no imports, no file access. Written by tools/gen_new_looks.py: do not change it by hand.
 # Contains material from VIce Studio by Loomirr, GPL-3.0 (https://github.com/Loomirr/VIceStudio), an unofficial modified
 # version of Save Garage: assets/native-story-npcs.json (which pieces a character has, what each piece is, and the drawing
-# records, made by VIce from the game's files). The looks that are put right here are the ones of Save Garage 1.61.0 by NotHGM
+# records, made by VIce from the game's files). The looks that are put right here are the ones of Save Garage 1.64.0 by NotHGM
 # (https://github.com/NotHGM/save-garage). Both GPL-3.0; see NOTICE.md and NOTICE-SaveGarage. Which characters, the names on the
-# cards, the search words and the shades of the barber are Astra XO's own. The pieces of Bella (the last row of NEW) are Mic
-# Scripts' reading of the game's files (GTA VI Explorer, https://six.mics.dev), used with their permission (MIC_SOURCE).
+# cards and the search words are Astra XO's own. The pieces of Bella (the last row of NEW) are Mic Scripts' reading of the game's
+# files (GTA VI Explorer, https://six.mics.dev), used with their permission (MIC_SOURCE).
 """The data of engine/new_looks.py (Characters, Trial). A list of pieces is a text: 'kit' or 'kit.state', one space between.
-NEW: the new looks, (who, id, name, search words, kind, the game's model, a body of its own, face, hair, body, clothes); the
-last ones are Mic Scripts' (MIC_SOURCE), the others VIce Studio's.
+NEW: the new looks, (who, id, name, search words, kind, the game's model, a body of its own, face, hair, body, clothes), each
+piece by its own name (2.1.8: no barber colour in the place of the character's own); the last ones are Mic Scripts' (MIC_SOURCE),
+the others VIce Studio's.
 FIXED: {'who/id' of a look of Save Garage's: (pieces that go out, pieces that come in)}; which of the three groups a piece is in
-comes from its role. SHADE: {'who/id': the barber's hair colour that comes closest to the character's own}; OWN_SHADES: the
-characters' own hair colour kits that the shade takes the place of. ROW: the shade for the barber's entry alone, for looks of
-working saves. BEARD_SHADE: {the barber's beard colour that comes closest: looks of Jason's with a beard}; BEARDS: beards that no
-barber sells. STORY: looks that get the kind 'cast' and a body. MONSTER: the looks with that kind. ROLES: what the new pieces are.
-DRAW_Z: drawing records, each the exact text of VIce's file, joined by a newline, zlib-compressed and base64; DRAW_SHA: sha256 of
-each, by kit, in the order of the text. OLD_HEADS: {second head that a look had before: that look}."""
+comes from its role. What 2.1.3 to 2.1.7 wrote and 2.1.8 no longer writes, kept so that such a look still comes off: SHADE
+{'who/id': the barber's hair colour that took the place of the character's own}, OWN_SHADES (the characters' own hair colour kits
+it took the place of), ROW (the colour the barber's row got, for looks of working saves), BEARD_SHADE {the barber's beard colour
+added to Jason's looks with a beard}. BEARDS: beards that no barber sells. STORY: looks that get the kind 'cast' and a body.
+MONSTER: the looks with that kind. ROLES: what the new pieces are. DRAW_Z: drawing records, each the exact text of VIce's file,
+joined by a newline, zlib-compressed and base64; DRAW_SHA: sha256 of each, by kit, in the order of the text. OLD_HEADS: {second
+head that a look had before: that look}. COLOURS (2.1.8): {colour kind: the colour kits of every look and of the players' own
+looks of that kind, by the game's own names of them and Mic Scripts' categories}."""
 SOURCE = 'VIce Studio by Loomirr, GPL-3.0, assets/native-story-npcs.json (2026-12-16)'
 SOURCE_SHA = 'fdaa33cd9910d430053f18ca31133fbf9eb3dcc8797bdec171ad60b8a9411e11'
 MIC_SOURCE = 'Mic Scripts, GTA VI Explorer (https://six.mics.dev), their Discord #six-questions (2026-12-18): bella'
@@ -31,21 +34,21 @@ NEW = (
     ('jason', 'mister_mangrove', 'Mr. Mangrove', 'swamp tree plant', 'monster', 'cs_mister_mangrove', False, '1199b365 08ffa2ad bf43d9dd 36b6a071 ff9e767f 4c6328d1', 'b6081ff9 cc88212f 776b20b8 79c17acd 1c5c7524', '866e8e2e 196e5d31 81a970bc ccc2359f 4ef9a073 81bc2ed9 25c1121d fc5e3fda 1d7862a3 59d3f793 3b5365db bec15f6b 128a6180 41255628 ab0ce5d8 2de666db 4db43c13 2b7db278 946df4df e2cf81e3 0f29664d a5ae809c e0b949c9 3fb179c9 9adb4624 49683ef3 da8a2fc7 265a4aba 6c15d080 c4ae7c26 bb53d042 f10db4ee 62fd5f28 44c4dc7c', '048030be'),
     ('jason', 'merman', 'Merman', 'fish mermaid sea', 'monster', 'cs_merman', False, 'be9c5c71 9bb292b4 bf43d9dd 13c0ccc2 8c39328b 87fb33a1 4c6328d1 4a5de794', '74aa0218 a28c33ff f2c5af7f 72c83830 993de1f4 5eaa442e', '5fa94a74 733367a8 9dc8b1b3 25789079', 'cb57c2bc bdcaa98b 9c4c037e'),
     ('jason', 'mangrove_hunter', 'Mangrove Hunter', 'swamp', 'story', 'cs_mangrove_hunter', False, '1da1d2dc 650087e2 bf43d9dd 9bb292b4 6e06857a cae6f4d1', '8e45b3e6.612d31ea a7469c61', '77cb8151 b471ebf7 810ae21c', '1118932f.1e2f0834 026bcb9f 73fdffd9.a03cdd16'),
-    ('jason', 'cal_2', 'Cal 2', 'Cal Hampton', 'story', 'cs_cal', False, 'ead1ed64 7e86de08 d161fe12 73c1edb8 95ca904f efd56aed 7591a980 55c776ed e7a02faa 06633054', '776b20b8 72c83830 87d44a2f 8514baa2 a9c3587e 30126b6f 4fd42898 ca00e972', '733367a8 53a75c53 a6373898 da044454 a17d42f0 0ff1d707 1eb1d72e 01d67bf7 900f9e51 c411ae2b e11dcb82 58157bcd 4cb3cefc 1f79cdae 778859ce 37bd1cac 722ca710 5fa94a74 6681da2c d101d677 03266a09 c5c3ad9c', '33b4c362.1e2f0834 d0c1668a e0484b18.f75298dc b984d559 a09bee15.1465a09b'),
-    ('jason', 'donnie_2', 'Donnie 2', '', 'story', 'cs_donnie', False, '4c78aa5b 5e6de086 bf43d9dd 9bb292b4 73c1edb8 95ca904f ff0f235d b5b78ecc 74585868 001bd63b 2a727f1b 574bef4a 2c683f6c f4a0f509 04575e64', '776b20b8 72c83830 f2be73b4 28ebd56c 050f3a99 a05d215a 69e79daa', '47cafaad d865f7f2 041a18ff eff80fdd eb86be41 ebd5c74c 8a20f7ef acea30cd be9ff163 28cadf0c cef84f6f 39eafc9b 4f4dfe20 50e95bc9 5bd25f27 ed696a27 55e755a9 8b938886 25386d04 1283a1ae b0360bc4 f40ad0f6 a9024134 6fbbbde7 d1812c67', 'ad2a5a9c d67b5a9f 17123a52.cf0f312f 5a5dabec.695ddcbe ce34983d 0dfc4319 a968ceb0 2b4f1bc3 d2960a0a d2b5c51f 22353b42'),
-    ('jason', 'kyle_2', 'Kyle 2', '', 'story', 'cs_kyle', False, 'eb26c6d8 9bb292b4 bf43d9dd fe28ca9f 73c1edb8 95ca904f 98b6310a e7a02faa', '776b20b8 72c83830 236e0164 6b376f70 35aa3c2d 2944b2bf', '8c352341 6326fdcb 6624cb13 ef691e9f 946df4df 84e79dec eb20cc79 a1264612 d39ea025 1d70a417 e9c38bc1 4ad6ac1f ef2513c3 614a7a97 a5ae809c 2484bc76 25386d04 0b4b4c93 11c8cc14 c16b785b 52e888ed a3c60b08', '8afa1842 b0413688 93bad7e7.1e2f0834 be26785d.6fa34840 8e7d90e6 a40e9906'),
-    ('jason', 'raul_2', 'Raul 2', 'Raul Bautista', 'story', 'cs_raul', False, '444c127a 1d94ca9b bf43d9dd 9bb292b4 73c1edb8 0e9a1f67 d9d374c7 95ca904f 0721e081', '103632d5 72c83830 87ffd12c c0b9c835 f1eabab8 09002d44', '021208c8 74b2ebcc 75d96b01', 'f4c6da2d 198988e7 e2f00e2c.6fa34840 c35fe471 8820cbf6.8e14aac1 50765e15 0dfc4319'),
-    ('jason', 'kai', 'Kai', '', 'story', 'cs_kai', False, 'bf43d9dd 5021a2f8 cfa7d3c1 9bb292b4 73c1edb8 95ca904f b273c8b0 f63fb47b 119d2204', '776b20b8 72c83830 f2be73b4 4b6daa84 ca00e972', '8c352341 6326fdcb 87c37056', ''),
+    ('jason', 'cal_2', 'Cal 2', 'Cal Hampton', 'story', 'cs_cal', False, 'ead1ed64 7e86de08 d161fe12 73c1edb8 95ca904f efd56aed 7591a980 55c776ed e7a02faa 06633054', '776b20b8 72c83830 87d44a2f 8514baa2 a9c3587e 30126b6f 4fd42898', '733367a8 53a75c53 a6373898 da044454 a17d42f0 0ff1d707 1eb1d72e 01d67bf7 900f9e51 c411ae2b e11dcb82 58157bcd 4cb3cefc 1f79cdae 778859ce 37bd1cac 722ca710 5fa94a74 6681da2c d101d677 03266a09 c5c3ad9c', '33b4c362.1e2f0834 d0c1668a e0484b18.f75298dc b984d559 a09bee15.1465a09b'),
+    ('jason', 'donnie_2', 'Donnie 2', '', 'story', 'cs_donnie', False, '4c78aa5b 5e6de086 bf43d9dd 9bb292b4 73c1edb8 95ca904f ff0f235d b5b78ecc 74585868 001bd63b 2a727f1b 574bef4a 2c683f6c f4a0f509 04575e64', '776b20b8 72c83830 f2be73b4 6450ef5d 28ebd56c 050f3a99 a05d215a', '47cafaad d865f7f2 041a18ff eff80fdd eb86be41 ebd5c74c 8a20f7ef acea30cd be9ff163 28cadf0c cef84f6f 39eafc9b 4f4dfe20 50e95bc9 5bd25f27 ed696a27 55e755a9 8b938886 25386d04 1283a1ae b0360bc4 f40ad0f6 a9024134 6fbbbde7 d1812c67', 'ad2a5a9c d67b5a9f 17123a52.cf0f312f 5a5dabec.695ddcbe ce34983d 0dfc4319 a968ceb0 2b4f1bc3 d2960a0a d2b5c51f 22353b42'),
+    ('jason', 'kyle_2', 'Kyle 2', '', 'story', 'cs_kyle', False, 'eb26c6d8 9bb292b4 bf43d9dd fe28ca9f 73c1edb8 95ca904f 98b6310a e7a02faa', '776b20b8 72c83830 6fb62f8b 236e0164 6b376f70 35aa3c2d', '8c352341 6326fdcb 6624cb13 ef691e9f 946df4df 84e79dec eb20cc79 a1264612 d39ea025 1d70a417 e9c38bc1 4ad6ac1f ef2513c3 614a7a97 a5ae809c 2484bc76 25386d04 0b4b4c93 11c8cc14 c16b785b 52e888ed a3c60b08', '8afa1842 b0413688 93bad7e7.1e2f0834 be26785d.6fa34840 8e7d90e6 a40e9906'),
+    ('jason', 'raul_2', 'Raul 2', 'Raul Bautista', 'story', 'cs_raul', False, '444c127a 1d94ca9b bf43d9dd 9bb292b4 73c1edb8 0e9a1f67 d9d374c7 95ca904f 0721e081', '103632d5 72c83830 87ffd12c c0b9c835 f1eabab8', '021208c8 74b2ebcc 75d96b01', 'f4c6da2d 198988e7 e2f00e2c.6fa34840 c35fe471 8820cbf6.8e14aac1 50765e15 0dfc4319'),
+    ('jason', 'kai', 'Kai', '', 'story', 'cs_kai', False, 'bf43d9dd 5021a2f8 cfa7d3c1 9bb292b4 73c1edb8 95ca904f b273c8b0 f63fb47b 119d2204', '776b20b8 72c83830 f2be73b4 4b6daa84', '8c352341 6326fdcb 87c37056', ''),
     ('jason', 'papa_audacity', 'Papa Audacity', '', 'story', 'cs_papa_audacity', False, 'f0c84cd6 9bb292b4 bf43d9dd e45e41dd 73c1edb8 95ca904f', '8e45b3e6.612d31ea 72c83830 776b20b8', '', '8c6b9653 be0ca13f da27df92.69d3ee70 7eebf4fe a7601ce3'),
     ('jason', 'kent_paul', 'Kent Paul', 'Vice City', 'story', 'cs_kent_paul', False, 'd9dc5a4d ed1a0b03 bf43d9dd 9bb292b4', '8e45b3e6.612d31ea', '', '123cc9e4.f656c40f 5f795296 3be47aa0.1e2f0834 036ca395'),
     ('jason', 'kent_paul_2', 'Kent Paul 2', 'Vice City', 'story', 'cs_kent_paul', False, 'f74cf496 90355d25', '8e45b3e6.612d31ea', '', '123cc9e4.f656c40f 5f795296 3be47aa0.1e2f0834 036ca395'),
-    ('jason', 'abel', 'Abel', '', 'story', 'cs_abel', False, 'bf43d9dd d21b593d f3c2a975 9bb292b4 1d5a87d9 32099cfe 7764a5aa e0932fa0 3da96383', '776b20b8 72c83830 357be307 82d92be1 30940296', '18cf22e3 316cc30d', ''),
+    ('jason', 'abel', 'Abel', '', 'story', 'cs_abel', False, 'bf43d9dd d21b593d f3c2a975 9bb292b4 1d5a87d9 32099cfe 7764a5aa e0932fa0 3da96383', '776b20b8 72c83830 357be307 f9bfc9be 82d92be1', '18cf22e3 316cc30d', ''),
     ('jason', 'francisco', 'Francisco', 'Francisco Delgado', 'story', 'cs_francisco_delgado', False, '46083fcc 2d0e3b60 bf43d9dd 9bb292b4 794dbb4e 73c1edb8 de17cf3f 3ed8608a ba7a7748 3abdf0e7', '8e45b3e6.612d31ea 1359dc9b dcca27f9 72c83830 df818bb1', 'bd301170 566682c8', ''),
-    ('jason', 'kordell', 'Kordell', 'Kordell Grant', 'story', 'cs_kordell_grant', False, '0595e3cb 9f25e4c8 bf43d9dd 9bb292b4 73c1edb8 95ca904f f44ab033 c14efe67 fdcb937a 99d990c6 7038e8d9 74733588 8f7da6cd 017dfa7f', '149c94e2 776b20b8 72c83830 df818bb1 2cfab83d 09002d44', '18cf22e3 316cc30d', ''),
-    ('jason', 'nate', 'Nate', 'Nate Bozer', 'story', 'cs_nate_bozer', False, 'bf43d9dd 75cdc97b 5a4101dc 9bb292b4 73c1edb8 95ca904f 9975aab3 b2697397 1b951e9f 7038e8d9 a4933eb8 d25ad695 ff9a373b', '776b20b8 72c83830 20fdbba2 5c92b3ba ea3bc69c 38c92bd2 77fa5683 ca00e972', '2bf65238 2199dbd1', ''),
-    ('lucia', 'raina', 'Raina', 'Raina Koleva', 'story', 'cs_raina_koleva', False, 'adb206b7 fc6a578e 3806c28f 9a20772d dc8c5595 ed030e9a 063b68f5 95326503 4d39bc7a', '776b20b8 72c83830 33b76c1a 4f65bc5c afa8b4c2', '806b7d17 2d338191', ''),
-    ('lucia', 'shanese', 'Shanese', '', 'story', 'cs_shanese', False, 'e872dd1b 057f4685 adb206b7 9a20772d ed030e9a dc8c5595 2d21998a 4f132716', '776b20b8 72c83830 cb112b33 69e79daa', 'd16402d4 19c25032', ''),
-    ('lucia', 'bella', 'Bella, Jack of Hearts dancer', 'Jack of Hearts JoH dancer stripper bailarina danseuse Tänzerin танцовщица 舞者 ダンサー 댄서', 'story', '0xb26357cb', False, 'a392aad2 9489247f 9a20772d adb206b7 59ba7f9e 6fc9c623 f9b17643 e77a427d', '9e2dd625 103632d5 72c83830 f9eb6d74', '6675a3a8 06bed6f8 3fb179c9 62edb869 0a4780c5 bc186131 55bc168d 53f9a174 8418f394 4f49ac80 01f83d44 78dbdd55 e2cf81e3 3c70ef3c a5ae809c e98904df 39ea9a83', '7ed2fc44 1b02918e d6744d94 57a36742 932b8c0a.ed8cf9c6 2e08e739.c259c4d2 fd95910d 59ccbec6'),
+    ('jason', 'kordell', 'Kordell', 'Kordell Grant', 'story', 'cs_kordell_grant', False, '0595e3cb 9f25e4c8 bf43d9dd 9bb292b4 73c1edb8 95ca904f f44ab033 c14efe67 fdcb937a 99d990c6 7038e8d9 74733588 8f7da6cd 017dfa7f', '149c94e2 776b20b8 72c83830 df818bb1 ab69479f 2cfab83d', '18cf22e3 316cc30d', ''),
+    ('jason', 'nate', 'Nate', 'Nate Bozer', 'story', 'cs_nate_bozer', False, 'bf43d9dd 75cdc97b 5a4101dc 9bb292b4 73c1edb8 95ca904f 9975aab3 b2697397 1b951e9f 7038e8d9 a4933eb8 d25ad695 ff9a373b', '776b20b8 72c83830 20fdbba2 5c92b3ba ea3bc69c 38c92bd2 77fa5683', '2bf65238 2199dbd1', ''),
+    ('lucia', 'raina', 'Raina', 'Raina Koleva', 'story', 'cs_raina_koleva', False, 'adb206b7 fc6a578e 3806c28f 9a20772d dc8c5595 ed030e9a 063b68f5 95326503 4d39bc7a', '776b20b8 72c83830 33b76c1a 4f65bc5c', '806b7d17 2d338191', ''),
+    ('lucia', 'shanese', 'Shanese', '', 'story', 'cs_shanese', False, 'e872dd1b 057f4685 adb206b7 9a20772d ed030e9a dc8c5595 2d21998a 4f132716', '776b20b8 72c83830 1589d1b8 cb112b33', 'd16402d4 19c25032', ''),
+    ('lucia', 'bella', 'Bella, Jack of Hearts dancer', 'Jack of Hearts JoH dancer stripper bailarina danseuse Tänzerin танцовщица 舞者 ダンサー 댄서', 'story', '0xb26357cb', False, 'a392aad2 9489247f 9a20772d adb206b7 59ba7f9e 6fc9c623 f9b17643 e77a427d 83129b21 cbc16c0c', '9e2dd625 45225f28 103632d5 72c83830', '6675a3a8 06bed6f8 3fb179c9 62edb869 0a4780c5 bc186131 55bc168d 53f9a174 8418f394 4f49ac80 01f83d44 78dbdd55 e2cf81e3 3c70ef3c a5ae809c e98904df 39ea9a83 2f1b9ce7 a5c67adc', '7ed2fc44 1b02918e d6744d94 57a36742 932b8c0a.ed8cf9c6 2e08e739.c259c4d2 fd95910d 59ccbec6'),
 )
 FIXED = {
     'jason/abe_gonzales': ('', '5397e557'),
@@ -387,20 +390,26 @@ MONSTER = ('jason/kyle_monster', 'jason/beelzebub', 'jason/the_destroyer', 'luci
 ROLES = {
     'brows': '04575e64 06633054 0721e081 0e44a60a 350d3a44 3dba822c 63c9746f 71fbad18 77eba192 97901d39 a48ea7d8 bb2786a7 bfa22839 c768ba2d d151e3d2 e2732b43 eb824c42 ec4bd2de ec5416fc ec60a18c f6da3b55 f7ca2b30 f9130397 ff9e767f',
     'complexion': '1767e5a2 1e7699ab 4c937e3f 4e81771e 6177ca19 6a1c3404 6e06857a 7758edc8 8ffe3be2 933fd304 93d0e322 b3356f65 beaa1b40 c132b33b ca16960a fd01eee1',
-    'decal': '1b951e9f 2aca29e9 3ed8608a 4d39bc7a 5467cf35 611a180b 622de3b0 99d990c6 b654e5b7 e8856e5a f00b10a5 f63fb47b',
+    'decal': '1b951e9f 2aca29e9 3ed8608a 4d39bc7a 5467cf35 611a180b 622de3b0 83129b21 99d990c6 b654e5b7 cbc16c0c e8856e5a f00b10a5 f63fb47b',
     'eyes': '057f4685 08ffa2ad 09bb6d05 1d94ca9b 4489cea8 5021a2f8 5ef19adc 650087e2 8441b308 be9c5c71 d21b593d eb26c6d8 ed1a0b03 f0c84cd6',
     'feet': '14a61829 3c8adc48 8335c310 8d18710e d82f469a fc5e3fda',
     'hair': '1c5c7524 2e16be43 4b6daa84 cb112b33',
-    'haircolour': '42a9a6b5 474b29d9 79c17acd b6081ff9 cc88212f f2c5af7f',
+    'haircolour': '79c17acd b6081ff9 cc88212f f2c5af7f',
     'hands': '0bbc1d89 25c1121d 4c7d69cb a2423246 e204425c f16efb35',
     'head': '1199b365 13c0ccc2 1da1d2dc 444c127a 4c78aa5b 7ad74ac5 7e86de08 8ea403e8 9088bfe8 96462438 c0563895 cfa7d3c1 d1f89b0b d9dc5a4d e45e41dd e872dd1b f3c2a975 f74cf496 fa69cb5e fa731f2a fe28ca9f',
     'lashes': '1d5a87d9 c03ab001',
     'overlay': '2d21998a 4f132716 6e322ee4 74733588 7764a5aa 95326503 a4933eb8 a50c87dc b2697397 b273c8b0 c2e4d73b e19c2c7e fdcb937a',
     'shape': '196e5d31 4ef9a073 81a970bc 81bc2ed9 866e8e2e ccc2359f d179e3b2',
-    'tattoo': '038aa37c 07facf5b 10a25d66 18ead98c 218636e4 248de582 2504cb69 259646e4 304dbed3 333f7041 3360e279 3937e191 39ea9a83 3e3cbbde 41973f4f 46a98246 47d6e07b 4977cf10 4a23093d 560c7c0e 58ed26d1 5dd6e37b 608d1929 63cae3f7 649dec00 699e8f41 69c08029 734f5a71 7678a921 7b8d470f 8615fffe 86397888 87594e1a 8cb18d39 9256840d 9dc8b1b3 9eddda1c 9fe0e615 a18db6f1 a3e50731 b33adb6b c1f078d6 d63148ca d86bd72a e3acef9d e5899b0a e7bbf61b ed6a773c f10a850f f25d0121 f8ae6668 fa40f036',
+    'tattoo': '038aa37c 07facf5b 10a25d66 18ead98c 218636e4 248de582 2504cb69 259646e4 2f1b9ce7 304dbed3 333f7041 3360e279 3937e191 39ea9a83 3e3cbbde 41973f4f 46a98246 47d6e07b 4977cf10 4a23093d 560c7c0e 58ed26d1 5dd6e37b 608d1929 63cae3f7 649dec00 699e8f41 69c08029 734f5a71 7678a921 7b8d470f 8615fffe 86397888 87594e1a 8cb18d39 9256840d 9dc8b1b3 9eddda1c 9fe0e615 a18db6f1 a3e50731 a5c67adc b33adb6b c1f078d6 d63148ca d86bd72a e3acef9d e5899b0a e7bbf61b ed6a773c f10a850f f25d0121 f8ae6668 fa40f036',
     'teeth': '7e7874b5',
 }
 OLD_HEADS = {'4c78aa5b': 'donnie', '6b6445d2': 'the_destroyer', 'a737b6f9': 's_m_x_lc_policeboat_00'}
+COLOURS = {
+    'beard': '00236874 064541a8 09df3d80 09e06c7a 0a6b8cf1 0b0f99bf 0b1f610d 0dd7d3d0 0e871524 17d9d975 18dae6d3 1b8faf37 1c3fb099 1d123324 253b45b4 258cf4db 31b2ff14 357be307 38a56e04 3b586fb0 42770a48 4ade7de9 4e2e16f1 4f842a45 53b24afb 589b1de2 5b204000 5c55e5c7 5c92b3ba 5e39e634 66072461 6ca588c4 728ed22e 74d2eeff 782de874 7cab28cf 80428c99 8674f995 86a7188e 8bbd4049 8e80cc7a 91440f9c 91a82f64 91cc472e 94693412 993de1f4 9cbf4241 9f0d9679 a0f8c74e a147389e aaea8551 ad532c3b aeea6331 b431271b b5617cb0 b5e47121 b99e78ba bf271283 c38d5f6c c421bd5e cffc053e d070f933 d109b648 d68dbb53 d6d0a8e0 dab2c99a dab963cb de14a44f df1cb73a df818bb1 e19e46dd e408d649 e8958cc3 e9d9785f ec706d15 ee6d4508 f0c8e532 f2be73b4 f432f474',
+    'brows': '018ec847 01ea0af3 0499ff16 07f67d0d 0a2d00a2 0cd3e9f2 0cd5a0ca 103632d5 10beeacc 11f89115 1c74c008 1d56e8f0 1f161e46 23713406 25931df4 30784b52 349aefe7 465593c9 534012c7 55d37bfc 5ebecc80 6afda650 6d7f2365 75fadfc4 776b20b8 7d4943df 8b8a0134 90fbea5e 9140d9c9 91aa6ca1 920371d7 928cc706 9b3f4a48 9e10814c a5a47d2a a7469c61 a879c4c1 a8faa208 abbca85f afe324f1 b49a5d2b b564389c b67c3648 b76f02a7 bd591c96 bdbfef4d bfe1f9ff c0ac8cfa c817c2d6 c981a6cc cb53c6fb cde06bd3 d8d1b8a2 d9586304 d9d2d589 dba8f0c3 de61ef6a dfbb0f94 e5065dd5 e6c4820c e707d4c2 e75593d5 ea945c27 ee5e63bb ef4eaee8 ef9e8f90 f071da50 f2c5af7f f668d9f2 f81e24bf fd024a4f fdb02bb3',
+    'hair': '02f45b60 0edb6130 0f5a6f23 1589d1b8 1849ac10 18661102 1a3985c4 1cc75f67 1da64227 20c79673 223e94e7 22d3d80e 25a6a478 2610cc2d 2a47de63 2df8576d 2e1280d4 308d35fe 31726cd6 34978b80 36d28c41 38667aa0 38e0f1cd 391fc25f 42f5a770 45225f28 465e2f0d 4ad582bc 4b5696b8 4b7c1460 4b81ed1d 4df17c18 4e3472a2 51d3c597 52e0faa5 58493b33 58ee7555 5ca9cc17 5cfdba06 5d43dcd8 5d788b10 5e3feadc 5f9c6128 62cf44c4 6450ef5d 65e69be0 663d49e2 6701f054 69e79daa 6eb6a199 6fb62f8b 6fba6947 6fce18c7 74aa0218 76463c9f 7cb02d78 7cf7e4d7 7d421a7b 7f1708d2 873b7657 88d51887 8975fffc 94f06db8 9a1ed62c 9a4ebb7a 9a9e055a 9ceefe09 9d70208c 9d80c5a5 a660ad78 a8f64e35 ab416126 ab69479f ac1013aa ad5d8095 afa8b4c2 b0bb1a7c b2ee85d3 b3bfc92f b5256ed9 b5db584b b698f2b5 c18dbc21 c439a869 c45d0502 c47d7538 c658913f ca00e972 ca713fce cf62d2dc d04280bc d66b4ccc d7a20425 d8813590 dc2633ca dc928f64 dca48b1a dd9aa7cd dfc13f8f e45f6f64 e57251c0 e6fd66bd e763a3a8 e9cb5824 eb762d2b ee0c5860 ef374419 f0a2b554 f1739e53 f1b28a0a f34625b2 f9bfc9be fc48b3fd fd11ce32',
+    'lashes': '076fa456 72c83830',
+}
 DRAW_SHA = {
     '0014ef91': '70e6c9bb21150cbd509ad25c30f28045af52c39bc90dbcc272dbbc0ef624879d',
     '038aa37c': '25ccdb74f093aa3c9a196e8591c07d1ef1416732b0e3ee021183cfc886928dae',
