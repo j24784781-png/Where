@@ -98,7 +98,11 @@
     xbToastOpen:['Xbox saves open in the editor', 'Xbox 存档已在编辑器中打开', 'Xbox 存檔已在編輯器中開啟', 'Xbox のセーブをエディターで開きました', 'Xbox 세이브를 편집기에서 열었어요', 'Partidas de Xbox abiertas en el editor', 'Saves do Xbox abertos no editor', 'Xbox-Spielstände im Editor geöffnet', 'Sauvegardes Xbox ouvertes dans l’éditeur', 'Сохранения Xbox открыты в редакторе'],
     xbToastSent:SENT,
     xbToastBack:BACK,
-    xbToastCopy:COPY
+    xbToastCopy:COPY,
+    // 2.1.12 View logs on the Xbox pages: Copy log, and what it says after
+    xbCopyLog:['Copy log', '复制日志', '複製記錄', 'ログをコピー', '로그 복사', 'Copiar registro', 'Copiar registros', 'Protokoll kopieren', 'Copier le journal', 'Скопировать журнал'],
+    xbLogCopied:['Log copied. Paste it in your message to us.', '日志已复制。请把它粘贴到发给我们的消息里。', '記錄已複製。請把它貼到傳給我們的訊息裡。', 'ログをコピーしました。私たちへのメッセージに貼り付けてください。', '로그를 복사했어요. 저희에게 보내는 메시지에 붙여 넣으세요.', 'Registro copiado. Pégalo en tu mensaje para nosotros.', 'Registros copiados. Cole na sua mensagem para nós.', 'Protokoll kopiert. Füge es in deine Nachricht an uns ein.', 'Journal copié. Collez-le dans votre message pour nous.', 'Журнал скопирован. Вставьте его в сообщение для нас.'],
+    xbLogNoCopy:['Could not copy. Open View logs, select the lines and press Ctrl+C.', '无法复制。请打开“查看日志”，选中这些行后按 Ctrl+C。', '無法複製。請打開「查看記錄」，選取這些行後按 Ctrl+C。', 'コピーできませんでした。「ログを見る」を開いて行を選び、Ctrl+C を押してください。', '복사하지 못했어요. "로그 보기"를 열고 줄을 선택한 뒤 Ctrl+C를 누르세요.', 'No se pudo copiar. Abre Ver registro, selecciona las líneas y pulsa Ctrl+C.', 'Não deu para copiar. Abra Ver registros, selecione as linhas e aperte Ctrl+C.', 'Kopieren ging nicht. Öffne „Protokoll anzeigen“, markiere die Zeilen und drücke Strg+C.', 'Copie impossible. Ouvrez Voir le journal, sélectionnez les lignes et appuyez sur Ctrl+C.', 'Не удалось скопировать. Откройте «Открыть журнал», выделите строки и нажмите Ctrl+C.']
   };
   const STAGES = {
     xbox_signing_in:['Signing in to Xbox…', '正在登录 Xbox…', '正在登入 Xbox…', 'Xbox にサインイン中…', 'Xbox에 로그인하는 중…', 'Iniciando sesión en Xbox…', 'Entrando no Xbox…', 'Anmeldung bei Xbox…', 'Connexion à Xbox…', 'Вход в Xbox…'],

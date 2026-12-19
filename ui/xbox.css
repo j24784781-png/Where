@@ -51,6 +51,7 @@
 .xb-editline{align-items:center}
 .xb-editline .ico{color:var(--xb-a)}
 .xb-swapnote{margin:8px 0}
+.logs>.xb-copylog{margin-top:10px}                  /* 2.1.12 View logs on the Xbox pages: Copy log under the lines */
 @media (max-width:620px){.xb-saves{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.xb-plat{transition:none}}
 @media (forced-colors:active){.xb-plat.on{border-color:Highlight}}

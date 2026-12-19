@@ -1953,7 +1953,23 @@
   const crumbs = s => String(s).split(/\s*→\s*/).map(p=>`<span class="crumb">${esc(p)}</span>`).join('<span class="crumb-sep">→</span>');
   function logs() {
     const rows = state?.job?.log || [];
-    return `<details class="logs" id="logs"><summary>${esc(t('logs'))}</summary><pre>${rows.length ? rows.map(r=>esc(`${new Date(r.t*1000).toLocaleTimeString(window.UI_LANGUAGES[lang].locale)}  ${MOCK ? t('demo') + ': ' + (copy().stages[state.job.stage] || copy().errors[state.job.error?.code] || t('wait')) : r.m}`)).join('\n') : esc(t('noLogs'))}</pre></details>`;
+    return `<details class="logs" id="logs"><summary>${esc(t('logs'))}</summary><pre>${rows.length ? rows.map(r=>esc(logRow(r))).join('\n') : esc(t('noLogs'))}</pre>${xbOn() ? window.XboxFlow.logCopy(xboxHost()) : ''}</details>`;   // 2.1.12 Xbox: Copy log
+  }
+  function logRow(r) { return `${new Date(r.t*1000).toLocaleTimeString(window.UI_LANGUAGES[lang].locale)}  ${MOCK ? t('demo') + ': ' + (copy().stages[state.job.stage] || copy().errors[state.job.error?.code] || t('wait')) : r.m}`; }
+  // 2.1.12 Copy log (the Xbox pages; Xbox testers send it to us): the lines View logs shows, the editor's version and the task
+  // first (its kind, how it ended, its step, its refusal's code). Nothing else of the account or this PC (the error's detail stays out)
+  function logText() {
+    const j = state?.job || {}, rows = j.log || [];
+    const head = ['GTA VI Save Editor ' + (state?.version || '?'), xbOn() ? 'Xbox' : 'PS5', `${j.kind || '-'} ${j.status || '-'}`, j.stage || '', j.error?.code || ''].filter(Boolean).join(' · ');
+    return maskText([head, ...(rows.length ? rows.map(logRow) : [t('noLogs')])].join('\n'));
+  }
+  async function copyLog() {
+    const text = logText();
+    try { await navigator.clipboard.writeText(text); return true; }
+    catch {
+      try { const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return !!ok; } catch { return false; }
+    }
   }
   // What's new (PC page): one small animated notice for Use on phone, until it is followed (Try it) or closed; the engine
   // remembers it (state.news.phone true), so it never comes back on this PC.
@@ -5589,7 +5605,7 @@
   const tsCard = () => window.TestingPage ? window.TestingPage.card(testingHost(), view === 'testing', exited || quitting) : '';
   // Xbox (Trial): what ui/xbox.js gets of this page. setState: the demo's own Xbox answers (mock.js SaveDemoXbox)
   function xboxHost() {
-    return {t, tv, esc, icon, button, heading, render, toast, mock:MOCK, phone:PHONE, state:()=>state, blocked:()=>blocked(), running, pending:()=>pending,
+    return {t, tv, esc, icon, button, heading, render, toast, mock:MOCK, phone:PHONE, side:PART === 'side', logs:()=>logs(), copyLog:()=>copyLog(), state:()=>state, blocked:()=>blocked(), running, pending:()=>pending,
       editAgain:()=>editAgain, changeCount:()=>changeCount(), when:n=>gameTime(n), stage:s=>copy().stages?.[s] || '',
       perform:(a, b)=>perform(a, b), request:(a, b)=>request(a, b), setState:next=>acceptState(next),
       toEdit:again=>{ view = ''; openDd = ''; pickConsole = false; editAgain = !!again && !!state?.readyToUpload; render(); },
@@ -6602,7 +6618,7 @@
     const M = menuHtml({cats, partsOf, picked:U.picked});
     const catsBox = `<section class="cats" id="ed-cats" tabindex="-1"><div class="cats-head"><div><h2>${icon('bolt')}Edit your save</h2><div id="cats-line">${catsLine(U.picked)}</div></div>${button(t('maxAll'),'maxEverything','max-all',blocked())}</div>${M.menu}</section>${M.rail}${pane}`;
     const lib = slot.file === LIB;
-    return (lib ? libHead(slot) : heading(t('editTitle'),t('editDesc'),2))+`<div class="card-body">${lib ? '' : preparedNote()}${!lib && window.MySaves ? window.MySaves.editLine(mysavesHost()) : ''}${!lib && upOld() && !window.MySaves?.isWork(mysavesHost()) ? ssNoSave('edit') : ''}${testOn() && pol()?.testMode?.available === true ? `<div class="banner info test-banner" role="status">${icon('flask')}<span><strong>${esc(t('testModeTitle'))}</strong>${esc(t('testModeOn'))}</span></div>` : ''}${lib ? '' : `<div class="pickers">${accountDd}${saveDd}${tzLine()}</div>${picksWarn()}${autoWarn(slot)}${saveTools(slot)}${swapCard(slot)}`}${catsBox}${lib ? '' : exportNote()}${advanced.length ? `<details class="advanced" id="advanced"><summary>${esc(t('advanced'))}</summary><p class="muted small">${esc(t('advancedNote'))}</p>${advanced.map(i=>moneyRow(i,n++)).join('')}</details>` : ''}<div class="action-bar"><p class="inline-error" id="amount-error" role="alert">${barWrong() ? esc(t('invalidAmount')) : ''}</p>${catBlock() ? `<p class="inline-error" id="cat-error" role="alert">${esc(catBlock())}</p>` : ''}<div class="bar-why" id="bar-why" role="status">${barWhy()}</div>${lib ? '' : picksWarnLine()}<details class="review" id="review"><summary><span id="review-sum">${esc(reviewSum(changeCount()))}</span></summary><ul class="review-list" id="review-list">${reviewItems() || `<li class="muted">${esc(t('barNothing'))}</li>`}</ul></details><span class="change-count" id="change-count">${esc(countText(changeCount()))}</span><span class="bar-actions">${button(t('barUndoAll'),'resetAll','ghost small-btn',blocked() || !(changeCount() || anyWrong()))}${lib ? button(t('barSaveNew'),'patchNew','ghost small-btn',blocked() || !canPatch()) : ''}${button(lib ? t('barSaveOver') : t('generate')+' →','patch','primary',blocked() || !canPatch())}</span></div></div>`;
+    return (lib ? libHead(slot) : heading(t('editTitle'),t('editDesc'),2))+`<div class="card-body">${lib ? '' : preparedNote()}${!lib && window.MySaves ? window.MySaves.editLine(mysavesHost()) : ''}${!lib && upOld() && !window.MySaves?.isWork(mysavesHost()) ? ssNoSave('edit') : ''}${testOn() && pol()?.testMode?.available === true ? `<div class="banner info test-banner" role="status">${icon('flask')}<span><strong>${esc(t('testModeTitle'))}</strong>${esc(t('testModeOn'))}</span></div>` : ''}${lib ? '' : `<div class="pickers">${accountDd}${saveDd}${tzLine()}</div>${picksWarn()}${autoWarn(slot)}${saveTools(slot)}${swapCard(slot)}`}${catsBox}${lib ? '' : exportNote()}${advanced.length ? `<details class="advanced" id="advanced"><summary>${esc(t('advanced'))}</summary><p class="muted small">${esc(t('advancedNote'))}</p>${advanced.map(i=>moneyRow(i,n++)).join('')}</details>` : ''}${xbOn() && !lib ? logs() : ''}<div class="action-bar"><p class="inline-error" id="amount-error" role="alert">${barWrong() ? esc(t('invalidAmount')) : ''}</p>${catBlock() ? `<p class="inline-error" id="cat-error" role="alert">${esc(catBlock())}</p>` : ''}<div class="bar-why" id="bar-why" role="status">${barWhy()}</div>${lib ? '' : picksWarnLine()}<details class="review" id="review"><summary><span id="review-sum">${esc(reviewSum(changeCount()))}</span></summary><ul class="review-list" id="review-list">${reviewItems() || `<li class="muted">${esc(t('barNothing'))}</li>`}</ul></details><span class="change-count" id="change-count">${esc(countText(changeCount()))}</span><span class="bar-actions">${button(t('barUndoAll'),'resetAll','ghost small-btn',blocked() || !(changeCount() || anyWrong()))}${lib ? button(t('barSaveNew'),'patchNew','ghost small-btn',blocked() || !canPatch()) : ''}${button(lib ? t('barSaveOver') : t('generate')+' →','patch','primary',blocked() || !canPatch())}</span></div></div>`;
   }
   function savesLine() {
     const l = limits();

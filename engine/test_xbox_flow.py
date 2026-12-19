@@ -236,6 +236,11 @@ def main():
             check(job['status'] == 'done' and not app.xbox_open() and not app.STATE.get('localEdit') and app.STATE['session'] == ps5['session']
                   and app.STATE['user'] == ps5['user'] and app.STATE['entryId'] == 7 and not c.public()['editorActive'],
                   'T11 leave: the PS5 session, user and entry are back; the Xbox editor is closed', app.STATE.get('session'))
+            check(job['kind'] == 'xbox-leave' and [r['m'] for r in job['log']] == ['xbox: the Xbox saves are closed in the editor'],
+                  'T11 leave (2.1.12): its task log says the Xbox saves were closed (View logs, Copy log)', job.get('log'))
+            c.dispatch('leave', {})
+            job = wait_job()
+            check(job['status'] == 'done' and job['log'] == [], 'T11 leave again with nothing open: done, nothing in its log', job.get('log'))
             code, body = post('/api/swap', {'source': 'none', 'slot': 'no-such-slot'})     # no PS5 chosen here: no_console, no job
             check(code == 409 and body['error'] == 'no_console', 'T11 after leave Save Swap is the PS5\'s again (here: no PS5 chosen)', (code, body))
     finally:

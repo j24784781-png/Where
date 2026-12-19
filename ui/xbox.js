@@ -14,7 +14,9 @@
   const S = {plat:null, ack:null, ban:null, banTick:false, view:'', chain:'', seen:null, leaving:false, demo:null};
   const get = k => { try { return window.localStorage?.getItem(k) ?? null; } catch { return null; } };
   const put = (k, v) => { try { window.localStorage?.setItem(k, v); } catch { /* a private window keeps nothing */ } };
-  const plat = () => (S.plat ??= get(KEY) === 'xbox' ? 'xbox' : 'ps5');
+  // 2.1.12: the console is read from this PC's storage each time, not once. Astra XO shows this page twice (?part=side, its left
+  // column, and ?part=main); the side part kept the console it had read first (PS5) after Xbox was chosen in the main part
+  const plat = () => { const v = get(KEY); if (v === 'xbox' || v === 'ps5') S.plat = v; return S.plat ??= 'ps5'; };
   const acked = () => (S.ack ??= get(ACK) === '1');
   const banOk = () => (S.ban ??= get(BAN) === '1');      // the ban risk accepted once on this PC
   const X = st => (st && st.xboxCloud) || {};
@@ -69,19 +71,19 @@
     const account = !c.identity ? '' : `<section class="xb-account" id="xb-account" aria-labelledby="xb-acc-t"><div class="xb-acc-row"><span class="xb-acc-ic" aria-hidden="true">${h.icon('user')}</span><div><small id="xb-acc-t">${h.esc(h.t('xbAccount'))}</small><strong>${h.esc(c.identity.gamertag || '—')}</strong></div></div>`
       + (games.length ? `<p class="muted small">${h.esc(h.t('xbAccountNote'))}</p><div class="actions">${h.button(h.t('xbUse') + ' →', 'xbConfirm', 'primary', off)}</div>` : line(h, 'alert', 'xbNoGame', 'xb-warn')) + `</section>`;
     return h.heading(h.t('xbConnectTitle'), h.t('xbConnectDesc'), 0) + `<div class="card-body xb-page"><div class="instruction xb-before"><strong>${h.esc(h.t('xbBefore'))}</strong><ul>${before}</ul></div>${ack}`
-      + `<div class="actions">${h.button(h.t('xbOpenApp'), 'xbApp', 'ghost', off)}${h.button(h.t(c.identity ? 'xbSigninAgain' : 'xbSignin'), 'xbSignin', c.identity ? 'ghost' : 'primary', off || !acked(), acked() ? '' : 'aria-describedby="xb-ack-why"')}${acked() ? '' : `<span class="muted small" id="xb-ack-why">${h.esc(h.t('xbAckFirst'))}</span>`}</div>${account}</div>`;
+      + `<div class="actions">${h.button(h.t('xbOpenApp'), 'xbApp', 'ghost', off)}${h.button(h.t(c.identity ? 'xbSigninAgain' : 'xbSignin'), 'xbSignin', c.identity ? 'ghost' : 'primary', off || !acked(), acked() ? '' : 'aria-describedby="xb-ack-why"')}${acked() ? '' : `<span class="muted small" id="xb-ack-why">${h.esc(h.t('xbAckFirst'))}</span>`}</div>${account}${h.logs()}</div>`;
   }
   function downloadPage(h) {
     const st = h.state(), c = X(st), off = h.blocked(), saves = c.saves || [];
     const head = h.heading(h.t('xbDownloadTitle'), h.t('xbDownloadDesc'), 1);
     const who = `<p class="xb-line xb-who">${h.icon('user')}<span>${h.esc(h.tv('xbAs', {name:c.identity?.gamertag || 'Xbox'}))}</span></p>`;
-    if (!c.batch) return head + `<div class="card-body xb-page">${who}${line(h, 'clock', 'xbCloseFirst', 'instruction')}<div class="actions">${h.button(h.t('xbDownload'), 'xbDownload', 'primary', off)}</div></div>`;
+    if (!c.batch) return head + `<div class="card-body xb-page">${who}${line(h, 'clock', 'xbCloseFirst', 'instruction')}<div class="actions">${h.button(h.t('xbDownload'), 'xbDownload', 'primary', off)}</div>${h.logs()}</div>`;
     const list = saves.length ? `<ul class="xb-saves" id="xb-saves">${saves.map(s=>`<li class="xb-save"><span class="xb-save-ic" aria-hidden="true">${h.icon('save')}</span><span class="xb-save-t"><b>${h.esc(s.title || s.slot)}</b><small>${h.esc([slotName(h, s.slot), pct(s.percent), at(s.savedAt) ? h.when(at(s.savedAt)) : ''].filter(Boolean).join(' · '))}</small></span></li>`).join('')}</ul>`
       : line(h, 'alert', 'xbNoSaves', 'xb-warn');
     const main = c.open ? h.button(h.t('xbBackEdit') + ' →', 'xbBackEdit', 'primary', off) : h.button(h.t('xbOpen') + ' →', 'xbOpen', 'primary', off || !saves.length);
     const key = !c.keys && saves.length && !c.open ? line(h, 'key', 'xbKeyNote', 'muted small xb-keynote') : '';
     const more = `<div class="actions xb-more">${h.button(h.t('xbDownloadAgain'), 'xbDownload', 'ghost small-btn', off)}${h.button(h.t('xbFolder'), 'xbFolder', 'ghost small-btn', off)}${h.button(h.t('xbCopy'), 'xbCopy', 'ghost small-btn', off)}</div>`;
-    return head + `<div class="card-body xb-page">${who}${list}<div class="actions">${main}</div>${key}${more}</div>`;
+    return head + `<div class="card-body xb-page">${who}${list}<div class="actions">${main}</div>${key}${more}${h.logs()}</div>`;
   }
   function send(h) {
     const st = h.state(), c = X(st), t = c.transfer, off = h.blocked(), done = sent(st), back = done && t.restore;
@@ -89,14 +91,16 @@
     const head = h.heading(h.t(back ? 'xbBackTitle' : done ? 'xbSentTitle' : 'xbSendTitle'), h.t(back ? 'xbBackDesc' : done ? 'xbSentDesc' : 'xbSendDesc'), 3);
     const list = mods.length ? `<ul class="xb-saves xb-up" id="xb-up">${mods.map(s=>`<li class="xb-save"><span class="xb-save-ic" aria-hidden="true">${h.icon(done && !back ? 'check' : 'upload')}</span><span class="xb-save-t"><b>${h.esc(s.subtitle || s.file)}</b><small>${h.esc(changes(h, s))}</small></span></li>`).join('')}</ul>` : '';
     if (done) return head + `<div class="card-body xb-page"><div class="xb-done" role="status">${h.icon('check')}<strong>${h.esc(h.t(back ? 'xbBackDone' : 'xbSentDone'))}</strong></div>${back ? '' : list}`
-      + `<div class="actions">${c.canRestore && !back ? h.button(h.t('xbRestore'), 'xbRestore', 'ghost', off) : ''}${h.button(h.t('xbDownloadAgain'), 'xbDownload', 'primary', off)}</div>${line(h, 'info', 'xbAgainWhy', 'muted small')}</div>`;
+      + `<div class="actions">${c.canRestore && !back ? h.button(h.t('xbRestore'), 'xbRestore', 'ghost', off) : ''}${h.button(h.t('xbDownloadAgain'), 'xbDownload', 'primary', off)}</div>${line(h, 'info', 'xbAgainWhy', 'muted small')}${h.logs()}</div>`;
     const ban = banOk() ? '' : `<label class="checklist xb-ban"><input type="checkbox" id="xb-ban" ${S.banTick ? 'checked' : ''} ${off ? 'disabled' : ''}><span><strong>${h.esc(h.t('xbBan'))}</strong><small>${h.esc(h.t('xbBanWhy'))}</small></span></label>`;
     return head + `<div class="card-body xb-page">${list}<div class="banner warn xb-close" role="alert">${h.icon('alert')}<span>${h.esc(h.t('xbWarnClose'))}</span></div>${ban}${line(h, 'shield', 'xbBackupNote', 'muted small')}`
-      + `<div class="actions">${h.button('← ' + h.t('xbBackToEdit'), 'editAgain', 'ghost back-btn', off)}${h.button(h.t('xbUndo'), 'xbUndo', 'ghost', off)}${c.canRestore ? h.button(h.t('xbRestore'), 'xbRestore', 'ghost', off) : ''}${h.button(h.t('xbSend') + ' →', 'xbSend', 'primary', off || !(banOk() || S.banTick))}</div></div>`;
+      + `<div class="actions">${h.button('← ' + h.t('xbBackToEdit'), 'editAgain', 'ghost back-btn', off)}${h.button(h.t('xbUndo'), 'xbUndo', 'ghost', off)}${c.canRestore ? h.button(h.t('xbRestore'), 'xbRestore', 'ghost', off) : ''}${h.button(h.t('xbSend') + ' →', 'xbSend', 'primary', off || !(banOk() || S.banTick))}</div>${h.logs()}</div>`;
   }
   // the edit page: whose saves these are, that nothing goes before Send to Xbox; Save Swap is the PS5's for now
   const editLine = h => `<div class="banner info xb-editline" role="status">${h.icon('console')}<span><strong>${h.esc(h.tv('xbEditAs', {name:X(h.state()).identity?.gamertag || 'Xbox'}))}</strong> ${h.esc(h.t('xbEditStay'))}</span>${chip(h)}</div>`;
   const swapNote = h => line(h, 'info', 'xbSwapPs5', 'muted small xb-swapnote');
+  // 2.1.12 View logs on the Xbox pages: its Copy log button (Xbox testers send us what the task did; app.js logText says what)
+  const logCopy = h => h.button(h.t('xbCopyLog'), 'xbCopyLog', 'ghost small-btn xb-copylog', false, 'id="xb-copylog"');
 
   // ---- the steps of the left menu and the top: 0 Connect, 1 Download, 2 Edit save, 3 Upload ----
   function step(st) {
@@ -142,6 +146,7 @@
   function action(a, el, h) {
     if (!/^xb[A-Z]/.test(a)) return false;
     if (a === 'xbPlat') { setPlat(h, el?.dataset?.plat); return true; }
+    if (a === 'xbCopyLog') { void h.copyLog().then(ok=>h.toast(h.t(ok ? 'xbLogCopied' : 'xbLogNoCopy'), ok ? 'ok' : 'error')); return true; }   // during a task too
     if (h.running() || h.pending()) return true;
     const st = h.state(), c = X(st);
     if (a === 'xbApp') go(h, {action:'app'});
@@ -167,6 +172,10 @@
   function follow(h) {
     const st = h.state(), j = st?.job;
     if (h.mock && demoOn()) S.demo = X(st);
+    // 2.1.12 (a user's video: Open in the editor showed the Edit page for a moment, then the Download page, every time): Astra XO's
+    // left column (?part=side) reads the state too, and with its old console (PS5) it gave the Xbox saves back as soon as they
+    // opened. It only shows now; its clicks run in the main part, which leads on and gives Xbox saves back when PS5 is chosen
+    if (h.side) return;
     if (st && !h.mock && !h.phone && !on(st, h.phone) && X(st).open && j?.status !== 'running' && !S.leaving) {
       S.leaving = true;
       void Promise.resolve().then(()=>h.request('xbox', {action:'leave'})).catch(()=>{}).finally(()=>{ S.leaving = false; });
@@ -190,5 +199,5 @@
     fixture.state.xboxCloud = JSON.parse(JSON.stringify(S.demo || window.SaveDemoXbox?.cloud() || {supported:true}));
   }
   const state = () => ({plat:plat(), ack:acked(), ban:banOk(), banTick:S.banTick, view:S.view, chain:S.chain});
-  window.XboxFlow = Object.freeze({on, can, switcher, offer, card, page, send, editLine, swapNote, step, canGo, goStep, coach, recovery, action, input, follow, scene, state});
+  window.XboxFlow = Object.freeze({on, can, switcher, offer, card, page, send, editLine, swapNote, logCopy, step, canGo, goStep, coach, recovery, action, input, follow, scene, state});
 })();

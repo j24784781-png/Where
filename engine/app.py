@@ -101,7 +101,7 @@ if community is not None and not MAC:
     community.REMEMBER_FILE = DATA / 'community_login.bin'     # 0.7.7b: the free edition remembers its sign-in (DPAPI)
 # GarlicTransfer（Electron）的用户数据目录
 GT_DIR = Path.home() / 'Library' / 'Application Support' / 'garlic-transfer' if MAC else Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
-VERSION = '2.1.11'
+VERSION = '2.1.12'
 PORT = int(os.environ.get('GSE_PORT', '46606'))
 if LINUX:      # 2026-12-10: where GarlicTransfer (Electron) keeps its data on Linux; the GT_DIR line above is Windows and macOS
     _xdg = os.environ.get('XDG_CONFIG_HOME') or ''     # 2026-12-12: a relative one counts as unset (XDG: it is not valid)
@@ -1525,7 +1525,7 @@ def auto_connect(tries=4, wait=5):
         return
     for i in range(tries):
         with LOCK:
-            if STATE['console'] or JOB['status'] == 'running':
+            if STATE['console'] or JOB['status'] == 'running' or xbox_open():   # 2.1.12: never over open Xbox saves
                 return                      # the user already picked one (or something is running)
         try:
             c = probe_host(host)
@@ -1533,7 +1533,7 @@ def auto_connect(tries=4, wait=5):
             c = None
         if c and c.get('hostId') and not c['hostId'].startswith('0200000000'):
             with LOCK:
-                if STATE['console'] or JOB['status'] == 'running':
+                if STATE['console'] or JOB['status'] == 'running' or xbox_open():
                     return
                 use_console(c)
             log('reconnected to %s' % c['name'])
@@ -10324,6 +10324,10 @@ def news_seen():
 # What's new: a popup after each update, once. Owner's rule: every update gets notes here; keep them short and organised,
 # only what users notice (no technical details). Newest version first; the popup shows the versions since the last one seen.
 WHATS_NEW = {
+    '2.1.12': [   # 2026-12-19 hotfix: the Xbox saves closed right after Open in the editor (Astra XO's side part sent leave)
+        ('Fixed', 'Xbox (Trial): Open in the editor no longer jumps back to Download. Your Xbox saves stay open.'),
+        ('Improved', 'Xbox pages: View logs with a Copy log button, so you can send us what happened.'),
+    ],
     '2.1.11': [   # 2026-12-19 hotfix (the owner: no notes for this one): one short true line only
         ('Improved', 'Clearer words on several pages, and the Outfits list lights only the group you are in.'),
     ],

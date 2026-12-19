@@ -146,6 +146,7 @@ class Controller:
             self.app.STATE.pop('xboxCloudSession', None)
             self.app.LOCAL_PREVIOUS.clear()
             self.app.CACHE.clear()
+            self.app.log('xbox: the Xbox saves are closed in the editor')    # 2.1.12: View logs / Copy log show when and by which task
 
     def open_editor(self, fetch_keys=False):
         if not self.batch or not self.saves:

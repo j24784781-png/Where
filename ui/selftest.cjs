@@ -14594,4 +14594,68 @@ async function xboxChecks() {
     check(open && ps5 && again.root.querySelector('[data-action="discover"]') && say(later.root.querySelector('#screen-title')) === EN.xbConnectTitle && later.root.querySelector('#xb-ack')?.checked,
       'Xbox: back to PS5 gives the Xbox saves back and shows the PS5 pages; the console chosen and the tick are kept on this PC', [open, ps5]); }
   console.log('PASS: Xbox Series X|S cloud saves (Trial): the PS5 / Xbox switch, Connect, sign in, the saves open by themselves, Download, the editor, Send to Xbox, Restore backup, refusals, back to PS5, 10 languages.');
+  // ---- 7. 2.1.12, a user's video (Xbox in Astra XO, 2.1.10): Open in the editor showed the Edit page for a moment, then the Download
+  // page again, every time. Astra XO shows this page twice, ?part=side (its left column) and ?part=main, and both read the state.
+  // The side part kept the console it had read first (PS5) and on the next state gave the Xbox saves back (follow: leave). Here
+  // the parts read one engine (a stand-in: mock.js SaveDemoXbox answers the POSTs as engine/xbox_cloud/controller.py does):
+  // the side part sends nothing of its own and shows the console chosen in the main part; the saves stay open. A page with no
+  // parts that is on PS5 still gives back Xbox saves the engine holds (why follow() leaves at all).
+  const XD = xh().sandbox.SaveDemoXbox, base = () => xh().sandbox.SaveDemo.create('connect').state;
+  const engine = E => { const posts = [];
+    const serve = (h, who) => { h.sandbox.fetch = async (url, o = {}) => {
+      if ((o.method || 'GET') === 'GET') return {ok:true, status:200, json:async()=>JSON.parse(JSON.stringify(url === '/api/state' ? E : h.sandbox.SaveDemo.create('edit').state))};
+      const body = JSON.parse(o.body || '{}'); posts.push(`${who}:${url}:${body.action || ''}`);
+      if (url !== '/api/xbox') return {ok:false, status:409, json:async()=>({error:'bad_request'})};
+      E = XD.act(E, body); return {ok:true, status:200, json:async()=>({job:E.job.id})}; }; return h; };
+    return {serve, posts, get E() { return E; }}; };
+  const pollOnce = async h => { const due = h.timeouts.filter(x=>x.fn.name === 'poll'); for (const x of due) h.timeouts.splice(h.timeouts.indexOf(x), 1); for (const x of due) await x.fn(); await settle(); };
+  { const storage = new Map([['gta6-save-editor.language', 'en']]), eng = engine(['signin', 'confirm', 'download'].reduce((s, action)=>XD.act(s, {action}), base()));
+    const side = eng.serve(createHarness(false, storage, false, '&part=side', false, [], FILES), 'side'), main = eng.serve(createHarness(false, storage, false, '&part=main', false, [], FILES), 'main');
+    const S = s=>side.root.querySelector(s), M = s=>main.root.querySelector(s);
+    await settle(); await pollOnce(side); await pollOnce(main);
+    const first = S('#xb-plat-ps5')?.attrs['aria-pressed'] === 'true' && !!M('#xb-offer-go');       // PS5 at first: the side's switch, the main page's offer
+    main.click('#xb-offer-go'); await settle();         // Xbox chosen in the main part (the side part's switch sends its click there too)
+    const listed = say(M('#screen-title')) === EN.xbDownloadTitle && !!M('[data-action="xbOpen"]') && storage.get('axo.platform') === 'xbox';
+    main.click('[data-action="xbOpen"]'); await settle(10);
+    const opened = !!M('.xb-editline') && eng.E.xboxCloud.open === true;
+    for (let i = 0; i < 3; i++) { await pollOnce(side); await pollOnce(main); }     // a few seconds of both parts' state polls
+    const kept = eng.E.xboxCloud.open === true && !!M('.xb-editline') && say(M('#screen-title')) !== EN.xbDownloadTitle;
+    const quiet = !eng.posts.some(p=>p.startsWith('side:') || p.endsWith(':leave')) && eng.posts.includes('main:/api/xbox:editor');
+    const follows = S('#xb-plat-xbox')?.attrs['aria-pressed'] === 'true' && say(S('.steps .step.active .step-name')) === EN.steps[2];
+    check(first && listed && opened && kept && quiet && follows,
+      'Xbox 2.1.12: in Astra XO’s two parts the Xbox saves stay open after Open in the editor; the side part sends nothing and shows Xbox and Edit save: '
+      + JSON.stringify({first, listed, opened, kept, quiet, follows, posts:eng.posts, title:say(M('#screen-title'))})); }
+  { const storage = new Map([['gta6-save-editor.language', 'en'], ['axo.platform', 'ps5']]), eng = engine(['signin', 'confirm', 'download', 'editor'].reduce((s, action)=>XD.act(s, {action}), base()));
+    const side = eng.serve(createHarness(false, storage, false, '&part=side', false, [], FILES), 'side');
+    await settle(); for (let i = 0; i < 3; i++) await pollOnce(side);
+    const sideQuiet = !eng.posts.length && eng.E.xboxCloud.open === true;
+    const page = eng.serve(createHarness(false, storage, false, '', false, [], FILES), 'page');
+    await settle(); for (let i = 0; i < 3; i++) await pollOnce(page);
+    check(sideQuiet && eng.posts.join() === 'page:/api/xbox:leave' && eng.E.xboxCloud.open === false && !!page.root.querySelector('#xb-plat-ps5'),
+      'Xbox 2.1.12: on PS5 the side part never gives Xbox saves back; the page itself does, once: ' + JSON.stringify({sideQuiet, posts:eng.posts})); }
+  // ---- 8. 2.1.12 View logs on the Xbox pages (Connect, Download, the editor, Send to Xbox) with Copy log: the task's log lines as the
+  // box shows them, the version and the task first; nothing of the account. The PS5 pages keep theirs as they were
+  { const h = xh(), Q = s=>h.root.querySelector(s), where = [];
+    const box = name => { const l = Q('#logs'); if (!(l && l.closest('.main-card') && say(l.querySelector('summary')) === EN.logs && say(l.querySelector('#xb-copylog')) === EN.xbCopyLog
+      && l.querySelector('#xb-copylog').attrs['data-action'] === 'xbCopyLog')) where.push(name); };
+    h.scenario('connect'); const ps5 = !Q('#xb-copylog');
+    h.click('#xb-plat-xbox'); await settle(2); box('connect');
+    await signIn(h); box('edit');
+    h.click('.steps [data-step="1"]'); await settle(2); box('download');
+    h.scenario('upload'); await settle(2); box('send');
+    check(ps5 && !where.length, 'Xbox 2.1.12: View logs with Copy log on Connect, Download, the editor and Send to Xbox; none on the PS5 page: ' + where.join(' ')); }
+  { const storage = new Map([['gta6-save-editor.language', 'en'], ['axo.platform', 'xbox']]), E = ['signin', 'confirm', 'download', 'editor'].reduce((s, action)=>XD.act(s, {action}), base());
+    E.version = '2.1.12'; E.job.log = [{t:1795400000, m:'stage: xbox_editor_ready'}, {t:1795400001, m:'xbox: the Xbox saves are closed in the editor'}];
+    const eng = engine(E), h = eng.serve(createHarness(false, storage, false, '', false, [], FILES), 'page'), Q = s=>h.root.querySelector(s);
+    await settle(); await pollOnce(h);
+    let copied = null; h.sandbox.navigator.clipboard = {writeText:async s=>{ copied = s; }};
+    h.click('#xb-copylog'); await settle();
+    const lines = String(copied).split('\n'), toast = say(h.root.querySelectorAll('.toast').at(-1));
+    check(!!Q('.xb-editline') && /^GTA VI Save Editor 2\.1\.12 · Xbox · xbox-editor done · xbox_editor_ready$/.test(lines[0]) && lines.length === 3 && lines[1].endsWith('  stage: xbox_editor_ready')
+      && lines[2].endsWith('  xbox: the Xbox saves are closed in the editor') && !String(copied).includes('DemoPlayer') && toast.includes(EN.xbLogCopied) && !eng.posts.length,
+      'Xbox 2.1.12: Copy log copies the version, the task and its log lines as View logs shows them (no gamertag), and says so: ' + JSON.stringify({copied, toast}));
+    h.sandbox.navigator.clipboard = {writeText:async()=>{ throw new Error('denied'); }};
+    h.click('#xb-copylog'); await settle();
+    check(say(h.root.querySelectorAll('.toast').at(-1)).includes(EN.xbLogNoCopy), 'Xbox 2.1.12: Copy log that the PC refuses says how to copy the lines by hand'); }
+  console.log('PASS: Xbox 2.1.12: Astra XO’s two parts keep the Xbox saves open (the side part only shows), View logs and Copy log on the Xbox pages.');
 }
