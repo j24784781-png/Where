@@ -10,6 +10,9 @@ memory, nothing is written back; never config.json or a .secrets folder):
   C  the 40 rows: aircraft and military vehicles count as any car; the 41st is refused (phone_full);
   D  the Remove car trackers switch with a new Armed Buzzard in the same Prepare: its military tracker word goes, its
      weapons stay; without the switch the word stays (the game's own configuration).
+  E  2.1.10 turret builds (garage_air.EXTRA, Whiteshark's find): the Caracara 4x4 with the APC turret mount, and with the
+     Armed APC's whole list, on saves without a Caracara and beside a plain one (a second car of that model); the same
+     armed car twice, a plain second Caracara and its plain look stay refused; Trials off as before.
 Run: python -I -B -X utf8 engine/test_garage_air.py"""
 import glob
 import hashlib
@@ -65,8 +68,8 @@ def words_of(d):
 cat = nv.catalog_data()
 info = ga.page_info()
 arm = ga.armed()
-check(set(info) == {'armed', 'tracker', 'seen', 'fuel'} and info['fuel'] == 1.0 and info['seen'] == ['polmav', 'rhino'],
-      'A page_info: armed, tracker, seen (Police Maverick, Rhino Tank), a full tank', sorted(info))
+check(set(info) == {'armed', 'extra', 'tracker', 'seen', 'fuel'} and info['fuel'] == 1.0 and info['seen'] == ['polmav', 'rhino'],
+      'A page_info: armed, extra (2.1.10, E), tracker, seen (Police Maverick, Rhino Tank), a full tank', sorted(info))
 check(sorted(arm) == list(ARMED) and sorted(info['armed']) == list(ARMED), 'A the five Armed versions check', sorted(arm))
 for i in ARMED:
     a, m = arm.get(i) or {}, cat['offer'].get(i) or {}
@@ -214,6 +217,63 @@ for f, b in saves:
     check(any(x.get('what') == 'untrack' for x in log), 'D the job log says what the switch took out')
     d_done += 1
 check(d_done >= 3, 'D the switch was tried with an Armed Buzzard on %d saves' % d_done)
+
+# ---------------------------------------------------------------- E: 2.1.10 turret builds (garage_air.EXTRA, Whiteshark's find)
+# the Caracara 4x4 with the APC's turret mount, and carrying the Armed APC's whole list: each checks; on a save without a
+# Caracara 4x4 it comes like any car; beside a plain one it comes as a second car of that model (Trial); the same armed car
+# twice, a plain second Caracara and a plain look of it are still refused; with Trials off an owned model is refused as before
+ex = ga.extra()
+TUR = ga.APC_TURRET
+cara = cat['offer']['caracara4x4']
+check(sorted(ex) == ['caracara4x4_apcparts', 'caracara4x4_apcturret'] and all(e['id'] == 'caracara4x4' and TUR in e['parts'] for e in ex.values())
+      and ex['caracara4x4_apcturret']['parts'] == [w for w in cara['build']['parts'] if w != TUR] + [TUR]
+      and ex['caracara4x4_apcparts']['parts'] == words_of(garagearmed.ARMED[cat['offer']['apc']['hash']]),
+      'E the two turret builds check: the Caracara\'s own list plus the APC turret mount, and the Armed APC\'s whole list')
+pi = ga.page_info()
+check(sorted(pi.get('extra', {})) == sorted(ex) and all(pi['extra'][k]['x'] == ex[k]['hex'] and pi['extra'][k]['name'] == ex[k]['name'] for k in ex),
+      'E page_info names them for the page (airInfo.extra)')
+pick = {k: 'caracara4x4' + nv.CUSTOM_SEP + 'x=' + e['hex'] for k, e in ex.items()}
+plain_look = 'caracara4x4' + nv.CUSTOM_SEP + 'x=' + nv.look_hex(cara['build']['parts'])
+# saves that have a plain Caracara 4x4 already, with room for one more (the 20 above may have none)
+owners = []
+for f in sorted(glob.glob(SAVE_GLOB)):
+    if '.secrets' in f or len(owners) >= 3:
+        continue
+    b = Path(f).read_bytes()
+    h = hashlib.sha1(b).hexdigest()
+    if h in seen or len(b) < 100000:
+        continue
+    seen.add(h)
+    try:
+        if 'caracara4x4' not in nv.owned_ids(b) or (nv.phone_state(b, 'rows', None, True).get('room') or 0) < 1:
+            continue
+    except (money.SaveError, ValueError, KeyError, IndexError, TypeError):
+        continue
+    owners.append((f, b))
+fresh = beside = 0
+for f, b in saves + owners:
+    owned = 'caracara4x4' in nv.owned_ids(b)
+    for k, p in pick.items():
+        try:
+            nb, log = nv.add_phone_cars(b, [p])
+        except money.SaveError as e:
+            check(False, 'E %s on %s: refused %s' % (k, Path(f).name, e))
+            continue
+        recs = [r for r in state(nb)['recs'] if r['model'] == cara['hash']]
+        with_t = [r for r in recs if TUR in (nv._parts_of(r['blob']) or ())]
+        check(len(with_t) == 1 and nv._parts_of(with_t[0]['blob']) == ex[k]['parts'] and len(recs) == (2 if owned else 1),
+              'E %s read back on %s: one Caracara 4x4 with that very list%s' % (k, Path(f).name, ' beside the plain one' if owned else ''))
+        raises('phone_duplicate', nv.add_phone_cars, nb, [pick['caracara4x4_apcturret']])
+        raises('phone_duplicate', nv.add_phone_cars, nb, [pick['caracara4x4_apcparts']])
+        if owned:
+            beside += 1
+        else:
+            fresh += 1
+    if owned:
+        raises('phone_duplicate', nv.add_phone_cars, b, ['caracara4x4'])
+        raises('phone_duplicate', nv.add_phone_cars, b, [plain_look])
+        raises('phone_duplicate', nv.add_phone_cars, b, [pick['caracara4x4_apcturret']], allow_trials=False)
+check(fresh >= 2 and beside >= 2, 'E tried on %d saves without a Caracara 4x4 and %d beside a plain one' % (fresh, beside))
 
 print('%d passed, %d failed (%.1f s)' % (len(PASS), len(FAIL), time.time() - T0))
 sys.exit(1 if FAIL else 0)

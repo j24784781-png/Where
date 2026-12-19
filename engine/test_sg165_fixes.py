@@ -26,6 +26,8 @@ import characters as C  # noqa: E402
 import hostess as HO  # noqa: E402
 from sgx import charlooksdata as CD  # noqa: E402
 from sgx164 import charlooks as CL  # noqa: E402
+from sgx import outfitshare as OSH  # noqa: E402
+import json  # noqa: E402
 
 PASS, FAIL = [], []
 
@@ -109,9 +111,27 @@ def nowshare():
           '... and the page’s reader the same: G is the card, a Tourist save a look the page does not offer (mixed)')
 
 
+def sharefile():
+    """2.1.10: e09d116 (his 1.65.0): an outfit file whose character is a list or an object is share_bad_file, not an
+    internal error (before: 'who not in LETTER' raised TypeError on a list or a dict)."""
+    good = OSH.build_file([{'character': 'lucia', 'label': 'cbe62f7c', 'kits': [['1a2b3c4d', '44e21c90']]}])
+    check(len(OSH.parse_file(good)) >= 1, 'e09d116: a good outfit file still reads')
+    for bad in (['lucia'], {'lucia': 1}, 7, None):
+        obj = json.loads(good)
+        obj['outfits'][0]['character'] = bad
+        try:
+            OSH.parse_file(json.dumps(obj))
+            got = 'read'
+        except Exception as e:                            # noqa: BLE001 - the code is what this checks
+            got = getattr(e, 'code', None) or str(e) or type(e).__name__
+            got = got if isinstance(got, str) else type(e).__name__
+        check(got == 'share_bad_file', 'e09d116: character %r -> share_bad_file' % (bad,), got)
+
+
 def main():
     complexion()
     nowshare()
+    sharefile()
     print('test_sg165_fixes: %d/%d passed' % (len(PASS), len(PASS) + len(FAIL)))
     return 1 if FAIL else 0
 

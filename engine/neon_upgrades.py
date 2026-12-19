@@ -143,6 +143,8 @@ def _cars(st):
                 car['blocked'].append(uid)
             elif word in words:
                 car['installed'].append(uid)
+            elif uid == 'nitrous' and rec['model'] & M32 in nv.BOOST_CRASH_MODELS:
+                pass                             # 2026-12-18 (Save Garage 1.64.0, neon_vehicles BOOST CRASH): never offered
             else:
                 car['canAdd'].append(uid)
         cars.append(car)

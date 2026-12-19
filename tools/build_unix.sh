@@ -80,8 +80,11 @@ engine/gun_kits.json:engine
 engine/garment_names.json:engine
 engine/range_medals.json:engine
 NOTICE.md:.
+engine/xbox_cloud/windows:xbox_cloud/windows
 '
-HIDDEN='app money garlic qr sqlite3 ipaddress select uuid dataclasses tempfile argparse contextlib stat zipfile psutil neon_catalog neon_vehicles neon_weapons neon_outfits save_doctor sgpics'
+# 2.1.10 Xbox (Trial): the same modules and data as the Windows build (update_app.ps1); its broker scripts only run on
+# Windows, the Mac and Linux apps carry them unused so both builds stay the same (engine/test_platforms.py)
+HIDDEN='app money garlic qr sqlite3 ipaddress select uuid dataclasses tempfile argparse contextlib stat zipfile psutil neon_catalog neon_vehicles neon_weapons neon_outfits save_doctor sgpics xboxsave xbox_cloud.controller xbox_cloud.native_bridge xbox_cloud.storage xbox_cloud.transport'
 EXCLUDE='PIL'
 
 if [ "$OS" = "Linux" ] && ! command -v objdump >/dev/null 2>&1; then

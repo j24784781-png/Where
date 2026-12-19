@@ -135,6 +135,38 @@ def kenton_done(b):
     return all(x in done for x in money.KENTON_MISSIONS)
 
 
+# 2026-12-18: two more sets left to the game (money.coll_held_sets), read here with Save Garage's own code: per card set
+# the player its CARD SETS plan leaves on the map (the whole set when every player has a card found; #121, Don't Touch My
+# Deck), and the 17 tattoo magazines (all 39 style magazines when its unlock-list reader refuses the save; MAGAZINE STYLES)
+from types import SimpleNamespace  # noqa: E402
+from sgx import magstyleunlocks as MU, weaponunlocks as WU  # noqa: E402
+CARDS = {k & M32 for k in c2.CARDS}
+TATTOO_MAGS = {v & M32 for n, v in c2.MAGSTYLES.items() if n.startswith('tattoo')}
+check(len(CARDS) == 480 and len(TATTOO_MAGS) == 17 and not (CARDS | set(c2.MAGSTYLES.values())) & (SCANS | LEFT | KEN),
+      'the cards (480) and the tattoo magazines (17) are in no other list')
+
+
+def held_sets(b):
+    """(card keys, magazine keys) left to the game in save b, by Save Garage's _sets_plan and magstyleunlocks.status."""
+    s = fl.Save(b)
+    tabs = c2._tables(s.text(c2.SEC))
+    cards = CARDS - {k & M32 for p in c2._sets_plan(tabs) for k in p['mark']}
+    try:
+        MU.status(s, c2._magstyle_complete(tabs))
+        return cards, TATTOO_MAGS
+    except Exception:
+        return cards, {v & M32 for v in c2.MAGSTYLES.values()}
+
+
+def mag_groups(b, out):
+    """(hair and make-up magazine groups the edit b -> out completed, the section ids of the unlock lists that hold their items)"""
+    c0, c1 = (c2._magstyle_complete(c2._tables(fl.Save(x).text(c2.SEC))) for x in (b, out))
+    groups = [g for g in MU.GROUP_ITEMS if c1[g] and not c0[g]]
+    s = fl.Save(b)
+    found, _ = WU._lists(s) if groups else ({}, {})
+    return groups, {s.ents[found[k][0]][0] & M32 for g in groups for k in MU.GROUP_ITEMS[g][1]}
+
+
 KEN_SEEN = {'shut': 0, 'shut_open': 0, 'done': 0, 'done_open': 0}
 
 # B. saves on this PC
@@ -170,7 +202,10 @@ for h, p in found_saves:
     KEN_SEEN['done' if kdone else 'shut'] += 1
     if open_kenton:
         KEN_SEEN['done_open' if kdone else 'shut_open'] += 1
-    held = open_left + (0 if gate_open else open_scans) + kheld
+    hcards, hmags = held_sets(b)
+    open_cards = sum(1 for (n, k), v in ent0.items() if k in hcards and not v[1])
+    open_mags = sum(1 for (n, k), v in ent0.items() if k in hmags and not v[1])
+    held = open_left + (0 if gate_open else open_scans) + kheld + open_cards + open_mags
     group = ('open' if found < findable else 'full') if gate_open else 'held' if held else 'none'
     if not ALL and got[group] >= WANT[group]:
         continue
@@ -195,8 +230,9 @@ for h, p in found_saves:
     if held:
         check(row.get('held') == held and row.get('heldScans') == (0 if gate_open else open_scans)
               and row.get('heldShells') == open_shells and row.get('heldWatches') == open_watches
-              and row.get('heldKenton', 0) == kheld
-              and row['held'] - row['heldScans'] - row['heldShells'] - row['heldWatches'] - row.get('heldKenton', 0) == open_wyman
+              and row.get('heldKenton', 0) == kheld and row.get('heldCards', 0) == open_cards and row.get('heldStyles', 0) == open_mags
+              and row['held'] - row['heldScans'] - row['heldShells'] - row['heldWatches'] - row.get('heldKenton', 0)
+              - row.get('heldCards', 0) - row.get('heldStyles', 0) == open_wyman
               and row.get('waiting') == waiting and (waiting or gate_open),
               "%s: some are left to the game: the row says how many of each and what the scans wait for" % t, row)
         if sim is None and open_scans and open_wyman:
@@ -243,8 +279,10 @@ for h, p in found_saves:
     else:
         check(not sc, '%s: gate shut: not one scan key is touched' % t, sc[:5])
     skip = {k & M32 for k in money.COLL_SKIP}
+    hk = [hex(k) for (n, k) in ent0 if (k in hcards or k in hmags) and ent1[(n, k)] != ent0[(n, k)]]
+    check(not hk, '%s: no card of the players left on the map and no style magazine left to WAiNK is touched' % t, hk[:5])
     rest = [hex(k) for (n, k) in ent1 if k not in SCANS and k not in LEFT and k not in skip and not ent1[(n, k)][1]
-            and not (k in KEN and not kdone)]
+            and not (k in KEN and not kdone) and k not in hcards and k not in hmags]
     check(not rest, '%s: every other collectible is found after (not the ones left to the game)' % t, rest[:5])
     f1, n1 = money._coll_count(tabs1)
     row1 = (money.collectible_items(ents1, secs1) or [{}])[0]
@@ -258,7 +296,11 @@ for h, p in found_saves:
     ids0, ids1 = [e[0] for e in ents], [e[0] for e in ents1]
     moved = [hex(ids0[n] & M32) for n in range(len(ids0)) if secs[n] != secs1[n]] if ids0 == ids1 else ['order']
     stat = money.SEC_STAT & M32
-    ok_secs = {money.SEC_COLL & M32} | (set() if held else {stat})
+    groups, mag_secs = mag_groups(b, out)            # 2026-12-18: the salon styles of the magazine groups it completed
+    if groups:
+        st1 = MU.status(fl.Save(out), c2._magstyle_complete(c2._tables(fl.Save(out).text(c2.SEC))))
+        check(all(not st1[g]['locked'] for g in groups), '%s: the salon styles of the %s magazines are unlocked' % (t, ', '.join(groups)))
+    ok_secs = {money.SEC_COLL & M32} | (set() if held else {stat}) | mag_secs
     check(ids0 == ids1 and set(int(x, 16) for x in moved if x != 'order') <= ok_secs and 'order' not in moved,
           '%s: only the collectibles change%s' % (t, '' if held else ' (and the checklist lines, all being found)'), moved)
     try:
@@ -285,15 +327,19 @@ for h, p in found_saves:
         if out0 is not None:
             controls += 1
             ent_old = entries(tables(out0)[2])
-            marked = sum(1 for (n, k) in ent0 if (k in SCANS or k in LEFT or (k in KEN and not kdone)) and not ent0[(n, k)][1]
-                         and ent_old[(n, k)][1])
+            marked = sum(1 for (n, k) in ent0 if (k in SCANS or k in LEFT or (k in KEN and not kdone) or k in hcards or k in hmags)
+                         and not ent0[(n, k)][1] and ent_old[(n, k)][1])
             if held:
-                check(marked == open_scans + open_left + kheld and marked >= held,
+                check(marked == open_scans + open_left + kheld + open_cards + open_mags and marked >= held,
                       "%s: control: 0.8.6 marked the %d entries that are left alone now" % (t, held),
                       (marked, open_scans, open_left, kheld))
-            else:
-                check(out0 == out, '%s: none left to the game: byte for byte what 0.8.6 wrote' % t)
-            diff = [hex(k) for (n, k) in ent1 if ent1[(n, k)] != ent_old[(n, k)] and not (k in LEFT or (k in SCANS and not gate_open) or (k in KEN and not kdone))]
+            else:                                       # (but the unlock lists, when it unlocked magazine styles)
+                e0_, s0_, *_ = money._load(out0)
+                e1_, s1_, *_ = money._load(out)
+                check(out0 == out if not groups else [e[0] for e in e0_] == [e[0] for e in e1_]
+                      and all(x == y for e, x, y in zip(e0_, s0_, s1_) if e[0] & M32 not in mag_secs),
+                      '%s: none left to the game: byte for byte what 0.8.6 wrote' % t)
+            diff = [hex(k) for (n, k) in ent1 if ent1[(n, k)] != ent_old[(n, k)] and not (k in LEFT or (k in SCANS and not gate_open) or (k in KEN and not kdone) or k in hcards or k in hmags)]
             check(not diff, '%s: every collectible that is added is written as 0.8.6 wrote it' % t, diff[:5])
 
     # B4. some of them: exactly that many, the first ones the editor may mark, none of the others
@@ -303,7 +349,7 @@ for h, p in found_saves:
             out3, log3 = money.patch(b, [dict(ch, newValue=row['value'] + 3)])
             ent3 = entries(tables(out3)[2])
             new3 = [(n, k) for (n, k) in ent0 if ent3[(n, k)] != ent0[(n, k)]]
-            first = [(n, tabs[n][money.K_CKEYS][i] & M32) for n, i in money._coll_open(tabs, gate_open)[:3]]
+            first = [(n, tabs[n][money.K_CKEYS][i] & M32) for n, i in money._coll_open(tabs, gate_open, hcards | hmags)[:3]]
             check(len(new3) == 3 and sorted(new3) == sorted(first) and not [1 for n, k in new3 if k in LEFT or (k in SCANS and not gate_open)],
                   '%s: 3 more: exactly 3, the first three the editor may mark' % t, new3)
         except Exception as e:
@@ -324,6 +370,8 @@ if sim is not None:
     open_watches = sum(1 for (n, k), v in ent0.items() if k in WATCHES and not v[1])
     open_left = open_wyman + open_shells + open_watches
     open_ken = 0 if kenton_done(b) else sum(1 for (n, k), v in ent0.items() if k in KEN and not v[1])   # 1.2.4: its own gate
+    hcards, hmags = held_sets(b)                      # 2026-12-18: the card sets and the style magazines
+    open_ken += sum(1 for (n, k), v in ent0.items() if (k in hcards or k in hmags) and not v[1])
     real_gate = c2.scan_gate
     asked = []                                        # 2026-12-11: the gate each call asks for (Save Garage 1.57.0 has two)
 

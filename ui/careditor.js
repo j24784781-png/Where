@@ -105,6 +105,9 @@
     for (let i = 0; i < more.length; i += 8) if (more.slice(i, i + 8) === w) return true;
     return false;
   }
+  // 2026-12-18 (Save Garage 1.64.0 by NotHGM, garage.py BOOST_CRASH_MODELS; engine neon_vehicles BOOST CRASH): a nitrous or KERS
+  // boost on the MTL Pumper (firetruk2) or the wheelchair crashes the game when it is called: no new one, one it has stays
+  const BOOST_CRASH = new Set(['65bca221', 'b9c8d333']), BOOST_WORDS = new Set(['587b20f4', '1b6f6504']);
   // 2.1.8 Any part on any car (Trial): engine car_editor.may(anyway=True). With `any` the three untested refusals (a place nobody
   // proved for parts of other cars, a place this car has not got, a bike part on a car and the other way) go, in a named place of
   // the body (anyPlaces), never a part only aircraft have; everything known to break stays refused
@@ -113,6 +116,7 @@
   function mayNot(c, w, at, any = false) {
     const s = D.home.get(w);
     if (!s) return 'unknown';
+    if (BOOST_CRASH.has(c.hash) && BOOST_WORDS.has(w) && c.now.get(s) !== w) return 'boost_crash';
     if (NEVER.test(s)) {                                               // HOOKS wraps: a body colour of the game's common colours (engine car_editor.may)
       if (!/^paint[123]_colour$/.test(s) || !(E.wrapsColours || new Set()).has(w)) return 'never';
       return c.factory.get(s) === w || !AIR.includes(c.kind) ? '' : 'own_only';
@@ -275,7 +279,7 @@
     return {n: todo.length, out, why};
   }
   // which parts of a code were left out and why, in one line (the old Car Studio's way told it too)
-  const WHY = {unknown: 'whyUnknown', never: 'whyNever', own_only: 'whyOwnOnly', not_foreign: 'whyNotForeign', shell: 'whyShell', bike: 'whyBike', twice: 'whyTwice', rim: 'whyRim', police_kit: 'whyPoliceKit', no_place: 'whyNoPlace', too_many: 'whyTooMany', air_part: 'whyAir'};
+  const WHY = {unknown: 'whyUnknown', never: 'whyNever', own_only: 'whyOwnOnly', not_foreign: 'whyNotForeign', shell: 'whyShell', bike: 'whyBike', twice: 'whyTwice', rim: 'whyRim', police_kit: 'whyPoliceKit', no_place: 'whyNoPlace', too_many: 'whyTooMany', air_part: 'whyAir', boost_crash: 'whyBoostCrash'};
   const leftOut = r => (r.out ? T('leftOut', {list: Object.entries(r.why || {}).map(([k, n]) => `${T(WHY[k] || 'whyUnknown')} (${n})`).join('; ')}) : '');
   async function codes() {
     if (window.SGShareCode && window.SGShareData) return window.SGShareCode;

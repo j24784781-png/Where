@@ -7,6 +7,9 @@
 // and the 'ready' event, the player's own model for an unknown look, a look the site hasn't and a look whose body fails, the
 // latest call wins, redraws keep the look), npcLooks / hasNpc / npcInfo, and the faces (faceUrl at once, face() as a Promise,
 // 'stage3d-faces' on window; blob: URLs, two at a time, the newest first). No browser, WebGL, network or packages.
+// 2.1.11 (section 11): NPC clothes (ui/npcwear-art.js): a piece Save Garage's index has no entry for is drawn with the first item
+// named for it that the index has, in its own colour where that item takes one, named similar when it is a stand-in; a plain piece at
+// an arm (holdRigid, the real three.js) goes onto the nearest arm bone and follows it.
 // 2.1.3 (section 10, with the real three.js of ui/vendor): a look whose meshes are shaped for the player's body but bound to a
 // skeleton of another build (Lucia's Arnica) is worn on the player's own skeleton (npcBones: its picture at rest kept, a mesh made
 // for its own bind pose brought along, the clothes then sharing the bones, the look's own skeleton gone); a look on the player's
@@ -59,14 +62,14 @@ function page(S = {}) {
       this.loads[this.loads.length - 1].state = 'done';
       return root;
     }
-    putSlot(k, obj) { this.slots.set(k, {root: obj, file: obj.file}); }
+    putSlot(k, obj, o = {}) { this.slots.set(k, {root: obj, file: obj.file, tint: o.tint == null ? null : o.tint}); }   // 2.1.11: and its colour
     removeSlot(k) { this.slots.delete(k); }
     clear() {}
     dispose() { this.disposed = true; }
   }
   const json = (status, obj) => ({ok: status === 200, status, json: async () => obj, arrayBuffer: async () => { throw new Error('json'); }, blob: async () => { throw new Error('json'); }});
   function answer(p) {
-    if (p.startsWith('index/')) return json(200, INDEX(p.slice(6)));
+    if (p.startsWith('index/')) { const j = INDEX(p.slice(6)); if (S.items) Object.assign(j.items, S.items); return json(200, j); }   // 2.1.11: S.items, more pieces
     if (p.startsWith('npc/')) {
       const who = p.slice(4);
       return S.npc === 'ok' ? json(200, NPC(who)) : S.npc === 'none' ? json(404, {error: 'stage3d_missing'})
@@ -105,6 +108,7 @@ function page(S = {}) {
     document: {currentScript: {src: 'http://127.0.0.1/ui/stage3d.js'}, querySelectorAll: () => [], createElement: () => el(), head: el(), body: el(), documentElement: {lang: 'en'}, addEventListener() {}, getElementById: () => null},
     CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o && o.detail; } }, dispatchEvent(ev) { said.push(ev); return true; }, addEventListener() {}};
   sb.window = sb; sb.__imp = spec => Promise.resolve(spec === 'three' ? any() : {Viewer});
+  if (S.art) sb.NpcWearArt = S.art;                                       // 2.1.11: ui/npcwear-art.js's data, when the page has it
   vm.createContext(sb);
   new vm.Script(SRC.replace(/\bimport\(/g, '__imp('), {filename: 'stage3d.js'}).runInContext(sb);
   const T = sb.Stage3D;
@@ -473,6 +477,82 @@ const failed = host => host.events.filter(e => e.type === 'stage3d-failed');
     st.set({quality: 'sharp'});
     check(await P.until(() => v().loads.length > n) && JSON.stringify(st.look.tones) === JSON.stringify({hair: ['#7d3f22', null], beard: null}), 'a redraw (Sharp) keeps the hair colour');
     st.dispose();
+  }
+
+  // 11. 2.1.11 NPC clothes on the figure (ui/npcwear-art.js, tools/gen_npcwear_art.py): the owner, 2026-12-19, "make the 3D like
+  // of the jeans on him". A piece Save Garage's index has no entry for is drawn with the first item named for it that the index has
+  {
+    const ART = {format: 'astra-npcwear-art/1', d3: {jason: {
+      c3eec7e4: {use: ['0000ffff', '0000aaaa', '0000bbbb'], tint: [110, 134, 177], same: false},   // a stand-in: the first one missing, the next taken
+      '4928ba55': {use: ['0000bbbb'], tint: [21, 36, 44], same: true},                            // the same model, baked colours: kept as they are
+      deadbeef: {use: ['0000ffff'], tint: null, same: true},                                       // nothing of its own in the index: missing
+      '0badc0de': {use: ['0000cccc'], tint: [1, 2, 3], same: true},                               // a hair item never stands in for clothes
+      '00000001': {use: ['0000bbbb'], tint: null, same: false}}}, pics: {}};                       // the index's own piece wins over the list
+    const ITEMS = {'0000aaaa': {src: {web: {file: 'jeans_m.glb'}}, slot: 'bottom', layer: '', hides: [], tint: [9, 9, 9], hair: false, similar: false},
+      '0000bbbb': {src: {web: {file: 'jeans_print.glb'}}, slot: 'bottom', layer: '', hides: [], tint: null, hair: false, similar: false},
+      '0000cccc': {src: {web: {file: 'hair_x.glb'}}, slot: 'hair', layer: '', hides: [], tint: [1, 1, 1], hair: true, similar: false}};
+    const P = page({items: ITEMS, art: ART}), {st, host, v} = P.mount();
+    const r = await st.setLook('jason', [{item: 'c3eec7e4'}, {item: 0x4928ba55}, {item: 'deadbeef'}, {item: '0badc0de'}, {item: ITEM.top}]);
+    const s = k => v().slots.get(k) || {};
+    check(r.ok && s('c3eec7e4').file === 'jeans_m.glb' && JSON.stringify(s('c3eec7e4').tint) === '[110,134,177]' && s('4928ba55').file === 'jeans_print.glb' && s('4928ba55').tint === null,
+      'NPC clothes: the jeans drawn with the first item of their list the index has, in their own colour (it takes one); a baked model keeps its colours', JSON.stringify([...v().slots].map(([k, x]) => [k, x.file, x.tint])));
+    check(JSON.stringify(r.similar) === JSON.stringify(['c3eec7e4']) && r.shown.includes('c3eec7e4') && r.shown.includes(0x4928ba55) && JSON.stringify(r.missing.map(m => m.item).sort()) === JSON.stringify(['0badc0de', 'deadbeef'])
+      && !s('deadbeef').file && !s('0badc0de').file && ready(host).at(-1)?.similar?.includes('c3eec7e4'),
+      'NPC clothes: a stand-in is named similar (result and ready), the same model is not; a piece none of whose items the index has, or only a hair one, is missing as before', JSON.stringify({similar: r.similar, missing: r.missing}));
+    check(s(ITEM.top).file === 'jason_top.glb' && P.asked('file/jeans_m.glb') === 1 && !P.net.calls.some(c => /hair_x|0000ffff/.test(c)),
+      'NPC clothes: the index\'s own piece is drawn as always; only the item drawn is asked for', P.net.calls);
+    check(P.T.hasModel('jason', 'c3eec7e4') === true && P.T.hasModel('jason', 'deadbeef') === false && P.T.isSimilar('jason', 'c3eec7e4') === true && P.T.isSimilar('jason', '4928ba55') === false
+      && JSON.stringify(P.T.look3d('jason', 'C3EEC7E4')) === '{"file":"jeans_m.glb","tint":[110,134,177]}' && P.T.hasModel('lucia', 'c3eec7e4') === null,
+      'NPC clothes: hasModel, isSimilar and look3d answer for them at once (a character whose index is not here: null)');
+    const N = P.T._npcWear, j = {items: ITEMS};
+    check(N && N.itemOf(j, 'jason', '0000aaaa') === ITEMS['0000aaaa'] && N.itemOf(j, 'lucia', 'c3eec7e4') === null && N.itemOf(j, 'jason', 'toString') === null && N.itemOf(j, 'jason', '__proto__') === null
+      && N.npcWear(j, 'jason', 'c3eec7e4').wear === '0000aaaa' && ITEMS['0000aaaa'].similar === false && JSON.stringify(ITEMS['0000aaaa'].tint) === '[9,9,9]',
+      'NPC clothes: itemOf: the index\'s own entry, else the NPC rule for that character only; no inherited names; the index\'s entries are never changed');
+    P.sb.NpcWearArt = {d3: {jason: {c3eec7e4: {use: ['0000aaaa'], tint: [300, 0, 0], same: 'yes'}, x: 5}}};
+    check(JSON.stringify(N.npcWear(j, 'jason', 'c3eec7e4').tint) === '[9,9,9]' && N.npcWear(j, 'jason', 'c3eec7e4').similar === true && N.npcWear(j, 'jason', 'x') === null,
+      'NPC clothes: a colour that is not one (300) is not used (the item\'s own), same anything but true counts as similar, an entry that is no object is nothing');
+    delete P.sb.NpcWearArt;
+    const r2 = await st.setLook('jason', [{item: 'c3eec7e4'}]);
+    check(r2.ok && r2.missing.length === 1 && !v().slots.has('c3eec7e4'), 'NPC clothes: without ui/npcwear-art.js the piece is missing, as before');
+    st.dispose();
+  }
+  // a plain piece (no skin) at an arm goes onto the nearest arm bone, keeping its place at rest, and follows the arm; elsewhere it stays
+  {
+    const THREE = await import(require('node:url').pathToFileURL(path.join(here, 'vendor', 'three', 'build', 'three.module.min.js')).href);
+    const {T} = page(), K = T._bones, top = new THREE.Group(), body = new THREE.Group(), bones = new Map(), rest = new Map();
+    const bone = (name, at, parent) => { const b = new THREE.Bone(); b.name = name; b.position.fromArray(at); (parent || body).add(b); bones.set(name, b); rest.set(name, [b.position.clone(), b.quaternion.clone(), b.scale.clone()]); return b; };
+    const R0 = bone('SKEL_ROOT', [0, 1, 0]), sp = bone('SKEL_Spine', [0, 0.3, 0], R0), head = bone('SKEL_Head', [0, 0.35, 0], sp);
+    const ua = bone('SKEL_R_UpperArm', [-0.2, 0.25, 0], sp), fa = bone('SKEL_R_Forearm', [-0.25, -0.15, 0], ua), hand = bone('SKEL_R_Hand', [-0.22, -0.14, 0], fa);
+    top.add(body); top.updateMatrixWorld(true);
+    const v = {root: top, base: {root: body, bones, rest}}, at = o => o.getWorldPosition(new THREE.Vector3());
+    const piece = p => { const g = new THREE.Group(), m = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 0.06)); g.add(m); g.position.copy(p); top.add(g); top.updateMatrixWorld(true); return g; };
+    const wrist = at(hand).clone(), cuff = piece(wrist.clone().add(new THREE.Vector3(0.02, 0.01, 0))), cap = piece(at(head).clone().add(new THREE.Vector3(0, 0.1, 0)));
+    const was = at(cuff.children[0]).clone(), name = K.holdRigid(THREE, v, cuff), name2 = K.holdRigid(THREE, v, cap);
+    top.updateMatrixWorld(true);
+    check(typeof K.holdRigid === 'function' && name === 'SKEL_R_Hand' && cuff.parent === hand && at(cuff.children[0]).distanceTo(was) < 1e-6 && name2 === '' && cap.parent === top,
+      'a plain piece at the wrist goes onto the hand bone, where it was at rest; one at the head (no arm near) stays as it is', JSON.stringify({name, name2}));
+    ua.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), -1.1); top.updateMatrixWorld(true);       // the arm comes down
+    const off = at(cuff.children[0]).clone().sub(at(hand));
+    check(at(cuff.children[0]).distanceTo(was) > 0.1 && Math.abs(off.length() - was.clone().sub(wrist).length()) < 1e-6 && K.holdRigid(THREE, v, cuff) === '',
+      'it follows the arm when the arm comes down (the same distance from the wrist); asked again, nothing changes', off.toArray().join());
+    const sk = new THREE.SkinnedMesh(new THREE.BoxGeometry(0.05, 0.05, 0.05), new THREE.MeshBasicMaterial()), held = piece(wrist);
+    held.add(sk); sk.bind(new THREE.Skeleton([hand]));
+    check(K.holdRigid(THREE, v, held) === '' && held.parent === top, 'a piece with a skin is left to the viewer (bound by bone names)');
+  }
+
+  // a small piece on the skin (glasses) is never drawn deeper for a piece whose masks name its layer (stage3d-fit.js layers, opt.flat):
+  // 2 cm behind its place, a pair of shooting glasses went behind the face under a T-shirt (2.1.11)
+  {
+    const box = {window: {}}; box.window.window = box.window;
+    vm.runInNewContext(fs.readFileSync(path.join(here, 'stage3d-fit.js'), 'utf8'), box.window);
+    const F = box.window.Stage3DFit, mat = () => ({}), piece = (layer, hides) => { const m = mat(); return {m, s: {layer, hides, hidden: false, root: {traverse: f => f({isMesh: true, material: m})}}}; };
+    const tee = piece('aaaa0001', [['bbbb0002', 'ff']]), glasses = piece('bbbb0002', []), v = {slots: new Map([['tee', tee.s], ['glasses', glasses.s]]), base: null};
+    const before = F.layers(v, {inset: 0.02, most: 0.04}), after = F.layers(v, {inset: 0.02, most: 0.04, flat: k => k === 'glasses'});
+    check(F && before.get(glasses.m) === 0.02 && !after.has(glasses.m) && !before.has(tee.m) && !after.has(tee.m),
+      'layers: a piece another one covers is drawn 2 cm deeper, except one on the skin (opt.flat: glasses stay in front of the face)', JSON.stringify([before.get(glasses.m), after.get(glasses.m)]));
+    const src = fs.readFileSync(path.join(here, 'stage3d.js'), 'utf8');
+    check(/F\.layers\(v, Object\.assign\(\{\}, DEPTH, \{flat: k => ON_SKIN\.has\(this\.slotOf\(k\)\)\}\)\)/.test(src) && /const ON_SKIN = new Set\(\['accessory', 'neck', 'bracelet', 'watch'\]\)/.test(src),
+      'the stage keeps glasses, earrings, rings, chains, bracelets and watches in front (ON_SKIN)');
   }
 
   console.log(`${ok} of ${ok + bad} passed`);

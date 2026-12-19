@@ -662,6 +662,10 @@ def main():
         for side, root, rels in ((0, a.copy, copy_bundle), (1, internal, build_bundle + build_other)):
             for r in rels:
                 pairs.setdefault(os.path.join('engine', 'neon', *r.split('/')), [None, None])[side] = at(root, 'engine/neon/' + r)
+        # Xbox (Trial): the broker's scripts, beside the xbox_cloud package in the exe (update_app.ps1 --add-data)
+        for side, root in ((0, os.path.join(a.copy, 'engine', 'xbox_cloud', 'windows')), (1, os.path.join(internal, 'xbox_cloud', 'windows'))):
+            for rel, full in walk(root).items():
+                pairs.setdefault(os.path.join('xbox_cloud', 'windows', rel), [None, None])[side] = full
         for rel in (os.path.join('engine', 'unlocks.json'), 'LICENSE', 'NOTICE-SaveGarage', 'README.md', 'astraxo_only.flag'):
             c, b = os.path.join(a.copy, rel), os.path.join(internal, rel)
             if rel == 'NOTICE-SaveGarage' and not os.path.isfile(c) and not os.path.isfile(b):

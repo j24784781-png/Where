@@ -69,7 +69,7 @@
   function carCard(h, v) {
     const r = v.read, off = h.blocked() || S.run ? 'disabled' : '', cls = clsOf(v), mine = v.id !== 'code', at = mine ? S.order.indexOf(v.id) : -1;
     const lost = r?.notCarried && typeof r.notCarried === 'object' ? r.notCarried : {}, plate = String(r?.plate || '').trim(), rows = Number(lost.rows) > 0 ? Math.floor(Number(lost.rows)) : 0;
-    const gone = [rows ? h.tv('shcLostRows', {n:rows}) : '', lost.plate ? (plate && !(Number(lost.plateWords) > 0) ? h.tv('shcLostPlate', {plate}) : h.t('shcLostPlateAny')) : '', lost.name ? h.t('shcLostName') : '', lost.preset ? h.t('shcLostPreset') : ''].filter(Boolean);
+    const gone = [rows ? h.tv('shcLostRows', {n:rows}) : '', lost.plate ? (plate && !(Number(lost.plateWords) > 0) ? h.tv('shcLostPlate', {plate}) : h.t('shcLostPlateAny')) : '', lost.name ? h.t('shcLostName') : '', lost.preset ? h.t('shcLostPreset') : '', lost.boost ? h.t('shcLostBoost') : ''].filter(Boolean);   // 2026-12-18 boost: engine sharecodes BOOST CRASH
     const sub = r ? [named(r) !== v.name ? named(r) : '', cls ? h.clsWord(cls) : '', Number.isFinite(Number(r.n)) ? h.tv('shcParts', {n:Number(r.n)}) : '', plate && !lost.plate ? h.tv('shcPlate', {plate}) : ''].filter(Boolean).join(' · ') : '';
     const added = !!r?.pick && h.carIn(r.pick), msg = S.msg && S.msg.id === v.id ? line(h, S.msg.kind, S.msg.kind === 'ok' ? 'check' : 'alert', S.msg.text) : '';
     const act = !r ? line(h, 'bad', 'alert', h.codeError(v.problem || 'share_bad_code'), 'alert')

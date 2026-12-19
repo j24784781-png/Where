@@ -765,13 +765,37 @@ def worn_kits(ents, secs):
     return out
 
 
+# ONE VEST ROW (2026-12-18; Save Garage 1.64.0 by NotHGM, 15a79d3 and 5b773fd, items.py ONE VEST ROW; lilchungus999 on its
+# Discord: body armour bought in a colour came back black after "Unlock all clothing"). The game keeps exactly one vest at
+# slotid_wardrobe_armor_torso and treats its colour as permanent; more rows there make it fall back to the black vest on
+# load. "All clothing" gave every character every colour (Lucia 5 rows, Jason 4, on all 18 test saves). So no bulk add
+# gives a vest (_ward_want; the page's Add all and Max everything leave the vest slot out), and picked pieces bring one
+# only when the character holds none there and the same edit adds no other (_add_wardrobe; the rest is left out and
+# named in the log). Save Garage's list: the 8 named vests and the two unnamed ones at that slot.
+VEST_SLOT = joaat('slotid_wardrobe_armor_torso') & 0xffffffff
+VEST_GARMENTS = frozenset({joaat('garment_s01_armortorsomilitary_%s_000_%03d' % (g, v)) & 0xffffffff
+                           for g in ('fr1', 'mr1') for v in (1, 2, 3, 4)} | {0xc07229a3, 0x6ef3077f})
+
+
+def _is_vest(item, slot):
+    return item & 0xffffffff in VEST_GARMENTS and slot & 0xffffffff == VEST_SLOT
+
+
+def _has_vest(inv):
+    """True when inventory `inv` holds a vest row at the wardrobe's armour slot (any parent), as Save Garage looks."""
+    w = inv.get(K_WARD_LIST) or {}
+    return any(isinstance(i, int) and isinstance(s, int) and _is_vest(i, s)
+               for i, s in zip(_data(w.get(K_ITEM)), _data(w.get(K_SLOT))))
+
+
 def _ward_want(nth, have, worn=frozenset()):
     """The catalog wardrobe pieces "All clothing" counts for character nth: every piece but the story ones, the luxury
-    watches and (1.2.5, Save Garage 1.58.0) the garments of the outfit it has on (worn: worn_kits(...)[nth]) not owned yet."""
+    watches, (1.2.5, Save Garage 1.58.0) the garments of the outfit it has on (worn: worn_kits(...)[nth]) not owned yet and
+    (2026-12-18, Save Garage 1.64.0 ONE VEST ROW) the body armour vests it does not own."""
     clothing = _sg_clothing() if worn else frozenset()
     return [(item, slot) for item, slot in unlocks()['wardrobe'].get(str(nth), [])
             if item in have or (item & 0xffffffff) not in STORY_GARMENTS and (item & 0xffffffff) not in LUXURY_WATCHES
-            and not ((item & 0xffffffff) in worn and (item & 0xffffffff) in clothing)]
+            and not ((item & 0xffffffff) in worn and (item & 0xffffffff) in clothing) and not _is_vest(item, slot)]
 
 
 # The Mud Club merch stall's stock, per character (Save Garage 1.52.0, its issue #129; Whiteshark sent the same 44 ids):
@@ -1010,6 +1034,7 @@ def _add_outfits(txt, nth, picks, used):
 # nothing else changes. Trophies are granted by the console, not the save: they may or may not pop.
 SEC_RECORDS = 0x3000010d
 K_SAVED_LIST = b'"$0x0d01aa6b":['
+CHEAT_SET = 0xd6d53427                     # the cheat unlock trackers (Save Garage challenges.CHEAT_SET): see patch
 
 
 def _record_spans(txt):
@@ -1111,9 +1136,12 @@ def wardrobe_list(b, nth):
     return out
 
 
-def _add_wardrobe(txt, nth, count, used, worn=frozenset()):
+def _add_wardrobe(txt, nth, count, used, worn=frozenset(), left=None):
     """Give character nth the catalog's wardrobe items it does not own (`count` of them, or all), as unworn items.
-    worn (1.2.5): the kits of the outfit it has on (worn_kits), whose garments "all" leaves out (_ward_want)."""
+    worn (1.2.5): the kits of the outfit it has on (worn_kits), whose garments "all" leaves out (_ward_want).
+    2026-12-18 (Save Garage 1.58.0 WORN NOW and 1.64.0 ONE VEST ROW, every add): picked pieces leave out the same garments
+    of the outfit worn now, and every vest but one when the character holds none (all when it holds one); `left` (a dict,
+    when given) gets their items: 'worn' and 'vest'."""
     inv = _invs(txt)[nth]
     root = _wardrobe_root(inv)
     if root is None:
@@ -1122,6 +1150,17 @@ def _add_wardrobe(txt, nth, count, used, worn=frozenset()):
     cat = unlocks()['wardrobe'].get(str(nth), [])
     if isinstance(count, frozenset):              # picked pieces: catalog indexes chosen in the Unlocks panel
         missing = [(item, slot) for k, (item, slot) in enumerate(cat) if k in count and item not in have]
+        clothing = _sg_clothing() if worn else frozenset()
+        out_worn = [item for item, _ in missing if item & 0xffffffff in worn and item & 0xffffffff in clothing]
+        vest, out_vest = _has_vest(inv), []
+        for item, slot in missing:
+            if _is_vest(item, slot) and item not in out_worn:
+                if vest:
+                    out_vest.append(item)
+                vest = True
+        missing = [(item, slot) for item, slot in missing if item not in out_worn and item not in out_vest]
+        if left is not None:
+            left.update(worn=out_worn, vest=out_vest)
     else:
         missing = [(item, slot) for item, slot in _ward_want(nth, have, worn) if item not in have]   # no story clothes
         missing = missing if count is None else missing[:count]
@@ -1298,6 +1337,10 @@ def _add_cars(txt, vtxt, models, used, want=None, keep=KEEP_FREE):
 
     props = _garage_properties(inv)
     vst = plates = None
+    try:                                             # 2026-12-18: the trunk row and the boost rule below
+        import neon_vehicles as nv
+    except ImportError:
+        nv = None
     for model, (garage, k) in zip(models, spots):
         c = cat[model]
         sb = None if c.get('record') else _stock_build(model, c.get('item'))
@@ -1315,21 +1358,34 @@ def _add_cars(txt, vtxt, models, used, want=None, keep=KEEP_FREE):
             row[K_CAR_PROP], row[K_CAR_SPOT] = _s32(props[garage]), _s32(joaat('slotid_vehicle_%d' % k))
         put(K_CAR_LIST, row)
         children(c['children'], g)
+        # 2026-12-18 (Save Garage 1.57.0 by NotHGM, 281e81b and d5cec50, TRUNKS OF ADDED CARS; its #283): every added car gets
+        # its model's trunk row, the one the phone list writes (neon_vehicles._trunk_row). The copies of the '64 Coquette,
+        # the Emerus, the Marshall and the '64 Mamba GT had none (their donors hold no trunk row), so the trunk count climbed
+        # and a bag past the second could not be taken out
+        mh = sb[1] if sb is not None else struct.unpack_from('<I', bytes.fromhex(c['record']), 20)[0] if c.get('record') else None
+        trunk = nv._trunk_row(mh) if nv is not None and mh is not None else None
+        if trunk and not any(sl & 0xffffffff == TRUNK_SLOT for _, sl, _, _, _ in c['children']):
+            put(K_MAIN, {K_GUID: _fresh(used, 1, 2 ** 63 - 1), K_PARENT: pidx(g), K_ITEM: trunk[0], K_SLOT: trunk[1], K_QTY: 1,
+                         K_FLAG: trunk[2]})
         if stock:
             continue
         if sb is not None:
-            import neon_vehicles as nv
             if vst is None:
                 vst = nv._state(txt, vtxt)
                 plates = set(vst['plates'])
             number = nv._number(rid, sb[1])
             number = number if number not in numbers else _fresh(numbers, 1, 0xffff)   # 1.2.7: never one in use
-            blob = nv.build_record(sb[0], sb[1], sb[2], nv._plate(plates), vst['footer'], number, layout=(1, 7))   # 0.8.3: numbered as the game's
+            # 2026-12-18 BOOST CRASH (neon_vehicles.boost_free): never a nitrous or KERS boost on a new Pumper or wheelchair
+            blob = nv.build_record(sb[0], sb[1], nv.boost_free(sb[1], sb[2])[0], nv._plate(plates), vst['footer'], number,
+                                   layout=(1, 7))   # 0.8.3: numbered as the game's
         else:
             blob = bytearray(bytes.fromhex(c['record']))
             number = _fresh(numbers, 1, 0xffff)          # 1.2.7: a number of its own (RECORD NUMBERS), CRC below
             blob[24:26] = number.to_bytes(2, 'little')
             blob = bytes(blob)
+            words = nv._parts_of(blob) if nv is not None else None     # 2026-12-18 BOOST CRASH: the Pumper's donor
+            if words is not None and nv.boost_free(mh, words)[1]:           # record holds nitrous: written without it
+                blob = nv._retuned(blob, nv.boost_free(mh, words)[0])
         numbers.add(number)
         recs.append(b'{"$0x1b60404d":%d,"$0x68c27e33":1,"$0x5405a4f4":%d,"$0x08ccb621":{"$content":"char_array","$data":[%s]}}'
                     % (rid, zlib.crc32(blob) & 0xffffffff, b','.join(b'%d' % x for x in blob)))
@@ -2201,6 +2257,49 @@ def _coll_gate(ents, secs):
         return False, []
 
 
+# 2026-12-18, two more sets "All collectibles" leaves to the game, from Save Garage by NotHGM (sgx/collectibles2.py):
+#   * CARD SETS (1.50.0-1.56.0, 1f4deaa and 06b37d3; its #121, PS5: with all 480 cards marked found the trophy Don't Touch
+#     My Deck stayed at 0 of 3, as a set counts only when a pickup completes it). Of each card set one player stays on the
+#     map, the one Save Garage's CARD SETS plan leaves (_sets_plan: a player with no card found, the fewest cards first),
+#     and a set where every player has a card found already is left as it is. The pickups then complete the sets.
+#   * MAGAZINE STYLES (1.57.0, f04a4d8): a scanned style magazine also unlocks its style in the salon (unlock state 0 ->
+#     15); marked found by an edit, the styles stayed locked and the magazine could not be scanned again. The hair and
+#     make-up groups are unlocked after marking (_magstyles_unlock, Save Garage's magstyleunlocks.unlock); its 17 tattoo
+#     magazines can not be (no file of the game says which tattoos a magazine gives), so they stay on the map for WAiNK. On
+#     a save whose unlock lists Save Garage's reader does not know, all 39 stay on the map.
+def coll_held_sets(ents, secs):
+    """(card keys, magazine keys) "All collectibles" leaves to the game in this save (see above): the cards but those
+    Save Garage's CARD SETS plan marks (all of them when the table is not read); the 17 tattoo magazines, or all 39 style
+    magazines when the unlock lists are not as Save Garage reads them (magstyleunlocks.status)."""
+    from types import SimpleNamespace
+    from sgx import collectibles2 as c2, magstyleunlocks as MU
+    cards = frozenset(k & 0xffffffff for k in c2.CARDS)
+    mags = frozenset(v & 0xffffffff for n, v in c2.MAGSTYLES.items() if n[:-3] in MU.GROUPS_NOT_WRITTEN)
+    try:
+        tabs = c2._tables(secs[_sec(ents, SEC_COLL)])
+        cards -= {k & 0xffffffff for p in c2._sets_plan(tabs) for k in p['mark']}
+        MU.status(SimpleNamespace(ents=ents, secs=secs), c2._magstyle_complete(tabs))
+    except Exception:                            # not read: no card and no style magazine is marked
+        mags = frozenset(v & 0xffffffff for v in c2.MAGSTYLES.values())
+    return cards, mags
+
+
+def _magstyles_unlock(b, out):
+    """(out, log entries): Save Garage's magstyleunlocks.unlock (1.57.0) on the finished save for each hair or make-up
+    magazine group the edit b -> out completed, as its magazinestyles pick does after marking. Only called when the edit
+    marked a style magazine (patch). Review: it never refuses the Prepare: when Save Garage's reader or the unlock does
+    not go, the save stays as written and the log says so ('skipped'); coll_held_sets marks no magazine on a save that
+    reader refuses."""
+    from sgx import collectibles2 as c2, featurelib as fl, magstyleunlocks as MU
+    try:
+        was = c2._magstyle_complete(c2._tables(fl.Save(b).text(c2.SEC)))
+        now = c2._magstyle_complete(c2._tables(fl.Save(out).text(c2.SEC)))
+        groups = [g for g in MU.GROUP_ITEMS if now[g] and not was[g]]
+        return MU.unlock(out, groups) if groups else (out, [])
+    except Exception as e:                       # Save Garage's strict reader or its unlock refused: as written, said
+        return out, [{'what': 'magazine_styles_unlocked', 'skipped': str(e) or type(e).__name__}]
+
+
 def _coll_open(tabs, scans_open=False, held=frozenset()):
     """[(table, position)] of every entry the editor may mark found and that is not found yet, in table order (unique
     first): never one of Wyman's cars, their wreck shells or a hideout's watch, and a key of the scan family only with the
@@ -2348,6 +2447,11 @@ def upgrade_items(b):
 # totalplayinggametimesec is a different clock. Qualified rows include arcade time.
 _PLAY_MIN = 60000
 _PLAY_LIMIT = 99999 * 60 + 59
+# 2026-12-18 (Save Garage 1.32.0 by NotHGM, 4384676, savedit DEFAULT_MAX 'ms'; a PS5 showed 9,999 hours as 454:37:42): the
+# game counts time in 32-bit milliseconds, which wraps past 1,193 hours. Each character gets at most 596 hours, so the
+# total, Lucia's plus Jason's, still fits. _PLAY_LIMIT stays what a save may hold (one an older version raised can be lowered).
+_PLAY_MAX = 596 * 60
+_PLAY_WRAP = 1 << 32                             # the total in milliseconds stays under it
 
 
 def _play_rows(section):
@@ -2377,7 +2481,7 @@ def playtime_items(section):
         return []
     return [dict(src='playtime', kind='playtime', inv=n, idx=0, name='Playtime: ' + name,
                  value=rows[n+1]['value'] // _PLAY_MIN, remainder=rows[n+1]['value'] % _PLAY_MIN,
-                 max=_PLAY_LIMIT) for n, name in enumerate(('Lucia', 'Jason'))] if rows else []
+                 max=_PLAY_MAX) for n, name in enumerate(('Lucia', 'Jason'))] if rows else []
 
 
 def _play_write(data, wanted):
@@ -2390,9 +2494,11 @@ def _play_write(data, wanted):
         for owner, (item, minutes) in wanted.items():
             if expected[owner] != item['value'] * _PLAY_MIN + item['remainder']:
                 raise SaveError('stale_item')
+            if minutes > _PLAY_MAX:              # 2026-12-18: 596 hours a character (Save Garage 4384676)
+                raise SaveError('out_of_range')
             expected[owner] = minutes * _PLAY_MIN
         expected[0] = expected[1] + expected[2]
-        if expected[0] // _PLAY_MIN > _PLAY_LIMIT:
+        if expected[0] // _PLAY_MIN > _PLAY_LIMIT or expected[0] >= _PLAY_WRAP:
             raise SaveError('out_of_range')
         changes = [dict(rows[o], newValue=v, label='Playtime') for o, v in expected.items() if rows[o]['value'] != v]
         out, log = savedit.apply(data, {'stats': changes})
@@ -2470,7 +2576,8 @@ def collectible_items(ents, secs):
         import murals1010
         murals = murals1010.held(ents, secs)
         kenton = kenton_held(ents, secs)
-        can = len(_coll_open(tabs, gate, murals | kenton))
+        cards, mags = coll_held_sets(ents, secs)     # 2026-12-18: one player of each card set, the tattoo magazines
+        can = len(_coll_open(tabs, gate, murals | kenton | cards | mags))
         row = {'src': 'collect', 'inv': 0, 'idx': 0, 'kind': 'collect', 'name': 'Collectibles', 'value': found, 'max': found + can}
         if found + can < findable:
             scans = _coll_guard()[0]
@@ -2482,6 +2589,10 @@ def collectible_items(ents, secs):
                 row['heldMurals'] = left(murals)
             if left(kenton):                     # 1.2.4: no Kenton key is a scan key, so they are never among heldScans
                 row['heldKenton'] = left(kenton)
+            if left(cards):                      # 2026-12-18: no card or style magazine is a scan key either
+                row['heldCards'] = left(cards)
+            if left(mags):
+                row['heldStyles'] = left(mags)
         return [row]
     except (SaveError, KeyError, IndexError, TypeError, ValueError, ImportError):
         return []
@@ -2502,7 +2613,8 @@ def _apply_collectibles(ents, secs, it, nv, log):
     try:
         import murals1010
         murals = murals1010.held(ents, secs)
-        todo = _coll_open(tabs, _coll_gate(ents, secs)[0], murals | kenton_held(ents, secs))
+        cards, mags = coll_held_sets(ents, secs)     # 2026-12-18: card sets (Don't Touch My Deck), tattoo magazines
+        todo = _coll_open(tabs, _coll_gate(ents, secs)[0], murals | kenton_held(ents, secs) | cards | mags)
     except ImportError:
         raise SaveError('layout_changed')
     held = findable - found - len(todo)
@@ -2544,7 +2656,11 @@ def _apply_collectibles(ents, secs, it, nv, log):
                 root[key][col]['$data'] = vals
     _check(txt, new, change)
     secs[i] = new
-    log.append(dict({'what': 'collectibles', 'added': len(todo)}, **({'held': held} if held else {})))
+    from sgx import collectibles2 as c2
+    mags = {v & 0xffffffff for v in c2.MAGSTYLES.values()}
+    marked = sum(1 for name, n in todo if tabs[name][K_CKEYS][n] & 0xffffffff in mags)    # 2026-12-18: style magazines marked
+    log.append(dict({'what': 'collectibles', 'added': len(todo)}, **({'held': held} if held else {}),
+                    **({'magazines': marked} if marked else {})))
     left = sum(1 for n, k in enumerate(tabs['U'][K_CKEYS]) if k & 0xffffffff in murals and not tabs['U'][K_CFLAGS][n])
     if found + len(todo) + left < findable:      # an open 1010 mission's murals are no part of the lines (murals1010.py)
         return
@@ -2770,7 +2886,8 @@ def patch(b, changes, policy=None):
         (swap_phone if it['kind'] == 'phonecars' else swap_out).extend(swap)
         if it['kind'] == 'playtime':
             owner, minutes = it['inv'] + 1, ch.get('newValue')
-            if type(minutes) is not int or not 0 <= minutes <= _PLAY_LIMIT or owner in time_seen:
+            if type(minutes) is not int or not 0 <= minutes <= _PLAY_LIMIT or owner in time_seen \
+                    or minutes != it['value'] and minutes > _PLAY_MAX:      # 2026-12-18: 596 hours a character at most
                 raise SaveError('out_of_range')
             time_seen.add(owner)
             if minutes != it['value']:
@@ -3073,8 +3190,11 @@ def patch(b, changes, policy=None):
         before, used = secs[i_inv], _used_guids(_invs(secs[i_inv])) | gone   # a replaced car's guid is never reused
         worn = worn_kits(ents, secs) if add_wardrobe else {}     # 1.2.5: as scan() counted them (Save Garage 1.58.0)
         for nth, count in add_wardrobe:
-            secs[i_inv], n = _add_wardrobe(secs[i_inv], nth, count, used, worn.get(nth, frozenset()))
-            log.append({'what': 'wardrobe', 'inv': nth, 'added': n})
+            left = {}                            # 2026-12-18: what the picks left out (WORN NOW, ONE VEST ROW), said in the log
+            secs[i_inv], n = _add_wardrobe(secs[i_inv], nth, count, used, worn.get(nth, frozenset()), left)
+            log.append(dict({'what': 'wardrobe', 'inv': nth, 'added': n},
+                            **{k: ['%08x' % (x & 0xffffffff) for x in left[w]] for k, w in (('wornLeft', 'worn'), ('vestLeft', 'vest'))
+                               if left.get(w)}))
         for nth, picks in sorted(add_outfits.items()):
             secs[i_inv], n = _add_outfits(secs[i_inv], nth, picks, used)
             log.append({'what': 'outfits', 'inv': nth, 'added': n})
@@ -3136,6 +3256,18 @@ def patch(b, changes, policy=None):
     if time_seen and len(time_seen) == len(changes):
         return _play_write(b, want_playtime) if want_playtime else (b, [])
     out = _rebuild(head, ents, secs, gaps, tail)
+    if any(x.get('what') == 'collectibles' and x.get('magazines') for x in log):     # 2026-12-18 (Save Garage 1.57.0 MAGAZINE STYLES): the salon
+        out, mlog = _magstyles_unlock(b, out)                  # styles of the magazine groups just completed
+        log.extend(mlog)
+    cheat_set = next((k for k, o in enumerate(unlocks().get('records') or []) if o.get('id') == '0x%08x' % CHEAT_SET), None)
+    if cheat_set is not None and cheat_set in add_records:     # 2026-12-18 (Save Garage, challenges.apply_cheats; its PS5 test:
+        from sgx import challenges, featurelib as sgfl        # a tracker done alone unlocks no cheat): the 62 cheats' unlock
+        try:                                                   # states too, never the story flag (Completion > Cheats asks)
+            out, clog = challenges.apply_cheats(out, {'cheats': 'all'})
+            if clog:
+                log.append({'what': 'cheats', 'unlocked': sum(1 for x in clog if x.get('state')), 'trial': True})
+        except sgfl.FeatureError as e:                         # unlock lists its reader does not know: the record set as
+            log.append({'what': 'cheats', 'unlocked': 0, 'skipped': str(e), 'trial': True})     # before, said in the log
     if look_held:                                # 2.1.8: saved outfits for a character who wears another character's look
         import npc_dress                         # (Save Garage's npcdress guard): the look as before, or nothing is written
         try:

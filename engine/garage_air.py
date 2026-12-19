@@ -88,6 +88,55 @@ def armed():
     return _ARMED['ok']
 
 
+def weapon_mounts():
+    """Every weapon mount word of the Armed versions (07b616d2 the APC's turret, the Buzzard's guns and rockets ...): a look
+    that holds one is an armed look (neon_vehicles: a version of its own, 2.1.10)."""
+    if 'raw' not in _ARMED:
+        _ARMED['raw'] = _raw()
+    return frozenset(w for x in _ARMED['raw'].values() for w in x[1])
+
+
+# 2.1.10 (Trial): builds of another car that carry the weapon mount of an Armed version, each a card of its own beside the
+# Armed versions. Whiteshark (contributor) on Discord, 2026-12-19: "I found the actual hashes in our library ... APC turret
+# mod 07b616d2 ... Caracara 4x4 f3a5f200 ... I'd test these two configurations independently: 1. Caracara with the APC turret
+# injected. 2. Armed APC converted to a Caracara while retaining its weapon configuration." The owner: "just add both of
+# them ... I will test them later on my tool". NOT tested on a PS5 (the PS5 test saves: TEST 12A and 12B in Save Swap).
+# (key, car id, name, how): 'turret' = the car's own build plus the APC's turret mount; 'apc' = the Armed APC's whole list.
+APC, APC_TURRET = 0x2189d250, 0x07b616d2
+EXTRA = (('caracara4x4_apcturret', 'caracara4x4', 'Caracara 4x4 (APC turret)', 'turret'),
+         ('caracara4x4_apcparts', 'caracara4x4', 'Caracara 4x4 (armed APC parts)', 'apc'))
+
+
+def extra():
+    """{key: {'id', 'name', 'parts', 'hex', 'weapons'}} of EXTRA that check: an offered car, a list pick_entry takes as it
+    is with the weapon mount still in it. {} without a catalog."""
+    if 'extra' not in _ARMED:
+        import neon_vehicles as nv
+        if 'raw' not in _ARMED:
+            _ARMED['raw'] = _raw()
+        cat, out = nv.catalog_data(), {}
+        apc = _ARMED['raw'].get(APC)
+        for key, cid, name, how in EXTRA:
+            m = (cat.get('offer') or {}).get(cid)
+            if not m:
+                continue
+            if how == 'turret':
+                words = [w for w in m['build']['parts'] if w != APC_TURRET] + [APC_TURRET]
+            elif how == 'apc' and apc and APC_TURRET in apc[1]:
+                words = list(apc[0])
+            else:
+                continue
+            if len(words) > nv.LOOK_MAX:
+                continue
+            hexs = nv.look_hex(words)
+            x = nv.pick_entry(cid + nv.CUSTOM_SEP + 'x=' + hexs)
+            if x is None or x.get('refused') or APC_TURRET not in x['build']['parts']:
+                continue
+            out[key] = {'id': cid, 'name': name, 'parts': list(words), 'hex': hexs, 'weapons': 1}
+        _ARMED['extra'] = out
+    return _ARMED['extra']
+
+
 def tracker_kind(m):
     """'military' or 'aircraft' when catalog entry m's build holds that tracker word, else None."""
     for p in (m.get('build') or {}).get('parts') or ():
@@ -99,7 +148,8 @@ def tracker_kind(m):
 
 def page_info():
     """What the page's guide and its Armed buttons need (app.py _vehicles_answer 'airInfo'): {'armed': {id: {'x': part
-    list hex, 'weapons': n}}, 'tracker': {id: kind} for every offered entry whose build holds a military or aircraft
+    list hex, 'weapons': n}}, 'extra': {key: {'id', 'name', 'x', 'weapons'}} (2.1.10, EXTRA), 'tracker': {id: kind} for
+    every offered entry whose build holds a military or aircraft
     tracker, 'seen': SEEN (ids delivered in a PS5 test), 'fuel': FUEL_FULL}. Fails closed: {} when the catalog or the data
     does not read."""
     try:
@@ -108,6 +158,7 @@ def page_info():
         if not cat.get('ok'):
             return {}
         return {'armed': {i: {'x': a['hex'], 'weapons': a['weapons']} for i, a in armed().items()},
+                'extra': {k: {'id': e['id'], 'name': e['name'], 'x': e['hex'], 'weapons': e['weapons']} for k, e in extra().items()},
                 'tracker': {i: k for i, k in ((i, tracker_kind(m)) for i, m in sorted(cat['offer'].items())) if k},
                 'seen': [i for i in SEEN if i in cat['offer']], 'fuel': FUEL_FULL}
     except (KeyError, TypeError, ValueError, AttributeError, struct.error):

@@ -11,7 +11,9 @@
 //   POST /api/npcwear {slot}   {offers: {characters: {lucia, jason}, outfits, groups, places, credit}, save: [{inv, problem, worn, saved, why, free, on}]}
 // app.js gives its helpers (ctx), draws pane() as the tab, chip() among the Clothes page's groups, codeCard(n, hex) in the
 // code card, and sends body(). PICTURES: ctx.pic(n, piece, icon) draws a piece's picture the page's way (picBox: our own
-// picture, piece.pic, when the engine names one; Save Garage's where the build shows them; else the group's drawn icon).
+// picture, piece.pic, when the engine names one; 2.1.11: piece.art, the one ui/npcwear-art.js names (artOf); Save Garage's
+// where the build shows them; else the group's drawn icon). 2.1.11: picks(n), name(kit) and pic(n, hex) for the Create page
+// (its 3D figure wears the picks, its item ID box shows the picture).
 window.NpcWearTab = ctx => {
   const {esc, icon, t, tv} = ctx;
   const WHO = ['Lucia', 'Jason'], KEY = ['lucia', 'jason'];
@@ -46,6 +48,14 @@ window.NpcWearTab = ctx => {
   const took = n => !why(n) && save(n)?.saved ? `<p class="muted small nw-saved">${esc(tv('nwSaved', {who:WHO[n]}))}</p>` : '';
   // the character the tab shows: the one picked here, else the one the Clothes page shows
   const whoNow = () => S.who === 0 || S.who === 1 ? S.who : Number(ctx.who?.()) === 0 ? 0 : 1;
+  // 2.1.11 (the owner: "put a picture of it"): the picture ui/npcwear-art.js names for a piece (tools/gen_npcwear_art.py): Save
+  // Garage's of the piece, or of its own model in the colour nearest its own, copied into ui/npcwear ({ui}); or our own of its
+  // model ({stem}); null: none (the card keeps the group's drawn icon). The page draws it its way (ctx.pic: picBox), no label
+  function artOf(kit) {
+    const a = window.NpcWearArt?.pics?.[String(kit || '').toLowerCase()];
+    return typeof a !== 'string' ? null : /^npcwear\/(?:lucia|jason)-[0-9a-f]{8}\.webp$/.test(a) ? {ui:a} : /^g:[a-z0-9_]{1,48}$/.test(a) ? {stem:a.slice(2)} : null;
+  }
+  const picOf = (n, p, ic) => ctx.pic ? ctx.pic(n, {...p, art:artOf(p.kit)}, ic) : '';
 
   function put(n, kit, state) {               // one piece per wardrobe slot: a pick for the same slot takes the other one's place
     const p = piece(kit);
@@ -75,7 +85,7 @@ window.NpcWearTab = ctx => {
     const btn = now && !on ? `<span class="nwp-on">${icon('check')}<span>${x('nwOn')}</span></span>`
       : `<button type="button" class="nwp-btn${on ? ' on' : ''}" data-action="nwPick" data-kit="${esc(p.kit)}" data-who="${n}" aria-pressed="${on}" aria-label="${esc(tv(on ? 'nwUnpick' : 'nwPickOne', {name:p.name}))}"${stop && !on ? ` disabled title="${esc(stop)}"` : ''}>${icon(on ? 'undo' : 'plus')}<span>${x(on ? 'nwBack' : 'nwPut')}</span></button>`;
     const note = [t('nwS' + (p.slotName || 'Piece')), tv('nwWornBy', {who:wornBy(p)})].join(' · ');
-    return `<article class="bx-card nwp-card${on ? ' on' : ''}${now ? ' now' : ''}"><div class="bx-pic">${ctx.pic ? ctx.pic(n, p, GROUP_ICON[p.group] || 'shirt') : ''}${p.seen ? `<span class="bx-tag">${x('nwSeenTag')}</span>` : ''}</div>`
+    return `<article class="bx-card nwp-card${on ? ' on' : ''}${now ? ' now' : ''}"><div class="bx-pic${artOf(p.kit) ? ' nw-art' : ''}">${picOf(n, p, GROUP_ICON[p.group] || 'shirt')}${p.seen ? `<span class="bx-tag">${x('nwSeenTag')}</span>` : ''}</div>`
       + `<b class="bx-name">${esc(p.name)}</b><span class="bx-note" title="${esc(note)}">${esc(note)}</span><span class="bx-note nwp-code">${x('nwCode', {code:p.kit.toUpperCase()})}</span>${btn}</article>`;
   }
   function outfits(n) {
@@ -136,10 +146,26 @@ window.NpcWearTab = ctx => {
     const mine = offers(n).some(o=>o.kit === kit), on = pick[n].has(kit), now = onNow(n, kit), stop = ctx.blocked() || !!why(n) || (!on && !now && room(n) < 1);
     // 2.1.8 (a user on Lucia searched Dook's jeans): one button switches to the character the piece is made for (the page's own wardWho)
     const act = !mine ? `<p class="muted small">${x('nwSwitch', {who:WHO[1 - n]})}</p><div class="code-row"><button type="button" class="row-btn primary" data-action="wardWho" data-who="${1 - n}">${icon('user')}<span>${x('nwToWho', {who:WHO[1 - n]})}</span></button></div>`
-      : now && !on ? `<p class="muted small">${x('nwOn')}</p>`
+      : now && !on ? `<p class="nw-onsave">${icon('check')}<span>${x('nwOnSave', {who:WHO[n]})}</span></p>`   // 2.1.10 (the owner): said plainly
       : `<div class="code-row"><button type="button" class="row-btn${on ? '' : ' primary'}" data-action="nwPick" data-kit="${esc(kit)}" data-who="${n}" aria-pressed="${on}" ${stop && !on ? 'disabled' : ''}>${icon(on ? 'undo' : 'plus')}${x(on ? 'nwBack' : 'nwPut')}</button></div>${why(n) ? `<p class="inline-error">${esc(why(n))}</p>` : took(n)}`;
-    return `<div class="code-card on nw-code"><span class="code-i" aria-hidden="true">${icon('shirt')}</span><div class="code-main"><b>${esc(p.name)} ${trial()}</b>`
+    const art = artOf(kit) && ctx.pic ? picOf(p.inv === 0 ? 0 : 1, p, GROUP_ICON[p.group] || 'shirt') : '';   // 2.1.11: its picture, where there is one
+    return `<div class="code-card on nw-code"><span class="code-i${art ? ' nw-code-pic' : ''}" aria-hidden="true">${art || icon('shirt')}</span><div class="code-main"><b>${esc(p.name)} ${trial()}</b>`
       + `<small>${x('nwCode', {code:kit.toUpperCase()})} · ${esc(tv('nwWornBy', {who:wornBy(p)}))} · ${x('nwTitle')}</small><p class="small nw-say">${x('nwSay')}</p>${act}<small class="muted">${x('nwCredit')}</small></div></div>`;
+  }
+  // 2.1.10 (the owner: "why it's taking me to another section"): the Create page's item ID box puts the piece on right there,
+  // with the same picks as this tab (Prepare changes sends them). The save's pieces are read now if they are not yet; null:
+  // the code is none of these pieces (the box then says what it said before)
+  function idLine(n, hex) {
+    const kit = String(hex || '').toLowerCase();
+    if (!/^[0-9a-f]{8}$/.test(kit) || !ctx.file()) return null;
+    fresh();
+    if (!S.data) { load(); return S.error ? `<p class="inline-error">${esc(S.error)}</p>` : `<p class="muted small" aria-busy="true">${x('nwLoading')}</p>`; }
+    const p = piece(kit);
+    if (!p || !offers(n).some(o=>o.kit === kit)) return null;
+    const on = pick[n].has(kit), now = onNow(n, kit), stop = stopWhy(n, on, now);
+    if (now && !on) return `<p class="nw-onsave">${icon('check')}<span>${x('nwOnSave', {who:WHO[n]})}</span></p>`;
+    const say = on ? `<p class="nw-picked">${icon('check')}<span>${x('nwPickedSay')}</span></p>` : stop ? `<p class="inline-error">${esc(stop)}</p>` : took(n);
+    return `<div class="code-row nw-idrow"><button type="button" class="row-btn${on ? '' : ' primary'}" data-action="nwPick" data-kit="${esc(kit)}" data-who="${n}" aria-pressed="${on}" ${stop && !on ? 'disabled' : ''}>${icon(on ? 'undo' : 'plus')}${x(on ? 'nwBack' : 'nwPut')}</button></div>${say}`;
   }
   function click(action, el) {
     if (action === 'nwOpen') { ctx.go?.(); return true; }   // the Clothes page's group: the NPC clothes tab
@@ -180,5 +206,15 @@ window.NpcWearTab = ctx => {
   }
   function clear() { pick[0].clear(); pick[1].clear(); }
   function reset() { clear(); S.for = ''; S.data = null; S.error = ''; S.loading = false; S.q = ''; S.group = 'all'; }
-  return {pane, chip, codeCard, click, input, count, body, review, clear, reset};
+  // 2.1.11 (the owner: "make the 3D like of the jeans on him"): what the Create page's 3D figure needs. picks(n): the pieces
+  // picked for that character, [{kit, state, slot, name, group}] (they go on over what is worn now, one per slot, as the engine
+  // puts them on); name(kit): a piece's name ('' while the list is not read: it is read then); pic(n, hex): its picture as the page draws it, ''
+  // when there is none (the item ID box keeps its icon then)
+  const picks = n => [...pick[n === 0 ? 0 : 1]].map(([kit, state])=>{ const p = piece(kit); return p ? {kit, state, slot:p.slot, name:p.name, group:p.group} : null; }).filter(Boolean);
+  const name = kit => { const p = piece(String(kit || '').toLowerCase()); if (!p && !S.data && ctx.file()) load(); return p?.name || ''; };   // read once when needed
+  function pic(n, hex) {
+    const kit = String(hex || '').toLowerCase(), p = piece(kit) || {kit, pic:null};
+    return /^[0-9a-f]{8}$/.test(kit) && artOf(kit) ? picOf(n === 0 ? 0 : 1, p, GROUP_ICON[p.group] || 'shirt') : '';
+  }
+  return {pane, chip, codeCard, idLine, click, input, count, body, review, clear, reset, picks, name, pic};
 };

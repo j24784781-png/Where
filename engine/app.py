@@ -81,6 +81,10 @@ try:
     import mysaves                        # 2.1.8 Trial: My saves, a download edited again with no new download (engine/mysaves.py)
 except ImportError:
     mysaves = None
+try:
+    import xboxsave                       # Xbox Series X|S ASAV codec (ported from Save Garage / Noamb15, MIT + GPL-3.0)
+except ImportError:
+    xboxsave = None
 
 FROZEN = getattr(sys, 'frozen', False)
 ROOT = Path(getattr(sys, '_MEIPASS', None) or Path(__file__).resolve().parent.parent)
@@ -97,7 +101,7 @@ if community is not None and not MAC:
     community.REMEMBER_FILE = DATA / 'community_login.bin'     # 0.7.7b: the free edition remembers its sign-in (DPAPI)
 # GarlicTransfer（Electron）的用户数据目录
 GT_DIR = Path.home() / 'Library' / 'Application Support' / 'garlic-transfer' if MAC else Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
-VERSION = '2.1.9'
+VERSION = '2.1.10'
 PORT = int(os.environ.get('GSE_PORT', '46606'))
 if LINUX:      # 2026-12-10: where GarlicTransfer (Electron) keeps its data on Linux; the GT_DIR line above is Windows and macOS
     _xdg = os.environ.get('XDG_CONFIG_HOME') or ''     # 2026-12-12: a relative one counts as unset (XDG: it is not valid)
@@ -295,6 +299,9 @@ JOB = {'id': 0, 'kind': None, 'status': 'idle', 'stage': None, 'needPower': Fals
        'choice': None, 'started': None, 'garlicJob': None}     # garlicJob (0.3.3): while GarlicSaves works on a save job (garlic_job)
 PROC = {'p': None}
 RELAY = {'r': None}
+SESSION_FIELDS = ('session', 'slots', 'user', 'entryId', 'title', 'readyToUpload', 'exportDir')
+LOCAL_PREVIOUS = {}
+XBOX_CTRL = {'c': None}
 
 
 def log(msg):
@@ -1873,13 +1880,13 @@ def unlock_slots(sess, todo):
 SLOT_RE = re.compile(r'sdimg_(SAVEDATASARC\d+|sce_sdmemory)')
 
 
-def read_slot(name, top):
-    """从已解密的目录读出一个存档槽的金额。"""
+def read_slot(name, top, standalone=False):
+    """从已解密的目录读出一个存档槽的金额。standalone: an Xbox or standalone file with no PS5 param.sfo."""
     inner = 'memory.dat' if name == 'sdimg_sce_sdmemory' else name.replace('sdimg_SAVEDATA', '')
     f = top / inner
     if not f.is_file():
         raise Fail('unexpected_save_layout', name)
-    sfo = sfo_fields(top / 'sce_sys' / 'param.sfo')
+    sfo = {'_account': None, 'SUBTITLE': inner} if standalone else sfo_fields(top / 'sce_sys' / 'param.sfo')
     mp = money_policy()                 # 0.4.0: the rows of the new kinds depend on the policy (see refresh_slot_rows)
     damaged = None
     try:
@@ -1907,6 +1914,161 @@ def slot_damage(data):
     if data[:4] == b'ASAV':
         return None
     return 'damaged'
+
+
+# ---- Xbox Series X|S cloud saves (Trial; ported from Save Garage by NotHGM, GPL-3.0, with LotteWS's xbox_cloud, GPL-3.0,
+# and Noamb15's ASAV codec, MIT). The ASAV container holds the same JSAV as a PS5 save; xboxsave.py handles the container,
+# xbox_cloud/ talks to Xbox Connected Storage through a broker inside the Xbox app. The key is not shipped: the user gets
+# it from alfizari's gta6-save-decrypt GitHub repo. See engine/xboxsave.py for the full format. ----
+
+import secrets
+
+
+CACHE = {}
+
+
+def xbox_dir():
+    return DATA / 'xbox'
+
+
+def xbox_keys():
+    """The ASAV key values the user gave (xbox/keys.json), or None."""
+    if xboxsave is None:
+        return None
+    try:
+        return xboxsave.parse_keys((xbox_dir() / 'keys.json').read_bytes())
+    except (OSError, xboxsave.XboxSaveError):
+        return None
+
+
+def xbox_install_keys(data):
+    """Keep the four values of a key file the user gave, once they match the fingerprint."""
+    keys = xboxsave.parse_keys(data)
+    xbox_dir().mkdir(parents=True, exist_ok=True)
+    p = xbox_dir() / 'keys.json'
+    p.write_text(xboxsave.keys_json(keys), 'utf-8')
+    keep_private(p, 0o600)
+
+
+def xbox_fetch_keys():
+    """Download the published key file (HTTPS, at most 256 KiB) and keep its values when it matches."""
+    import urllib.request
+    req = urllib.request.Request(xboxsave.KEYS_SOURCE_URL, headers={'User-Agent': 'GTA6SaveEditor/%s' % VERSION})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            data = r.read(xboxsave.MAX_KEY_FILE + 1)
+    except OSError as e:                # no network, GitHub refused or timed out
+        raise Fail('xbox_keys_download', '%s: %s' % (type(e).__name__, str(e)[:120]))
+    if len(data) > xboxsave.MAX_KEY_FILE:
+        raise Fail('xbox_keys_download', 'file too large')
+    if hashlib.sha256(data).hexdigest() != xboxsave.KEYS_SOURCE_SHA256:
+        raise Fail('xbox_keys_unknown', 'the downloaded file is not the one expected')
+    try:
+        xbox_install_keys(data)
+    except xboxsave.XboxSaveError as e:
+        raise Fail(e.code, e.detail)
+
+
+def validate_recovery(data):
+    """Validate a JSAV save file. Raises Fail('invalid_recovery_file') on bad data."""
+    try:
+        if len(data) < 16 or data[:4] != b'JSAV':
+            raise ValueError('not a JSAV')
+        mp = money_policy()
+        scan_save(data, mp)
+    except (ValueError, KeyError, IndexError, TypeError, money.SaveError) as e:
+        raise Fail('invalid_recovery_file') from e
+
+
+def open_decrypted(filename, data, subtitle='', saved_at=None, in_job=False):
+    """Open a decrypted save for local editing (Xbox or standalone). Creates a session folder, writes the JSAV,
+    and switches STATE to the new session (the old session is saved in LOCAL_PREVIOUS)."""
+    if not re.fullmatch(r'SARC[0-9]{4}|memory\.dat', filename):
+        raise Fail('invalid_recovery_file')
+    validate_recovery(data)
+    name = 'sdimg_sce_sdmemory' if filename == 'memory.dat' else 'sdimg_SAVEDATA' + filename
+    with LOCK:
+        if (JOB['status'] == 'running' and not in_job) or STATE.get('localEdit'):
+            raise Fail('busy')
+        dest = DATA / 'xbox-edits' / secrets.token_hex(12)
+        folder = dest / 'dec' / name
+        folder.mkdir(parents=True)
+        (folder / filename).write_bytes(data)
+        slot = read_slot(name, folder, standalone=True)
+        if subtitle:
+            slot['subtitle'] = subtitle
+        if saved_at:
+            slot['savedAt'] = saved_at
+        LOCAL_PREVIOUS.update({key: STATE.get(key) for key in SESSION_FIELDS})
+        STATE.update(localEdit=True, session=str(dest), slots=[slot], user=None,
+                     entryId=None, title=None, readyToUpload=False, exportDir=None)
+        CACHE.clear()
+
+
+def xbox_controller():
+    """The singleton Xbox cloud controller, created on first use (Windows only)."""
+    with LOCK:
+        if XBOX_CTRL['c'] is None and xboxsave is not None and os.name == 'nt':
+            from xbox_cloud.controller import Controller
+            XBOX_CTRL['c'] = Controller(sys.modules[__name__])
+        return XBOX_CTRL['c']
+
+
+def xbox_open():
+    """True while the Xbox saves are open in the editor (their own session, the PS5's waits in LOCAL_PREVIOUS)."""
+    return bool(STATE.get('xboxCloudSession'))
+
+
+def xbox_status():
+    """state.xboxCloud: what the page shows for Xbox. The account's XUID stays in the engine (the gamertag is enough)."""
+    ctrl = xbox_controller()
+    s = ctrl.public() if ctrl else {}
+    if s.get('identity'):
+        s['identity'] = {'gamertag': s['identity'].get('gamertag') or ''}
+    s.update(supported=os.name == 'nt' and xboxsave is not None, keys=xbox_keys() is not None,
+             keysSource=getattr(xboxsave, 'KEYS_SOURCE_URL', '') if xboxsave else '', open=xbox_open())
+    return s
+
+
+# The PS5's own steps and Save Swap (it keeps the PS5 user's own save, sce_sys and all) wait while the Xbox saves are open:
+# the page leaves them first (action 'leave'). Edits, Inspect save and Save Doctor work on the Xbox saves as on a PS5's.
+XBOX_PS5_ONLY = {'/api/discover', '/api/console', '/api/pair', '/api/download', '/api/refresh_users', '/api/choose_account',
+                 '/api/account', '/api/forget_account', '/api/upload', '/api/upload_only', '/api/sg_ready', '/api/sg_own',
+                 '/api/sg_slot', '/api/test_mode', '/api/ps5pro', '/api/swap', '/api/swap_many', '/api/swap_folder',
+                 '/api/friend_get', '/api/comm_get', '/api/backup_restore', '/api/libedit_open'}
+
+
+def xbox_dispatch(action, body):
+    """Handle an Xbox API action: 'app' and 'folder' answer at once, the others start a job (xbox-<action>)."""
+    ctrl = xbox_controller()
+    if not ctrl:
+        raise Fail('xbox_windows_required')
+    if action == 'prepared':            # Save Garage's import of an ASAV made elsewhere: not on this page
+        raise Fail('bad_request')
+    return ctrl.dispatch(action, body if isinstance(body, dict) else {})
+
+
+def xbox_undo():
+    """Restore original on Xbox: the edits that wait on this PC are dropped. Nothing was sent, so nothing goes back
+    (after Send to Xbox, Restore backup puts the cloud's saves of before back)."""
+    sess = Path(STATE['session'])
+    stage('importing')
+    for s in STATE['slots']:
+        if s.get('modified'):
+            for f in (sess / 'edited' / s['inner'], sess / 'mod' / (s['file'] + '.json'), sess / 'mod' / (s['file'] + '.dat')):
+                f.unlink(missing_ok=True)
+            shutil.rmtree(sess / 'mod' / Path(s['dir']).name, ignore_errors=True)
+            with LOCK:
+                s['modified'] = False; s['changes'] = []; s.pop('editedAt', None); s.pop('skipped', None); s.pop('stayed', None)
+    with LOCK:
+        STATE['readyToUpload'] = False
+    stage('xbox_undone')
+
+
+def xbox_sent():
+    """True when Send to Xbox (or Restore backup) went up from this download: the cloud's save is newer than it now."""
+    c = XBOX_CTRL['c']
+    return bool(c and c.transfer and c.transfer.get('status') == 'verified')
 
 
 RESTORE_HOURS = float(os.environ.get('GSE_RESTORE_HOURS', 6))
@@ -2736,6 +2898,21 @@ def _patch_one(slot, changes, pol=None, oe=None, pocket=None, completion=None, t
                 log(line)
         if isinstance(x, dict) and x.get('what') == 'look_kept':      # 2.1.8: Save Garage's guard put a look piece back (npc_dress.guard)
             log('Look kept (Save Garage by NotHGM): %s' % x.get('label', ''))
+        if isinstance(x, dict) and x.get('what') == 'wardrobe' and (x.get('vestLeft') or x.get('wornLeft')):
+            who, she = ('Lucia', 'she') if x.get('inv') == 0 else ('Jason', 'he')    # 2026-12-18: what the picks left out
+            if x.get('vestLeft'):       # Save Garage 1.64.0 ONE VEST ROW
+                log('Clothing: %d body armour %s left out for %s: the game keeps one vest and its colour, so a second one '
+                    'would turn the vest black again.' % (len(x['vestLeft']), 'vest' if len(x['vestLeft']) == 1 else 'vests', who))
+            if x.get('wornLeft'):       # Save Garage 1.58.0 WORN NOW
+                log('Clothing: %d %s left out for %s: part of the outfit %s has on now. Wear something else in the game, '
+                    'then add %s.' % (len(x['wornLeft']), 'piece' if len(x['wornLeft']) == 1 else 'pieces', who, she,
+                                      'it' if len(x['wornLeft']) == 1 else 'them'))
+        if isinstance(x, dict) and x.get('what') == 'magazine_styles_unlocked' and x.get('skipped'):   # 2026-12-18 (review)
+            log('Collectibles: the salon styles of the style magazines could not be unlocked in this save. Completion > '
+                'Collectibles can try again (Unlock the magazine styles).')
+        if isinstance(x, dict) and x.get('what') == 'cheats' and x.get('skipped'):      # 2026-12-18: never silent either
+            log('Cheats (Trial): this save keeps its cheat unlocks in a form the editor does not know, so only the 62 '
+                'trackers were completed, as before. The cheats may stay locked.')
         if isinstance(x, dict) and x.get('what') == 'characters' and x.get('lost'):     # 2026-12-14: said, never silent
             if x.get('stays'):          # 1.2.7: a hairstyle bought while the look was on holds the place of the own one
                 log('Character Swap (Trial): %s got %s own hair back, but the hairstyle bought while the look was on is still in the '
@@ -4728,6 +4905,9 @@ def _import_slot(slot, data, changes, label=None, list_param=None):
     """Write `data` as the slot's game file into a copy of the slot's own folder (its sce_sys stays), encrypt it for the
     slot's own account, and import it into the transfer library for Upload."""
     sess = Path(STATE['session'])
+    xbox = xbox_open()                 # Xbox (Trial): the game file waits on this PC; Send to Xbox packs it (xboxsave.encode)
+    if xbox and xbox_sent():
+        raise Fail('xbox_download_again')
     # 2026-12-11 review (a refused Prepare left half a state): the new file is built beside the prepared one, in
     # mod\.new\<folder>, and takes its place only after GarlicSaves encrypted it and the transfer library took it. Before,
     # the prepared folder and the saved-at time were replaced first: when the encrypt was refused (no network, "slow
@@ -4758,14 +4938,24 @@ def _import_slot(slot, data, changes, label=None, list_param=None):
     if list_param and sfo.is_file() and sfo_set_raw(sfo, 'SAVEDATA_LIST_PARAM', list_param):
         log('Load menu entry taken from the save swapped in (%s)' % list_param.hex())
     z = sess / 'mod' / (slot['file'] + '.zip')
-    with zipfile.ZipFile(z, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
-        for root, ds, fs in os.walk(mod):
-            ds.sort()
-            for f in sorted(fs):
-                fp = Path(root) / f
-                zf.write(fp, fp.relative_to(mod.parent).as_posix())
+    if not xbox:
+        with zipfile.ZipFile(z, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+            for root, ds, fs in os.walk(mod):
+                ds.sort()
+                for f in sorted(fs):
+                    fp = Path(root) / f
+                    zf.write(fp, fp.relative_to(mod.parent).as_posix())
     try:
-        if bridge_note(sess):           # 2026-12-14: Save Garage locks it, right before the upload (job_sg_ready)
+        if xbox:
+            try:
+                xboxsave.check_jsav(data)       # what xboxsave.encode asks of it at Send to Xbox, checked now
+            except xboxsave.XboxSaveError as e:
+                raise Fail(e.code, e.detail)
+            out = sess / 'edited'
+            out.mkdir(exist_ok=True)
+            (out / 'pending.tmp').write_bytes(data)
+            os.replace(out / 'pending.tmp', out / slot['inner'])
+        elif bridge_note(sess):           # 2026-12-14: Save Garage locks it, right before the upload (job_sg_ready)
             z.unlink(missing_ok=True)
             bridge_note_set(sess, ready=None, restore=False)
             if label or list_param:
@@ -8418,6 +8608,8 @@ def record_history(sess, c):
             paid, edited = bool(judged.get('paid')), {s['file'] for s in slots}
             rec.update(slots=slots if paid else [], restored=not paid, paid=paid,
                        notOwn=[str(n) for n in judged.get('changed') or [] if n not in edited][:8])
+        if mysaves is not None:     # 2.1.10 Trial: a My saves copy sent with its PS5 check skipped by the user says so (mySaves)
+            rec.update(mysaves.history_note(sess))
         DATA.mkdir(parents=True, exist_ok=True)
         with open(HISTORY_FILE, 'a', encoding='utf-8') as f:
             f.write(json.dumps(rec, ensure_ascii=False) + '\n')
@@ -9453,6 +9645,8 @@ def public_state():
         s['edition'] = 'free' if FREE_BUILD else 'astraxo'
         s['mySaves'] = mysaves.state_view(sys.modules[__name__]) if mysaves is not None else None    # 2.1.8 Trial: the My saves copy on the page
         s['mySavesHome'] = mysaves.home_view(sys.modules[__name__]) if mysaves is not None else None    # and the Download page's big card
+        s['xboxCloud'] = xbox_status()            # Xbox (Trial): the account, the download, its saves and the last send
+        s.pop('xboxCloudSession', None); s.pop('localEdit', None)
         return s
 
 
@@ -9668,6 +9862,8 @@ class H(BaseHTTPRequestHandler):
             n = int(self.headers.get('Content-Length') or 0)
             body = json.loads(self.rfile.read(n) or b'{}') if n else {}
             path = self.path.split('?')[0]
+            if xbox_open() and (path in XBOX_PS5_ONLY or path.startswith('/api/mysaves')):
+                raise Fail('xbox_ps5_only')     # Xbox (Trial): the page leaves the Xbox saves first (action 'leave')
             if path == '/api/test_mode' and (not test_mode_available() or TRIALS_ALWAYS_OPEN):
                 return self._send(404, {'error': 'not_found'})     # 0.4.0: the user build has no Test mode at all
             if path == '/api/discover':
@@ -9799,7 +9995,9 @@ class H(BaseHTTPRequestHandler):
                 if body.get('maskWheel'):        # 2026-12-16 mask wheel (Trial): job_patch refuses it for the library save
                     return self._send(200, {'job': start_job('patch', lambda: job_patch(LIBEDIT_FILE, changes, oe, pk, cp, tr, tt, bb, lp, maskwheel=body['maskWheel']))})
                 return self._send(200, {'job': start_job('patch', lambda: job_patch(LIBEDIT_FILE, changes, oe, pk, cp, tr, tt, bb, lp))})
-            if not STATE['console']:
+            if path == '/api/xbox':              # Xbox cloud saves (Trial): {action: signin, confirm, download, editor, upload, ...}; no PS5 needed
+                return self._send(200, xbox_dispatch(str(body.get('action') or '') if isinstance(body, dict) else '', body))
+            if not STATE['console'] and not xbox_open():     # the Xbox saves open in the editor need no PS5
                 raise Fail('no_console')
             if path == '/api/choose_account':    # answer "Choose a console user" during a download
                 answer_account(str(body.get('owner') or ''))
@@ -10039,6 +10237,8 @@ class H(BaseHTTPRequestHandler):
                 _doctor_slot(slot)
                 return self._send(200, {'job': start_job('patch', lambda: job_doctor(slot, ids))})
             if path == '/api/restore':
+                if xbox_open():                  # Xbox (Trial): the edits waiting on this PC go; nothing was sent
+                    return self._send(200, {'job': start_job('xbox-undo', xbox_undo)})
                 return self._send(200, {'job': start_job('restore', job_restore)})
             if path == '/api/upload_only':     # 2026-12-07 Trial, owner copy: send only the changed saves
                 return self._send(200, set_upload_only(body.get('on')))
@@ -10086,7 +10286,8 @@ PHONE_COOKIE = 'gse_phone'
 PHONE_ONLY_PC = {'/api/quit', '/api/pick_folder', '/api/garlic_site', '/api/garlic_login', '/api/garlic_login_cancel', '/api/open_credit',
                  '/api/open_export', '/api/phone_start', '/api/phone_stop', '/api/phone_info', '/api/ipv6_on',     # ipv6_on: Windows asks on the PC
                  '/api/sg_bridge', '/api/sg_signin_open', '/api/sg_github', '/api/sg_again',
-                 '/api/velocity'}                                                              # 2.1.1: the Velocity switch is the PC's   # 2026-12-17: the free key installs and signs in on the PC
+                 '/api/velocity',                                                              # 2.1.1: the Velocity switch is the PC's   # 2026-12-17: the free key installs and signs in on the PC
+                 '/api/xbox'}                                                                  # Xbox (Trial): the Xbox app's sign-in is this PC's
 PHONE_UPLOAD_MAX = 256 << 20
 PHONE_INBOX = DATA / 'phone_inbox'
 PHONE = {'srv': None, 'key': None, 'ip': None, 'port': None, 'since': 0, 'seen': 0, 'phones': 0}
@@ -10114,6 +10315,15 @@ def news_seen():
 # What's new: a popup after each update, once. Owner's rule: every update gets notes here; keep them short and organised,
 # only what users notice (no technical details). Newest version first; the popup shows the versions since the last one seen.
 WHATS_NEW = {
+    '2.1.10': [   # 2026-12-19: Xbox (Trial), the Winter theme, Import a save, NPC clothes in 3D with pictures, Caracara turret cards,
+                  # the Look builder made plain, Skip the check, Put it on in the ID box, Save Garage fixes, the stuck editor
+        ('New', 'Xbox Series X|S (Trial): choose Xbox in the left menu (Windows), sign in with the Xbox app and edit your Xbox saves.'),
+        ('New', 'Winter theme: snow, a Christmas tree and soft Christmas music. Switch it on the radio bar.'),
+        ('New', 'Import a save on Save Swap; NPC clothes on the 3D figure with pictures; Caracara 4x4 with the APC turret (Trial).'),
+        ('Improved', 'Look builder: Apply to my save next to your look, fold-out sections, clear words for a look\'s own clothes.'),
+        ('Improved', 'My saves: Skip the check if you didn\'t play since your download (Trial). Put it on right in the item ID box.'),
+        ('Fixed', 'All clothing adds no extra armour vests or worn pieces; a look\'s own clothes really go on; “Another editor is still closing”.'),
+    ],
     '2.1.9': [   # 2026-12-19: NPC clothes (118 more NPC-only pieces with their drawing records, Lucia too) in their own Wardrobe tab
         ('New', 'NPC clothes: a Wardrobe tab with 135 pieces only other characters wear, for Lucia and Jason, one Put it on each (Trial).'),
         ('Improved', 'Search NPC clothes by name, code or character; the page says how many free places for pieces the save has.'),
@@ -10453,7 +10663,7 @@ WHATS_NEW = {
         ("Improved", "Weapon variants (Trial): fixing one save now also fixes your other saves on the same account, including the autosave."),
     ],
     '0.5.1': [
-        ("New", "Cheats (Trial): unlock all 62 cheats without finishing the story first."),
+        ("New", "Cheats (Trial): unlock all 62 cheats. You can use them once the story ends."),
         ("Improved", "The \"New features\" section now starts closed when you load a save. Click Open to see it."),
         ("Improved", "Phone list: \"See your cars\" now shows every car in your save, each with a Replace button."),
         ("Fixed", "Weapons: a long list of variants no longer squeezes Lucia's panel."),

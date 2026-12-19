@@ -95,6 +95,8 @@ window.SaveDemo = (() => {
     s.characters = {looks:CH_LOOKS.flatMap((list, inv)=>list.map(l=>{ const [id, name, seen, part] = l.split('|'); return {id,inv,name,seen,clothes:!part,body:!part,pic:id === 'mandy' ? 'playas-mandy.webp' : null,...(CH_SHAPES[id] ? {shape:{...CH_SHAPES[id]}} : {})}; })),kept,marks:Object.fromEntries(Object.keys(kept).map(f=>[f,[false,false]])),
       body:JSON.parse(JSON.stringify(CH_BODY))};
     if (/[?&]npc=1(&|$)/.test(location.search || '')) s.characters.looks.push({...JSON.parse(JSON.stringify(NPC_DEMO.bella)), pic:null});   // 2.1.3 Bella (Build from IDs demo)
+    // 2.1.11 ?mock=1&lbface=1: a face with hair only that has clothes of its own (the Look builder's box stays off for it at first)
+    if (/[?&]lbface=1(&|$)/.test(location.search || '')) s.characters.looks.push({id:'face_only_rio', inv:0, name:'Rio', seen:'', clothes:true, body:false, kind:'story', pic:null});
     // 2026-12-14 the long list: ?mock=1&ch=2 also has Niko (whole), looks with clothes nobody has tried, and 300 street people each
     if (/[?&]ch=2(&|$)/.test(location.search || '')) {
       const add = (inv, id, name, seen, more = {}) => ({id,inv,name,seen,clothes:false,body:true,kind:'story',pic:null,...more}), L = s.characters.looks;
@@ -1403,4 +1405,46 @@ window.SaveDemoCodes = (() => {
     return {q, people:people.map(name=>({name, pieces:WEARS[name], count:WEARS[name].length})), more:0, cut:0};
   }
   return Object.freeze({lookup, npcPieces});
+})();
+// Xbox Series X|S (Trial, ui/xbox.js): the demo's Xbox cloud, for ?mock=1&xbox=1 and the page test's Xbox harness. Shapes as
+// the engine sends them (state.xboxCloud: engine/app.py xbox_status, engine/xbox_cloud/controller.py public). act() answers
+// POST /api/xbox {action} as a task that has ended; 'editor' opens the demo's own saves as the Xbox saves.
+window.SaveDemoXbox = (() => {
+  const SAVES = [{container:'SARC0002,savedGame', slot:'SARC0002', title:'Back to the Coast', percent:49.5, savedAt:'2026-12-14T21:40:00+00:00'},
+    {container:'SARC0015,savedGame', slot:'SARC0015', title:'(Autosave) Back to the Coast', percent:49.5, savedAt:'2026-12-14T21:52:00+00:00'},
+    {container:'SARC0004,savedGame', slot:'SARC0004', title:'Feng Shui', percent:11.2, savedAt:'2026-12-02T18:05:00+00:00'}];
+  const STAGE = {signin:'xbox_account_ready', confirm:'xbox_connected', download:'xbox_downloaded', editor:'xbox_editor_ready', upload:'xbox_uploaded',
+    restore:'xbox_restored', leave:'xbox_connected', backup:'xbox_backup_saved'};
+  const cloud = () => ({supported:true, experimental:true, tested:false, identity:null, games:[], connected:false, batch:null, folder:null, backupFolder:null,
+    saves:[], editorActive:false, keys:false, transfer:null, canRestore:false, open:false,
+    keysSource:'https://raw.githubusercontent.com/alfizari/GTA-6-Save-decrypt/ea3b8f4b83cd50c49c253016258994c5e912d7a9/gta6_save_tool.py'});
+  let id = 900;
+  function act(state, body = {}) {
+    const s = JSON.parse(JSON.stringify(state || {})), c = s.xboxCloud = {...cloud(), ...(s.xboxCloud || {})}, a = String(body.action || '');
+    if (a === 'signin') Object.assign(c, {identity:{gamertag:'DemoPlayer'}, games:[{id:'2035456122', name:'Grand Theft Auto VI'}], connected:false, batch:null,
+      folder:null, saves:[], open:false, editorActive:false, transfer:null, canRestore:false});
+    else if (a === 'confirm') c.connected = true;
+    else if (a === 'download') Object.assign(c, {batch:'2026-12-19_10-00-00_000000', folder:'C:\\Users\\Demo\\GTA6SaveEditor\\xbox-cloud\\downloads\\2026-12-19_10-00-00_000000',
+      saves:SAVES.map(x=>({...x})), open:false, editorActive:false, transfer:null, canRestore:false});
+    else if (a === 'editor') {
+      const edit = window.SaveDemo.create('edit').state;
+      Object.assign(c, {keys:true, open:true, editorActive:true});
+      Object.assign(s, {hasSession:true, readyToUpload:false, user:null, slots:edit.slots.slice(0, SAVES.length).map((x, i)=>({...x, subtitle:SAVES[i].title, modified:false, changes:[]}))});
+    }
+    else if (a === 'upload' && body.confirmed === true) Object.assign(c, {transfer:{id:'demo-send', status:'verified', restore:false}, canRestore:true});
+    else if (a === 'restore' && body.confirmed === true) c.transfer = {id:'demo-back', status:'verified', restore:true};
+    else if (a === 'leave') Object.assign(c, {open:false, editorActive:false});
+    else if (a !== 'backup') return s;          // app, folder: nothing to show in the demo
+    s.job = {id:++id, kind:'xbox-' + a, status:'done', stage:STAGE[a], needPower:false, progress:null, error:null, hint:null, waitUntil:null, log:[], started:1795400000};
+    return s;
+  }
+  // Restore original on Xbox (POST /api/restore, engine xbox_undo): the edits waiting on this PC go, nothing was sent
+  function undo(state) {
+    const s = JSON.parse(JSON.stringify(state || {}));
+    (s.slots || []).forEach(x=>{ x.modified = false; x.changes = []; delete x.editedAt; delete x.swappedFrom; });
+    s.readyToUpload = false;
+    s.job = {id:++id, kind:'xbox-undo', status:'done', stage:'xbox_undone', needPower:false, progress:null, error:null, hint:null, waitUntil:null, log:[], started:1795400000};
+    return s;
+  }
+  return Object.freeze({cloud, act, undo, saves:()=>SAVES.map(x=>({...x}))});
 })();

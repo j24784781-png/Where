@@ -1050,6 +1050,10 @@ WORN10 = sum(1 for i, _ in M.unlocks()['wardrobe']['0'] if i not in _own10 and (
              and (i & 0xffffffff) not in (M.STORY_GARMENTS | M.LUXURY_WATCHES))
 check(WORN10 == 4, 'save10 Lucia: 4 pieces of the outfit she has on that she does not own (Save Garage 1.58.0 leaves them out)')
 WANT10 -= WORN10
+# 2026-12-18 (Save Garage 1.64.0 by NotHGM, ONE VEST ROW): and the body armour vests she does not own (save10: all 5)
+VESTS10 = sum(1 for i, s in M.unlocks()['wardrobe']['0'] if i not in _own10 and M._is_vest(i, s))
+check(VESTS10 == 5, 'save10 Lucia: the 5 body armour vests she does not own (Save Garage 1.64.0 leaves them out)')
+WANT10 -= VESTS10
 # 2026-12-10: save10 is from before Thrillbillies, and the Cap is a Mud Club stall piece: by hand it stays locked there
 # (stall_locked). The two extras of this rehearsal are now the Court shoes and the Earbuds (EXTRAS10).
 import save_doctor  # noqa: E402

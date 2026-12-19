@@ -10,7 +10,7 @@
 
 ### Edit your GTA VI story-mode save on PS5. No jailbreak. Free.
 
-[![Editor](https://img.shields.io/badge/editor-2.1.9-ff4f9a?style=for-the-badge)](#-everything-in-the-tool)
+[![Editor](https://img.shields.io/badge/editor-2.1.10-ff4f9a?style=for-the-badge)](#-everything-in-the-tool)
 [![App](https://img.shields.io/github/v/release/jazzbuzz/astraxo-gta6-save-editor?style=for-the-badge&label=app&color=7b5cff)](https://github.com/jazzbuzz/astraxo-gta6-save-editor/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/jazzbuzz/astraxo-gta6-save-editor/total?style=for-the-badge&label=downloads&color=2dd4bf)](https://github.com/jazzbuzz/astraxo-gta6-save-editor/releases)
 [![Discord](https://img.shields.io/badge/Discord-join-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/vmpcVMerAN)
@@ -31,6 +31,18 @@ Or use the green **Code** button: in that download, double-click **start.bat**. 
 </div>
 
 ---
+
+## 🆕 New in 2.1.10
+
+- 🎮 **Xbox Series X|S** *(Trial)*: choose Xbox in the left menu (Windows), sign in with the Xbox app, and your Xbox saves open
+  in the same editor. Send to Xbox keeps a backup first. Ported from Save Garage (NotHGM, LotteWS). Not tested on a real Xbox
+  by us yet; changing saves can carry a ban risk on Xbox, the editor says so before the first send.
+- 📂 **Import a save**: one big button on Save Swap opens Save Swap and the folder dialog for a friend's folder or ZIP.
+- 👕 **NPC clothes in 3D** with real pictures (105 of 135 cards); **Put it on** right in Create's item ID box.
+- 🚙 **Caracara 4x4 with the APC turret**: two Trial cards (Whiteshark's find); the armed Buzzard is in Swap too.
+- 💾 **My saves**: Skip the check if you didn't play since your download (one PS5 restart instead of two). *(Trial)*
+- 🛠️ Fixes: "All clothing" adds no extra armour vests or pieces of the outfit worn now, no boost on two vehicles that crash
+  with it, "Another editor is still closing" (the app closes an idle old editor by itself), Save Garage 1.65.0 fixes.
 
 ## 🆕 New in 2.1.9
 

@@ -495,7 +495,9 @@
   // body's; a weapon, a car, a template id; anything else nobody knows
   const DEMO_ID = {'5dd5e66d':{why:'not_clothing', kind:'weapon', name:'Kozlov KZ-59'}, '8777ee43':{why:'not_clothing', kind:'vehicle'}, 'e3edf7ce':{why:'unknown_id', never:true, anyway:false, places:[]},
     '0de52704':{who:0, name:'Zip hoodie', slot:'106d71ba', place:'top', cat:'tops', sub:'hoodies'}, '0003458d':{who:0, name:'Logger Boots', slot:'85fc2386', place:'feet', cat:'shoes', sub:'boots'},
-    '9300b144':{who:1, name:'Gilet Biker', slot:'f3d6b88d', place:'top', cat:'tops', sub:'gilets'}, 'd933d1f4':{who:0, name:'Anklet S Chain', slot:null}};
+    '9300b144':{who:1, name:'Gilet Biker', slot:'f3d6b88d', place:'top', cat:'tops', sub:'gilets'}, 'd933d1f4':{who:0, name:'Anklet S Chain', slot:null},
+    // 2.1.11: NPC clothes pieces (the engine's npcwear answer): Dook's jeans, and a cap of NPC clothes with its picture
+    c3eec7e4:{npcwear:1, name:'Chrome Hearts jeans (cross patches)'}, '4ecb3285':{npcwear:1, name:'Cap, style 8 (D)'}};
   // 2.1.4 Use anyway: the wardrobe places of the character's cards, as engine/item_id.py places() gives them
   const demoPlaces = (h, n) => [...new Set((h.demo(n)?.tiles || []).map(t=>t.slot).filter(Boolean))].sort().map(slot=>({slot, place:(h.demo(n).tiles.find(t=>t.slot === slot)?.place) || 'extras', name:''}));
   function demoId(h, b) {
@@ -512,6 +514,7 @@
   function demoLook(h, b, n, p, x, piece, no) {
     const any = {never:true, anyway:true, places:demoPlaces(h, n)};
     if (p.bad) return {...no, why:p.bad};
+    if (x?.npcwear === 0 || x?.npcwear === 1) return {...no, why:'unverified_garment', kind:'piece', name:x.name, made:WHO_KEY[x.npcwear], npcwear:x.npcwear};   // 2.1.11
     if (x?.why) return {...no, ...x};
     if (x && x.who !== n) return {...no, why:'other_body', made:WHO_KEY[x.who], name:x.name};
     if (x) { const {who, ...y} = x, at = {...no, ...y, kind:'piece', why:'unverified_garment', state:BASE, place:y.place || 'extras', cat:y.cat || 'other', sub:y.sub || 'more', made:WHO_KEY[who]};
@@ -725,8 +728,17 @@
     if (r.bad) return wrap('bad', line('bad', 'alert', h.t({id_empty:'ostIdEmpty', id_zero:'ostIdZero'}[r.bad] || 'ostIdFormat')));
     if (r.fail !== undefined) return wrap('bad', line('bad', 'alert', h.t('ostIdFail')) + (r.fail ? `<small class="ost-idres-d">${h.esc(r.fail)}</small>` : ''));
     // 2.1.8: a piece of Clothes of characters (Dook's jeans C3EEC7E4 ...) only shows with its drawing data: one line, one button there
-    if (r.npcwear === 0 || r.npcwear === 1) return wrap('nwgo', line('nwgo', 'shirt', h.tv('ostIdNpc', {who:h.who[r.npcwear]}))
-      + `<span class="ost-idres-b">${h.button(h.t('ostIdToClothes'), 'ostIdToClothes', 'small-btn primary', h.blocked())}</span>`);
+    // 2.1.10 (the owner: "why it's taking me to another section"): Put it on right here (ui/npcwear.js idLine); the button to
+    // Clothes only when the page cannot (no list of those pieces for this save)
+    if (r.npcwear === 0 || r.npcwear === 1) {
+      const here = h.npcLine?.(r.npcwear, r.id);
+      // 2.1.11 (the owner: "put a picture of it"): the piece's picture in place of the drawn icon, where there is one
+      const pic = here && HEX8.test(r.id || '') ? crop(h.npcPic?.(r.npcwear, r.id) || '') : '';
+      if (here && pic) return wrap('nwgo', `<div class="ost-idres-l nwgo has-pic"><span class="ost-look-pic ost-idres-pic">${pic}</span><span>${h.esc(h.tv('ostIdNpcHere', {who:h.who[r.npcwear]}))}</span></div><div class="ost-idres-nw">${here}</div>`);   // a <div>: a <p> can't hold the picture's box
+      if (here) return wrap('nwgo', line('nwgo', 'shirt', h.tv('ostIdNpcHere', {who:h.who[r.npcwear]})) + `<div class="ost-idres-nw">${here}</div>`);
+      return wrap('nwgo', line('nwgo', 'shirt', h.tv('ostIdNpc', {who:h.who[r.npcwear]}))
+        + `<span class="ost-idres-b">${h.button(h.t('ostIdToClothes'), 'ostIdToClothes', 'small-btn primary', h.blocked())}</span>`);
+    }
     const card = !!r.card, x = card ? index(h, n).get(r.id) : null, ok = card || r.ok === true, code = '0x' + r.id.toUpperCase();
     if (card && !x) return wrap('', '');   // no card of that id any more (it was another list): nothing to show
     const i = idInfo(h, n, r);
@@ -836,6 +848,10 @@
   const id3 = x => x?.item3d || x?.v?.item3d || x?.id;   // item3d only in the demo data, whose ids are made up
   function pict(h, n, x, mark) {
     if (hasPic(h, n, x)) return crop(h.picBox('g', {pic:x.pic || '', credit:CREDIT, icon:iconOf(x), sg:sgOf(n, x)}, '', '', true));
+    // 2.1.11: an NPC clothes piece: its picture (ui/npcwear-art.js), else its icon, never one drawn from the model that stands in for it
+    const npc = !x.t && HEX8.test(x.id || ''), nw = npc ? h.npcPic?.(n, x.id) : '';
+    if (nw) return crop(nw);
+    if (npc && (x.nwPick || window.NpcWearArt?.d3?.[WHO_KEY[n]]?.[x.id])) return `<span class="ost-card-ph" aria-hidden="true">${h.icon(iconOf(x))}</span>`;
     const on = use3d(h), k = WHO_KEY[n] + ':' + id3(x), url = on ? S.thumbs.get(k) : undefined;
     if (url && url !== 'x') return window.Stage3D.thumbImg(url, 'ost-card-3d') + (mark ? simMark(h, WHO_KEY[n], id3(x)) : '');
     return `<span class="ost-card-ph" aria-hidden="true"${on && url === undefined ? ` data-t3="${h.esc(id3(x))}"${mark ? ' data-mark="1"' : ''}` : ''}>${h.icon(iconOf(x))}</span>`;
@@ -890,12 +906,24 @@
   const use3d = h => !S.failed3d && on3d(h);
   const W3 = () => window.Stage3D?.words?.() || {};
   const fill3 = (s, o) => String(s || '').replace(/\{(\w+)\}/g, (m, k)=>k in o ? o[k] : m);
-  // the pieces the stage draws: the picked outfit; with "Wearing now" also the hat or glasses worn on top of it. Before
-  // (S.cmp): the place as the save has it, or what is worn now
+  // 2.1.11 (the owner: "make the 3D like of the jeans on him ... Make him fit him"): NPC clothes picked for this character (ui/npcwear.js:
+  // its tab, the Clothes code card, this page's item ID box) go on over what is worn now, as the engine puts them on: one per wardrobe
+  // slot, the piece worn there now makes room. Only on Wearing now (not on a saved outfit, a new look waiting for its place, or Before)
+  const NW_PLACE = {tops:'top', jackets:'top', bottoms:'legs', shoes:'feet', hats:'head', glasses:'face', jewellery:'hands', gloves:'hands', under:'under', armour:'top'};
+  function npcOn(h, n, c) {
+    if (S.cmp || c.o || c.wait || typeof h.npcPicks !== 'function') return [];
+    const seen = new Set();
+    return (h.npcPicks(n) || []).filter(p=>HEX8.test(p?.kit || '') && HEX8.test(p?.state || '') && HEX8.test(p?.slot || '') && !seen.has(p.slot) && seen.add(p.slot));
+  }
+  // the pieces the stage draws: the picked outfit; with "Wearing now" also the hat or glasses worn on top of it (2.1.11: and the NPC
+  // clothes picked, npcOn). Before (S.cmp): the place as the save has it, or what is worn now
   function stagePieces(h, n) {
     const c = cur(h, n), d = S.data[n]?.d, kits = S.cmp ? (c.o ? c.o.kits : d?.now?.kits || []) : c.t.kits;
     const now = !c.o ? (d?.now?.over || []).map(x=>[x.id, BASE]) : [];
-    return [...kits, ...now].map(([id, state])=>{ const i = info(h, n, id); return {id, item:id3(i), code:i.code, slot:i.slot, place:i.place, name:i.name, pic:i.pic, shown:hasPic(h, n, i), state}; });
+    const nw = npcOn(h, n, c), room = new Set(nw.map(p=>p.slot)), on = new Set(nw.map(p=>p.kit));
+    const art = window.NpcWearArt, named = (i, id) => noName(i) && (art?.pics?.[id] || art?.d3?.[WHO_KEY[n]]?.[id]) && h.npcName?.(id) || i.name;   // an NPC piece the game has no name for: its own
+    return [...[...kits, ...now].filter(([id])=>!on.has(id) && !room.has(info(h, n, id).slot)).map(([id, state])=>{ const i = info(h, n, id); return {id, item:id3(i), code:i.code, slot:i.slot, place:i.place, name:named(i, id), pic:i.pic, shown:hasPic(h, n, i), state}; }),
+      ...nw.map(p=>({id:p.kit, item:p.kit, code:null, slot:p.slot, place:NW_PLACE[p.group] || 'extras', name:p.name || p.kit, pic:null, shown:!!h.npcPic?.(n, p.kit), state:p.state, nwPick:true}))];
   }
   function stage(h) {
     if (!S.stage && window.OutfitStage) S.stage = window.OutfitStage.create({pic:(stem, x)=>pict(S.h || h, S.n, info(S.h || h, S.n, x.id)), esc:h.esc, label:p=>h.t('ostPlace_' + p) || p,
@@ -1213,8 +1241,11 @@
     const isNew = x => !!had && had.size > 0 && !had.has(x.id), inNow = new Set(rows.map(x=>x.id)), gone = had ? [...had.keys()].filter(id=>!inNow.has(id)).map(id=>info(h, n, id)) : [];
     const text = x => [x.own, x.tone, kindText(h, x)].filter(Boolean).join(' · ');
     const b = (action, x, label, ic, cls = '', more = '') => `<button type="button" class="ost-x ${cls}" data-action="${action}" data-id="${h.esc(x.id)}" aria-label="${h.esc(label)}" title="${h.esc(label)}" ${more}>${ic}</button>`;
+    // 2.1.11: NPC clothes picked for this character go on over what is worn now (npcOn): a row each (its picture, its name, NPC clothes,
+    // the Trial chip, Take back); the piece in the same wardrobe slot now makes room for it (dimmed: it stays in the outfit)
+    const nw = npcOn(h, n, c), room = new Set(nw.map(p=>p.slot));
     const row = x => { const no = noName(x), hid = S.hide[n].has(x.id), open = S.menu === x.id, nm = nameOf(h, n, x.id);
-      return `<li class="ost-look-row${no ? ' bare' : ''}${popped(x.id) ? ' pop' : ''}${hid ? ' hid' : ''}${open ? ' open' : ''}" data-id="${h.esc(x.id)}"><button type="button" class="ost-row-hit" data-action="ostMenu" data-id="${h.esc(x.id)}" aria-expanded="${open}" aria-label="${h.esc(h.tv('ostMoreFor', {name:nm}))}" title="${h.esc(h.tv('ostMoreFor', {name:nm}))}"></button>`
+      return `<li class="ost-look-row${no ? ' bare' : ''}${popped(x.id) ? ' pop' : ''}${hid ? ' hid' : ''}${open ? ' open' : ''}${x.slot && room.has(x.slot) ? ' nwunder' : ''}" data-id="${h.esc(x.id)}"><button type="button" class="ost-row-hit" data-action="ostMenu" data-id="${h.esc(x.id)}" aria-expanded="${open}" aria-label="${h.esc(h.tv('ostMoreFor', {name:nm}))}" title="${h.esc(h.tv('ostMoreFor', {name:nm}))}"></button>`
         + `<span class="ost-look-pic">${pict(h, n, x)}</span><span class="ost-look-t"><b>${h.esc(no ? kindText(h, x) : x.name)}</b><small${x.own ? ' class="own"' : ''}>${isNew(x) ? `<em class="ost-new">${h.esc(h.t('ostNew'))}</em>` : ''}${h.esc(no ? h.tv('ostBareId', {id:x.id}) : text(x))}</small>${leftTag(h, x.v)}${idTag(h, n, x.id)}</span>`   // 2026-12-12: its tag under the name, so the buttons keep their line
         + (eye ? b('ostEye', x, h.tv(hid ? 'ostEyeShow' : 'ostEyeHide', {name:nm}), hid ? h.icon('eyeoff') : glyph('eye'), hid ? 'lit' : '', `aria-pressed="${hid}"`) : '')
         + b('ostDel', x, h.tv('ostRemove', {name:nm}), h.icon('x'), 'del', off ? 'disabled' : '')
@@ -1225,7 +1256,11 @@
       : [...new Set(bare.map(x=>x.cat))].map(id=>{ const list = bare.filter(x=>x.cat === id); return fold(id, `${catName(h, id)} · ${piecesText(h, list.length)}`, {cat:id}, list); }).join('');
     const over = c.o ? '' : (d.now?.over || []).map(({id})=>{ const x = info(h, n, id); return `<li class="ost-look-row over" data-id="${h.esc(id)}"><span class="ost-look-pic">${pict(h, n, x)}</span><span class="ost-look-t"><b>${h.esc(nameOf(h, n, id))}</b><small>${h.esc(h.t('ostOnTop'))}</small></span></li>`; }).join('');
     const back = gone.length ? `<h5 class="ost-look-sub">${h.esc(h.t('ostTakenOff'))} <small>${gone.length}</small></h5><ul class="ost-look off">${gone.map(x=>`<li class="ost-look-row gone" data-id="${h.esc(x.id)}"><span class="ost-look-pic">${pict(h, n, x)}</span><span class="ost-look-t"><b>${h.esc(noName(x) ? kindText(h, x) : x.name)}</b><small>${h.esc(noName(x) ? h.tv('ostBareId', {id:x.id}) : text(x))}</small></span>${h.button(h.t('ostPutBack'), 'ostBack', 'row-btn', off, `data-id="${h.esc(x.id)}"`)}</li>`).join('')}</ul>` : '';
-    const list = rows.length || over ? `<ul class="ost-look">${named.map(row).join('')}${rest}${over}</ul>` : `<div class="ost-look-empty">${h.icon('hanger')}<span>${h.esc(h.t('ostEmptyLook'))}</span></div>`;
+    const nwRows = nw.map(p=>{ const say = h.tv('nwUnpick', {name:p.name});
+      return `<li class="ost-look-row nwp" data-id="${h.esc(p.kit)}"><span class="ost-look-pic">${pict(h, n, {id:p.kit, name:p.name, cat:p.group === 'armour' ? 'gear' : p.group, sub:'', place:NW_PLACE[p.group] || 'extras', pic:null, sg:false, nwPick:true})}</span>`
+        + `<span class="ost-look-t"><b>${h.esc(p.name)}</b><small>${h.esc(h.t('nwTitle'))}<em class="trial-chip">${h.esc(h.t('trialTag'))}</em></small></span>`
+        + `<button type="button" class="ost-x del" data-action="nwPick" data-kit="${h.esc(p.kit)}" data-who="${n}" aria-pressed="true" aria-label="${h.esc(say)}" title="${h.esc(say)}" ${h.blocked() ? 'disabled' : ''}>${h.icon('x')}</button></li>`; }).join('');
+    const list = rows.length || over || nwRows ? `<ul class="ost-look">${named.map(row).join('')}${rest}${over}${nwRows}</ul>` : `<div class="ost-look-empty">${h.icon('hanger')}<span>${h.esc(h.t('ostEmptyLook'))}</span></div>`;
     const cmp = had ? h.tv('ostCompared', {on:rows.filter(x=>!had.has(x.id)).length, off:gone.length}) : !c.o ? h.tv('ostNoteWorn', {who}) : '';
     const adv = `<button type="button" class="ost-advb" data-action="ostAdv" aria-expanded="${S.adv}" title="${h.esc(h.t('ostAdv'))}">${h.icon('edit')}<span>${h.esc(h.t('ostAdv'))}</span></button>`;
     return `<section class="ost-lookbox" id="ost-look" aria-label="${h.esc(h.tv('ostWearing', {who}))}"${S.adv ? ' hidden' : ''}><div class="ost-lookhead"><b>${h.esc(h.tv('ostWearing', {who}))}</b>${rows.length ? `<span class="ost-num">${rows.length}</span>` : ''}${cmp ? `<small>${h.esc(cmp)}</small>` : ''}${adv}</div><div class="ost-lookscroll">${list}${back}</div></section>`;

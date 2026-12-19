@@ -55,7 +55,8 @@ PAGE = (Path(HERE).parent / 'ui' / 'app.js').read_text('utf-8')
 for line, what in (
         # 2026-12-11 the Clothes page: the same rule stands in wardRules (the save's rows are looked up once for a whole list)
         ("const first = wardFirst(n), ga = !!rowOf('garments', n), trials = trialsOpen(), open = x => !x.owned && !x.dropped && !x.locked && (x.i < first || (ga && (!x.trial || trials)));", 'wardRules, open'),
-        ("return {open, bulk:x=>open(x) && !x.story && !x.watch};", 'wardRules, bulk'),
+        # 2026-12-18 (Save Garage 1.64.0 ONE VEST ROW, 1.58.0 WORN NOW): no vest and no piece of the outfit worn now in bulk
+        ("return {open, bulk:x=>open(x) && !x.story && !x.watch && !x.worn && x.slot !== '9fd13851'};", 'wardRules, bulk'),
         ("const pieceOpen = (n, x) => wardRules(n).open(x);", 'pieceOpen'),
         ("const bulkOpen = (n, x) => wardRules(n).bulk(x);", 'bulkOpen'),
         ("for (const x of wardUi.data[wardKey(n)] || []) if (bulkOpen(n, x)) wardUi.sel[n].add(x.i);", 'Max everything (fillClothes)'),
@@ -66,7 +67,8 @@ for line, what in (
 
 def select_all(wl, first):
     """The 'garment' pick the page sends after Max everything or Select all, trials open: bulkOpen from `first` on."""
-    return [x['i'] for x in wl if x['i'] >= first and not x['owned'] and not x['dropped'] and not x.get('locked') and not x['story'] and not x['watch']]
+    return [x['i'] for x in wl if x['i'] >= first and not x['owned'] and not x['dropped'] and not x.get('locked') and not x['story'] and not x['watch']
+            and not x.get('worn') and x.get('slot') != '9fd13851']      # 2026-12-18: as the page's wardRules bulk
 
 
 POL = {'garments': True}

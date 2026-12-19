@@ -583,3 +583,10 @@ html.ost-full,html.ost-full body{overflow:hidden}
 .ost-fig-on{font:600 12.5px/1.2 var(--font-ui);color:var(--ink-3);letter-spacing:0;text-transform:none}
 /* 2.1.8: the ID box's line for a Clothes of characters piece (the owner: bold, white, a soft white glow) */
 .ost-idres-l.nwgo span{font-weight:700;color:#fff;text-shadow:0 0 8px rgba(255,255,255,.55)}
+/* 2.1.11 (the owner: "put a picture of it"): the ID box's line for an NPC clothes piece shows its picture in place of the drawn icon */
+.ost-idres-l.nwgo.has-pic{align-items:center;gap:10px}
+.ost-idres-l>.ost-idres-pic{width:54px;height:54px;margin:0;background:radial-gradient(80% 70% at 50% 36%,#f6f2ff,#cfc3e8 78%,#b5a6d6)}
+/* 2.1.11: an NPC clothes piece picked for what is worn now (its own row, a soft green edge), and the piece it takes the place of */
+.ost-look-row.nwp{background:rgba(61,240,176,.07);box-shadow:inset 0 0 0 1px rgba(61,240,176,.35)}
+.ost-look-row.nwp .trial-chip{vertical-align:1px}
+.ost-look-row.nwunder>.ost-look-pic,.ost-look-row.nwunder>.ost-look-t{opacity:.42}

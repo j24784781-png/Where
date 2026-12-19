@@ -1,6 +1,7 @@
 # Save Garage module (Copyright (C) 2026 NotHGM, GPL-3.0 with the additional terms in NOTICE-SaveGarage,
 # https://github.com/NotHGM/save-garage), 0962b68de5fd. Copied unchanged into Astra XO's engine/sgx by
-# tools/vendor_savegarage.py: only its imports of other Save Garage modules were made relative.
+# tools/vendor_savegarage.py: only its imports of other Save Garage modules were made relative. 2.1.10: one fix of his
+# 1.65.0 ported by hand, marked '1.65.0' where it is: e09d116 (a file's character that is not text is share_bad_file).
 # Save Garage - Copyright (C) 2026 NotHGM - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
 """Outfit share codes and outfit files (Save Garage feature module, the Outfit editor's Share, 1.52.0): one saved
 outfit as a short text code to paste in a chat, or one or more outfits as a small .sgoutfit.json file. A player asked
@@ -312,7 +313,7 @@ def _outfit(o, i):
     if not isinstance(o, dict) or set(o) - OUTFIT_KEYS or not {'character', 'label', 'kits'} <= set(o):
         raise _err('share_bad_file', where + ': fields')
     who = o['character']
-    if who not in LETTER:
+    if not isinstance(who, str) or who not in LETTER:     # 1.65.0 (e09d116): a list or an object here was 'internal'
         raise _err('share_bad_file', where + ': character')
     label = _hex8(o['label'], where + ': label')
     flag = o.get('flag', 0)

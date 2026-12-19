@@ -19,7 +19,9 @@ def run():
         count += 1
         items = [x for x in money.scan(data)['items'] if x['kind']=='playtime']
         assert len(items)==2
-        targets = [18*60+35, 5*60+17] if count%2 else [0, 850*60+1]
+        # 2026-12-18: 850h 1m was written here; the game wraps past 596 hours a character (Save Garage 4384676), so the
+        # big value is the last minute below that now, and 850h 1m is among the refused ones below
+        targets = [18*60+35, 5*60+17] if count%2 else [0, 595*60+59]
         edits = [dict(item, newValue=target) for item,target in zip(items, targets)]
         if count%3==0:
             edits = edits[:1]
@@ -41,7 +43,7 @@ def run():
             assert after[o]['value']==values[o]
         assert snapshot(out)==expected
         if count==1:
-            for bad in [-1,60*100000,True,0.5,'10']:
+            for bad in [-1,60*100000,True,0.5,'10',596*60+1,850*60+1]:
                 try:
                     money.patch(data,[dict(items[0], newValue=bad)])
                 except money.SaveError:

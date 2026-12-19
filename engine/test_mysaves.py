@@ -19,6 +19,13 @@ r"""My saves (Trial, 2.1.8: engine/mysaves.py): saves downloaded once, edited ag
      save is kept first, the library gets the save locked for the target's account
   H  the hooks: Save Swap's list, the time-zone guess and restore_session leave working copies alone; the phone may not open
      the PC's file window; an unfinished version is refused; no half copy is left
+  S  Skip the check (2.1.10): with no check, /api/mysaves_skip clears the gate as Send anyway does after a check (noted
+     'skipped', Send anyway given for it); nothing else changes (no PS5 read, no upload, no file but mysaves.json); the job
+     log and the upload's History line say it; 30 minutes as a check; refused while a check answer is on the page and when
+     the copy's last check found the PS5 newer; a real check replaces it; a download that is no copy: as before. Review:
+     refused when this PC knows of newer progress for the kept save (a newer check, also after Send again or Go back, also
+     with no PS5 time; a later download of the user; a newer check of another download of the same user, unless that user
+     went up since), while a task runs, and when the page's copy or time is not this one's
 
 No network, no PS5, no GarlicSaves, no key: lock_save and the transfer-library import are stood in (the stand-in "locks" a
 save as ENC0 + account + the game file, so the test reads back what Upload would send), and so is the PS5's helper (the save
@@ -469,6 +476,183 @@ def main():
             if code != 'save_stale_item':
                 break
         check(code == 'save_stale_item', 'H a version id only names a session folder inside the data folder', bad_id)
+
+        # ------------------------------------------------------------------------------------------------ S: Skip the check
+        print('S. Skip the check (2.1.10)', flush=True)
+        # a kept save with no check yet (d1's has section E's checks; its last one found the PS5 newer, so it offers no Skip now)
+        dS = download('20261218-100000', U1, ACC1, 'VicePlayer', {A1: (S05, 'The End of the Road', T0 - 60), A2: (S06, 'Hot Pursuit', T0 - 86400)}, T0)
+        kS = '%s/%s' % (HOST, dS.name)
+        mysaves.job_open(app, chain=kS, mode='send')               # a copy with nothing in it, no check yet
+        wS = Path(app.STATE['session'])
+        mark = lambda: json.loads((wS / mysaves.MARK).read_text('utf-8'))
+        but_mark = lambda p: {k: v for k, v in tree(p).items() if k != mysaves.MARK}
+        spawned, spawn0 = [], app.spawn
+        app.spawn = lambda args, env=None, stdin_text=None: (spawned.append(args[0]), spawn0(args, env, stdin_text))[1]
+        # re-check of 002dcf8: d1's kept save, another download of the same PS5 user, still has section E's newer check (PS5 time
+        # T0 + 4500, no Upload of that user since): no Skip on this one either. Then an Upload of that user after that check (d1's
+        # copy w3 goes up) lets it go: the rest of S runs from there
+        msx, kx = app.public_state()['mySaves'], getattr(mysaves, '_newer_known', None)
+        code, res = post('/api/mysaves_skip', {k: msx.get(k) for k in ('copy', 'base')})
+        check(msx.get('canSkip') is False and code == 409 and res.get('error') == 'mysaves_check' and 'check' not in mark()
+              and kx and kx(app, wS, mark(), T0, None) == 'check',
+              'S another kept save of the same PS5 user found the PS5 newer (section E), no Upload of the user since: no Skip here either', (msx, code, res))
+        (w3 / 'uploaded').touch()
+        check(app.public_state()['mySaves'].get('canSkip') is True and kx and kx(app, wS, mark(), T0, None) == '',
+              'S ...after an Upload of that user (d1\'s copy w3 went up after that check): Skip offered')
+        m0, ms = mark(), app.public_state()['mySaves']
+        check(Path(app.STATE['session']) == wS and 'check' not in m0 and 'anyway' not in m0 and app.STATE['readyToUpload'] is True and refused() == 'mysaves_check'
+              and ms['cleared'] is False and ms.get('canSkip') is True and ms.get('base') == T0 and ms.get('skipped') is False,
+              'S a copy to send with no check: Upload refused; Skip offered, for the download\'s PS5 time (state.mySaves base, canSkip)', ms)
+        t_wS, t_dS, slots0, n_up, n_hist = but_mark(wS), tree(dS), json.dumps(app.STATE['slots'], sort_keys=True), len(uploads), len(app.read_history())
+        sk = {'copy': ms.get('copy'), 'base': ms.get('base')}          # what the page sends back: this copy and the time it shows
+        sb = lambda: {k: (app.public_state()['mySaves'] or {}).get(k) for k in ('copy', 'base')}
+        code, res = post('/api/mysaves_skip', sk)
+        m1 = mark()
+        c1, a1 = m1.get('check') or {}, m1.get('anyway') or {}
+        check(code == 200 and res.get('cleared') is True and res.get('skipped') is True and res.get('anyway') is False and refused() is None
+              and c1.get('verdict') == 'skipped' and c1.get('base') == T0 and c1.get('ps5Saved') is None and 0 <= time.time() - c1['at'] < 5
+              and a1 == {'at': c1['at'], 'for': c1['at'], 'skip': True}, 'S /api/mysaves_skip with no check: cleared, as Send anyway after a check (skipped, Send anyway given for it)', (code, res, m1))
+        check(not spawned and but_mark(wS) == t_wS and tree(dS) == t_dS and json.dumps(app.STATE['slots'], sort_keys=True) == slots0 and app.STATE['readyToUpload'] is True
+              and len(uploads) == n_up and len(app.read_history()) == n_hist and {k: v for k, v in m1.items() if k not in ('check', 'anyway')} == m0,
+              'S nothing else changes: no PS5 read, no upload, no History line yet; the copy\'s files, the download and the rest of mysaves.json as they were', spawned)
+        check(any('skipped by the user' in x['m'] and '%s' % time.strftime('%Y-%m-%d %H:%M', time.localtime(T0)) in x['m'] for x in app.JOB['log'][-3:]),
+              'S the job log says the check was skipped by the user, and for which time', app.JOB['log'][-2:])
+        code, res = post('/api/mysaves_skip', sk)
+        check(code == 409 and res.get('error') == 'mysaves_check' and mark() == m1, 'S a second Skip (the check already answered): refused, nothing written', (code, res))
+        code, res = post('/api/upload', {})
+        st, err = wait_job()
+        check(code == 200 and st == 'done' and uploads[n_up:] == [str(wS)], 'S /api/upload: the same job_upload as ever', (code, res, st, err))
+        app.record_history(wS, dict(CONSOLE))
+        h1 = app.read_history()[0]
+        check(h1.get('mySaves') == 'checkSkipped' and h1.get('session') == wS.name, 'S the upload\'s History line says the check was skipped (mySaves)', h1)
+        m = mark()
+        if isinstance(m.get('check'), dict):
+            m['check']['at'] -= 31 * 60
+        (wS / mysaves.MARK).write_text(json.dumps(m), 'utf-8')
+        ms = app.public_state()['mySaves']
+        check(refused() == 'mysaves_check' and ms.get('canSkip') is True and not ms.get('skipped'), 'S a skip counts 30 minutes, as a check (then Skip is offered again)', ms)
+        ps5['rows'] = {(U1, TITLE): T0 + 7200}                     # played two hours after the download: a check finds it
+        mysaves.job_check(app)
+        m2, ms = mark(), app.public_state()['mySaves']
+        check(m2['check']['verdict'] == 'newer' and 'anyway' not in m2 and ms.get('canSkip') is False and 'skipped' in ms and not ms['skipped'] and refused() == 'mysaves_check',
+              'S a real check replaces the skip (its Send anyway goes); newer: no Skip offered', ms)
+        code, res = post('/api/mysaves_skip', sb())
+        check(code == 409 and res.get('error') == 'mysaves_check' and mark() == m2, 'S the PS5 found newer: Skip refused, nothing written (Send anyway on the newer page names it)', (code, res))
+        m2['check']['at'] -= 31 * 60
+        (wS / mysaves.MARK).write_text(json.dumps(m2), 'utf-8')
+        code, res = post('/api/mysaves_skip', sb())
+        check(code == 409 and res.get('error') == 'mysaves_check' and app.public_state()['mySaves'].get('canSkip') is False and mark() == m2, 'S ...also after 30 minutes: this copy\'s last check found the PS5 newer', (code, res))
+        ps5['error'] = 'TimeoutError: timed out'
+        try:
+            mysaves.job_check(app)
+        except app.Fail:
+            pass
+        ps5['error'] = None
+        m3 = mark()
+        code, res = post('/api/mysaves_skip', sb())
+        check(m3['check']['verdict'] == 'failed' and code == 409 and res.get('error') == 'mysaves_check' and mark() == m3, 'S a check that failed (on its page: Send anyway, Try again): no Skip', (code, res))
+        ps5['rows'] = {(U1, TITLE): T0 + 60}
+        mysaves.job_check(app)
+        m4 = mark()
+        code, res = post('/api/mysaves_skip', sk)
+        check(m4['check']['verdict'] == 'same' and code == 409 and res.get('error') == 'mysaves_check' and mark() == m4 and getattr(mysaves, 'history_note', lambda s: None)(wS) == {} and refused() is None,
+              'S a check that found nothing newer: cleared as ever, no Skip; its History line says nothing of a skip', (code, res))
+        app.record_history(wS, dict(CONSOLE))
+        check('mySaves' not in app.read_history()[0], 'S ...nor does the History line of an upload after a real check', app.read_history()[0])
+        cur = app.STATE['session']
+        app.STATE.update(session=str(dS))
+        code, res = post('/api/mysaves_skip', {})
+        app.record_history(dS, dict(CONSOLE))
+        check(code == 409 and res.get('error') == 'bad_request' and 'mySaves' not in app.read_history()[0] and tree(dS) == t_dS,
+              'S a download that is no copy: no Skip (nothing written there), its History line as before', (code, res))
+        app.STATE.update(session=cur)
+
+        # S, review of 2.1.10: what this PC already knows of newer progress on the PS5 blocks Skip for the whole kept save
+        known = getattr(mysaves, '_newer_known', None)
+        mark_of = lambda p: json.loads((p / mysaves.MARK).read_text('utf-8'))
+        mysaves.job_open(app, chain=kS, mode='send')          # Send to my PS5 again: the same copy, opened without its check
+        m5, ms = mark(), app.public_state()['mySaves']
+        code, res = post('/api/mysaves_skip', sb())
+        check(Path(app.STATE['session']) == wS and 'check' not in m5 and ms.get('canSkip') is False and code == 409 and res.get('error') == 'mysaves_check'
+              and refused() == 'mysaves_check' and mark() == m5 and known and known(app, wS, m5, T0, None) == 'check',
+              'S review: the PS5 found newer, then Send to my PS5 again (the copy opens again without its check): no Skip, refused', (ms, code, res))
+        mysaves.job_open(app, version='%s/%s' % (HOST, dS.name), mode='send')     # Go back to the download: a new copy, no check
+        w5 = Path(app.STATE['session'])
+        m6, ms = mark_of(w5), app.public_state()['mySaves']
+        code, res = post('/api/mysaves_skip', sb())
+        check(w5 != wS and 'check' not in m6 and 'newer' not in m6 and ms.get('canSkip') is False and code == 409 and res.get('error') == 'mysaves_check'
+              and refused() == 'mysaves_check' and mark_of(w5) == m6, 'S review: the PS5 found newer, then Go back (a new copy with no check): no Skip, refused', (ms, code, res))
+
+        class NoTime(Worker):
+            """The PS5 lists this user's GTA VI save but its save list has no time for it: verdict newer, no PS5 time."""
+            def __init__(self, args, rows, error=None):
+                super().__init__(args, rows, error)
+                lines = [json.loads(x) for x in self.stdout]
+                for x in lines:
+                    if x.get('type') == 'entries':
+                        x['entries'].append({'id': 10, 'owner': U1, 'title': TITLE, 'kind': 'save'})
+                self.stdout = iter([json.dumps(x) + '\n' for x in lines])
+        dN = download('20261219-080000', U1, ACC1, 'VicePlayer', {A1: (S07, 'Later', T0 + 90000 - 60)}, T0 + 90000)    # a kept save with no check yet
+        mysaves.job_open(app, chain='%s/%s' % (HOST, dN.name), mode='send')
+        wN, sp = Path(app.STATE['session']), app.spawn
+        app.spawn = lambda args, env=None, stdin_text=None: NoTime(args, {('1e3b5408', 'PPSA06016'): T0}, None)
+        try:
+            mysaves.job_check(app)
+        finally:
+            app.spawn = sp
+        mN = mark_of(wN)
+        mN['check']['at'] -= 31 * 60
+        (wN / mysaves.MARK).write_text(json.dumps(mN), 'utf-8')
+        ms = app.public_state()['mySaves']
+        code, res = post('/api/mysaves_skip', sb())
+        check(mN['check']['verdict'] == 'newer' and mN['check']['ps5Saved'] is None and ms.get('canSkip') is False and code == 409 and res.get('error') == 'mysaves_check'
+              and refused() == 'mysaves_check' and mark_of(wN) == mN, 'S review: the PS5 found newer with no time of its own, 31 minutes later: no Skip, refused', (mN['check'], ms, code, res))
+        dO = download('20261217-090000', U1, ACC1, 'VicePlayer', {A1: (S05, 'Old', T0 - 86400 - 60)}, T0 - 86400)       # older than d1 and dN
+        mysaves.job_open(app, chain='%s/%s' % (HOST, dO.name), mode='send')
+        wO = Path(app.STATE['session'])
+        mO, ms = mark_of(wO), app.public_state()['mySaves']
+        code, res = post('/api/mysaves_skip', sb())
+        check(ms.get('base') == T0 - 86400 and 'check' not in mO and ms.get('canSkip') is False and code == 409 and res.get('error') == 'mysaves_check'
+              and refused() == 'mysaves_check' and mark_of(wO) == mO and known and known(app, wO, mO, T0 - 86400, None) == 'download',
+              'S review: an older download while this PC has a later one of the same PS5 user (its PS5 time is later): no Skip, refused', (ms, code, res))
+        mysaves.job_open(app, chain='%s/%s' % (HOST, d2.name), mode='send')       # SecondUser: nothing known newer, Skip offered
+        w6 = Path(app.STATE['session'])
+        m7, ms, good = mark_of(w6), app.public_state()['mySaves'], sb()
+        st0 = app.JOB['status']
+        app.JOB['status'] = 'running'
+        try:
+            code5, res5 = post('/api/mysaves_skip', good)
+        finally:
+            app.JOB['status'] = st0
+        same7 = mark_of(w6) == m7
+        check(ms.get('canSkip') is True and code5 == 409 and res5.get('error') == 'busy' and same7 and refused() == 'mysaves_check',
+              'S review: Skip while a task runs: refused (busy), nothing written', (ms, code5, res5))
+        r6 = [post('/api/mysaves_skip', b) for b in (dict(good, copy='%s/%s' % (HOST, wS.name)), dict(good, base=(good.get('base') or 0) + 3600), {})]
+        check(all(c == 409 and r.get('error') == 'mysaves_stale' for c, r in r6) and mark_of(w6) == m7 and refused() == 'mysaves_check',
+              'S review: the page\'s copy or time is not this copy\'s now (a second window, an old phone page), or none sent: refused, nothing written', r6)
+        code, res = post('/api/mysaves_skip', good)
+        check(code == 200 and res.get('skipped') is True and refused() is None, 'S review: the same Skip with this copy and its time, no task running: taken', (code, res))
+        # re-check of 002dcf8: two downloads of one PS5 user at the same PS5 time; a check of one finds the PS5 newer
+        U3 = 'aa11bb22'
+        e1 = download('20261219-090000', U3, ACC1, 'ThirdUser', {A1: (S05, 'A', T0 + 500 - 60)}, T0 + 500)
+        e2 = download('20261219-091000', U3, ACC1, 'ThirdUser', {A1: (S05, 'A', T0 + 500 - 60)}, T0 + 500)
+        mysaves.job_open(app, chain='%s/%s' % (HOST, e2.name), mode='send')
+        we2 = Path(app.STATE['session'])
+        ps5['rows'] = {(U3, TITLE): T0 + 9000}
+        mysaves.job_check(app)
+        v2 = mark_of(we2)['check']['verdict']
+        mysaves.job_open(app, chain='%s/%s' % (HOST, e1.name), mode='send')
+        we1 = Path(app.STATE['session'])
+        me1, ms = mark_of(we1), app.public_state()['mySaves']
+        code, res = post('/api/mysaves_skip', sb())
+        check(v2 == 'newer' and ms.get('base') == T0 + 500 and ms.get('canSkip') is False and code == 409 and res.get('error') == 'mysaves_check'
+              and refused() == 'mysaves_check' and mark_of(we1) == me1 and known and known(app, we1, me1, T0 + 500, None) == 'check',
+              'S re-check: two downloads of one PS5 user at the same PS5 time, a check of one found the PS5 newer: no Skip on the other, refused', (v2, ms, code, res))
+        (we2 / 'uploaded').touch()                                  # that user's copy went up after the check
+        ms = app.public_state()['mySaves']
+        code, res = post('/api/mysaves_skip', sb())
+        check(ms.get('canSkip') is True and code == 200 and res.get('skipped') is True, 'S re-check: ...after an Upload of that user, Skip offered and taken again', (ms, code, res))
+        app.spawn = spawn0
     finally:
         if srv is not None:
             srv.shutdown()
