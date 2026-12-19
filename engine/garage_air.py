@@ -107,6 +107,26 @@ EXTRA = (('caracara4x4_apcturret', 'caracara4x4', 'Caracara 4x4 (APC turret)', '
          ('caracara4x4_apcparts', 'caracara4x4', 'Caracara 4x4 (armed APC parts)', 'apc'))
 
 
+def extra_words(cid):
+    """2.1.13: the part lists of EXTRA built on car id `cid`, as their cards send them, without pick_entry (which asks this:
+    neon_vehicles.pick_entry keeps the card's own preset for them, the bytes the owner's PS5 tests 12A and 12B had)."""
+    import neon_vehicles as nv
+    m = (nv.catalog_data().get('offer') or {}).get(cid)
+    if not m:
+        return []
+    if 'raw' not in _ARMED:
+        _ARMED['raw'] = _raw()
+    apc, out = _ARMED['raw'].get(APC), []
+    for key, c, name, how in EXTRA:
+        if c != cid:
+            continue
+        if how == 'turret':
+            out.append([w for w in m['build']['parts'] if w != APC_TURRET] + [APC_TURRET])
+        elif how == 'apc' and apc and APC_TURRET in apc[1]:
+            out.append(list(apc[0]))
+    return out
+
+
 def extra():
     """{key: {'id', 'name', 'parts', 'hex', 'weapons'}} of EXTRA that check: an offered car, a list pick_entry takes as it
     is with the weapon mount still in it. {} without a catalog."""

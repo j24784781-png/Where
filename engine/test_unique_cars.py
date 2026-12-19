@@ -67,8 +67,17 @@ def main():
     # 0.8.9 (the owner: no duplicates): a unique car that is the very plain car (model, preset, parts: the Gold Rush Tempesta,
     # the Vapid Dominator Buggy) is offered once, as that entry with the unique car's name; one with no wheel part is withheld
     gone = {'tempesta_u_gold_rush_tempesta': 'tempesta', 'dominatorbuggy_u_vapid_dominator_buggy': 'dominatorbuggy'}
+    # 2.1.13 (test_standouts E): 14 more are their model's own card, whose build was their very part list with preset 0 (its
+    # config is their preset): the Black Moth Kamacho, the Pink Licorice Astron ...; the Speedy Boomazoom, whose list here is
+    # the Seashell's, leads to that card too (a car of its preset keeps its name: test_standouts E)
+    gone.update({'%s_u_%s' % (m, k): m for m, k in (
+        ('astron', 'pink_licorice_astron'), ('cliffhanger', 'sandblasted_cliffhanger'), ('cypher', 'bareback_cypher'),
+        ('dominator7', 'murica_dominator'), ('duster', 'meteor_duster'), ('fcr', 'dogfight_fcr'), ('kamacho', 'black_moth_kamacho'),
+        ('mobilityscooter', 'seashell_boomazoom'), ('picador', 'trippin_picador'), ('polmav', 'lacewing_maverick'),
+        ('riataclassic', 'survivor_riata'), ('slamvan', 'rocket_slamvan'), ('vigero3', 'twinstripe_vigero'), ('youga2', 'third_eye_youga'),
+        ('mobilityscooter', 'speedy_boomazoom'))})
     check({k: v for k, v in alias.items() if '_u_' in k} == gone and held.get('boxville_u_cherry_popper_boxville') == 'no_wheels',
-          'B two unique cars are their plain car, one has no wheel (withheld)', alias)
+          'B 17 unique cars are their plain car (the Speedy Boomazoom: the Seashell\'s list), one has no wheel (withheld)', alias)
     # 0.8.9: up to 0.8.8 a unique car was the stock car with its livery (no real rims, kit or paint) and its row held
     # joaat('vehiclepreset_<key>'). The game's own rows hold joaat('<key>') (28 cars in the owner's saves), and its real
     # part list is in car_looks.json (Save Garage 1.56.0) for all but the few named here
@@ -79,12 +88,16 @@ def main():
         if held.get(i) == 'no_wheels':
             wheelless.append(i)
             continue
+        if i == 'mobilityscooter_u_speedy_boomazoom':  # 2.1.13: its list here is the Seashell's: that card (test_standouts E)
+            continue
         v, row = off.get(alias.get(i, i)), c.get(alias.get(i, i))
         if not v or not row:
             check(False, 'B %s offered' % i)
             continue
-        ok_ids += row['name'] == u['name'] and (row['cls'] == 'unique' or i in alias) and row['pic'] and row['credit'] and row['trial'] \
-            and row['pic'] == os.path.splitext(os.path.basename(m['picture']))[0]
+        # 2.1.13: a model's own card that is a one-off shows its standout photo (pic kind s); a card named only as its model
+        # ("Double T") has the game data's name of the one-off, the old one in its search words
+        ok_ids += (row['name'] == u['name'] or u['name'] in (v.get('also') or [])) and (row['cls'] == 'unique' or i in alias) and row['pic'] and row['credit'] and row['trial'] \
+            and (row['pic'] == os.path.splitext(os.path.basename(m['picture']))[0] or i in alias and row['pk'] == 's')
         b = m.get('build') or m['learned_build']
         bp = nv._no_tracker_parts(b['parts'])         # 2026-12-05: builds are read without tracker words
         want = [p for p in bp if p not in set(u['model_liveries']) | {u['livery']}] + [u['livery']] if u['livery'] else bp
@@ -101,11 +114,12 @@ def main():
         ok_build += (v['build']['preset'] == game_id and v['build']['spec'] == b['spec'] and v['build']['item'] == b['item']
                      and (v['build']['parts'] == want or i in alias and sorted(v['build']['parts']) == sorted(want)) and v['hash'] == m['hash'] and (v.get('base') or v['id']) == m['id'])
     # 0.8.9: 151 checked; the Cherry Popper Boxville (its list has no wheel part) is withheld, so 145 of them have a real list
-    check(ok_ids == 151 and wheelless == ['boxville_u_cherry_popper_boxville'], 'B each listed with its name, class Unique, its model\'s picture and label, a trial badge', (ok_ids, wheelless))
-    check(ok_build == 151 and real == 145, 'B each build: the model\'s spec and item, OriginalPresets the game\'s own id of it, its real part list', (ok_build, real))
+    check(ok_ids == 150 and wheelless == ['boxville_u_cherry_popper_boxville'], 'B each listed with its name, class Unique, its model\'s picture and label, a trial badge', (ok_ids, wheelless))
+    check(ok_build == 150 and real == 145, 'B each build: the model\'s spec and item, OriginalPresets the game\'s own id of it, its real part list', (ok_build, real))
     cls = nv.catalog()['classes']
     so = sum(1 for x in nv.catalog()['items'] if nv.SO_SEP in x['id'] and x['cls'] == 'unique')
-    check(cls[0] == ['unique', 149 + 92] and so == 92, 'B the Unique cars chip comes first with 241: the 149 (152 less the two plain cars and the one with no wheel) + the 20 Save Garage standouts (0.8.4) + 72 looks (0.8.9)', cls[:2])
+    # 2.1.13: 15 unique cars and 4 looks are their model's own card (in its class) or withheld (test_standouts E)
+    check(cls[0] == ['unique', 149 - 15 + 92 - 4] and so == 92 - 4, 'B the Unique cars chip comes first with 222: the 134 (152 less the 17 that are their plain car and the one with no wheel) + the 17 Save Garage standouts (0.8.4) + 71 looks (0.8.9)', cls[:2])
     loc = (HERE.parent / 'ui' / 'locales.js').read_text('utf-8')
     check(loc.count("unique:'") >= 10 and "unique:'Unique cars'" in loc, 'B the chip is named in all 10 languages')
 
@@ -195,8 +209,9 @@ def every_id():
             n += 1
         except money.SaveError as e:
             bad.append((i, str(e)))
-    check(not bad and n == len(cat['offer']) + len(cat['alias']) == 496,     # allcars: + 20
-          'D each of the %d offered ids (and 4 old ones) added alone reads back as itself' % len(cat['offer']), bad[:8])
+    # 2.1.13 (test_standouts E): 19 one-offs are their model's own card (their old ids: alias)
+    check(not bad and n == len(cat['offer']) + len(cat['alias']) == 496 and len(cat['alias']) == 4 + 19,     # allcars: + 20
+          'D each of the %d offered ids (and 23 old ones) added alone reads back as itself' % len(cat['offer']), bad[:8])
 
 
 if __name__ == '__main__':

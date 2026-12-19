@@ -105,7 +105,7 @@ if community is not None and not MAC:
     community.REMEMBER_FILE = DATA / 'community_login.bin'     # 0.7.7b: the free edition remembers its sign-in (DPAPI)
 # GarlicTransfer（Electron）的用户数据目录
 GT_DIR = Path.home() / 'Library' / 'Application Support' / 'garlic-transfer' if MAC else Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
-VERSION = '2.1.13'
+VERSION = '2.1.14'
 PORT = int(os.environ.get('GSE_PORT', '46606'))
 if LINUX:      # 2026-12-10: where GarlicTransfer (Electron) keeps its data on Linux; the GT_DIR line above is Windows and macOS
     _xdg = os.environ.get('XDG_CONFIG_HOME') or ''     # 2026-12-12: a relative one counts as unset (XDG: it is not valid)
@@ -9458,8 +9458,15 @@ def _vehicles_answer(slot, b, pol):
     hidden = {k for k, g in enumerate(money.unlocks().get('cars') or [])
               if g.get('model') in money.GARAGE_HIDDEN or money._buildless(g)}      # 0.8.9: nor one nothing can build (_buildless)
     items = []
+    so = neon_vehicles.standout_pics()
     for m in c['items'] if rel and c.get('ok') else []:
-        pic, credit = _pic('vehicles', m['pic'], m['credit'], allowed)
+        if m.get('pk') == 's':
+            # 2.1.13: a standout's own photo (pk 's', served by SO_ROUTE: engine/standouts as standouts.json pins them) with its
+            # label. Up to 2.1.12 it went through the model pictures' list, which has none of them, so every standout card
+            # came without a picture ("No picture yet")
+            pic, credit = (m['pic'], m['credit']) if m['pic'] in so and m['credit'] == neon_vehicles.SO_CREDIT else (None, None)
+        else:
+            pic, credit = _pic('vehicles', m['pic'], m['credit'], allowed)
         items.append({'id': m['id'], 'name': m['name'], 'maker': m['maker'], 'cls': m['cls'], 'clsData': m['class'],
                       'group': m['group'], 'pic': pic, 'credit': credit, 'trial': m['trial'], 'flags': m['flags'],
                       'locked': bool(m['trial']) and not pol['trials'], 'owned': m['owned'],
@@ -9475,7 +9482,11 @@ def _vehicles_answer(slot, b, pol):
                       # 'crash'), and a standout's own photo kind (pk 's': without it the page asks for a model picture)
                       'fam': m.get('fam'), 'proof': m.get('proof'), 'pk': m.get('pk'), 'standout': bool(m.get('standout')),
                       # every aircraft, military ones too ('plane' / 'helicopter', else None), and the search words
-                      'air': m.get('air'), 'search': m.get('search')})
+                      'air': m.get('air'), 'search': m.get('search'),
+                      # 2.1.13: the model's own picture of a model's card that shows a standout's photo (neon_vehicles.catalog)
+                      'plainPic': list(_pic('vehicles', m['plainPic'][0], m['plainPic'][1], allowed)) if m.get('plainPic') else None})
+        if items[-1]['plainPic'] and not items[-1]['plainPic'][0]:
+            items[-1]['plainPic'] = None
     garage = []
     cv = neon_catalog.catalog('vehicles') if neon_catalog else {}
     if cv.get('ok'):
@@ -10581,6 +10592,10 @@ def news_seen():
 # What's new: a popup after each update, once. Owner's rule: every update gets notes here; keep them short and organised,
 # only what users notice (no technical details). Newest version first; the popup shows the versions since the last one seen.
 WHATS_NEW = {
+    '2.1.14': [   # 2026-12-19: one card per one-off (Truth & Justice Caracara, Sludge Wraith Injection and 32 more), standout pictures
+        ('Fixed', 'The Truth & Justice Caracara shows by its own name and picture, and comes beside a normal Caracara (Trial).'),
+        ('Fixed', 'One-off cars like the Sludge Wraith Injection now show by their real name and picture in Add a car.'),
+    ],
     '2.1.13': [   # 2026-12-19: start screen, barber hair for every look + Hulk, Kerosene NPC lines, Edit save always, Save Swap list, NPC jeans legs, local network access
         ('New', 'Start screen: choose PS5 or Xbox when the editor opens. Tick Remember my choice to go straight in next time.'),
         ('New', 'Hair for every look: Character Swap looks bring their own hairstyle and beard (Trial). Hulk is in, with his own clothes.'),

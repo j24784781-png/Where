@@ -618,6 +618,15 @@ async function carFamilyChecks() {
   type('#sc-q','night sabre'); await flush();
   check(A('.sc-opt').length === 1 && id('vf-b-sabre').attrs['aria-expanded'] === 'true' && deep(id('vf-b-sabre')).includes('Night Sabre') && deep(rows()[0]).includes('Night Sabre') && cls(rows()[0]).includes('hit'),'Search by a version’s own name opens its car, the version first');
   type('#sc-q','zzzz'); await flush(); check(!A('.sc-opt').length && deep(Q('#sc-pick-list')).includes(EN.catNone),'A search with no hit says so');
+  // 2.1.13 (a user: "the Truth & Justice Caracara is still not on the vehicle list"): a model's own card that IS a one-off (the
+  // engine sends it with a unique; the list has no plain Caracara 4x4) is never "the normal one": its row and a search say its name
+  type('#sc-q','truth'); await flush();
+  { const fc = id('vf-b-caracara4x4');
+    check(A('.sc-opt').length === 1 && fc && deep(fc).includes('Truth & Justice Caracara') && !deep(fc).includes(EN.vfNormal),'Search "truth": the Caracara 4x4 card says Truth & Justice Caracara, not the normal one'); }
+  type('#sc-q','caracara'); await flush();
+  if (id('vf-b-caracara4x4')?.attrs['aria-expanded'] !== 'true') { h.click('#vf-b-caracara4x4'); await flush(); }
+  check(rows().length === 2 && row('Truth & Justice Caracara') && row('Jackals Caracara') && !row(EN.vfNormal) && row('Truth & Justice Caracara').querySelector('.trial'),'Its versions: the Truth & Justice Caracara by its own name (Trial) beside the Jackals Caracara; none is called the normal one');
+  if (id('vf-b-caracara4x4')?.attrs['aria-expanded'] === 'true') { h.click('#vf-b-caracara4x4'); await flush(); }
   type('#sc-q',''); await flush();
   h.dispatch('click', id('vf-b-sabre').attrs['aria-expanded'] === 'true' ? chip('all') : id('vf-b-sabre')); await flush();
   h.click('#vf-a-sabre_u_night_sabre'); await flush();
@@ -1679,6 +1688,14 @@ async function carEditorPageChecks() {
     await k.forge({id:'polmav'}); check(text(k.C('.ce-flat')).includes(k.EN.stAirColour),'An aircraft without 3D: the warning that it keeps its own colours'); await k.close();
     await k.forge({id:'tempesta_u_valiant_tempesta'}); { const u = k.C('.ce-unique'); check(u && text(u).includes(k.W.unique) && text(u).includes('Blue and white racing stripes.') && /background:#1f5fd6/.test(u.querySelector('.ce-sw')?.attrs.style || ''),'A one-of-a-kind car: its box with its own colour and what is special about it'); }
     await k.close();
+    // 2.1.13: a car of the save opened through a one-off's card it is not (a plain Caracara 4x4 through the Truth & Justice
+    // Caracara's) gets no one-of-a-kind box in the Car Studio; the one-off as a new car still has it
+    { const b = k.Q('.sc-car [data-action="carEditor"][data-own]'), own = b?.attrs['data-own'];
+      oldStudio(k.h, {id:'emerus_u_black_widow_emerus', own}); await settle(); const none = !!k.Q('.studio') && !k.Q('.studio .st-unique');
+      k.h.click('[data-action="studioClose"]'); await settle();
+      oldStudio(k.h, {id:'emerus_u_black_widow_emerus'}); await settle();
+      check(own && none && k.Q('.studio .st-unique'),'Car Studio: a car of yours opened through a one-off it is not has no one-of-a-kind box; the one-off itself has it');
+      k.h.click('[data-action="studioClose"]'); await settle(); }
     await k.forge({id:'emerus'}); await k.tab('presets'); await k.press('[data-ce="surprise"]'); await k.press('[data-ce="done"]');
     check(!k.ce() && k.toast().includes(k.h.sandbox.UI_COPY.en.vehHave.replace('{name}', 'Progen Emerus')) && !/phone list is full/i.test(k.toast()),'Done on a new car that cannot go on the list: the true reason, with the words of the car\'s tile (here: you have it)', k.toast());
     k.h.sandbox.Car3D = {has3d:()=>true, on:()=>false, action:()=>false, placeView:()=>'front', html:()=>'', after(){}};

@@ -444,8 +444,10 @@ def case_looks():
     uniq = [i for i in off if '_u_' in i]
     paints = nv.rims_data()['liveries']
     thin = [i for i in uniq if off[i]['base'] in off and len(set(off[i]['build']['parts']) - set(off[off[i]['base']]['build']['parts']) - set(paints.get(off[i]['base'], ()))) < 2]
-    check(len(uniq) == 149 and len(thin) == 16,      # 0.8.9: 152, less 2 that are their plain car and 1 with no wheel
-          'L 133 of the 149 unique cars have 2 or more parts of their own, not only a livery (16 do not; up to 0.8.8: none had)', (len(thin), thin[:8]))
+    # 2.1.13: 15 of those 16 had no part of their own because their model's build WAS their list (test_standouts E): they are
+    # that card now (their old ids: alias; the Speedy Boomazoom's list is the Seashell's); the Axanthic Transgressor is left
+    check(len(uniq) == 149 - 15 and thin == ['transgressor_u_axanthic_transgressor'],      # 0.8.9: 152, less 2 that are their plain car and 1 with no wheel
+          'L 133 of the 134 unique cars have 2 or more parts of their own, not only a livery (1 does not; up to 0.8.8: none had)', (len(thin), thin[:8]))
     ours, got = {(m['hash'], m['build'].get('preset')) for m in off.values() if m['build'].get('preset')}, set()
     for n in (1, 2, 3, 9):
         st = state(save(n))
@@ -730,9 +732,11 @@ def case_review2():
         check(nv.proof(off['transgressor_u_axanthic_transgressor']) == 'trial' and nv.proof(off['mambagt_so_9703cc21']) == 'trial',
               'V 2: the Axanthic Transgressor and the Endurance Mamba GT (their lists match the game\'s own car 0.18 and 0.22) are Trials')
         was = json.loads(old_run(eng, OLD_TRIAL))
-        both = [i for i in was if i in off]
-        lost = [i for i in both if was[i] and nv.proof(off[i]) == 'ok' and not nv.trial(off[i])]
-        check(len(both) >= 380 and not lost and sum(1 for i in both if nv.proof(off[i]) != 'ok' or nv.trial(off[i])) >= sum(1 for i in both if was[i]),
+        # 2.1.13: a one-off that is its model's own card now (test_standouts E) is listed by its old id too (alias): that card
+        al = cat['alias']
+        both = [i for i in was if al.get(i, i) in off]
+        lost = [i for i in both if was[i] and nv.proof(off[al.get(i, i)]) == 'ok' and not nv.trial(off[al.get(i, i)])]
+        check(len(both) >= 380 and not lost and sum(1 for i in both if nv.proof(off[al.get(i, i)]) != 'ok' or nv.trial(off[al.get(i, i)])) >= sum(1 for i in both if was[i]),
               'V 2: every car 0.8.8 showed as a Trial is one still (%d listed by both, %d Trials then)' % (len(both), sum(1 for i in both if was[i])), lost[:5])
         # 3: a car is a police look by its parts only with the look's paint job and no preset of its own
         looks = [x for x in off.values() if x.get('look')]
@@ -844,8 +848,10 @@ def case_review2():
               and names.get(('dominator', True)) == {'Firebug Dominator'}
               and names == {(i, y): {off[i]['name' if y else 'plain_name']} for i, y in names}
               # 0.9.3: 12 more cars of the list have their one-off's name (test_standouts B), so 8 more models are counted here
-              and n0 == {'tempesta': 17, 'dominatorbuggy': 1, 'caracara4x4': 23, 'cheetah2': 1, 'elegy': 11, 'growler': 4, 'manana': 2, 'rumpo': 2, 'sfb1000': 1, 'toros': 13},
-              'V 6: 17 Tempestas, 1 Dominator Buggy and 57 cars of 8 more models with preset 0 keep the plain name (any preset but the one-off\'s too); with the one-off\'s preset, the one-off\'s', (names, n0))
+              # 2.1.13: + the plain cards that were a one-off's part list or preset (test_standouts E): 68 cars of 10 more models
+              and n0 == {'tempesta': 17, 'dominatorbuggy': 1, 'caracara4x4': 23, 'cheetah2': 1, 'elegy': 11, 'growler': 4, 'manana': 2, 'rumpo': 2, 'sfb1000': 1, 'toros': 13,
+                         'astron': 3, 'avarus': 1, 'bfinjection4': 19, 'cypher': 3, 'furia': 8, 'kamacho': 6, 'penumbraff': 1, 'polmav': 19, 'vigero3': 5, 'windsor2': 3},
+              'V 6: 17 Tempestas, 1 Dominator Buggy and 125 cars of 18 more models with preset 0 keep the plain name (any preset but the one-off\'s too); with the one-off\'s preset, the one-off\'s', (names, n0))
         # review 3 (B4): one car, one name. A merged card is named for the one-off only when a car of the save has that name in
         # My cars; with only the plain car (testdata vehicles save07 and save08: a Dominator Buggy the game has not built yet)
         # the card has the plain name too. Over 329 different saves (testdata and Documents\GTA VI Saves): 235 cards named for a
@@ -1251,7 +1257,10 @@ def case_api():
             check(all(x.get('air') == x['cls'] for x in X if x['cls'] in ('plane', 'helicopter')) and {x.get('air') for x in X} == {None, 'plane', 'helicopter'}
                   and next(x for x in X if x['id'] == 'polmav')['air'] == 'helicopter' and all(x.get('search') for x in X), 'A %s: every aircraft says so' % turn)
             so = [x for x in X if x.get('pk') == 's']
-            check(len(so) == 20 and all(x['standout'] for x in so), 'A %s: the 20 standouts with their own photo say so' % turn, len(so))
+            # 2.1.13: 17 of them on a card of their own; a model's own card that is a standout shows its photo too (a unique, never
+            # "standout": test_standouts B and E)
+            check(len([x for x in so if x['standout']]) == 17 and all(x['standout'] or (x['unique'] and x['id'] == x['fam']) for x in so),
+                  'A %s: the 17 standouts with their own photo say so; every other photo is a model\'s card that is a standout' % turn, len(so))
             S = [x['studio'] for x in X if x['studio']]
             check(len(S) > 300 and all({'rimsOk', 'paintsOk', 'paintNames', 'plate', 'mods', 'rim', 'paints'} <= set(s) and set(s['plate']) == {'ok', 'why'} for s in S),
                   'A %s: studio.rimsOk, paintsOk, paintNames, plate' % turn)
@@ -1274,7 +1283,7 @@ def case_api():
                 import subprocess
                 out = subprocess.run([node, str(f), str(tmp / 'v.json')], capture_output=True, timeout=120)
                 check(out.returncode == 0 and json.loads(out.stdout) == got, 'A the page (app.js unpackCatalog) opens it the same way', out.stderr[-300:])
-            check(v.get('alias') == nv.catalog_data()['alias'] and len(v['alias']) == 4, 'A %s: the 4 old ids of merged cars' % turn)
+            check(v.get('alias') == nv.catalog_data()['alias'] and len(v['alias']) == 4 + 19, 'A %s: the 23 old ids of merged cars (2.1.13: + 19)' % turn)
             w = [x for x in X if x['id'] == 'elegy_widebody']
             check(len(w) == 1 and w[0]['owned'] and w[0]['own'] and w[0]['pic'] == 'elegy' and w[0]['credit'], 'A %s: the widebody Elegy with its picture' % turn,
                   w and {k: w[0][k] for k in ('owned', 'pic', 'credit')})

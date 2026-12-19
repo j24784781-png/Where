@@ -194,8 +194,9 @@ def numbers(p, b, r, info, label):
               (cars['cut'], cars['limit'], sum(1 for c in mine if c['cut'])))
         offer, cp = neon_vehicles.catalog_data()['offer'], {}
         for mid in {c['id'] for c in mine if c.get('id')}:
-            if offer.get(mid):
-                cp.update((x['k'], x) for x in neon_vehicles.own_copies(st, offer[mid]))
+            m = offer.get(mid) or neon_vehicles.plain_of_id(mid)     # 2.1.13: '<id>_plain', a plain Caracara 4x4 (_plain_entries)
+            if m:
+                cp.update((x['k'], x) for x in neon_vehicles.own_copies(st, m))
         upk = {u['key']: list(u.get('installed') or []) for u in (one('upgrades') or {}).get('cars') or []}
         keys = ['%08x' % st['row_keys'][c['row']] if st['row_keys'][c['row']] else None for c in mine]
         parts = [sorted(cp[k]['mods']) if k in cp else [] for k in keys]

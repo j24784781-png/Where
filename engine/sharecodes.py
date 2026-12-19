@@ -500,7 +500,9 @@ def _vehicle_info(car, code):
     check = _parts_check(car)
     parts_why = None if check['ready'] else check['refused']
     preset = int(car['preset'], 16)
-    build_preset = ((m.get('build') or {}).get('preset') or 0) & M32
+    # 2.1.13: the preset the writer gives this very pick (a look takes its model's plain preset, the one-off's only with its
+    # very part list: neon_vehicles.pick_entry)
+    build_preset = (((entry or m).get('build') or {}).get('preset') or 0) & M32
     # 1.2.7 POLICE SPEC (Save Garage 1.58.0): a car shared on its model's police spec. The phone-list writer adds it on the
     # base spec (we never write the police build), so the spec is not carried over; the words are the same either way
     police = car.get('spec') == 'police'

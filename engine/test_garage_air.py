@@ -222,6 +222,9 @@ check(d_done >= 3, 'D the switch was tried with an Armed Buzzard on %d saves' % 
 # the Caracara 4x4 with the APC's turret mount, and carrying the Armed APC's whole list: each checks; on a save without a
 # Caracara 4x4 it comes like any car; beside a plain one it comes as a second car of that model (Trial); the same armed car
 # twice, a plain second Caracara and a plain look of it are still refused; with Trials off an owned model is refused as before
+# 2.1.13: the list's Caracara 4x4 card is the Truth & Justice Caracara (its preset 1220ebb7; test_standouts E), so beside plain
+# Caracaras only (preset 0) it comes as a second car too, and only a save that has it already refuses it and its look. The
+# refusals below were bare calls (their answer was never checked); they are checks now
 ex = ga.extra()
 TUR = ga.APC_TURRET
 cara = cat['offer']['caracara4x4']
@@ -263,17 +266,70 @@ for f, b in saves + owners:
         with_t = [r for r in recs if TUR in (nv._parts_of(r['blob']) or ())]
         check(len(with_t) == 1 and nv._parts_of(with_t[0]['blob']) == ex[k]['parts'] and len(recs) == (2 if owned else 1),
               'E %s read back on %s: one Caracara 4x4 with that very list%s' % (k, Path(f).name, ' beside the plain one' if owned else ''))
-        raises('phone_duplicate', nv.add_phone_cars, nb, [pick['caracara4x4_apcturret']])
-        raises('phone_duplicate', nv.add_phone_cars, nb, [pick['caracara4x4_apcparts']])
+        check(raises('phone_duplicate', nv.add_phone_cars, nb, [pick['caracara4x4_apcturret']])
+              and raises('phone_duplicate', nv.add_phone_cars, nb, [pick['caracara4x4_apcparts']]),
+              'E %s on %s: no armed Caracara a second time' % (k, Path(f).name))
         if owned:
             beside += 1
         else:
             fresh += 1
     if owned:
-        raises('phone_duplicate', nv.add_phone_cars, b, ['caracara4x4'])
-        raises('phone_duplicate', nv.add_phone_cars, b, [plain_look])
-        raises('phone_duplicate', nv.add_phone_cars, b, [pick['caracara4x4_apcturret']], allow_trials=False)
+        if nv._plain_only(cara, state(b)):
+            nb, _ = nv.add_phone_cars(b, ['caracara4x4'])
+            sn = state(nb)
+            tj = [r for r, k in enumerate(sn['row_keys']) if k and (sn['by_key'].get(k) or {}).get('model') == cara['hash']
+                  and nv._row_preset(sn, r) == cara['build']['preset']]
+            check(len(tj) == 1 and raises('phone_duplicate', nv.add_phone_cars, nb, ['caracara4x4'])
+                  and raises('phone_duplicate', nv.add_phone_cars, nb, [plain_look]),
+                  'E %s (plain Caracaras only): the Truth & Justice Caracara comes beside them once, then it and its look are refused' % Path(f).name)
+        else:
+            check(raises('phone_duplicate', nv.add_phone_cars, b, ['caracara4x4']) and raises('phone_duplicate', nv.add_phone_cars, b, [plain_look]),
+                  'E %s (has the Truth & Justice Caracara): it and its look are refused' % Path(f).name)
+        check(raises('phone_duplicate', nv.add_phone_cars, b, [pick['caracara4x4_apcturret']], allow_trials=False),
+              'E %s: Trials off, an owned Caracara 4x4 model refuses the turret one' % Path(f).name)
 check(fresh >= 2 and beside >= 2, 'E tried on %d saves without a Caracara 4x4 and %d beside a plain one' % (fresh, beside))
+
+# 2.1.13 (the lead, 2026-12-19): the two turret builds were tested on the owner's PS5 as 2.1.10 wrote them (TEST 12A, 12B):
+# whatever the catalog's looks do now (a look of a model whose card is a one-off takes the plain preset 0, test_standouts E2),
+# they write the very same bytes as release-2.1.10, the card's preset 1220ebb7 too: byte for byte, on a save without a
+# Caracara 4x4 and on one beside a plain one (testdata vehicles save01, save09). So a save with one still refuses a second
+# Truth & Justice Caracara, by the rule of 2.1.10
+import io, random, subprocess, tarfile, tempfile, shutil   # noqa: E402
+OLD210 = 'release-2.1.10'
+TD = HERE.parent / 'testdata' / 'vehicles'
+tmp = Path(tempfile.mkdtemp(prefix='garage_air_210_'))
+try:
+    excl = ['engine/rims/mods', 'engine/rims/thumbs', 'engine/rims/cars', 'engine/rims/clothes', 'engine/neon/pictures', 'engine/testdata']
+    tar = subprocess.run(['git', '-C', str(HERE.parent), 'archive', OLD210, 'engine'] + [':(exclude)' + x for x in excl],
+                         capture_output=True, check=True, timeout=600).stdout
+    with tarfile.open(fileobj=io.BytesIO(tar)) as t:
+        t.extractall(tmp, filter='data')
+    # the new car's record key, row guid and serial come from money._RNG: one seed for both engines, so the bytes can be compared
+    OLD_TUR = ("import sys, random; sys.path.insert(0, sys.argv[1]); import money, neon_vehicles as nv, garage_air as ga; money._RNG = random.Random(80); "
+               "b = open(sys.argv[2], 'rb').read(); e = ga.extra()[sys.argv[3]]; sys.stdout.buffer.write(nv.add_phone_cars(b, ['caracara4x4|x=' + e['hex']])[0])")
+    rng = money._RNG
+    same = []
+    for f in ('save01.dat', 'save09.dat'):
+        for k, e in sorted(ex.items()):
+            r = subprocess.run([sys.executable, '-I', '-B', '-c', OLD_TUR, str(tmp / 'engine'), str(TD / f), k], capture_output=True, timeout=900)
+            old = r.stdout if not r.returncode else None
+            money._RNG = random.Random(80)
+            try:
+                new = nv.add_phone_cars((TD / f).read_bytes(), ['caracara4x4|x=' + e['hex']])[0]
+            finally:
+                money._RNG = rng
+            snew = state(new)
+            tp = [nv._row_preset(snew, r_) for r_, k_ in enumerate(snew['row_keys']) if k_ and (snew['by_key'].get(k_) or {}).get('model') == cara['hash']
+                  and ga.APC_TURRET in (nv._parts_of(snew['by_key'][k_]['blob']) or ())]
+            same.append((f, k, old is not None and old == new, tp))
+            check(old is not None and old == new and tp == [cara['build']['preset']],
+                  'E %s on %s: the same bytes as release-2.1.10 (the PS5-tested turret build), preset 1220ebb7' % (k, f), (len(old or b''), len(new), tp, r.stderr[-200:]))
+    b9 = (TD / 'save09.dat').read_bytes()
+    nt = nv.add_phone_cars(b9, ['caracara4x4|x=' + ex['caracara4x4_apcturret']['hex']])[0]
+    check(raises('phone_duplicate', nv.add_phone_cars, nt, ['caracara4x4']),
+          'E save09 with the turret Caracara (preset 1220ebb7, as 2.1.10): a second Truth & Justice Caracara is refused, as in 2.1.10')
+finally:
+    shutil.rmtree(tmp, ignore_errors=True)
 
 print('%d passed, %d failed (%.1f s)' % (len(PASS), len(FAIL), time.time() - T0))
 sys.exit(1 if FAIL else 0)

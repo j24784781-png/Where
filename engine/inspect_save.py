@@ -129,7 +129,7 @@ def _cars(b, items, doc):
     offer = nv.catalog_data()['offer']
     tuned = {}
     for mid in {c['id'] for c in nv.my_cars(st) if c.get('id')}:
-        m = offer.get(mid)
+        m = offer.get(mid) or nv.plain_of_id(mid)       # 2.1.13: '<id>_plain' (neon_vehicles._plain_entries)
         if m:
             for x in nv.own_copies(st, m):
                 tuned[x['k']] = x

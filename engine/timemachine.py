@@ -334,6 +334,14 @@ def _cars(b, src, chapter, book):
             continue
         look = neon_vehicles.car_look(src, c['k']) if c.get('k') else None
         p = '%s|x=%s' % (look['id'], look['parts']) if look else c['id']
+        # 2.1.13: the car keeps its row's own preset (OriginalPresets: a one-off stays that one-off, a plain car stays plain;
+        # neon_vehicles.pick_entry o=). Without it a look takes its model's plain preset
+        pr = neon_vehicles._row_preset(st, c['row']) if look and isinstance(c.get('row'), int) else None
+        if pr:
+            q = '%s|o=%08x' % (p, pr)
+            e = neon_vehicles.pick_entry(q)
+            if e is not None and not e.get('refused'):
+                p = q
         if neon_vehicles.pick_entry(p) is None or neon_vehicles.pick_entry(p).get('refused'):
             p = c['id']
         if p not in picks:

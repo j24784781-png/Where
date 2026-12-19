@@ -319,7 +319,11 @@ window.SaveDemo = (() => {
     {...V('tempesta_so_0badc0de','Street King Tempesta','Pegassi','unique','Super','Unique','so_0badc0de_0badc0de','DKSus17','untried',null),game:'Tempesta',pk:'s',standout:true,unique:U(null),fam:'tempesta',proof:'crash'},
     {...V('sabre','Declasse Sabre','Declasse','muscle','Muscle','Cars','sabre','via GTA Wiki',null,null),game:'Sabre',proof:undefined},
     {...V('sabre_u_night_sabre','Night Sabre','Declasse','unique','Muscle','Unique','sabre','via GTA Wiki','untried',null),game:'Sabre',unique:U('Dark blue with stars.','#101a4d'),proof:undefined},
-    {...V('brokencar','Test Wagon','Vapid','sedan','Sedan','Cars',null,null,'untried',null),game:'Test Wagon',fam:'brokencar',proof:'crash'}];
+    {...V('brokencar','Test Wagon','Vapid','sedan','Sedan','Cars',null,null,'untried',null),game:'Test Wagon',fam:'brokencar',proof:'crash'},
+    // 2.1.13: a model's own card that IS a one-off (the engine's _merge_same / _standouts: the list has no plain Caracara 4x4),
+    // sent with its standout photo and a unique, beside a unique car of the model
+    {...V('caracara4x4','Truth & Justice Caracara','Vapid','pickup','Pickup','Cars','so_f3a5f200_1220ebb7','DKSus17','shared',null),game:'Caracara 4x4',pk:'s',unique:{type:'pickup',about:null,colour:null},fam:'caracara4x4',proof:'trial'},
+    {...V('caracara4x4_u_jackals_caracara','Jackals Caracara','Vapid','unique','Pickup','Unique','caracara4x4','via GTA Wiki','shared',null),game:'Caracara 4x4',unique:{type:'pickup',about:'Capri City Jackals livery.',colour:null},fam:'caracara4x4',proof:'trial'}];
   // one car with a part in every group; "ok" lists the parts the game itself has on it
   const CAR_STUDIO = {rim:'rim_street_001',rimsOk:['10000001','10000002'],paints:['a1b2c301','a1b2c302','a1b2c303'],paintNow:'a1b2c301',paintsOk:['a1b2c301','a1b2c302'],paintNames:{'a1b2c302':'Night Flames'},car:{pic:'tempesta',w:[24,66],b:[6,28,94,80]},
     mods:{Exhaust:{label:'Exhaust',group:'body',now:'5f0b0001',opts:[['5f0b0001','demo_exhaust_01','Tuner Exhaust'],['5f0b0002','demo_exhaust_02','Race Exhaust'],['5f0b0003','demo_exhaust_03','Side Exhaust']],ok:['5f0b0001','5f0b0002'],pics:[],spots:{}},

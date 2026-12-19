@@ -574,6 +574,10 @@ def _page():
             ids.setdefault(v['id'], ['%08x' % h, nv.body_kind(base)])
     for i, m in cat['held'].items():
         ids.setdefault(i, ['%08x' % m['hash'], nv.body_kind(m)])
+    # 2.1.13: the plain cars of a model whose card is a one-off that comes beside them (neon_vehicles._plain_entries)
+    for i in sorted(nv.PLAIN_BESIDE):
+        if i in cat['offer']:
+            ids.setdefault(i + nv.PLAIN_SUFFIX, ['%08x' % cat['offer'][i]['hash'], nv.body_kind(cat['offer'][i])])
     fit = _fit_page(d)
     return json.dumps(dict({k: v for k, v in d.items()}, ok=True, ours={s: ''.join(v) for s, v in ours.items()}, **fit,
                            ids=ids, bikes=['%08x' % h for h in sorted(_bike_words()[1])],

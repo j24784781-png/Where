@@ -3920,6 +3920,9 @@
   // map under 'own:<key>' and go to the engine as tunes ('<key>|r=..|l=..|m=..|p=..', neon_vehicles.tune_entry)
   const stId = () => studioUi.own ? 'own:' + studioUi.own : studioUi.id;
   const ownCopy = (c, k) => (c?.own || []).find(x=>x.k === k) || null;
+  // 2.1.13: a card's one-of-a-kind facts, for a car of the save only when it is that very car (My cars names it so): a plain
+  // Tempesta changed through the Gold Rush Tempesta's card is no one-off
+  const oneOffFor = (c, k) => { const mc = k && myCars().find(x=>x.k === k); return mc && mc.name !== c?.name ? null : c?.unique || null; };
   // plates as the game lays them out (docs/API.md, 0.8.9 cars; neon_vehicles.plate_bytes): 8 places, A-Z, 0-9 and space.
   // 8 characters stay as typed; a shorter one in two pieces has the first at place 1 and the second up to place 8, so the
   // state emblem covers places 4 and 5 ("NZT EST" is "NZT  EST", the shape of most of the game's plates). 2026-12-14 (the
@@ -4200,7 +4203,7 @@
     return {studio, lang, esc, norm:normText, trial:t('trialTag'), render, toast, sync:()=>{ if (vehCat()) syncPicks(); }, cls:clsWord,
       shareBtn:(id, own)=>window.ShareHub?.carBtn?.(hubHost(), id, own) || '',   // 2.1.8 HOOK: Share this car (ui/sharehub.js)
       request:(a, b)=>MOCK ? Promise.resolve(window.SaveDemo.carEditor?.(a, b)) : request(a, b),
-      ready:()=>!!vehCat() && !blocked(), items:()=>vehCat()?.items || [],
+      ready:()=>!!vehCat() && !blocked(), items:()=>vehCat()?.items || [], uniqueFor:oneOffFor,   // 2.1.13
       mine:()=>myCars().filter(c=>c.k && !repl.has(c.g) && !scGone.has(c.g) && !gpGone.has(c.g)).map(c=>({k:c.k, name:scName(c), plate:c.plate || '', where:placeWord(c), item:(vehCat()?.items || []).find(x=>x.id === c.id && ownCopy(x, c.k))})).filter(c=>c.item?.studio),
       pic:(item, big)=>picBox('v', item, '', '', !!big), rimPic:r=>picBox('r', {pic:r.m, credit:studioData?.label}, ''), rims:()=>studioData?.ok ? studioData.rims : [],
       loadRims:async()=>{ await studioLoad(); }, slotName, paintName,
@@ -4286,7 +4289,7 @@
     const copies = studioUi.own ? (c.own || []) : [];
     const mine = copies.length ? `<div class="st-own"><b>Your car</b>${copies.length > 1 ? `<div class="st-chips">${copies.map(x=>`<button type="button" class="car-chip ${x.k === studioUi.own ? 'on' : ''}${studio.has('own:' + x.k) ? ' changed' : ''}" data-action="studioOwn" data-k="${esc(x.k)}" aria-pressed="${x.k === studioUi.own}">${esc(x.plate || 'no plate')}</button>`).join('')}</div>` : `<p class="muted small">Plate ${esc(ownCopy(c, studioUi.own)?.plate || '—')}</p>`}<p class="muted small">Changes this car in your save. A trial until you test it on your PS5.</p></div>` : '';
     const car = `<div class="st-eyebrow">${icon('sparkle')} Car Studio</div><h2>${esc(c.game || c.name)}</h2><p class="muted small">${esc([clsWord(c.cls), scVer(c), c.maker].filter(Boolean).join(' · '))}</p>${mine}`, main = `<div class="st-main"><header class="st-head"><div class="st-tabs" role="tablist">${tabs}</div>${button('','studioClose','st-x ghost',false,'aria-label="Close"').replace('</button>',`${icon('x')}</button>`)}</header><div class="st-body">${body}</div></div>`,
-      foot = `${c.unique ? `<div class="st-unique">${c.unique.colour ? `<span class="st-sw" style="background:${esc(c.unique.colour)}" title="Main colour ${esc(c.unique.colour)}"></span>` : ''}<div><b>One-of-a-kind car</b>${c.unique.about ? `<p>${esc(c.unique.about)}</p>` : '<p class="muted">A unique version from the game, with its own preset.</p>'}</div></div>` : ''}<div class="st-build"><b>Your build</b>${sum.length ? `<ul>${sum.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="muted small">Stock: nothing changed yet.</p>'}${s.x ? '<p class="muted small st-shared">From a share code. A pick of your own here replaces it.</p>' : ''}</div>${window.ShareParts?.studio?.(partsHost()) || ''}<div class="st-actions">${button('Reset','studioReset','ghost',!sum.length || blocked())}${button('🎲 Surprise me','studioRandom','ghost st-rand',blocked() || !(info.rim && studioData?.ok) && !(info.paints || []).length)}${button(inList ? 'Done' : 'Add to my list','studioDone','primary',blocked())}</div>${three && mine ? '' : `<p class="muted small st-trial">${icon('flask')} A trial until you test it on your PS5.</p>`}`;
+      uq = oneOffFor(c, studioUi.own), foot = `${uq ? `<div class="st-unique">${uq.colour ? `<span class="st-sw" style="background:${esc(uq.colour)}" title="Main colour ${esc(uq.colour)}"></span>` : ''}<div><b>One-of-a-kind car</b>${uq.about ? `<p>${esc(uq.about)}</p>` : '<p class="muted">A unique version from the game, with its own preset.</p>'}</div></div>` : ''}<div class="st-build"><b>Your build</b>${sum.length ? `<ul>${sum.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="muted small">Stock: nothing changed yet.</p>'}${s.x ? '<p class="muted small st-shared">From a share code. A pick of your own here replaces it.</p>' : ''}</div>${window.ShareParts?.studio?.(partsHost()) || ''}<div class="st-actions">${button('Reset','studioReset','ghost',!sum.length || blocked())}${button('🎲 Surprise me','studioRandom','ghost st-rand',blocked() || !(info.rim && studioData?.ok) && !(info.paints || []).length)}${button(inList ? 'Done' : 'Add to my list','studioDone','primary',blocked())}</div>${three && mine ? '' : `<p class="muted small st-trial">${icon('flask')} A trial until you test it on your PS5.</p>`}`;
     return `<div class="st-scrim${fresh}" data-action="studioClose"></div><section class="studio${fresh}${three ? ' s3' : ''}" role="dialog" aria-modal="true" aria-label="Car Studio: ${esc(c.game || c.name)}">${three ? `<div class="st-3d">${window.Car3D.html(in3d)}<div class="st-car">${car}</div></div>${main}<aside class="st-side">${foot}</aside>`
       : `<aside class="st-side">${car}${studioStage(c, s)}${window.Car3D?.html(in3d) || ''}${foot}</aside>${main}`}</section>`;
   }
@@ -4405,9 +4408,12 @@
     return (vehCat()?.items || []).find(x=>x.id !== c.id && (x.owned || basket.veh.has(x.id)) && famOf(x) === famOf(c)) || null;
   }
   const carTitle = c => !c ? 'Car' : c.unique || (!c.ver && c.id !== famOf(c)) ? c.name : c.game || c.name;   // a version with a name of its own keeps it
+  // 2.1.13: the model's own card is "the normal one" only when it is no one-off (the engine gives a one-off a unique: the
+  // Truth & Justice Caracara is the Caracara 4x4's card, the list has no plain one)
+  const isNormal = (c, f) => c === f.base && !c.unique;
   const verName = c => !c ? 'Car' : c.ver && c.id !== famOf(c) ? `${c.game || c.name} (${c.ver})` : carTitle(c);
   function verWhat(c, f) {               // what is special about a version, in one line
-    if (c === f.base) return t('vfNormal');
+    if (isNormal(c, f)) return t('vfNormal');
     if (c.unique) return c.unique.about || t('vfUnique');
     if (c.police && c.police.kind && c.police.kind !== 'police') return t('vfService');
     if (c.police) return t(c.police.slicktop || !(c.police.roofBar || []).length ? 'vfPoliceNoBar' : 'vfPoliceBar');
@@ -4448,7 +4454,7 @@
   // one version: a small picture card, and its one button lies over the whole of it; mode 'add' | 'swap'. What does not fit on
   // the small card (the whole description, the colour's number) is in its tooltip
   function verRow(c, f, mode, shut) {
-    const name = c === f.base ? c.game || c.name : c.ver ? c.ver[0].toUpperCase() + c.ver.slice(1) : c.name, full = verName(c), picked = basket.veh.has(c.id), here = !picked && c.owned, can = rpCanIn(c), crash = isCrash(c), ask = crash && can && !picked && vfUi.sure === c.id;
+    const name = isNormal(c, f) ? c.game || c.name : c.ver ? c.ver[0].toUpperCase() + c.ver.slice(1) : c.name, full = verName(c), picked = basket.veh.has(c.id), here = !picked && c.owned, can = rpCanIn(c), crash = isCrash(c), ask = crash && can && !picked && vfUi.sure === c.id;
     const act = mode === 'add' ? 'scAdd' : 'rpIn', word = t(mode === 'add' ? 'vfAdd' : 'vfSwap'), say = tv(mode === 'add' ? 'vfAddName' : 'vfSwapName',{name:full});
     const other = !here && !picked && c.garage !== null && c.garage !== undefined && garageTicked(c.garage), back = picked && mode === 'add' && !replFor('phone', c.id), free = !picked && !here && !other && can && !ask;
     const photo = verPhoto(c, f), colour = /^#[0-9a-f]{6}$/i.test(c.unique?.colour || '') ? c.unique.colour : '', tint = colour ? tv('vfColour',{c:colour}) : '', what = verWhat(c, f);
@@ -4466,7 +4472,7 @@
   const famDrawn = new Map();
   function famCard(f, mode, shut, openId) {
     const c = famOne(f) ? f.vis[0] : f.lead, add = mode === 'add', sub = famOne(f) ? [scVer(c), c.unique || !add ? clsWord(c.cls) : '', c.maker || (add ? clsWord(c.cls) : '')] : [(f.base || c).maker, clsWord(f.home)];
-    const line = f.partial && !famOne(f) ? tv('vfFound',{list:f.hit.slice(0, 2).map(x=>x === f.base ? t('vfNormal') : x.ver || x.name).join(', ') + (f.hit.length > 2 ? ' …' : '')}) : [...new Set(sub.filter(Boolean))].join(' · ');
+    const line = f.partial && !famOne(f) ? tv('vfFound',{list:f.hit.slice(0, 2).map(x=>isNormal(x, f) ? t('vfNormal') : x.ver || x.name).join(', ') + (f.hit.length > 2 ? ' …' : '')}) : [...new Set(sub.filter(Boolean))].join(' · ');
     // a car none of whose versions is proven says so on its card, open or closed
     const fresh = f.vis.filter(x=>!x.owned), worst = fresh.length && fresh.every(isTrial) ? proofTag(fresh.find(x=>!isCrash(x)) || fresh[0]) : '';
     const n = f.vis.length, marks = famOne(f) ? proofTag(c) : (n > 1 ? `<span class="tag vf-n">${esc(tv('vfVersions',{n}))}</span>` : '') + worst + (f.vis.some(x=>basket.veh.has(x.id)) ? `<span class="tag ok">${esc(t('vfPicked'))}</span>` : '');
@@ -4670,12 +4676,12 @@
   function scExCard(x, shut) {
     const here = basket.veh.has(x.c.id), on = scExOn(x), off = on || here || blocked() || shut;
     const marks = trialTag('') + (on ? `<span class="tag ok">${esc(t('vfPicked'))}</span>` : '');
-    return `<button type="button" class="sc-opt sc-armed sc-extra${on ? ' on' : ''}" data-action="scAddExtra" data-key="${esc(x.k)}" title="${esc(`${x.e.name} · ${gxWord('armedSub')}`)}" ${off ? 'disabled' : ''}>${picBox('v', x.c, '', marks)}<span class="sc-opt-t"><b>${esc(x.e.name)}</b><small class="sc-arm-tip">${esc(gxWord('armedTipCar'))}</small><span class="sc-plus" aria-hidden="true">${icon(on ? 'check' : 'plus')}</span></span></button>`;
+    return `<button type="button" class="sc-opt sc-armed sc-extra${on ? ' on' : ''}" data-action="scAddExtra" data-key="${esc(x.k)}" title="${esc(`${x.e.name} · ${gxWord('armedSub')}`)}" ${off ? 'disabled' : ''}>${picBox('v', plainLook(x.c), '', marks)}<span class="sc-opt-t"><b>${esc(x.e.name)}</b><small class="sc-arm-tip">${esc(gxWord('armedTipCar'))}</small><span class="sc-plus" aria-hidden="true">${icon(on ? 'check' : 'plus')}</span></span></button>`;
   }
   function rpExCard(x) {
     const on = rpUi.inId === x.c.id && rpUi.inExtra === x.k;
     const marks = trialTag('') + (on ? `<span class="tag ok">${esc(t('vfPicked'))}</span>` : '');
-    return `<button type="button" class="sc-opt sc-armed sc-extra rp-armed${on ? ' on' : ''}" data-action="rpIn" data-id="${esc(x.c.id)}" data-extra="${esc(x.k)}" aria-pressed="${on}" title="${esc(`${x.e.name} · ${gxWord('armedSub')}`)}" ${blocked() ? 'disabled' : ''}>${picBox('v', x.c, '', marks)}<span class="sc-opt-t"><b>${esc(x.e.name)}</b><small class="sc-arm-tip">${esc(gxWord('armedTipCar'))}</small><span class="sc-plus" aria-hidden="true">${icon(on ? 'check' : 'plus')}</span></span></button>`;
+    return `<button type="button" class="sc-opt sc-armed sc-extra rp-armed${on ? ' on' : ''}" data-action="rpIn" data-id="${esc(x.c.id)}" data-extra="${esc(x.k)}" aria-pressed="${on}" title="${esc(`${x.e.name} · ${gxWord('armedSub')}`)}" ${blocked() ? 'disabled' : ''}>${picBox('v', plainLook(x.c), '', marks)}<span class="sc-opt-t"><b>${esc(x.e.name)}</b><small class="sc-arm-tip">${esc(gxWord('armedTipCar'))}</small><span class="sc-plus" aria-hidden="true">${icon(on ? 'check' : 'plus')}</span></span></button>`;
   }
   // the types and the list of Add car (0.8.5: typing repaints only these, so the search box keeps its focus)
   function scPickParts() {
@@ -4763,7 +4769,10 @@
   const placeOf = c => c.where === 'personal' || c.where === 'pool' ? 'street' : PLACES.some(p=>p[0] === c.where) ? c.where : 'other';
   const placeWord = c => (placeOf(c) === 'garage' && c.propName) || (PLACES.find(p=>p[0] === placeOf(c)) || PLACES[4])[1];   // 2026-12-04: a garage car says which garage
   // garage cars grouped by the garage (property) they stand in, by name; one block per garage
-  const minePic = c => { const it = (vehCat()?.items || []).find(x=>x.id === c.id); return it ? {...it} : {cls:'other'}; };
+  // 2.1.13: a model's card that shows a standout's photo (the Truth & Justice Caracara) gives a car of it that is not that
+  // one-off (a plain Caracara 4x4 in My cars), and a build on it (the APC turret cards), the model's own picture (plainPic)
+  const plainLook = c => c && c.pk === 's' && Array.isArray(c.plainPic) && c.plainPic[0] ? {...c, pic:c.plainPic[0], credit:c.plainPic[1], pk:null} : c;
+  const minePic = c => { const it = (vehCat()?.items || []).find(x=>x.id === c.id); return it ? (c.name && c.name !== it.name ? plainLook({...it}) : {...it}) : {cls:'other'}; };
   // 2026-12-04, the owner: a replace shows both cars with their pictures (the one going out and the one coming in), not only a name
   function rpStrip(g) {
     const x = repl.get(g), c = mineOf(g);

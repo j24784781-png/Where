@@ -889,10 +889,12 @@ def case_catalog():
     # 0.6.5 (Save Garage's way, and the owner's saves: the game took 6 of 7 police-spec cars off his list): no police build
     # is offered; the 3 learned police versions and the 3 models whose own build names a police spec are withheld
     so = {i for i in cat['offer'] if nv.SO_SEP in i}      # 0.8.4: Save Garage's standouts (test_standouts.py)
-    check(cat['ok'] and len(cat['offer']) == 492 and len(so) == 92 and len(pv) == 18 and all('_pv' in i for i in pv)
+    # 2.1.13 (test_standouts E): 19 one-offs are their model's own card (4 standouts, 15 unique cars; their old ids: alias),
+    # the Cherry Popper Boxville's standout is withheld for its card's no_wheels
+    check(cat['ok'] and len(cat['offer']) == 492 - 19 and len(so) == 92 - 4 and len(pv) == 18 and all('_pv' in i for i in pv)
           and sum('_u_' not in i for i in cat['offer'] if i not in pv | so) == 233 and len(cat['models']) == 328
           and {k: v for k, v in cat['withheld'].items() if '_so_' not in k} == dict({'firetruk2_pv0': 'same_as_plain'}, **{i: 'police_spec' for i in ('aleutian_police', 'apc_police', 'bison1800_police', 'montagne_police', 'riot', 'ambulance2')}, **{i: 'no_wheels' for i in NO_WHEELS})
-          and sum('_so_' in k for k in cat['withheld']) == 161 and {v for k, v in cat['withheld'].items() if '_so_' in k} == {'offered_already', 'standout'}
+          and sum('_so_' in k for k in cat['withheld']) == 161 and {v for k, v in cat['withheld'].items() if '_so_' in k} == {'offered_already', 'standout', 'no_wheels'}
           and sorted(i for i, m in cat['offer'].items() if m.get('base') and '_u_' not in i and i not in pv | so) == ['buffalo6_police', 'tempesta_police']
           and all(m.get('base') for i, m in cat['offer'].items() if '_u_' in i),
           'catalog: 328 models, 352 offered (191 of the 194 buildable, the tempesta and 2 police looks; since 2026-12-02: + 7 learned, 152 unique versions) + 20 police configurations (0.6.5) + 20 standouts (0.8.4); 0.8.9: + 14 models and 72 looks with their real parts, - the Boxville, 4 twins as one car each; withheld: the Pumper copy, the 6 police builds (police_spec), 3 with no wheel, the looks offered already')
@@ -929,23 +931,29 @@ def case_catalog():
           and 'riot' not in t and 'montagne_police' not in t,
           'trials: buffalo none, thrax shared, lazer aircraft, the 2 police looks police, rhino untried, polmav aircraft+police; riot / montagne_police not offered (0.6.5)')
     count = lambda x: sum(1 for v in t.values() if v == x)
-    check((count('aircraft'), count('police'), count('shared'), count('untried'), count(None)) == (20, 2, 51, 48, 112),          # allcars: + the jet (aircraft), + 19 trucks and buses (untried); 0.8.9: + the Mallard, + 13 new models (all untried), - the Boxville (no wheel)
+    # 2.1.13 (test_standouts E): 16 plain cards that were a one-off's part list are that one-off now, with its preset: untried
+    check((count('aircraft'), count('police'), count('shared'), count('untried'), count(None)) == (20, 2, 51, 48 + 16, 112 - 16),          # allcars: + the jet (aircraft), + 19 trucks and buses (untried); 0.8.9: + the Mallard, + 13 new models (all untried), - the Boxville (no wheel)
           'trials (unique versions aside; + 7 learned from saves): badges 19 aircraft, 2 police (the 2 police looks; 0.6.5 the police builds '
           'riot, montagne_police and the 3 learned ones withheld), 51 shared, 29 untried (ambulance2 withheld); 112 without')
     check(nv.trial(off['thrax'], {'thrax'}) is None, 'trials: a model in tested.json loses its badge')
     c = nv.catalog()
-    check(len(c['items']) == 492 and sum(x[1] for x in c['classes']) == 492 and all(i['cls'] in nv.CLASS_ORDER for i in c['items'])
+    # 2.1.13 (test_standouts E): 19 one-offs are their model's own card (their old ids: alias)
+    check(len(c['items']) == 492 - 19 and sum(x[1] for x in c['classes']) == 492 - 19 and all(i['cls'] in nv.CLASS_ORDER for i in c['items'])
           and sum(1 for i in c['items'] if i['police']) == 18 and dict(c['classes']).get('police') == 20 and dict(c['classes']).get('emergency') == 3,
           'catalog(): 492 items (allcars: + 20 trucks, buses and the jet; 0.6.5: + 20 police configurations, - the 6 police builds; 0.8.4: + 20 standouts; 0.8.9: + 80, 2 configurations are their unique car), class counts add up, every class mapped; Police 20, Fire & EMS 3')
     # 0.8.9: only the 20 standouts of standouts.json have their own photo; the other one-off looks show their model's
+    # 2.1.13: 17 on a card of their own; a model's own card that is a standout (the Truth & Justice Caracara, the Gold Rush
+    # Tempesta: 28) shows that standout's photo too, its model's picture kept in plainPic (test_standouts B and E)
     own_photo = {i['id'] for i in c['items'] if i['standout'] and i['pic'] in nv.standout_pics()}
-    check(len(own_photo) == 20 and all((i['pic'] is None) == (i['credit'] is None) for i in c['items'])
+    model_so = {i['id'] for i in c['items'] if i['pk'] == 's' and not i['standout'] and i['unique'] and i['id'] == i['fam'] and i['pic'] in nv.standout_pics()
+                and i['plainPic'] and os.path.isfile(os.path.join(HERE, 'neon', 'pictures', 'vehicles', i['plainPic'][0] + '.webp'))}
+    check(len(own_photo) == 17 and len(model_so) == 28 and all((i['pic'] is None) == (i['credit'] is None) for i in c['items'])
           and [i['id'] for i in c['items'] if not i['pic']] == ['bison4', 'pulsebike']     # allcars: no picture of the '95 Bison (no new pictures)
           and all(os.path.isfile(os.path.join(HERE, 'standouts', i['pic'] + '.webp') if i['pk'] == 's' else os.path.join(HERE, 'neon', 'pictures', 'vehicles', i['pic'] + '.webp')) for i in c['items'] if i['pic'])
-          and all((i['pk'] == 's') == (i['id'] in own_photo) for i in c['items']),
+          and all((i['pk'] == 's') == (i['id'] in own_photo | model_so) for i in c['items']),
           'catalog(): a picture only with its credit label, the file exists (standout photos in engine/standouts); pulsebike has none')
     check({i['credit'] for i in c['items']} == {'via GTA Wiki', 'via XenoKing', nv.SO_CREDIT, None}
-          and all((i['credit'] == nv.SO_CREDIT) == (i['id'] in own_photo) for i in c['items']), 'catalog(): credit labels from the data (0.8.4: + the standout label)')
+          and all((i['credit'] == nv.SO_CREDIT) == (i['id'] in own_photo | model_so) for i in c['items']), 'catalog(): credit labels from the data (0.8.4: + the standout label)')
     g = {i['id']: i['garage'] for i in c['items']}
     check(g['thrax'] == 19 and g['lazer'] == 40 and g['buffalo'] is None, 'catalog(): Garage copies index for the two ways')
 
@@ -1712,7 +1720,7 @@ def case_tempesta(saves):
     c = nv.catalog()
     ids = {i['id'] for i in c['items']}
     check('tempesta' in cat['offer'] and 'tempesta_police' in cat['offer'] and {k: v for k, v in cat['withheld'].items() if '_so_' not in k} == dict({'firetruk2_pv0': 'same_as_plain'}, **{i: 'police_spec' for i in ('aleutian_police', 'apc_police', 'bison1800_police', 'montagne_police', 'riot', 'ambulance2')}, **{i: 'no_wheels' for i in NO_WHEELS})
-          and sum('_so_' in k for k in cat['withheld']) == 161 and {v for k, v in cat['withheld'].items() if '_so_' in k} == {'offered_already', 'standout'}
+          and sum('_so_' in k for k in cat['withheld']) == 161 and {v for k, v in cat['withheld'].items() if '_so_' in k} == {'offered_already', 'standout', 'no_wheels'}
           and c['withheld'] == [{'id': i, 'why': w} for i, w in sorted(cat['withheld'].items())]
           and {'tempesta', 'tempesta_police'} <= ids and len(cat['mod_rows'][cat['offer']['tempesta']['hash']]) == 26
           and len(cat['mod_rows_before'][cat['offer']['tempesta']['hash']]) == 27

@@ -122,7 +122,7 @@ def main():
     try:
         # ---------------------------------------------------------------------------------------- A policy
         print('A. policy', flush=True)
-        check(app.VERSION == '2.1.13', 'VERSION is 2.1.13')
+        check(app.VERSION == '2.1.14', 'VERSION is 2.1.14')
         on_disk = json.loads(app.tested_path().read_text('utf-8'))
         check(not any(on_disk['release'].values()) and on_disk['trials_for_users'] is False and on_disk['items'] == {'rule': 'new', 'max': 5832}
               and on_disk['preset_kinds'] == [] and on_disk['body_sets'] is False
@@ -182,7 +182,7 @@ def main():
         rows = st['slots'][0]['items']
         kinds = {i['kind'] for i in rows}
         check(NEW <= kinds, 'Test mode: the rows of the new kinds (read again under the new policy)', kinds & NEW)
-        check(st['catalog']['ok'] and st['catalog']['version'] and st['catalog']['vehicles'] == 194 and st['version'] == '2.1.13'
+        check(st['catalog']['ok'] and st['catalog']['version'] and st['catalog']['vehicles'] == 194 and st['version'] == '2.1.14'
               and 'policySig' not in st['slots'][0], 'state: catalog summary, version; no policySig', st['catalog'])
         pr = next(i for i in rows if i['kind'] == 'presets' and i['inv'] == 0)
         check(pr['free'] == sum(pr['freeByKind'].values()) and pr['max'] == pr['value'] + pr['free'], 'presets row: free counts both kinds in Test mode', pr)
@@ -225,8 +225,10 @@ def main():
             VK = {'id', 'name', 'maker', 'cls', 'clsData', 'group', 'pic', 'credit', 'trial', 'flags', 'locked', 'owned', 'ownedBase', 'garage', 'studio', 'unique', 'own',
                   'sub', 'police',                 # 0.6.5: the Police sub-group (Police chip only; Fire & EMS has none) and a police configuration's facts
                   'fam', 'proof', 'pk', 'standout', 'air', 'search',   # 0.8.9: the model's family, the proof, whose picture, a one-off look
-                  'game', 'ver'}                   # 0.8.5 (owner: "names make them exactly as in game!"): the game's name, the version in ()
-            check(len(v['items']) == 492 and sum('_so_' in x['id'] for x in v['items']) == 92 and sum('_u_' in x['id'] for x in v['items']) == 149 and all(set(x) == VK for x in v['items'])
+                  'game', 'ver',                   # 0.8.5 (owner: "names make them exactly as in game!"): the game's name, the version in ()
+                  'plainPic'}                      # 2.1.13: a model's card with a standout's photo keeps its model's picture here
+            # 2.1.13: 19 one-offs (4 standouts, 15 unique cars) are their model's own card now (test_standouts E): 473, 88, 134
+            check(len(v['items']) == 492 - 19 and sum('_so_' in x['id'] for x in v['items']) == 92 - 4 and sum('_u_' in x['id'] for x in v['items']) == 149 - 15 and all(set(x) == VK for x in v['items'])
                   and sum(1 for x in v['items'] if x['police']) == 18 and all((x['sub'] is not None) == (x['cls'] == 'police') for x in v['items'])
                   # 'own' (2026-12-03): the owned copies the Car Studio can change, only on an owned car, in their shape
                   and all(isinstance(x['own'], list) and (x['owned'] or not x['own']) and all(set(o) == {'k', 'plate', 'plateWhy', 'plateTrial', 'rim', 'paint', 'mods', 'w', 'armour', 'fd', 'spray'}   # 1.1.0: 'armour', Bulletproof; 1.2.0 the Car Editor: 'fd', what is not the factory's, 'spray'
@@ -245,7 +247,9 @@ def main():
             check(len(pv) == 3 and all(x['locked'] and x['trial'] for x in pv.values())
                   and (pv['tempesta_police']['trial'], pv['buffalo6_police']['trial'], pv['tempesta']['trial']) == ('police', 'police', 'shared')
                   and (pv['tempesta_police']['pic'], pv['buffalo6_police']['pic']) == ('tempesta_police', 'buffalo6_police')
-                  and all(x['credit'] == 'via GTA Wiki' for x in pv.values())
+                  # 2.1.13: the tempesta's card is the Gold Rush Tempesta: its standout photo (pic kind s), the model's picture kept
+                  and all(pv[i]['credit'] == 'via GTA Wiki' for i in ('tempesta_police', 'buffalo6_police'))
+                  and (pv['tempesta']['pic'], pv['tempesta']['credit'], pv['tempesta']['pk'], pv['tempesta']['plainPic']) == ('so_1044926f_6a3806d9', 'DKSus17', 's', ['tempesta', 'via GTA Wiki'])
                   and pv['tempesta_police']['name'] == 'Tempesta (police)' and pv['buffalo6_police']['name'] == "'19 Buffalo (police)",
                   'vehicles: the 2 police versions and the tempesta are locked trials for users, with their model\'s picture and label', pv)
             check(all(x['locked'] == bool(x['trial']) for x in v['items']) and sum(1 for x in v['items'] if x['trial']) >= 80

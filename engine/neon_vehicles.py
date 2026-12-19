@@ -96,6 +96,10 @@ POLICE_MARKING = 0               # builds.rs police_marked: which markings; 0 = 
 POLICE_SUFFIX = '_police'        # the id of a model's police version on the phone list: '<model id>_police'
 UNIQUE_SEP = '_u_'               # a unique (one-off preset) version: '<model id>_u_<key>' (vehicles.json models[].unique)
 SO_SEP = '_so_'                  # 0.8.4 a Save Garage standout: '<model id>_so_<preset as 8 hex>' (neon/standouts.json)
+# 2.1.13: the one-off cards that come as a second car beside plain cars of their model (_plain_only): only the Truth & Justice
+# Caracara, the one users asked for (the lead, 2026-12-19); every other one-off card keeps the duplicate rule as it was
+PLAIN_BESIDE = frozenset({'caracara4x4'})
+PLAIN_SUFFIX = '_plain'          # 2.1.13: '<id>_plain', the own_only card of the plain cars of such a model (_plain_entries)
 SO_CREDIT = 'DKSus17'   # the label shown on every standout photo (engine/standouts/CREDITS.txt)
 PV_SEP = '_pv'                   # 0.6.5 a police / emergency configuration: '<model id>_pv<config>' (neon/police_variants.json)
 MARKER_PART = 0x41c9fac3         # Save Garage garage.py OMITTED_PARTS: the marker word no record it builds carries
@@ -301,26 +305,47 @@ def _merge_same(offer):
     Gold Rush Tempesta, the Vapid Dominator Buggy) is that plain entry: it keeps the model's id, with the unique car's name. A
     police configuration with a unique car's parts (the Valiant Tempesta, the Alpha Bison) is that unique car. The entry left
     keeps the other name in 'also' (search_words), and the plain entry its own name in 'plain_name' (an owned car without the
-    unique car's preset keeps it: _row_name); -> {id left out: id kept}, which pick_entry still takes."""
+    unique car's preset keeps it: _row_name); -> {id left out: id kept}, which pick_entry still takes.
+    2.1.13 (users: "When I add a normal Injection it spawns like the Sludge Wraith Injection with red bars"): 17 plain builds
+    (Neon Tide's, preset 0) are a one-off's very part list, taken from the one-off's configuration (their config is the
+    one-off's preset: the '73 Injection's 48c566ad is the Sludge Wraith's), so the plain card wrote the one-off's look under
+    the model's name, beside the one-off's own card. Such a plain entry is that one-off too: it keeps the model's id, takes
+    the one-off's name and its preset (what the one-off's card wrote), a Trial (sure False) as the one-off's card was. A
+    unique car left with another one-off's very parts (the Speedy Boomazoom, whose list is the Seashell's) has no look of
+    its own: its id leads to the card with that look (alias), and a car of its preset in a save keeps its name (-> names
+    {(model hash, preset): name}, _row_name). -> (alias, names)"""
     key = lambda e: (e['hash'], e['build']['spec'], frozenset(_no_plate_words(e['build']['parts'])) - {OMITTED_PART})
-    at, alias = {}, {}
+    at, alias, merged, names = {}, {}, set(), {}
     for e in offer.values():
         at.setdefault(key(e), []).append(e)
     for same in at.values():
         for u in [e for e in same if e.get('unique_of')]:
             for x in same:
-                if x is u or x['id'] in alias or u['id'] in alias:
+                if x is u or x['id'] in alias or u['id'] in alias or x['id'] in merged:
                     continue
-                if not x.get('base') and (x['build'].get('preset') or 0) == (u['build'].get('preset') or 0):
+                up = u['build'].get('preset') or 0
+                look = not x.get('base') and not x['build'].get('preset') and up and (x['build'].get('config') or 0) & 0xffffffff == up & 0xffffffff
+                if not x.get('base') and ((x['build'].get('preset') or 0) == up or look):
                     alias[u['id']] = x['id']
+                    merged.add(x['id'])
+                    b = dict(x['build'], preset_old=u['build'].get('preset_old'))
+                    if look:                              # 2.1.13: the one-off's preset, as its own card wrote it
+                        b.update(preset=up, sure=False)
                     offer[x['id']] = dict(x, name=u['name'], name_src=u['name_src'], label=None, also=[_name(x)], plain_name=_name(x), about=u.get('about'),
-                                          colour=u.get('colour'), build=dict(x['build'], preset_old=u['build'].get('preset_old')))
+                                          colour=u.get('colour'), build=b)
                 elif x.get('variant') and not x['build'].get('preset'):
                     alias[x['id']] = u['id']
                     offer[u['id']] = dict(u, also=(u.get('also') or []) + [x['name']])
+        kept = [offer.get(e['id']) for e in same if e['id'] in merged]
+        for u in [e for e in same if e.get('unique_of') and e['id'] not in alias]:
+            if kept and kept[0] and (u['build'].get('preset') or 0) != (kept[0]['build'].get('preset') or 0):
+                alias[u['id']] = kept[0]['id']
+                names[(u['hash'] & 0xffffffff, (u['build'].get('preset') or 0) & 0xffffffff)] = u['name']
+                if u['build'].get('preset_old'):
+                    names[(u['hash'] & 0xffffffff, u['build']['preset_old'] & 0xffffffff)] = u['name']
     for i in alias:
         del offer[i]
-    return alias
+    return alias, names
 
 
 def catalog_data():
@@ -400,14 +425,24 @@ def catalog_data():
             for i in [i for i, e in offer.items() if _no_wheel(e)]:      # 0.8.9: no road car without a wheel
                 withheld[i] = 'no_wheels'
                 held[i] = offer.pop(i)
-            alias = _merge_same(offer)                      # 0.8.9: one entry per car
+            # 2.1.13: a one-off the list "offers already" on a card that went out for no_wheels (the Cherry Popper Boxville)
+            # is withheld for that reason
+            gone = {(e['hash'] & 0xffffffff, (e['build'].get('preset') or 0) & 0xffffffff) for e in held.values()}
+            for i, w in list(withheld.items()):
+                sm = re.fullmatch(r'(.+)%s([0-9a-f]{8})' % re.escape(SO_SEP), i)
+                if w == 'offered_already' and sm and by_id.get(sm.group(1)) and (by_id[sm.group(1)]['hash'] & 0xffffffff, int(sm.group(2), 16)) in gone \
+                        and not any((e['hash'] & 0xffffffff, (e['build'].get('preset') or 0) & 0xffffffff) == (by_id[sm.group(1)]['hash'] & 0xffffffff, int(sm.group(2), 16))
+                                    for e in offer.values()):
+                    withheld[i] = 'no_wheels'
+            alias, preset_names = _merge_same(offer)        # 0.8.9: one entry per car (2.1.13: preset_names, the Speedy Boomazoom)
+            _oneoff_pics(offer)                             # 2.1.13: a plain card that is a standout shows its photo
             items = {}
             for m in models:
                 for name in ('vehiclespec_%s_base_spec_item', 'vehiclespec_%s_base_spec'):
                     items.setdefault(joaat(name % m['id']), m)
                 if m.get('build'):
                     items[m['build']['item']] = m
-            _CAT.update(ok=bool(offer), alias=alias, held=held, version=hashlib.sha256(raw).hexdigest()[:8], models=models, offer=offer,
+            _CAT.update(ok=bool(offer), alias=alias, held=held, preset_names=preset_names, version=hashlib.sha256(raw).hexdigest()[:8], models=models, offer=offer,
                         withheld=withheld, mod_rows=mod_rows, mod_rows_before=rows_before, by_id=by_id,
                         by_hash={m['hash']: m for m in models}, by_item=items,
                         by_spec={joaat('%s_base_spec' % m['id']): m for m in models},
@@ -420,7 +455,7 @@ def catalog_data():
                                       if m['build'].get('sure') and not m['build'].get('air')))
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             _CAT.clear()
-            _CAT.update(ok=False, alias={}, held={}, version=None, models=[], offer={}, withheld={}, mod_rows={}, mod_rows_before={}, by_id={}, by_hash={},
+            _CAT.update(ok=False, alias={}, held={}, preset_names={}, version=None, models=[], offer={}, withheld={}, mod_rows={}, mod_rows_before={}, by_id={}, by_hash={},
                         by_item={}, by_spec={}, service={}, variants={}, configs=set(), spares=[])
     return _CAT
 
@@ -643,6 +678,23 @@ def standout_pics():
     return dict(_SO_PICS)
 
 
+def _oneoff_pics(offer):
+    """2.1.13 (the owner: the Truth & Justice Caracara "as the standout build, with its picture, Trial label like the other
+    standouts"): a plain card that is a one-off (_merge_same, _standouts: plain_name, the one-off's preset) shows that
+    standout's own photo, as the standout's own card would (so_pic: engine/standouts, label SO_CREDIT). In place."""
+    try:
+        with open(os.path.join(_base(), 'neon', 'standouts.json'), encoding='utf-8') as f:
+            data = json.load(f)['standouts']
+        stems = {(v['model'], v['preset']): (v.get('picture') or {}).get('stem') for v in data}
+    except (OSError, ValueError, KeyError, TypeError):
+        return
+    pics = standout_pics()
+    for k, e in list(offer.items()):
+        stem = stems.get((e['hash'] & 0xffffffff, (e['build'].get('preset') or 0) & 0xffffffff))
+        if e.get('plain_name') and not e.get('so_pic') and stem in pics:
+            offer[k] = dict(e, so_pic=stem)
+
+
 def _standouts(by_id, offer):
     """0.8.4 (the owner, 2026-12-08: "Sure with their pictures as well"): Save Garage's standout vehicles, the game's
     one-off looks of ordinary cars (DKSus17's recipes, pull request #92, all 54 tested on his PS5 as garage cars on 4 Dec
@@ -692,10 +744,18 @@ def _standouts(by_id, offer):
         if (m['hash'] & 0xffffffff, preset) in have or norm(v['name']) in names:
             # 0.9.3: the list's plain car IS this one-off (the Firebug Dominator: same model, preset and parts, listed as "Vapid
             # Dominator"; 12 cars): it gets the one-off's name, as _merge_same does it where the one-off is an entry of its own
+            # 2.1.13: by its preset alone, the game's mark of the one-off: 3 plain cards wrote a one-off's preset with the
+            # part list the game itself writes for it (the Piccia Furia: the Dragon Gate Furia's 236436bf and the 176 parts of
+            # its 142 game-written rows in the owner's saves; the recipe here shares 47 % of them), listed as the plain car
             x = offer.get(mid)
-            if (x and norm(v['name']) not in names and not x.get('unique_of') and not x.get('plain_name') and (x['build'].get('preset') or 0) == preset
-                    and set(_no_plate_words(x['build']['parts'])) - {OMITTED_PART} == set(_no_plate_words(parts)) - {OMITTED_PART}):
+            if (x and norm(v['name']) not in names and not x.get('unique_of') and not x.get('plain_name') and (x['build'].get('preset') or 0) == preset):
                 offer[mid] = dict(x, name=v['name'].strip(), name_src='savegarage', label=None, also=[_name(x)], plain_name=_name(x))
+            # 2.1.13: a unique car of the list with this preset named only as its model (six.mics.dev's "Double T" for the
+            # Crushed Velvet Double-T) takes the one-off's name; the model's name still finds it
+            y = [e for e in offer.values() if e.get('unique_of') == mid and e['hash'] == m['hash'] and (e['build'].get('preset') or 0) == preset]
+            if (len(y) == 1 and norm(v['name']) not in names and norm(y[0]['name'])
+                    and norm(y[0]['name']) in norm(_name(m)) + ' ' + norm(m.get('label') or '')):
+                offer[y[0]['id']] = dict(y[0], name=v['name'].strip(), also=list(y[0].get('also') or []) + [_name(y[0])])
             yield vid, 'offered_already'
             continue
         e = {k: m.get(k) for k in ('hash', 'maker', 'maker_src', 'road', 'picture', 'picture_source', 'picture_credit',
@@ -1262,6 +1322,57 @@ def _extra_entry(h, st):
     return e
 
 
+def _plain_only(m, st):
+    """2.1.13 (a user: "Seems like the Truth & Justice Caracara is still not on the vehicle list"): for a plain card that is
+    a one-off (plain_name: _merge_same, _standouts), whether the save's cars of it are all the plain car: built cars whose
+    row has another preset than the one-off's (23 Caracara 4x4s with preset 0 in the owner's saves). Up to 2.1.12 such a car
+    made the card the plain car, owned, so the one-off had no card a save with a plain one could add. Now the card stays the
+    one-off: "You own the normal one", and it comes as a second car of the model (a Trial), as a unique car does (_base_only).
+    False with a car of the one-off's preset, a row not built yet or one whose preset is not read (counted as this car, so
+    nothing comes twice), and for every other card."""
+    if not m.get('plain_name') or m.get('base') or m['id'] not in PLAIN_BESIDE or not st.get('row_keys') or st.get('cols') is None:
+        return False
+    rows = {r for r, i in _versions(st).items() if i == m['id']}
+    if not rows:
+        return False
+    for r in rows:
+        pr = _row_preset(st, r)
+        if pr is None or (pr and _preset_is(m, pr)):
+            return False
+    mine = {joaat('vehiclespec_%s_base_spec_item' % m['id']), joaat('vehiclespec_%s_base_spec' % m['id'])}
+    mine |= {x['item'] & 0xffffffff for x in m.get('service') or [] if type(x.get('item')) is int}
+    mine |= {m['build']['item']} if m['build'].get('item') is not None else set()
+    for r, k in enumerate(st['row_keys']):                 # as _own_version: a row not built yet, or another model's
+        if r in rows or st['cols']['item'][r] & 0xffffffff not in mine:
+            continue
+        rec = st['by_key'].get(k) if k else None
+        if rec is None or (rec['model'] != m['hash'] and rec['model'] not in _kin(m['hash'])):
+            return False
+    return True
+
+
+def _plain_entries(st):
+    """2.1.13: own_only catalog entries for the plain cars of a model whose card is a one-off that comes beside them
+    (PLAIN_BESIDE, _plain_only: a save with plain Caracara 4x4s, no Truth & Justice Caracara): '<id>_plain', the model's plain
+    name and picture, its cars' copies for the Car Studio and Car Editor (My cars, as the Elegy's widebody: _extra_entry);
+    never offered as a new car (pick_entry does not know it). The card itself is then not owned and has no copies."""
+    out = []
+    for i in sorted(PLAIN_BESIDE):
+        m = catalog_data()['offer'].get(i)
+        if m is not None and _plain_only(m, st):
+            out.append(dict(m, id=i + PLAIN_SUFFIX, name=m['plain_name'], name_src=m.get('name_src'), plain_name=None, also=[],
+                            so_pic=None, about=None, colour=None, own_only=True, fam=i))
+    return out
+
+
+def plain_of_id(i):
+    """2.1.13: the offered entry an id of the page names: the entry itself, or for '<id>_plain' (_plain_entries) its card."""
+    off = catalog_data()['offer']
+    if not isinstance(i, str):
+        return None
+    return off.get(i) or (off.get(i[:-len(PLAIN_SUFFIX)]) if i.endswith(PLAIN_SUFFIX) and i[:-len(PLAIN_SUFFIX)] in PLAIN_BESIDE else None)
+
+
 def _base_only(m, st):
     """0.7.7: a version whose model the save has only as another version (the normal Tempesta, not the police one). The
     page says "You own the normal one", and with trials on it can be added as a second car of that model (Trial: the game
@@ -1395,6 +1506,9 @@ def _dup_version(m, st, allow_trials):
     if _owned(m, st) and not allow_trials:
         return True
     if not _own_version(m, st):
+        return False
+    # 2.1.13: the one-off beside plain cars of its model (Trial, _plain_only); a plain look of it (preset 0) is a plain car
+    if allow_trials and (m['build'].get('preset') or 0) and _plain_only(m, st):
         return False
     w = _armed_look(m) if allow_trials else frozenset()
     if not w:
@@ -1754,32 +1868,40 @@ def catalog(b=None, rule='rows', items_max=None, allow_trials=True):
     garage = _garage_index()
     items, classes = [], {}
     readable = bool(st and st['why'] != 'layout' and st.get('models') is not None)
-    extra = [_extra_entry(h, st) for h in car_parts.load(_base())['extra']] + _held_entries(st) if readable else []
+    extra = [_extra_entry(h, st) for h in car_parts.load(_base())['extra']] + _held_entries(st) + _plain_entries(st) if readable else []
     named = [(m, _card_name(m, st if readable else None)) for m in list(cat['offer'].values()) + [x for x in extra if x]]
     for m, nm in sorted(named, key=lambda x: (x[1].lstrip("'0123456789 ").lower(), x[0]['id'])):
         c = _cls(m)
         classes[c] = classes.get(c, 0) + 1
         pic = m.get('picture') if m.get('picture_credit') else None      # no credit, no picture
-        so = m.get('so_pic')                                              # 0.8.4: a standout's own photo (pic kind 's')
+        so = m.get('so_pic') if nm == _name(m) else None                  # 0.8.4: a standout's own photo (pic kind 's')
+        po = readable and _plain_only(m, st)                              # 2.1.13: a one-off beside plain cars of its model
         items.append({'id': m['id'], 'name': nm, 'maker': m.get('maker'), 'cls': c, 'class': m.get('class'),
                       # 0.8.5: the game's own name and the version the name ends with ("police slicktop"), as my_cars
                       'game': game_name(m), 'ver': nm[nm.rfind('(') + 1:-1] if nm.endswith(')') and '(' in nm else None,
                       'group': m.get('group'), 'pic': so or (os.path.splitext(os.path.basename(pic))[0] if pic else None),
                       'credit': SO_CREDIT if so else (m.get('picture_credit') if pic else None), 'pk': 's' if so else None,
+                      # 2.1.13: a model's own card with a standout's photo keeps its model's picture for the cars that are not
+                      # that one-off (a plain Caracara 4x4 in My cars) and for builds on it (the APC turret cards)
+                      'plainPic': [os.path.splitext(os.path.basename(pic))[0], m.get('picture_credit')] if so and pic and not m.get('unique_of') else None,
                       'standout': bool(m.get('id', '').find(SO_SEP) > 0),
                       'trial': trial(m, done), 'flags': trial_flags(m),
                       'fam': m.get('fam') or m.get('base') or m['id'], 'proof': proof(m),      # 0.8.9
                       'air': air_kind(m), 'search': search_words(m),
                       'itemsAdd': items_add(m), 'studio': studio_info(m),
-                      'unique': {'type': CLASS_MAP.get(m.get('base_class'), 'other'), 'about': m.get('about'), 'colour': m.get('colour')}
-                      if m.get('unique_of') else None,
+                      # 2.1.13: a plain card that is a one-off, named for it (_merge_same, _standouts), is a one-off for the page
+                      # too: never "the normal one" of its model's versions (Add car showed the Truth & Justice Caracara so)
+                      'unique': {'type': CLASS_MAP.get(m.get('base_class') or (m.get('class') if not m.get('unique_of') else None), 'other'),
+                                 'about': m.get('about'), 'colour': m.get('colour')}
+                      if m.get('unique_of') or (m.get('plain_name') and nm == _name(m)) else None,
                       # 0.6.5 Police & emergency: its sub-group, and for a game configuration which one and what a PS5 showed
                       'sub': police_sub(m),
                       'police': dict(m['variant'], base=m.get('base')) if m.get('variant') else None,
-                      'owned': bool(st and st['why'] != 'layout' and st.get('models') is not None and _own_version(m, st)),
+                      'owned': bool(st and st['why'] != 'layout' and st.get('models') is not None and _own_version(m, st)) and not po,
                       # 0.7.7: owned only as another version of its model (the normal one); can be added as a second (Trial)
-                      'ownedBase': bool(st and st['why'] != 'layout' and st.get('models') is not None and _base_only(m, st)),
-                      'own': own_copies(st, m) if st and st['why'] != 'layout' and st.get('models') is not None and _own_version(m, st) else [],
+                      'ownedBase': bool(st and st['why'] != 'layout' and st.get('models') is not None and _base_only(m, st)) or po,
+                      # 2.1.13: none on a card that is not owned (_plain_only: its plain cars are on _plain_entries' card)
+                      'own': own_copies(st, m) if st and st['why'] != 'layout' and st.get('models') is not None and _own_version(m, st) and not po else [],
                       'garage': garage.get(m['build']['item'],
                                            garage.get(joaat('vehiclespec_%s_base_spec_item' % (m.get('base') or m['id']))))})
     out = {'kind': 'vehicles', 'version': cat['version'], 'ok': cat['ok'], 'alias': dict(cat['alias']),
@@ -2376,6 +2498,17 @@ def _hex8(v):
     return int(v, 16) if isinstance(v, str) and len(v) == 8 and all(c in '0123456789abcdefABCDEF' for c in v) else None
 
 
+def _proven_look(m, words):
+    """2.1.13: whether look `words` (no plate words) of card m is one of the 2.1.10 APC turret builds (garage_air.EXTRA): they
+    keep the card's own preset, as the owner's PS5 tests 12A and 12B had them (the lead, 2026-12-19: never change what a
+    PS5-proven build writes without a PS5 test)."""
+    try:
+        import garage_air
+    except ImportError:                           # never in a build (engine/garage_air.py ships with it)
+        return False
+    return any(frozenset(_no_plate_words(list(x))) - {OMITTED_PART} == words for x in garage_air.extra_words(m['id']))
+
+
 def pick_entry(i):
     """The catalog entry of pick `i` with its Car Studio choices applied (a copy: build parts, sure False, 'custom'), the
     plain entry for a plain id, or None for anything that does not check."""
@@ -2389,13 +2522,29 @@ def pick_entry(i):
     o = {}
     for x in opts:
         k, eq, v = x.partition('=')
-        if not eq or k in o or k not in ('r', 'l', 'p', 'm', 'x', 'b', 'f', 'd', 't', 'a'):      # 2.1.8 a: Any part on any car
+        if not eq or k in o or k not in ('r', 'l', 'p', 'm', 'x', 'b', 'f', 'd', 't', 'a', 'o'):      # 2.1.8 a: Any part on any car; 2.1.13 o: a look's preset
             return None
         o[k] = v
     if 'x' in o:                                  # 2026-12-07: a saved look, the whole parts list of a car from a save
         look = look_parts(o['x'])
-        if look is None or set(o) - {'x', 'b'}:      # 1.1.0: Bulletproof goes with a saved look too
+        if look is None or set(o) - {'x', 'b', 'o'}:      # 1.1.0: Bulletproof goes with a saved look too
             return None
+        # 2.1.13 THE PRESET OF A LOOK: a look comes with its model's plain preset (0). A model's card that is a one-off
+        # (_merge_same, _standouts: plain_name) wrote its one-off preset on every look of the model (a share code, a Time
+        # Machine copy, a saved look, a XenoKing car file, an Armed version or the APC turret build of a PLAIN car), so a
+        # plain Caracara came back as the Truth & Justice Caracara, a plain Injection as the Sludge Wraith. The one-off's
+        # preset only for its very part list, or when the pick says so: o=<8 hex>, the preset of the source row, which must
+        # be the preset of a card of this model (the pick is then that card: the Jackals Caracara's own); o=00000000: plain
+        pv = None
+        if 'o' in o:
+            if not re.fullmatch(r'[0-9a-f]{8}', o['o']):
+                return None
+            pv = int(o['o'], 16)
+            if pv:
+                m = next((x for x in cat['offer'].values() if x['hash'] == m['hash'] and not x.get('variant')
+                          and x['build']['spec'] == m['build']['spec'] and (x['build'].get('preset') or 0) & 0xffffffff == pv), None)
+                if m is None:
+                    return None
         # review 2: the rule of every road car holds for a look too: the Stockade gets its known wheel, a list without one is
         # refused (no_wheels, with the car's name)
         parts, custom = _with_rim(m.get('base') or m['id'], look), {'look': True}
@@ -2408,6 +2557,9 @@ def pick_entry(i):
             if parts is None:
                 return None
         e = dict(m, build=dict(m['build'], parts=parts, sure=False), custom=custom, pick=i)
+        own = lambda ps: frozenset(_no_plate_words(list(ps))) - {OMITTED_PART}
+        if m.get('plain_name') and not (bool(pv) if pv is not None else own(parts) == own(m['build']['parts']) or _proven_look(m, own(parts))):
+            e['build'] = dict(e['build'], preset=0, preset_old=None)      # 2.1.13: a plain car of the model
         if air_foreign(m['hash'], look):              # 1.1.0: an aircraft with another vehicle's or colour's parts never comes
             return dict(e, refused='aircraft_parts')
         if places_twice(parts, look):                 # 1.2.7: ONE WORD PER PLACE (the look's own words as they are; armour on top)
@@ -3628,7 +3780,8 @@ def _row_name(e, preset):
     the Vapid Dominator Buggy) gives that name only to a car whose row holds the one-off's preset; any other (preset 0,
     another preset, a preset not read) keeps the model's plain name."""
     if e.get('plain_name') and not (preset and _preset_is(e, preset)):
-        return e['plain_name']
+        # 2.1.13: a car of a unique car merged into this card (the Speedy Boomazoom) keeps that one's name
+        return catalog_data()['preset_names'].get((e['hash'] & 0xffffffff, (preset or 0) & 0xffffffff)) or e['plain_name']
     return _name(e)
 
 
@@ -3640,6 +3793,8 @@ def _card_name(m, st):
     owned and what can be added stay as they were."""
     if not m.get('plain_name') or not st or not st.get('row_keys') or st.get('cols') is None:
         return _name(m)
+    if _plain_only(m, st) or not _own_version(m, st):     # 2.1.13: not owned then ("You own the normal one", or a car of
+        return _name(m)                                   # another model: the Elegy's widebody): the one-off's name, what it adds
     names = {n for e, n in (_car_name(st, r) for r in range(st['rows'])) if e is not None and e.get('id') == m['id']}
     return m['plain_name'] if names and _name(m) not in names else _name(m)
 
@@ -3652,7 +3807,7 @@ def save_cars(b):
     offer = catalog_data()['offer']
     out = []
     for c in my_cars(st):
-        m = offer.get(c['id']) or {}
+        m = offer.get(c['id']) or plain_of_id(c['id']) or {}
         pic = m.get('picture') if m.get('picture_credit') else None
         out.append({'name': c['name'], 'where': c['where'], 'garage': c['garage'], 'plate': c['plate'], 'pending': c['pending'],
                     'id': c['id'], 'pic': os.path.splitext(os.path.basename(pic))[0] if pic else None,
@@ -3854,6 +4009,8 @@ def my_cars(st, trk=None):
         e = _version_of(rec, _row_preset(st, r)) if rec is not None else None
         e = e or _held_of(rec, _row_preset(st, r))          # review 2: a Boxville added by 0.8.8 (_held_entries)
         mid = (e or {}).get('id') or (_model_id(rec['model']) if rec is not None else None) or (m or {}).get('id')
+        if e is not None and e['id'] in PLAIN_BESIDE and _plain_only(e, st):
+            mid = e['id'] + PLAIN_SUFFIX               # 2.1.13: a plain Caracara 4x4 beside a card that is the one-off (_plain_entries)
         gm = e or m
         pw, raw8 = _plate_why_parts(st, r, plate_why(st, r)), _plate_raw(rec['blob']) if rec is not None else None
         out.append({'g': str(st['cols']['guid'][r]), 'id': mid, 'name': name, 'where': where[r][0], 'garage': where[r][1],

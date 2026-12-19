@@ -681,8 +681,10 @@ def case_catalog():
                  'airtug', 'forklift', 'furrowtc2350', 'telehandler', 'tractor2')   # allcars: stock lists with no wheel    # 0.8.9: a part list with no wheel
     spec_held = {'aleutian_police', 'apc_police', 'bison1800_police', 'montagne_police', 'riot', 'ambulance2'}
     check(cat['ok'] and all(i in off for i in IDS) and not any(i + '_police' in off for i in LEARNED)
-          and {k: v for k, v in cat['withheld'].items() if '_so_' not in k} == dict({'firetruk2_pv0': 'same_as_plain'}, **{i: 'police_spec' for i in spec_held}, **{i: 'no_wheels' for i in NO_WHEELS}) and sum('_so_' in k for k in cat['withheld']) == 161 and {v for k, v in cat['withheld'].items() if '_so_' in k} == {'offered_already', 'standout'}
-          and not spec_held & set(off) and sum(1 for k, m in off.items() if not m.get('variant') and '_so_' not in k) == 382 and sum('_so_' in k for k in off) == 92 and sum(1 for k in off if '_u_' in k) == 149
+          # 2.1.13 (test_standouts E): 19 one-offs are their model's own card (382 - 15, 92 - 4, 149 - 15; their old ids: alias),
+          # the Cherry Popper Boxville's standout is out for its card's no_wheels
+          and {k: v for k, v in cat['withheld'].items() if '_so_' not in k} == dict({'firetruk2_pv0': 'same_as_plain'}, **{i: 'police_spec' for i in spec_held}, **{i: 'no_wheels' for i in NO_WHEELS}) and sum('_so_' in k for k in cat['withheld']) == 161 and {v for k, v in cat['withheld'].items() if '_so_' in k} == {'offered_already', 'standout', 'no_wheels'}
+          and not spec_held & set(off) and sum(1 for k, m in off.items() if not m.get('variant') and '_so_' not in k) == 382 - 15 and sum('_so_' in k for k in off) == 92 - 4 and sum(1 for k in off if '_u_' in k) == 149 - 15
           and sum(1 for k, m in off.items() if m.get('variant') and '_pv' in k) == 18     # 0.8.9: 4 twins merged, 6 models with their wheel, 2 Boxvilles out
           and not [k for k, m in off.items() if (m.get('build') or {}).get('spec') in {J(x['id'] + '_police_spec') for x in RAW['models']}],
           'catalog: the 3 offered (352 in all with the 152 unique cars and the 7 cars learned from saves, + 20 police configurations, + 20 standouts (0.8.4); 0.8.9: + 8 models and 72 looks); '
@@ -691,9 +693,12 @@ def case_catalog():
     want = {'buffalo6_police': ('Bravado', 'police', 'Police', 'Police', 'buffalo6_police'),
             'tempesta_police': ('Pegassi', 'police', 'Police', 'Police', 'tempesta_police'),
             'tempesta': ('Pegassi', 'super', 'Super', 'Cars', 'tempesta')}
+    # 2.1.13: the tempesta's card is the Gold Rush Tempesta: that standout's photo, its model's picture kept (plainPic)
+    shown = lambda x: tuple(x['plainPic']) if x.get('pk') == 's' and x.get('plainPic') else (x['pic'], x['credit'])
     for i in IDS:
         x = c[i]
-        check((x['name'], x['maker'], x['cls'], x['class'], x['group'], x['pic'], x['credit']) == (NAMES[i],) + want[i] + ('via GTA Wiki',),
+        check((x['name'], x['maker'], x['cls'], x['class'], x['group']) + shown(x) == (NAMES[i],) + want[i] + ('via GTA Wiki',)
+              and (i != 'tempesta' or (x['pk'], x['pic'], x['credit']) == ('s', 'so_1044926f_6a3806d9', nv.SO_CREDIT)),
               'catalog %s: "%s", %s, class %s, picture %s.webp with the credit label "via GTA Wiki"' % (i, NAMES[i], want[i][0], want[i][2], want[i][4]),
               (x['name'], x['maker'], x['cls'], x['pic'], x['credit']))
         check(x['trial'] == BADGE[i] and nv.trial(off[i]) == BADGE[i], 'catalog %s: a TRIAL, badge %s' % (i, BADGE[i]))
@@ -708,7 +713,7 @@ def case_catalog():
     lw = ('bison1800_police', 'apc_police', 'aleutian_police')
     check(not any(i in c for i in lw) and all(cat['withheld'].get(i) == 'police_spec' for i in lw),
           'catalog: the learned police versions (Bison 1800, APC, Aleutian) are not listed: withheld police_spec')
-    check(all(os.path.isfile(os.path.join(pics, c[i]['pic'] + '.webp')) for i in IDS)
+    check(all(os.path.isfile(os.path.join(pics, shown(c[i])[0] + '.webp')) for i in IDS)
           and {x['id'] for x in c.values() if x['pic'] and x['pic'].endswith('_police') and not x['police']}
           == {'buffalo6_police', 'tempesta_police'}
           and all(c[i]['pic'] == i for i in ('buffalo6_police', 'tempesta_police')),
@@ -716,7 +721,7 @@ def case_catalog():
     try:
         import neon_catalog
         allowed = neon_catalog.allowed()
-        check(all(allowed.get('vehicles/%s.webp' % c[i]['pic']) == c[i]['credit'] for i in IDS),
+        check(all(allowed.get('vehicles/%s.webp' % shown(c[i])[0]) == shown(c[i])[1] for i in IDS),
               'catalog: the picture route serves each picture with exactly that label (app._pic shows it)')
     except Exception as e:                  # noqa: BLE001  (the catalog module is optional here)
         check(False, 'catalog: neon_catalog reads (%r)' % e)
@@ -1092,7 +1097,7 @@ def case_items(saves, padded):
     from sgx import garage as SG                 # 1.2.7: + 1 for the trunk row of a model Save Garage's table gives one
     trunk = lambda x: 1 if ((SG.MODELS.get(nv.catalog_data()['offer'][x['id']]['hash']) or {}).get('trunk') in (2, 4, 6, 10)
                             or nv.catalog_data()['offer'][x['id']]['hash'] in SG.STANDOUT_TRUNK_6) else 0
-    check(len(c) == 492 and sum('_so_' in k for k in c) == 92 and len(tem) == 6 and all(x['itemsAdd'] == (27 if x['id'] in tem else 1 + trunk(x)) for x in c.values())
+    check(len(c) == 492 - 19 and sum('_so_' in k for k in c) == 92 - 4 and len(tem) == 6 and all(x['itemsAdd'] == (27 if x['id'] in tem else 1 + trunk(x)) for x in c.values())
           and sum(1 for x in c.values() if x['id'] not in tem and trunk(x)) > 300,
           'catalog: itemsAdd 27 for the 6 Tempestas (1 row + 26 MOD_ROWS, the tracker row left out), 2 for a car with a trunk (1.2.7), 1 for a bike, boat or aircraft (allcars: 492 items, + 20)')
     b8, out = saves['save08.dat'], []
