@@ -1,7 +1,0 @@
-Save Garage by NotHGM, https://github.com/NotHGM/save-garage, GPL-3.0 with the additional terms in
-NOTICE-SaveGarage. Commit: bed8c3cf53f43b9955e6d86010736a033fb7604d Version 1.61.0
-Copied by tools/vendor_savegarage.py --beside: barber.py, bodysliders.py, charlooks.py, charlookscache.py, charlooksnpc.py, charlooksworn.py, nikolookdata.py.
-Their imports of each other were made relative, those of other Save Garage modules point to engine/sgx; nothing
-else changed. A data file of his (.json) is a module here, with the same values.
-Replaced by tools/vendor_savegarage.py --beside sgx161 --update with a newer version, commit 81bd97797038f153862b645191b6e7fe57ac8841 Version 1.64.0: bodysliders.py, charlookscache.py, charlooksnpc.py; imports as
-above, nothing else changed (each file's header names its commit).

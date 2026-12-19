@@ -24,6 +24,12 @@
     fit_apart: ['Not on the car', '不在车上', '不在車上', '車に付いていません', '차에 붙어 있지 않아요', 'No está en el coche', 'Não está no carro', 'Nicht am Auto', 'Pas sur la voiture', 'Не на машине'],
     fit_damaged: ['Damaged part', '损坏的部件', '損壞的零件', '壊れたパーツ', '부서진 부품', 'Pieza dañada', 'Peça danificada', 'Beschädigtes Teil', 'Pièce abîmée', 'Повреждённая деталь'],
     fit_setting: ['Setting', '设置', '設定', '設定', '설정', 'Ajuste', 'Ajuste', 'Einstellung', 'Réglage', 'Настройка'],
+    // 2.1.8 Fit preview (Trial): the chip of a part of another car fitted to this car in the 3D view; {why}: what the fit check says
+    fit_fitted: ['Fitted to this car in 3D', '已在 3D 中贴合这辆车', '已在 3D 中貼合這輛車', '3D でこの車に合わせました', '3D에서 이 차에 맞췄어요', 'Ajustada a este coche en 3D', 'Ajustada a este carro em 3D', 'In 3D an dieses Auto angepasst', 'Ajustée à cette voiture en 3D', 'Подогнано к машине в 3D'],
+    fit_inGame: ['In the game: {why}', '在游戏里：{why}', '在遊戲中：{why}', 'ゲームでは：{why}', '게임에서는: {why}', 'En el juego: {why}', 'No jogo: {why}', 'Im Spiel: {why}', 'Dans le jeu : {why}', 'В игре: {why}'],
+    fit_twinSame: ['This car has its own: {name}', '这辆车自己有：{name}', '這輛車自己有：{name}', 'この車の純正：{name}', '이 차 전용: {name}', 'Este coche tiene la suya: {name}', 'Este carro tem a própria: {name}', 'Dieses Auto hat ein eigenes: {name}', 'Cette voiture a la sienne : {name}', 'У этой машины своя: {name}'],
+    fit_twinLike: ['Similar on this car: {name}', '这辆车上相似的：{name}', '這輛車上相似的：{name}', 'この車の似たパーツ：{name}', '이 차의 비슷한 부품: {name}', 'Parecida en este coche: {name}', 'Parecida neste carro: {name}', 'Ähnlich an diesem Auto: {name}', 'Proche sur cette voiture : {name}', 'Похожая на этой машине: {name}'],
+    fit_twinUse: ['Use it', '用这个', '用這個', 'これを使う', '이걸로 하기', 'Usarla', 'Usar esta', 'Nehmen', 'L’utiliser', 'Взять её'],
     fit_takeOff: ['Take it off', '取下', '取下', '外す', '떼기', 'Quitarla', 'Tirar', 'Abnehmen', 'L’enlever', 'Снять'],
     fit_dismiss: ['Close', '关闭', '關閉', '閉じる', '닫기', 'Cerrar', 'Fechar', 'Schließen', 'Fermer', 'Закрыть'],
     fit_groupFits: ['Fits this car ({n})', '适合这辆车（{n}）', '適合這輛車（{n}）', 'この車に合う（{n}）', '이 차에 맞음 ({n})', 'Encajan en este coche ({n})', 'Encaixam neste carro ({n})', 'Passen an dieses Auto ({n})', 'Vont sur cette voiture ({n})', 'Подходят к этой машине ({n})'],

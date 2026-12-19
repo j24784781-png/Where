@@ -110,8 +110,9 @@ APPLY = {'compendium': compendium.apply, 'discovery': discovery.apply, 'challeng
 
 def _can_raise(line):
     """The page's canRaise: a medal line that reads done with courses below gold (offered as "Raise to gold")."""
-    old_silver = (line.get('medals') or {}).get('silver', 0) > 0 and line.get('counter', 0) > line.get('done', 0)
-    return (line.get('belowGold') or 0) > 0 and line.get('counter', 0) >= line.get('of', 0) \
+    # Astra XO 2.1.8: a count that is there with no value (None, a real save of 2026-12-03: race challenges) is 0, as the page reads it
+    old_silver = ((line.get('medals') or {}).get('silver') or 0) > 0 and (line.get('counter') or 0) > (line.get('done') or 0)
+    return (line.get('belowGold') or 0) > 0 and (line.get('counter') or 0) >= (line.get('of') or 0) \
         and (line.get('confidence') == 'verified' or old_silver)
 
 

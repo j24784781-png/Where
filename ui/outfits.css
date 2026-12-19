@@ -257,6 +257,9 @@ html.pop-on{overflow:hidden}   /* ui/popcard.js sets it: the page behind stands 
 .oz-tags{display:flex;flex-wrap:wrap;gap:7px}
 .oz-tags .tag{min-height:24px;padding:4px 9px;white-space:normal}
 .oz-note{color:var(--ink-2);font-size:14.5px;line-height:1.5}
+/* 2.1.8 Wear now over a look (Trial): the note under the button */
+.oz-dress-note{display:flex;align-items:flex-start;gap:8px;margin:0;color:#ffd58a;font-size:14px;line-height:1.45}
+.oz-dress-note .ico{flex:none;width:16px;height:16px;margin-top:2px}
 .oz-state{--c:255,200,107;display:flex;align-items:flex-start;gap:10px;margin:0;padding:11px 13px;border-radius:14px;background:rgba(var(--c),.12);box-shadow:inset 0 0 0 1px rgba(var(--c),.42);color:#fff;font:600 14px/1.4 var(--font-ui)}
 .oz-state .ico{margin-top:1px;stroke-width:2.6;color:rgb(var(--c))}
 .oz-state.ok{--c:77,240,174}
@@ -445,3 +448,10 @@ html.pop-on{overflow:hidden}   /* ui/popcard.js sets it: the page behind stands 
   .pop-card,.oz-act,.oz-btn,.oz-state,.oz-who,.oz-tab,.cc-tab{border:1px solid CanvasText}
   :is(.oz-who,.oz-tab,.cc-tab,.oz-btn).on{outline:2px solid Highlight}
 }
+/* 2.1.8: a look on: the person button shows the look (name, "on Lucia" under it); one plain line under the bar */
+.oz-who .who-face.who-look{font-size:13px}
+.oz-who.oz-who-look>span:not(.who-face){display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.oz-who.oz-who-look>span small{font:600 12px/1 var(--font-ui);color:var(--ink-3);letter-spacing:0}
+.oz-what{display:flex;align-items:flex-start;gap:8px;margin:12px 2px 0;color:var(--ink-2);font-size:14px;line-height:1.45}
+.oz-what svg{flex:none;width:16px;height:16px;margin-top:2px;color:#b99bff}
+.oz-what b{color:#ffd58a;font-weight:700}

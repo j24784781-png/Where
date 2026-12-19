@@ -238,3 +238,17 @@ html.ce-on{overflow:hidden}
   .ce-tools button span{display:none}
 }
 @media (prefers-reduced-motion:reduce){.ce,.ce *{animation:none!important;transition:none!important}}
+/* 2.1.8 Any part on any car (Trial): the untested part's mark, its warning before it goes on, the parts that never go on */
+.ce-g.any{background:rgba(255,184,77,.18);color:#FFD08A}
+.ce-anyask{margin:0 0 10px;padding:11px 13px;border:1px solid rgba(255,184,77,.55);border-radius:13px;background:rgba(255,184,77,.09)}
+.ce-anyask b{display:block;font-size:13.5px;overflow-wrap:anywhere}
+.ce-anyask p{margin:5px 0 9px;color:#FFE0B0;font-size:13px;line-height:1.45}
+.ce-anyask .ce-acts{margin:0;flex-wrap:wrap}
+/* 2.1.8 this car's own part that fits in the game (the same name, or the nearest look-alike): a green line with one button */
+.ce-twin{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 10px;padding:9px 12px;border:1px solid rgba(63,191,111,.6);border-radius:12px;background:rgba(63,191,111,.1);color:#d4f7e0;font-size:13px;line-height:1.4}
+.ce-twin span{flex:1 1 220px}
+.ce-anyask .ce-twin{margin:8px 0 2px}
+.ce-picks .ce-twin{margin:6px 0 0;padding:6px 9px;font-size:12px}
+@media (forced-colors:active){.ce-twin{border:1px solid CanvasText}}
+.ce-never ul{margin:0 0 8px;padding-left:18px;color:var(--muted);font-size:12.5px;line-height:1.5}
+@media (forced-colors:active){.ce-g.any,.ce-anyask{border:1px solid CanvasText}}

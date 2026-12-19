@@ -77,6 +77,10 @@ try:
     import keepawake                      # 1.2.7: the computer does not sleep while a task runs (engine/keepawake.py)
 except ImportError:
     keepawake = None
+try:
+    import mysaves                        # 2.1.8 Trial: My saves, a download edited again with no new download (engine/mysaves.py)
+except ImportError:
+    mysaves = None
 
 FROZEN = getattr(sys, 'frozen', False)
 ROOT = Path(getattr(sys, '_MEIPASS', None) or Path(__file__).resolve().parent.parent)
@@ -93,7 +97,7 @@ if community is not None and not MAC:
     community.REMEMBER_FILE = DATA / 'community_login.bin'     # 0.7.7b: the free edition remembers its sign-in (DPAPI)
 # GarlicTransfer（Electron）的用户数据目录
 GT_DIR = Path.home() / 'Library' / 'Application Support' / 'garlic-transfer' if MAC else Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
-VERSION = '2.1.7'
+VERSION = '2.1.8'
 PORT = int(os.environ.get('GSE_PORT', '46606'))
 if LINUX:      # 2026-12-10: where GarlicTransfer (Electron) keeps its data on Linux; the GT_DIR line above is Windows and macOS
     _xdg = os.environ.get('XDG_CONFIG_HOME') or ''     # 2026-12-12: a relative one counts as unset (XDG: it is not valid)
@@ -2474,11 +2478,11 @@ def load_account(sess, acc):
     stage('ready')
 
 
-def job_patch(slot_file, changes, oe=None, pocket=None, completion=None, trophies=None, tattoos=None, barber=None, parts=None, takeout=None, radio=None, player=None, npcwear=None, maskwheel=None):
+def job_patch(slot_file, changes, oe=None, pocket=None, completion=None, trophies=None, tattoos=None, barber=None, parts=None, takeout=None, radio=None, player=None, npcwear=None, maskwheel=None, npcdress=None):
     """Patch the chosen slot only: one GarlicSaves lock job per Prepare changes, since GarlicSaves blocks bursts of jobs.
     The page opens the autosave, which is what Continue loads."""
     if slot_file == LIBEDIT_FILE:       # library editor: edits a library save into a new library copy, no upload
-        if oe or pocket or completion or trophies or tattoos or barber or npcwear or maskwheel or parts or takeout or radio or player:   # these parts are for a PS5 user's own save: refused, never dropped
+        if oe or pocket or completion or trophies or tattoos or barber or npcwear or maskwheel or parts or takeout or radio or player or npcdress:   # these parts are for a PS5 user's own save: refused, never dropped
             raise Fail('bad_request')
         if not OWNER_BUILD:
             raise Fail('bad_slot')
@@ -2501,7 +2505,8 @@ def job_patch(slot_file, changes, oe=None, pocket=None, completion=None, trophie
                **({'takeout': takeout} if takeout else {}), **({'radio': radio} if radio else {}),
                **({'player': player} if player else {}),
                **({'npcwear': npcwear} if npcwear else {}),
-               **({'maskwheel': maskwheel} if maskwheel else {}))   # 2026-12-16 mask wheel (Trial)
+               **({'maskwheel': maskwheel} if maskwheel else {}),   # 2026-12-16 mask wheel (Trial)
+               **({'npcdress': npcdress} if npcdress else {}))      # 2.1.8 Wear now over a look (Trial)
     if any(isinstance(c, dict) and c.get('src') == 'variants' and int(c.get('newValue') or 0) > int(c.get('value') or 0)
            for c in changes):
         _variants_other_saves(slot)
@@ -2673,7 +2678,7 @@ APP_CODES = {'not_released': 'not_released', 'phone_not_enabled': 'not_released'
 FILE_WARN = 2334928                     # the largest save file the game wrote on this PC (plan, engine_changes F)
 
 
-def _patch_one(slot, changes, pol=None, oe=None, pocket=None, completion=None, trophies=None, tattoos=None, barber=None, parts=None, takeout=None, radio=None, player=None, npcwear=None, maskwheel=None):
+def _patch_one(slot, changes, pol=None, oe=None, pocket=None, completion=None, trophies=None, tattoos=None, barber=None, parts=None, takeout=None, radio=None, player=None, npcwear=None, maskwheel=None, npcdress=None):
     stage('patching')
     pol = pol or policy_now()
     src = Path(slot.get('base') or Path(slot['dir']) / slot['inner'])     # after a Save Swap: the swapped-in save
@@ -2697,9 +2702,13 @@ def _patch_one(slot, changes, pol=None, oe=None, pocket=None, completion=None, t
     todo, tt_why = _list_tattoos_fit(first, todo, tattoos)    # 2026-12-14: the old list's tattoos, only those that can be worn too
     data, plog, oe_n, todo = _list_and_editor(first, todo, oe, mp)
     data = _list_tattoos_wear(data, todo)
+    # 2.1.8 Trial: clothes worn now over another character's look (engine/npc_dress.py, Save Garage's npcdress), right after the
+    # looks of money.patch (a look picked in this Prepare goes on first, as in Save Garage) and before "Take out", which keeps
+    # what is worn
+    data, nd_n = _npcdress_apply(data, npcdress, pol)
     # 1.2.7 Trial: clothes out of the wardrobe, after everything that adds, wears or saves a piece: what another change of the
     # same Prepare needs stays and is named, and "All clothing" does not bring a piece back
-    data, to_n, stayed = _takeout_apply(data, takeout, bool(changes or oe or pocket or completion or trophies or tattoos or barber or parts or radio or player),
+    data, to_n, stayed = _takeout_apply(data, takeout, bool(changes or oe or pocket or completion or trophies or tattoos or barber or parts or radio or player or npcdress),
                                         _own_wear(slot, data, own) if takeout else None)
     data, pk_n = _pocket_apply(data, pocket)   # 2026-12-08: pocket items (Adrenaline, Zombix ...), Save Garage's, Trial
     data, tt_n = _tattoos_apply(data, tattoos, pol)   # 2026-12-13: tattoos by name, added or taken off, Save Garage's, Trial
@@ -2707,14 +2716,16 @@ def _patch_one(slot, changes, pol=None, oe=None, pocket=None, completion=None, t
     data, lp_n, lp_keep = _parts_apply(data, parts, raw, slot, barber)   # 1.2.7: parts of other characters (engine/look_parts.py), Trial
     data, rd_n = _radio_apply(data, radio)   # 1.2.7: the radio's two locked sources of music and the story's songs, Trial
     data, pw_n = _player_apply(data, player)    # 1.2.7: Player & World (Trial), engine/player_world.py; before the trophies
+    held = _look_hold(data) if npcwear else {}   # 2.1.8: Save Garage's guard around a part that writes the outfit worn and is no look part
     data, nw_n = _npcwear_apply(data, npcwear, pol)   # 2026-12-16: clothes of characters with their drawing data (VIce Studio's way), Trial
+    data = _look_keep(data, held)
     data, mw_n = _maskwheel_apply(data, maskwheel)   # 2026-12-16: mascot heads and masks on the item wheel, Trial
     data, tr_n = _trophies_apply(data, trophies)   # 2026-12-10: trophies by name, Trial; last, so what is done already stays
-    if not plog and not oe_n and not pk_n and not cp_n and not tr_n and not tt_n and not bb_n and not lp_n and not to_n and not rd_n and not pw_n and not nw_n and not mw_n:
+    if not plog and not oe_n and not pk_n and not cp_n and not tr_n and not tt_n and not bb_n and not lp_n and not to_n and not rd_n and not pw_n and not nw_n and not mw_n and not nd_n:
         if tt_why:                       # only the tattoo set was asked for, and none of it fits: say why
             raise Fail('tattoo_refused', 'Tattoo set: %s.' % '; '.join(tt_why))
         raise Fail('no_change')
-    if oe_n or pk_n or cp_n or tr_n or tt_n or bb_n or lp_n or to_n or rd_n or pw_n or nw_n or mw_n or _list_tattoos(todo):      # the tattoo set writes looks too since 2026-12-14
+    if oe_n or pk_n or cp_n or tr_n or tt_n or bb_n or lp_n or to_n or rd_n or pw_n or nw_n or mw_n or nd_n or _list_tattoos(todo):      # the tattoo set writes looks too since 2026-12-14
         _check_size(slot, data)
     # 0.6.2 (the owner: "how can I know which car is added"): cars left out because the save already has them (or they were
     # picked twice); the Upload step names them. Each Prepare starts from the save as downloaded, so the list is this one's.
@@ -2723,13 +2734,15 @@ def _patch_one(slot, changes, pol=None, oe=None, pocket=None, completion=None, t
         if isinstance(x, dict) and x.get('what') == 'named' and neon_outfits is not None:
             for line in neon_outfits.named_say(x).split('\n'):   # 2026-12-12: a line per outfit let in with Add anyway
                 log(line)
+        if isinstance(x, dict) and x.get('what') == 'look_kept':      # 2.1.8: Save Garage's guard put a look piece back (npc_dress.guard)
+            log('Look kept (Save Garage by NotHGM): %s' % x.get('label', ''))
         if isinstance(x, dict) and x.get('what') == 'characters' and x.get('lost'):     # 2026-12-14: said, never silent
             if x.get('stays'):          # 1.2.7: a hairstyle bought while the look was on holds the place of the own one
-                log('Characters (Trial): %s got %s own hair back, but the hairstyle bought while the look was on is still in the '
+                log('Character Swap (Trial): %s got %s own hair back, but the hairstyle bought while the look was on is still in the '
                     'inventory, and the game may show it. To wear the old one again, pick it in the Hair editor.'
                     % (x['who'].capitalize(), 'her' if x['who'] == 'lucia' else 'his'))
             else:
-                log('Characters (Trial): the hairstyle bought for %s could not be put back. The barber has it.' % x['who'].capitalize())
+                log('Character Swap (Trial): the hairstyle bought for %s could not be put back. The barber has it.' % x['who'].capitalize())
     with LOCK:
         if skipped:
             slot['skipped'] = skipped
@@ -2759,7 +2772,7 @@ def _patch_one(slot, changes, pol=None, oe=None, pocket=None, completion=None, t
             raise Fail('look_not_kept', type(e).__name__)
         who = [own_looks.characters.NAME[i] for i, x in own if 'records' in x]
         if who:
-            log('Characters (Trial): the own look of %s is kept on this PC' % ' and '.join(who))
+            log('Character Swap (Trial): the own look of %s is kept on this PC' % ' and '.join(who))
     if lp_keep:                          # 1.2.7 parts: the way back kept on this PC before the save goes up
         try:
             lp_keep()
@@ -2769,6 +2782,7 @@ def _patch_one(slot, changes, pol=None, oe=None, pocket=None, completion=None, t
     _import_slot(slot, data, ([{'kind': 'swap', 'from': 0, 'to': 1}] if slot.get('base') else [])
                  + ([{'kind': 'completion', 'from': 0, 'to': cp_n}] if cp_n else []) + done
                  + ([{'kind': 'outfit_editor', 'from': 0, 'to': oe_n}] if oe_n else [])
+                 + ([{'kind': 'npcdress', 'from': 0, 'to': nd_n}] if nd_n else [])
                  + ([{'kind': 'pocket', 'from': 0, 'to': pk_n}] if pk_n else [])
                  + ([{'kind': 'tattoos', 'from': 0, 'to': tt_n}] if tt_n else [])
                  + ([{'kind': 'barber', 'from': 0, 'to': bb_n}] if bb_n else [])
@@ -3089,23 +3103,23 @@ def _tattoos_apply(data, tattoos, pol=None):
 
 
 # 2026-12-14 Hair editor (Trial; the user: "adding hairs, beards ... that isn't accessible in vanilla ... just like we did
-# the tattoos"). Save Garage's Barber (engine/sgx161/barber.py since 1.2.7, by NotHGM, GPL-3.0, unchanged): each character's hairstyle and
+# the tattoos"). Save Garage's Barber (engine/sgx164/barber.py since 1.2.7, by NotHGM, GPL-3.0, unchanged): each character's hairstyle and
 # hair colour, Jason's beard and beard colour, Lucia's brows and lashes, from what the barbers sell, the characters' own
 # story looks (no shop sells those) and, for Lucia, other characters' long straight hair. It writes the look kits (and a
 # barber item's inventory row), reads the result back and writes nothing it refuses. Only a few of Lucia's story styles
 # were tried on a PS5, so all of it is a Trial. /api/barber reads (read only); /api/patch's optional 'barber'
 # {'lucia': {kind: id}, 'jason': {...}} is applied after the tattoos, in the same upload.
-BARBER_SAY = {'barber_layout': "this save's hair is not laid out as expected", 'barber_no_hair': "their hair cannot be changed in this save. If they wear another character's look, bring the own look back first (Characters), in an upload of its own, then change the hair",
+BARBER_SAY = {'barber_layout': "this save's hair is not laid out as expected", 'barber_no_hair': "their hair cannot be changed in this save. If they wear another character's look, bring the own look back first (Character Swap), in an upload of its own, then change the hair",
               'barber_no_kind': 'the look in this save has none that could be changed',
               'not_offered': 'that one is not offered', 'several_rows': 'the save holds more than one item in that place',
               'items_layout': "this save's items are not laid out as expected", 'item_limit': 'the save holds too many items',
               'guid_overflow': 'no room for a new item number', 'verify_failed': 'the check after the change did not match',
               'bad_request': 'the change was not understood',
-              'barber_look_change': 'their look (Characters) changes in this upload: upload that first, then change the hair',
-              # 1.2.7 (barber): the newer Barber's reasons (engine/sgx161/barber.py HAIR FROM A CHARACTER LOOK)
-              'barber_look_hair': "their hair comes with another character's look (Characters), and a hair colour can't go on that hair. "
+              'barber_look_change': 'their look (Character Swap) changes in this upload: upload that first, then change the hair',
+              # 1.2.7 (barber): the newer Barber's reasons (engine/sgx164/barber.py HAIR FROM A CHARACTER LOOK)
+              'barber_look_hair': "their hair comes with another character's look (Character Swap), and a hair colour can't go on that hair. "
                                   "Pick a hairstyle in the same change, or bring the own look back first",
-              'barber_look_face': "they wear another character's face and hair (Characters). Bring the own look back first, then change the hair",
+              'barber_look_face': "they wear another character's face and hair (Character Swap). Bring the own look back first, then change the hair",
               'restore_mismatch': 'the hairstyle row is not the one that was kept', 'garment_worn': 'a row in that place is worn'}
 
 
@@ -3129,10 +3143,10 @@ class _BarberItems:
 
 
 def _barber_mod():
-    # 1.2.7 (barber, Trial): the Hair editor writes with the Barber characters.py already uses (engine/sgx161, Save Garage
+    # 1.2.7 (barber, Trial): the Hair editor writes with the Barber characters.py already uses (engine/sgx164, Save Garage
     # 1.61.0), the same module object: the 1.57.0 one left Lucia's bought hairstyle row beside a story style (288 of 288
     # saves), so the game could bring the old hair back.
-    from sgx161 import barber, charlooks
+    from sgx164 import barber, charlooks
     from sgx import featurelib
     if not isinstance(barber.items, _BarberItems):
         barber.items = _BarberItems(barber.items)
@@ -3345,7 +3359,7 @@ def _barber_story_row(data, barber):
     """1.2.7 (Body Editor, Save Garage 1.60.0 by NotHGM, "hairfix"; his barber.py STORY STYLES AND THE HAIRSTYLE ROW): a story
     hairstyle (or another character's) picked for Lucia also takes her one bought hairstyle row out of the inventory. Our Barber
     (sgx/barber.py, older) left it: a player saw Lucia back in a ponytail with her face full of piercings after such a pick, and no
-    game-written save holds a row next to a story style (his evidence). The same remove as a look's (sgx161 barber.cut_style:
+    game-written save holds a row next to a story style (his evidence). The same remove as a look's (sgx164 barber.cut_style:
     items.py's Remove write and its checks). Several rows all come out, as in his 1.60.0 (they cannot come back: an undo buys one
     again). A row with rows under it, or an inventory laid out another way, stays: then it is said ('stays'). Jason keeps his row,
     as in his code. -> (bytes, the item(s) taken out or None, why the row stayed or None)."""
@@ -3355,7 +3369,7 @@ def _barber_story_row(data, barber):
     if not o or o.get('row') or own_looks is None:
         return data, None, None
     from sgx import money as sg_money
-    from sgx161 import barber as B161
+    from sgx164 import barber as B161
     ch = own_looks.characters
     try:
         t = ch._text_of(data, money.SEC_INV)
@@ -3379,7 +3393,7 @@ PARTS_SAY = {'bad_request': 'the change was not understood', 'not_offered': 'tha
              'layout': "this save's look is not laid out as expected", 'no_look': 'the character has no look to change',
              'no_cache': "the game's drawing data for it cannot go into this save, so the game would not show it",
              'not_on': 'that part is not on', 'verify_failed': 'the check after the change did not match',
-             'parts_look_change': 'their look (Characters) changes in this upload: upload that first, then add the part',
+             'parts_look_change': 'their look (Character Swap) changes in this upload: upload that first, then add the part',
              'parts_barber': 'the Hair editor changes the same thing in this upload: pick one of the two'}
 _PARTS_CLASH = {'hair': ('style', 'colour'), 'beard': ('beard', 'beardColour'), 'brows': ('brows',), 'lashes': ('lashes',)}
 
@@ -3494,8 +3508,13 @@ def _player_apply(data, player):
 # author (Loomirr, GPL-3.0) saw it work on a PS5 (engine/npcwear.py says what is written and what is not known; the wearers
 # are Save Garage's, by NotHGM). /api/npcwear reads (read only); /api/patch's optional 'npcWear' [{inv, kit, state}] goes on
 # after money.patch, the Outfit editor and the Barber of the same Prepare, and is refused with plain words, never dropped.
+# 2026-12-19 (the owner: "just wear it and it will show"): a saved outfit worn now is taken over by itself, as the game's
+# wardrobe does it (engine/npcwear.py A SAVED OUTFIT WORN NOW); the saved outfit stays as it is, and the log says so.
 NPCWEAR_SAY = {'layout': "this save's clothes are not laid out as expected",
-               'not_worn': 'Jason wears a saved outfit now. In the game, change one piece at a wardrobe, save, download again and try again',
+               'not_worn': 'Jason wears clothes the game gave him for the moment (like boxers, swim shorts or a mission outfit). '
+                           'In the game, put on his own clothes at a wardrobe, save, download again and try again',
+               'saved_differs': "Jason wears a saved outfit, but another editor changed the clothes he has on in this save. "
+                                'In the game, change one piece at a wardrobe, save, download again and try again',
                'no_cache_room': 'the save has no free place left for the drawing data. Pick fewer pieces',
                'slot_twice': 'two pieces would go in the same place', 'cache_conflict': 'the drawing data of this piece is in a place the game uses',
                'row_conflict': 'the wardrobe has this piece in another place', 'too_many': 'the outfit would hold too many pieces',
@@ -3526,7 +3545,135 @@ def _npcwear_apply(data, wants, pol=None):
     for x in done:
         log('Clothes of characters (Trial, VIce Studio by Loomirr): %s: %s' % (x['who'].capitalize(), ', '.join(
             '%s %s' % (p['name'], p['kit'].upper()) for p in x['pieces'])))
+        if x.get('saved'):
+            log('Clothes of characters: %s wore a saved outfit. It is now the outfit %s has on, with the new pieces; the saved '
+                'outfit in the wardrobe did not change.' % (x['who'].capitalize(), 'she' if x['who'] == 'lucia' else 'he'))
     return out, sum(len(x['pieces']) for x in done)
+
+
+# 2.1.8 Wear now over a look (Trial; a user, the owner agrees: with Vicki's, Mandy's or Bella's look on, "Wear now" was off, so
+# her clothes could not change). Save Garage 1.64.0's "Dress an NPC look" (engine/sgx164/npcdress.py, by NotHGM, GPL-3.0) writes
+# the clothes into the outfit the character wears and keeps the look's face, hair and body there; engine/npc_dress.py (ours)
+# checks every request again (never the page's word), adds this editor's rules and reads the whole file back. /api/npc_dress_check
+# says before Prepare whether an outfit can go on (nothing written); /api/patch's optional 'npcDress' [{inv, preset} | {inv,
+# kits}] goes on right after the looks of money.patch, in the same upload. Where the Characters category is on (its switch).
+NPCDRESS_SAY = {'bad_request': 'the change was not understood', 'not_offered': 'a piece of this outfit is not offered for this character',
+                'no_look': 'this look has no face or hair in the outfit worn. Put the look on again in Character Swap, or the own look back',
+                'npc_only': 'a piece of this outfit is one only other characters wear', 'not_compatible': 'a piece of this outfit is made for the other character',
+                'hides_outfit': 'a piece of this outfit made a whole outfit disappear on a PS5', 'garment_dropped': 'a piece of this outfit is deleted by the PS5 when the save loads',
+                'not_shown': 'a piece of this outfit never showed on this character', 'bad_state': 'a piece is worn in a way the game never uses',
+                'slot_clash': 'two pieces go in the same place', 'story_garment': 'a story piece this character does not own yet (owning it early can stop the story)',
+                'hideout_watch': 'a hideout watch this character does not own yet', 'stall_locked': 'a Mud Club stall piece, before Thrillbillies',
+                'items_limit': 'the save holds too many items to add more clothes', 'looks_layout': "this save's outfits are not laid out as expected",
+                'equip_layout': "this save's clothes are not laid out as expected", 'verify_failed': 'the check after the change did not match',
+                'stale': 'the save changed', 'off': 'the Character Swap category is off', 'already': 'this outfit is on already'}
+
+
+def _npcdress_words(e):
+    """A refusal of npc_dress in words: 'Lucia: a piece of this outfit is ... (Piece 1a2b3c4d)'."""
+    who = getattr(e, 'who', None)
+    piece = getattr(e, 'detail', '') or ''
+    return '%s%s%s' % ('%s: ' % who.capitalize() if who else '', NPCDRESS_SAY.get(e.code, e.code.replace('_', ' ')),
+                       ' (piece %s)' % piece.upper() if re.fullmatch(r'[0-9a-f]{8}', piece) else '')
+
+
+def _npcdress_on(pol):
+    return bool(money_policy(pol).get('characters'))
+
+
+def _npcdress_apply(data, wants, pol=None):
+    """(new bytes, number of characters dressed) for the Prepare's 'npcDress'; logs each one. Refused whole: npcdress_refused,
+    with the code first in the detail (the page says it in the user's language) and the words."""
+    if not wants:
+        return data, 0
+    pol = pol or policy_now()
+    if not _npcdress_on(pol):
+        f = Fail('npcdress_refused', 'Wear now over a look (off): %s.' % NPCDRESS_SAY['off'])
+        f.why = 'off'
+        raise f
+    import npc_dress
+    mp = money_policy(pol)
+    try:
+        out, done = npc_dress.apply(data, wants, items_max=mp.get('items_max_new'), body_sets=bool(mp.get('body_sets')))
+        out, shown = npc_dress.shown(data, out) if any(x['added'] for x in done) else (out, [])   # new garments shown in the game
+    except npc_dress.DressError as e:
+        f = Fail('npcdress_refused', 'Wear now over a look (%s): %s.' % (e.code, _npcdress_words(e)))
+        f.why, f.piece = e.code, (e.detail if re.fullmatch(r'[0-9a-f]{8}', e.detail or '') else None)
+        raise f
+    for x in done:
+        log('Wear now over a look (Trial, Save Garage by NotHGM): %s: %d piece(s) on, %d taken off, %d look piece(s) kept%s%s' % (
+            x['who'].capitalize(), len(x['on']), len(x['off']), x['kept'], ', %d new in the wardrobe' % len(x['added']) if x['added'] else '',
+            ', %d body armour piece(s) left out (not owned)' % x['left'] if x['left'] else ''))
+    if shown:
+        log('Wear now over a look: %d new piece(s) shown in the game\'s wardrobe' % len(shown))
+    return out, len(done)
+
+
+def npc_dress_check(body):
+    """/api/npc_dress_check {slot, inv, preset | kits | add}: whether that outfit (or those single pieces) can go on over the character's look now, nothing
+    written: {'ok': True} or {'ok': False, 'code', 'piece' (8 hex or None), 'text'}. The same rules as the Prepare's 'npcDress'."""
+    body = body if isinstance(body, dict) else {}
+    slot = _find_slot(body.get('slot'))
+    if not slot or slot.get('file') == LIBEDIT_FILE:
+        raise Fail('bad_slot')
+    pol = policy_now()
+    if not _npcdress_on(pol):
+        return {'ok': False, 'code': 'off', 'piece': None, 'text': NPCDRESS_SAY['off']}
+    want = {k: body[k] for k in ('inv', 'preset', 'kits', 'add') if k in body}
+    import npc_dress
+    mp = money_policy(pol)
+    e = npc_dress.check(_slot_bytes(slot), [want], items_max=mp.get('items_max_new'), body_sets=bool(mp.get('body_sets')))
+    if e is None:
+        return {'ok': True}
+    return {'ok': False, 'code': e.code, 'piece': e.detail if re.fullmatch(r'[0-9a-f]{8}', e.detail or '') else None, 'text': _npcdress_words(e)}
+
+
+def _dress_state(slot, b, nth, pol):
+    """The outfits answer's 'dress' for character nth (2.1.8, Wear now over a look): None while the character has the own look
+    in this save (or the Characters category is off); else {'look': the look's id ('mixed' too), 'name' (or None), 'on': its
+    clothes can change now (npc_dress.state), 'why': None | 'again' (an older or broken look: put it on again, or the own look
+    back) | 'cannot'}."""
+    if not _npcdress_on(pol):
+        return None
+    rows = slot.get('items') or []
+    ch = next((x for x in rows if x.get('kind') == 'characters' and x.get('inv') == nth), None)
+    pa = next((x for x in rows if x.get('kind') == 'playas' and x.get('inv') == nth and x.get('value') == 1), None)
+    look = ch['now'] if ch and ch.get('now') not in (None, 'own') else ('mandy' if pa else None)
+    if look is None:
+        return None
+    import npc_dress
+    try:
+        st = npc_dress.state(b)[nth]
+    except Exception:                    # noqa: BLE001 - not readable: off, with the way out
+        st = {'on': False, 'why': 'layout'}
+    name = npc_dress.look_name(nth, look)                 # None for 'mixed' (a look built from ids, parts of looks): the page says "another character"
+    if st['on']:
+        return {'look': look, 'name': name, 'on': True, 'why': None}
+    again = look == 'mixed' or bool(ch and (ch.get('again') or ch.get('fell'))) or st.get('why') == 'no_pieces'
+    return {'look': look, 'name': name, 'on': False, 'why': 'again' if again else 'cannot'}
+
+
+def _look_hold(data):
+    """Save Garage's hold() (npc_dress.hold): the looks the save holds before a part that writes the outfit worn."""
+    try:
+        import npc_dress
+    except ImportError:
+        return {}
+    return npc_dress.hold(data)
+
+
+def _look_keep(data, held):
+    """Save Garage's rekeep() (npc_dress.keep) after such a part: what it took out of a look goes back, and the log says so."""
+    if not held:
+        return data
+    import npc_dress
+    try:
+        out, klog = npc_dress.keep(data, held)
+    except npc_dress.DressError as e:
+        raise Fail('npcdress_refused', 'Look kept (%s): %s.' % (e.code, _npcdress_words(e)))
+    for x in klog:
+        log('Look kept (Save Garage by NotHGM): %s' % x.get('label', ''))
+    return out
 
 
 # 2026-12-16 Mask wheel (Trial; GitHub issue 495 of Save Garage: a player kept the mascot heads on through save and reload on
@@ -3575,6 +3722,8 @@ COMPLETION_SAY.update({
     'towers_not_now': 'cell towers cannot be added in this save now', 'fix_not_applicable': 'this save does not show the sign of that bug',
     'unknown_challenge': 'a challenge was not understood', 'not_editable': 'that challenge cannot be completed by editing',
     'unproven_format': 'this is an experiment: turn on Include experiments'})
+# 2.1.8 (engine/complete_more.py): Bret's target decks wait until the story has opened hunting
+COMPLETION_SAY['bret_locked'] = "Bret's target decks open later in the game: meet Bret first (hunting)"
 
 
 def _completion_fail(e):
@@ -4039,7 +4188,7 @@ def _oe_look_kits(who, now=None):
         try:
             import characters
             import play_as_looks
-            from sgx161 import charlooks as CL
+            from sgx164 import charlooks as CL
             inv = characters.WHO.index(who)
             start = {k for g in CL.GROUPS for k in CL.OWN_LOOK[who][g]}
             kits = set(characters.look_kits(inv, now))
@@ -4329,12 +4478,28 @@ def outfit_item_id(slot_file, who, text, place=None):
     try:
         if place is not None:
             return item_id.anyway(_slot_bytes(slot), who, text if isinstance(text, str) else '', place)
-        return item_id.lookup(_slot_bytes(slot), who, text if isinstance(text, str) else '')
+        return _npc_mark(item_id.lookup(_slot_bytes(slot), who, text if isinstance(text, str) else ''))
     except SE as e:
         raise _oe_fail(e)
     except (KeyError, IndexError, TypeError, ValueError, StopIteration) as e:
         log('item id for an outfit: %r' % e)
         raise Fail('not_offered', 'this save\'s clothes cannot be read')
+
+
+def _npc_mark(r):
+    """2.1.8 (a user typed Dook's jeans C3EEC7E4 in Create's "Add clothing by item ID"): an id Clothes of characters offers
+    (engine/npcwear.py: it only shows in the game with its drawing data) is marked 'npcwear' (0 Lucia, 1 Jason: whose piece it
+    is), so the box sends the user to that card instead of putting the code alone in an outfit (camo shorts on the PS5)."""
+    try:
+        import npcwear
+        if isinstance(r, dict):
+            kit = str(r.get('id') or '').lower()
+            for n, who in enumerate(('lucia', 'jason')):
+                if any(p.get('kit') == kit for p in npcwear.offers()['characters'].get(who) or []):
+                    return dict(r, npcwear=n)
+    except Exception as e:                   # the box answers as before
+        log('item id: clothes of characters could not be read: %r' % e)
+    return r
 
 
 def _oe_write(data, oe, before=None):
@@ -4932,6 +5097,8 @@ def swap_sources(limit=None):
     cands = []
     sessions = (console_dir() / 'sessions') if STATE.get('console') else None      # 0.6.0: Claude Lab can list with no PS5 paired
     for sess in sorted(sessions.glob('*'), reverse=True) if sessions else []:
+        if re.fullmatch(r'\d{8}-\d{6}-my\d{0,3}', sess.name):    # 2.1.8 My saves: its working copies are no downloads (mysaves.WORK_RE)
+            continue
         try:
             acc = json.loads((sess / 'account.json').read_text('utf-8'))
         except (OSError, ValueError):
@@ -5294,6 +5461,60 @@ def share_scan(text):
 def share_picks():
     """/api/share_picks: the ready shared builds (engine/rims/shared_builds.json), each read as /api/share_read reads it."""
     return {'picks': _share()[0].picks()}
+
+
+# ---- 2.1.8 HOOK (Paste a code and Share, Trial; engine/share_route.py). Read only, as every share route: the page hands each
+# thing to the writer that takes it today (the Outfit editor, the Scooter Bros list, Characters, the Clothes page ...).
+def share_detect(slot_file, text, who=None):
+    """/api/share_detect {slot, text, who}: what a pasted text is and where each thing in it goes (share_route.detect). slot may
+    be empty: then no id is looked up in a save. who 0 / 1: the character the page shows, the first choice for an id."""
+    slot = _find_slot(slot_file) if slot_file else None
+    if slot_file and not slot:
+        raise Fail('bad_slot')
+    import share_route
+    _, SE = _share()
+    try:
+        return share_route.detect(_slot_bytes(slot) if slot else None, text, who if type(who) is int else None,
+                                  bool(money_policy(policy_now()).get('characters')))
+    except SE as e:
+        raise _share_fail(e)
+    except (KeyError, IndexError, TypeError, ValueError, StopIteration) as e:
+        log('paste a code: %r' % e)
+        raise Fail('share_bad_code', 'this text cannot be read')
+
+
+def share_card_code(who, look):
+    """/api/share_card_code {who, look}: a look of the Characters page as an AXNPC1 code (share_route.card_code; no save read).
+    Only where the Characters category is on."""
+    if not money_policy(policy_now()).get('characters'):
+        raise Fail('bad_request', 'The Character Swap category is off.')
+    import share_route
+    _, SE = _share()
+    try:
+        return share_route.card_code(who, look)
+    except SE as e:
+        raise _share_fail(e)
+
+
+def share_car_parts(slot_file, key=None, pick=None):
+    """/api/share_car_parts {slot, key | pick}: one car's parts, each with a parts code of its own, and the code of them all
+    (share_route.car_parts: an own car by its record key, or a Car Editor build by its pick)."""
+    if pick is not None and not isinstance(pick, str):
+        raise Fail('bad_request', 'pick')
+    slot = _find_slot(slot_file)
+    if not slot:
+        raise Fail('bad_slot')
+    import share_route
+    _, SE = _share()
+    try:
+        return share_route.car_parts(_slot_bytes(slot), key, pick)
+    except (SE, money.SaveError) as e:
+        raise _share_fail(e)
+    except (KeyError, IndexError, TypeError, ValueError, struct.error):
+        raise Fail('share_unsupported', 'these parts cannot be read')
+
+
+# ---- end 2.1.8 HOOK
 
 
 # ---- Claude Lab (0.6.0, owner build only; engine/claude_lab.py): the owner sends a save and a note to Claude, on this PC
@@ -8889,7 +9110,8 @@ def _outfits_answer(slot, b, nth, pol):
             'outfitwear': o.get('outfitwear', 0), 'items': items,
             'named': dict(o['named'], items=[dict(x, locked=bool(x['trial']) and not pol['trials']) for x in o['named']['items']])
             if isinstance(o.get('named'), dict) else None,
-            'photos': o.get('photos')}       # 2026-12-06: the owner's outfit photos (the character's picture on the page)
+            'photos': o.get('photos'),       # 2026-12-06: the owner's outfit photos (the character's picture on the page)
+            'dress': _dress_state(slot, b, nth, pol)}   # 2.1.8 Trial: another character's look in this save, and whether Wear now can go over it
 
 
 def _catalog_version():
@@ -9116,7 +9338,7 @@ def npc_ids_read(who, text, anyway=None):
     is written by its writer, characters.apply, look 'npc'). 2.1.4 Use anyway (Trial): 'anyway' {id: part}, the parts the user
     picked for never-seen pieces, checked again by npc_ids (and once more by its writer)."""
     if not money_policy(policy_now()).get('characters'):
-        raise Fail('bad_request', 'The Characters category is off.')
+        raise Fail('bad_request', 'The Character Swap category is off.')
     if who not in ('lucia', 'jason') or not isinstance(text, str) or len(text) > 20000:
         raise Fail('bad_request', 'npc_ids')
     import npc_ids
@@ -9227,6 +9449,8 @@ def public_state():
         s['commLogin'] = community is not None and not community.uses_bridge()
         s['commUser'] = community.signed_in() if s['commLogin'] else None
         s['edition'] = 'free' if FREE_BUILD else 'astraxo'
+        s['mySaves'] = mysaves.state_view(sys.modules[__name__]) if mysaves is not None else None    # 2.1.8 Trial: the My saves copy on the page
+        s['mySavesHome'] = mysaves.home_view(sys.modules[__name__]) if mysaves is not None else None    # and the Download page's big card
         return s
 
 
@@ -9568,8 +9792,8 @@ class H(BaseHTTPRequestHandler):
                 lp = body.get('parts') or None       # 1.2.7 Trial: refused here (job_patch)
                 if body.get('takeout') or body.get('radio') or body.get('player'):     # 1.2.7: these three as well (Player & World too): refused, never dropped
                     raise Fail('bad_request')
-                if nw:                               # 2026-12-16 Trial: clothes of characters as well (job_patch refuses them too)
-                    raise Fail('bad_request')
+                if nw or body.get('npcDress'):       # 2026-12-16 Trial: clothes of characters as well, 2.1.8 Wear now over a look too
+                    raise Fail('bad_request')            # (job_patch refuses them too)
                 if body.get('maskWheel'):        # 2026-12-16 mask wheel (Trial): job_patch refuses it for the library save
                     return self._send(200, {'job': start_job('patch', lambda: job_patch(LIBEDIT_FILE, changes, oe, pk, cp, tr, tt, bb, lp, maskwheel=body['maskWheel']))})
                 return self._send(200, {'job': start_job('patch', lambda: job_patch(LIBEDIT_FILE, changes, oe, pk, cp, tr, tt, bb, lp))})
@@ -9678,6 +9902,14 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, npc_ids_read(body.get('who'), body.get('text'), body.get('anyway')))
             if path == '/api/share_picks':       # 0.8.9 Trial: the ready shared builds
                 return self._send(200, share_picks())
+            # ---- 2.1.8 HOOK (Paste a code and Share, Trial): engine/share_route.py, read only
+            if path == '/api/share_detect':      # what a pasted text is, and where each thing in it goes
+                return self._send(200, share_detect(body.get('slot'), body.get('text'), body.get('who')))
+            if path == '/api/share_card_code':   # a look of the Characters page as a code (no save read)
+                return self._send(200, share_card_code(body.get('who'), body.get('look')))
+            if path == '/api/share_car_parts':   # one car's parts, each with a code of its own
+                return self._send(200, share_car_parts(body.get('slot'), body.get('key'), body.get('pick')))
+            # ---- end 2.1.8 HOOK
             if path == '/api/share_parts_fit':   # 2026-12-11 Trial: a car parts code (SGP) on the cars of the open save
                 return self._send(200, share_parts_fit(body.get('slot'), body.get('code'), body.get('id')))
             if path == '/api/share_parts_code':  # 2026-12-11 Trial: the changed parts of a car as an SGP3 code
@@ -9708,6 +9940,8 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, {'job': start_job('account', lambda: load_account(sess, acc))})
             if path in ('/api/lab', '/api/lab_send', '/api/lab_delete'):     # 0.6.0 Claude Lab, owner build only
                 return self._send(200, lab_api(path, body if isinstance(body, dict) else {}))
+            if path.startswith('/api/mysaves') and mysaves is not None:     # 2.1.8 Trial: My saves (engine/mysaves.py); no session needed
+                return self._send(200, mysaves.api(sys.modules[__name__], path, body, self))
             if not STATE['session']:
                 raise Fail('no_session')
             if path == '/api/test_mode':         # 0.4.0, owner build: Test mode for the PS5 user of this session
@@ -9724,6 +9958,8 @@ class H(BaseHTTPRequestHandler):
                 more = {k: body[k] for k in ('takeout', 'radio', 'player') if body.get(k)}    # 1.2.7 Trial: clothes taken out, the radio, Player & World
                 if nw:
                     more['npcwear'] = nw             # 2026-12-16: they go with the others, never dropped
+                if body.get('npcDress'):             # 2.1.8 Trial: clothes worn now over a look (engine/npc_dress.py), never dropped
+                    more['npcdress'] = body['npcDress']
                 if body.get('maskWheel'):            # 2026-12-16 Trial: mascot heads and masks on the item wheel (engine/maskwheel.py)
                     return self._send(200, {'job': start_job('patch', lambda: job_patch(slot, changes, oe, pk, cp, tr, tt, bb, lp, maskwheel=body['maskWheel'], **more))})
                 if more:
@@ -9756,6 +9992,8 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, look_parts_read(body.get('slot')))
             if path == '/api/npcwear':           # 2026-12-16 Trial: clothes of characters, what can be put on and what is on (read only)
                 return self._send(200, npcwear_read(body.get('slot')))
+            if path == '/api/npc_dress_check':   # 2.1.8 Trial: can this outfit go on over the look now? (nothing written)
+                return self._send(200, npc_dress_check(body))
             if path == '/api/maskwheel':         # 2026-12-16 Trial: each character's face-cover list on the item wheel, read only
                 return self._send(200, maskwheel_read(body.get('slot')))
             if path == '/api/outfit_editor':     # 0.7.6 Trial: Save Garage's Outfit editor reads the outfit slots (read only)
@@ -9816,6 +10054,8 @@ class H(BaseHTTPRequestHandler):
                     raise Fail('nothing_to_upload')
                 if bridge_note(STATE['session']) and not bridge_ready():
                     raise Fail('sg_not_ready')
+                if mysaves is not None:              # 2.1.8 Trial: a My saves copy goes up only after its PS5 check (mysaves.gate)
+                    mysaves.gate(sys.modules[__name__])
                 return self._send(200, {'job': start_job('upload', job_upload)})
             self._send(404, {'error': 'not_found'})
         except Fail as e:
@@ -9872,6 +10112,16 @@ def news_seen():
 # What's new: a popup after each update, once. Owner's rule: every update gets notes here; keep them short and organised,
 # only what users notice (no technical details). Newest version first; the popup shows the versions since the last one seen.
 WHATS_NEW = {
+    '2.1.8': [   # 2026-12-18/19: one combined release: Character Swap's looks (and the JOH Hostess card), Dress any look, Share and
+                 # Paste codes, My saves, Clothes of characters over a saved outfit, the Car Editor and the armed cards, 100% completion,
+                 # the shooting range gold, fixes (at most 6 lines, each under 140 characters: test_whats_new)
+        ('New', 'Character Swap: real pieces and faces for every look, the new JOH Hostess look, and dress any look (Trial).'),
+        ('New', 'Share and Paste codes everywhere, and My saves: edit a downloaded save again without a new download (Trial).'),
+        ('New', 'Clothes of characters: Chrome Hearts jeans and more go on with one tap, even over a saved outfit (Trial).'),
+        ('New', "Car Editor: this car's own part with Use it, any part on any car; armed Buzzard and more as their own cards (Trial)."),
+        ('Improved', "100% completion: meditation, Bret's decks and races; shooting range gold names the ranges to open first."),
+        ('Fixed', 'The phone list full message and the Completion page on some saves; each Wardrobe tab now says what it is for.'),
+    ],
     '2.1.7': [   # 2026-12-18 (the owner: "U said everything automated"): a GarlicSaves slow-down goes to Velocity at once
         ('Improved', 'When GarlicSaves asks the PC to slow down, Velocity makes the PS5 transfer key at once, so uploads and pairing do not wait.'),
         ('New', 'GarlicSaves only: a choice in the Velocity card for those who want no Velocity and no automatic switch.'),

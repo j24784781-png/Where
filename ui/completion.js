@@ -17,6 +17,12 @@
 // the words): the card sets left one player short for Don't Touch My Deck and the cards put back, the stunt challenge
 // ticks, challenges one by one, the range cheats, story fixes, heist prep, range rewards, street encounters, profile
 // awards, optional tasks recorded, the story missions (read only) and Export progress; texts with wrong advice replaced.
+// 2.1.8 (2026-12-18; a user on Discord: "it doesn't remove/complete the meditation and the deck, and all races"; another:
+// hide the lines already done): Complete everything (and a card's Complete) also takes the lines Apply again offers, so a
+// line that only reads done (a count another tool set) gets its items; the race challenges are sent whole; Bret's decks
+// are a normal line, opened by the story's hunting (engine/complete_more.py says which, 'more'.bret); the races line
+// names the race series the game has not opened yet ('more'.records); one Show filter (All / Left to do / Done) over
+// every list of the tab, and each checklist card has its own. Words: ui/completion-127.locales.js, the 2.1.8 block.
 // app.js gives its helpers (ctx), draws pane() in the category, and sends body() as /api/patch's 'completion'.
 window.CompletionTab = ctx => {
   const {esc, icon, t, tv, money, render} = ctx;
@@ -37,12 +43,19 @@ window.CompletionTab = ctx => {
   // the other lines: read only here, and why
   const LINE_WHY = {story:'cxWhyStory', optionaltasks:'cxWhyTasks', gangs:'cxWhyGangs', waink:'cxWhyWaink', underwater:'cxWhyUnder', kenton:'cxWhyKenton',
     flamingos_or_playlists_1:'cxWhyFlam', flamingos_or_playlists_2:'cxWhyFlam'};
-  const EXP_LINES = new Set(['bret']);                                             // offered as an experiment only
+  // 2.1.8: no line is an experiment now: Bret's decks are a normal line (a Trial), written once the story has opened
+  // hunting (the engine's 'more'.bret, engine/complete_more.py); before, its row says to meet Bret in the game first
+  const EXP_LINES = new Set();
+  const bretOpen = () => !S.C?.more || S.C.more.bret === true;
+  // 2.1.8: lines the page writes whole whatever their confidence: the race challenges (gold in the stats as the
+  // game-written saves hold it, and the medal the map reads where the game made it)
+  const FULL_LINES = new Set(['racechallenges']);
   // 2026-12-11: Save Garage 1.57.0's Apply again also names the stunt ticks and the range rewards, which this Completion
   // does not apply (yet), and Bret's decks, which it applies only as an experiment on their own row (EXP_LINES, with the
   // label). Never an "Apply again" for any of them (engine/completion.py NOT_AGAIN leaves them out too)
   // 1.2.7: the stunt ticks and the range rewards are offered now (their folds), so only Bret's stays out
-  const NOT_AGAIN = new Set(['bret']);
+  // 2.1.8: Bret's too (the engine offers it only while hunting is open)
+  const NOT_AGAIN = new Set();
   const againOf = lines => Object.fromEntries(Object.entries(lines).filter(([k])=>!NOT_AGAIN.has(k)));
   const EXP_COLL = ['bookswaps', 'magazinestyles', 'flamingos'];
   const ME_TESTED = new Set(['collab1010']);                                       // missed events tested on a PS5; any other that can be offered again is an experiment
@@ -69,7 +82,9 @@ window.CompletionTab = ctx => {
   // tk: the stunt types picked only for their ticks; cb: the card sets ticked to put back; ex: the export's last word
   const fresh = () => ({for:'', loading:false, error:'', C:null, again:{}, P:{}, card:null, tk:new Set(), cb:new Set(), ex:'', view:{want:'', sig:'', data:null, busy:false}});
   let S = fresh();
-  const ui = {open:new Set(), exp:false, line:{}, cq:'', cf:'', fq:'', fs:''};
+  // show: 2.1.8, the Show filter over every list of the tab ('' all, 'left' left to do, 'done'); line: a card's own
+  const ui = {open:new Set(), exp:false, line:{}, show:'', cq:'', cf:'', fq:'', fs:''};
+  const hide = done => done != null && (ui.show === 'left' ? !!done : ui.show === 'done' ? !done : false);
   function reset() { S = fresh(); }                                                // another save, or this one read again
   function clear() { S.P = {}; S.card = null; S.tk = new Set(); S.cb = new Set(); S.view.want = S.view.sig = ''; S.view.data = null; }   // Undo all: the picks only
   const copyOf = v => JSON.parse(JSON.stringify(v));
@@ -135,7 +150,7 @@ window.CompletionTab = ctx => {
   function setAct(cur, courses) {
     if (!cur.size) { delete S.P.activities2; return; }
     const level = {}, conf = k => (actLine(k) || {}).confidence;
-    for (const k of cur) level[k] = k === 'vc' || ['verified', 'tested', 'experimental'].includes(conf(k)) || canRaise(actLine(k)) || S.again?.[k]?.choice?.level?.[k] === 'full' ? 'full' : 'counter';
+    for (const k of cur) level[k] = k === 'vc' || ['verified', 'tested', 'experimental'].includes(conf(k)) || canRaise(actLine(k)) || S.again?.[k]?.choice?.level?.[k] === 'full' || FULL_LINES.has(k) ? 'full' : 'counter';
     S.P.activities2 = {lines:[...cur], level, unverified_ok:cur.has('bret') || [...cur].some(k=>level[k] === 'full' && !['verified', 'tested'].includes(conf(k))),
       ...(courses && cur.has('shootingranges') ? {courses} : {})};
   }
@@ -193,7 +208,7 @@ window.CompletionTab = ctx => {
     return !!P.stunts;
   }
   const collHeld = key => (S.C?.collectibles?.categories || []).find(c=>c.key === key)?.blocked || '';
-  const lineHeld = key => LINE_PICK[key]?.[0] === 'coll' ? collHeld(LINE_PICK[key][1]) : '';
+  const lineHeld = key => LINE_PICK[key]?.[0] === 'coll' ? collHeld(LINE_PICK[key][1]) : key === 'bret' && !bretOpen() ? 'bret' : '';
   const lineReady = key => { const p = LINE_PICK[key]; return !!p && !!S.C?.[{rob:p[1], coll:'collectibles', act:'activities2', comp:'compendium', stunts:'stunts'}[p[0]] || p[1]]; };
   function setLine(key, on) {
     const p = LINE_PICK[key];
@@ -203,23 +218,25 @@ window.CompletionTab = ctx => {
     else if (p[0] === 'act') pickAct(p[1], on);
     else if (p[0] === 'comp') pickComp(p[1], on);
     else if (p[0] === 'feat') pickFeat(p[1], on);
-    else setStunts(on ? openStunts() : []);
+    else setStunts(on ? (openStunts().length ? openStunts() : S.again?.stunts?.choice?.groups || []) : []);   // 2.1.8: Apply again's types when all read done
   }
   const lines = () => S.C?.checklist?.lines || [];
   const lineFull = l => !!(l && (l.done || (l.percent ?? 0) >= 100));
   const catOf = l => CATS.find(c=>c[4].includes(l.key))?.[0] || CAT_SEC[l.section] || 'acts';
-  // a line a category's button completes: still open, not an experiment, readable
-  const safe = l => !!LINE_PICK[l.key] && !lineFull(l) && !EXP_LINES.has(l.key) && lineReady(l.key) && !lineHeld(l.key) && (LINE_PICK[l.key][0] !== 'stunts' || openStunts().length > 0);
+  // a line a category's button completes: still open, or reading done with something still to write (Apply again,
+  // 2.1.8: a count another tool set alone reads done), not an experiment, readable
+  const todo = l => !lineFull(l) || !!S.again?.[l.key];
+  const safe = l => !!LINE_PICK[l.key] && todo(l) && !EXP_LINES.has(l.key) && lineReady(l.key) && !lineHeld(l.key) && (LINE_PICK[l.key][0] !== 'stunts' || openStunts().length > 0 || !!S.again?.stunts);
   const places = () => (S.C?.discovery?.categories || []).filter(c=>c.kind === 'place');
-  // every line that can be done, plus map discoveries, gyms and convenience stores; experiments only when asked for
+  // every line that can be done, plus map discoveries, gyms and convenience stores; experiments only when asked for.
+  // 2.1.8: the lines Apply again offers too, so a line that only reads done gets what it misses
   function pickEverything(withExp) {
     const C = S.C;
-    for (const l of lines()) if (LINE_PICK[l.key] && !lineFull(l) && (!EXP_LINES.has(l.key) || withExp)) setLine(l.key, true);
+    for (const l of lines()) if (LINE_PICK[l.key] && todo(l) && (!EXP_LINES.has(l.key) || withExp)) setLine(l.key, true);
     if (places().some(c=>c.state !== 'complete')) pickFeat('discovery', true);
     if ((C.gyms?.gyms || []).some(g=>!g.owned)) pickFeat('gyms', true);
     if (C.robberies?.lines?.some(l=>l.key === 'convenience' && !l.done)) pickRob('robberies', 'convenience', true);
     if (C.collectibles) for (const k of EXP_COLL) pickColl(k, !!withExp && (C.collectibles.categories || []).some(c=>c.key === k && c.found < c.entries && !c.blocked));
-    if (withExp && actLine('bret') && actLine('bret').counter < actLine('bret').of) pickAct('bret', true);
   }
 
   // ---- how many changes, what Prepare sends, and the Review lines
@@ -304,8 +321,12 @@ window.CompletionTab = ctx => {
     if (done) return pill(x(doneText || 'cxDone'), 'good');
     return (exp ? pill(x('cxExpTag'), 'exp') : '') + btn(x(label, vars), add, data, '', false, key);
   }
-  const row = (name, help, ctl, extra = '', on = false) => `<div class="cx-row${on ? ' on' : ''}"><div class="cx-row-t"><b>${name}</b>${help ? `<small>${help}</small>` : ''}</div><div class="cx-row-c">${ctl}</div>${extra}</div>`;
-  const rows = html => `<div class="cx-rows">${html}</div>`;
+  // done (2.1.8): whether the row is done, for the Show filter (left out: a row that is neither, always shown)
+  const row = (name, help, ctl, extra = '', on = false, done) => hide(done) ? '' : `<div class="cx-row${on ? ' on' : ''}"><div class="cx-row-t"><b>${name}</b>${help ? `<small>${help}</small>` : ''}</div><div class="cx-row-c">${ctl}</div>${extra}</div>`;
+  // a list the Show filter emptied says so (2.1.8)
+  const none = () => note(x(ui.show === 'left' ? 'cxYNoLeft' : 'cxYNoDone'), 'cx-empty');
+  const rows = html => !html && ui.show ? none() : `<div class="cx-rows">${html}</div>`;
+  const chips = (list, cls = 'cx-chips') => list.length ? `<ul class="${cls}">${list.join('')}</ul>` : ui.show ? none() : '';
   const unread = () => warn(`<p>${x('cxUnread')}</p><p>${x('cxEarly')}</p>`);
   // a section that opens on its own; its body is only drawn while it is open
   function fold(key, ic, title, state, progress, picked, writes, draw) {
@@ -327,18 +348,26 @@ window.CompletionTab = ctx => {
       ${bar(now || 0, after ?? (now || 0))}
       <p class="cx-state${n ? ' on' : ''}" role="status">${n ? `${on ? x('cxLinesPicked', {n:money(on)}) + ' ' : ''}${other ? x('cxOther') + ' ' : ''}${x('cxApply', {button:t('generate')})}` : x('cxNothing')}</p>
       ${refused}
-      <p class="cx-note">${x('cxSafe')} ${ui.exp ? x('cxExpRisk') : ''}</p>${warn(`<p>${x('cxTrophy')}</p>`)}${more('hero', `<p>${x('cxHow')}</p><p>${x('cxHigher')}</p>`)}</section>`;
+      <p class="cx-note">${x('cxSafe')} ${ui.exp ? x('cxExpRisk') : ''}</p>${warn(`<p>${x('cxTrophy')}</p>`)}${more('hero', `<p>${x('cxHow')}</p><p>${x('cxYAgainAll')}</p><p>${x('cxHigher')}</p>`)}</section>`;
   }
+  // 2.1.8 (a user: hide the lines already done): one Show filter for every list of the tab; a card's own buttons still
+  // pick for that card alone
+  const SHOW = [['', 'cxFAll'], ['left', 'cxFLeft'], ['done', 'cxFDone']];
+  const showBar = () => `<div class="cx-show" role="group" aria-label="${x('cxWhich')}"><span>${x('cxYShow')}</span><div class="cx-seg">${SHOW.map(([v, k])=>`<button type="button" id="cx-show-${v || 'all'}" data-action="cxFilter" data-k="*" data-v="${v}" aria-pressed="${ui.show === v}">${x(k)}</button>`).join('')}</div></div>`;
 
+  // 2.1.8: the race series the game has not opened yet (engine/complete_more.py), by their names
+  const shutRaces = () => [...new Set((S.C?.more?.records || []).filter(r=>r && r.open === false).map(r=>r.stage ? `${r.label} (${r.stage})` : r.label))];
+  const raceShut = () => { const n = shutRaces(); return n.length ? `${x('cxYRaceShut', {names:n.join(', ')})} ${x('cxRecWhy')}` : ''; };
   function lineRow(l, a) {
     const p = LINE_PICK[l.key], full = lineFull(l), picked = linePicked(l.key), exp = EXP_LINES.has(l.key), al = p?.[0] === 'act' ? actLine(p[1]) : null;
     const raise = full && canRaise(al), again = full && !raise && lineReady(l.key) && S.again?.[l.key], moved = a && a.value !== l.value;
-    const absent = Array.isArray(al?.records) ? al.records.filter(r=>r && r.present === false).length : 0;
+    const absent = l.key !== 'races' && Array.isArray(al?.records) ? al.records.filter(r=>r && r.present === false).length : 0;
     let ctl, extra = '';
     if (!p) ctl = full ? pill(x('cxDone'), 'good') : `<span class="cx-why">${x(LINE_WHY[l.key] || 'cxReadOnly')}</span>`;
-    else if (!full && (!lineReady(l.key) || lineHeld(l.key))) ctl = `<span class="cx-why">${x('cxUnread')}</span>`;
+    else if (!full && (!lineReady(l.key) || lineHeld(l.key))) ctl = `<span class="cx-why">${x(lineHeld(l.key) === 'bret' ? 'cxYBretLock' : 'cxUnread')}</span>`;
     else ctl = control({id:'line-' + l.key, picked:picked && (!full || raise || !!again), will:again ? 'cxWillComp' : 'cxPicked', undo:'cxLine', add:'cxLine', data:{k:l.key}, label:exp ? 'cxTry' : 'cxDo', done:full, again:!!again, raise, exp:exp && !full});
     if (absent && (full || picked)) extra += `<p class="cx-row-x">${x(absent === 1 ? 'cxRec1' : 'cxRecN', {n:money(absent), of:money(al.records.length)})} ${x('cxRecWhy')}</p>`;
+    if (l.key === 'races' && raceShut()) extra += `<p class="cx-row-x">${raceShut()}</p>`;
     if (l.key === 'cardsets' && !full) extra += `<p class="cx-row-x">${x('cxZCardHint')}</p>`;         // 1.2.7: the advice that was wrong (#453, #482)
     if (again && !picked) extra += `<p class="cx-row-x">${x('cxAgainWhy')}</p>`;
     const facts = [`<span class="cx-v">${esc(of(l.value, l.of))}${moved ? ` <b>→ ${esc(of(a.value, a.of))}</b>` : ''}</span>`, `<span>${x('cxWorth', {p:l.weight + '%'})}</span>`, l.grade === 'partial' ? `<span>${x('cxPartOnly')}</span>` : '', l.itemsAgree === false ? `<span class="bad">${x('cxNoItems')}</span>` : ''].join('');
@@ -353,12 +382,14 @@ window.CompletionTab = ctx => {
       if (!n) return '';
       const w = list.reduce((s, l)=>s + (l.weight || 0), 0) || n, pc = l => clamp(l.percent ?? (lineFull(l) ? 100 : 0)), avg = get => list.reduce((s, l)=>s + (l.weight || 1) * pc(get(l)), 0) / w;
       const now = avg(l=>l), aft = avg(l=>after[l.key] || l), done = list.filter(lineFull).length, doneA = list.filter(l=>lineFull(after[l.key] || l)).length;
-      const open = list.filter(l=>safe(l) && !linePicked(l.key)), picked = list.filter(l=>linePicked(l.key)), shown = ui.open.has('cat-' + key), f = ui.line[key] || '';
+      const open = list.filter(l=>safe(l) && !linePicked(l.key)), picked = list.filter(l=>linePicked(l.key)), shown = ui.open.has('cat-' + key), f = Object.hasOwn(ui.line, key) ? ui.line[key] : ui.show;
       const act = open.length ? btn(open.length === 1 ? x('cxComplete1') : x('cxCompleteN', {n:open.length}), 'cxCat', {k:key, v:'on'}, '', false, 'cx-cat-' + key)
         : picked.length ? btn(x('cxUndo'), 'cxCat', {k:key, v:'off'}, 'quiet', false, 'cx-cat-' + key) : done === n ? pill(x('cxAllDone'), 'good') : `<span class="cx-why">${x('cxNoSafe')}</span>`;
-      const seg = n > 5 ? `<div class="cx-seg" role="group" aria-label="${x('cxWhich')}">${[['', 'cxFAll'], ['left', 'cxFLeft'], ['done', 'cxFDone']].map(([v, k])=>`<button type="button" id="cx-seg-${key}-${v || 'all'}" data-action="cxFilter" data-k="${key}" data-v="${v}" aria-pressed="${f === v}">${x(k)}</button>`).join('')}</div>` : '';
+      // 2.1.8: on every card (it was only on cards of more than five lines), the Show filter by default
+      const seg = `<div class="cx-seg" role="group" aria-label="${x('cxWhich')}">${SHOW.map(([v, k])=>`<button type="button" id="cx-seg-${key}-${v || 'all'}" data-action="cxFilter" data-k="${key}" data-v="${v}" aria-pressed="${f === v}">${x(k)}</button>`).join('')}</div>`;
+      const shownLines = list.filter(l=>!f || f === (lineFull(l) ? 'done' : 'left'));
       return `<section class="cx-card${picked.length ? ' on' : ''}${shown ? ' open' : ''}" id="cx-card-${key}"><div class="cx-card-h"><span class="cx-ic" aria-hidden="true">${icon(ic)}</span><h4>${x(title)}${key === 'story' ? '' : trial()}</h4><span class="cx-of">${x('cxOfDone', {n:done, of:n})}</span></div><p class="cx-card-d">${x(text)}</p>${bar(now, aft)}${key === 'collect' ? warn(`<p>${x('cxCollWarn')}</p>`) : ''}${doneA > done ? `<p class="cx-gain">${x('cxAfterN', {n:doneA, of:n})}</p>` : ''}<div class="cx-card-a">${act}${picked.length ? `<span class="cx-will">${icon('check')}${x('cxPickedN', {n:picked.length})}</span>` : ''}</div>
-        <button type="button" class="cx-see" id="cx-see-${key}" data-action="cxFold" data-k="cat-${key}" aria-expanded="${shown}">${icon('chevron')}<span>${x('cxSee', {n})}</span></button>${shown ? `${seg}<ul class="cx-lines">${list.filter(l=>!f || f === (lineFull(l) ? 'done' : 'left')).map(l=>lineRow(l, after[l.key])).join('')}</ul>` : ''}</section>`;
+        <button type="button" class="cx-see" id="cx-see-${key}" data-action="cxFold" data-k="cat-${key}" aria-expanded="${shown}">${icon('chevron')}<span>${x('cxSee', {n})}</span></button>${shown ? `${seg}${shownLines.length ? `<ul class="cx-lines">${shownLines.map(l=>lineRow(l, after[l.key])).join('')}</ul>` : note(x(f === 'left' ? 'cxYNoLeft' : 'cxYNoDone'), 'cx-empty')}` : ''}</section>`;
     };
     return (off ? warn(`<p>${off === 1 ? x('cxDisagree1') : x('cxDisagreeN', {n:off})}</p>`) : '') + `<div class="cx-cards">${CATS.map(card).join('')}</div>`;
   }
@@ -367,8 +398,10 @@ window.CompletionTab = ctx => {
   // putting back the records from before it was missed; the others are only shown
   function missed(C) {
     const D = S.P.missedEvents || {}, offerable = e => e.canReoffer ?? (e.kind === 'post' && e.present);
+    const stOf = e => e.state || (e.kind === 'post' ? (e.present ? (e.alreadyOn ? 'opened' : 'unopened') : 'not_reached') : 'unknown');
     const card = e => {
-      const on = !!D[e.key], post = e.kind === 'post', can = offerable(e), st = e.state || (post ? (e.present ? (e.alreadyOn ? 'opened' : 'unopened') : 'not_reached') : 'unknown');
+      const on = !!D[e.key], post = e.kind === 'post', can = offerable(e), st = stOf(e);
+      if (!on && hide(st === 'done')) return '';                                   // 2.1.8 Show: a done event is done
       const text = post && ['missed', 'unopened'].includes(st) ? t('cxEp_' + st) : t('cxE_' + st) || t('cxE_unknown');
       const radio = (m, a, b) => `<label class="cx-check"><input type="radio" name="cx-me-${esc(e.key)}" id="cx-me-${esc(e.key)}-${m}" data-cx="mode" data-k="${esc(e.key)}" data-v="${m}" ${(D[e.key] || C.default) === m ? 'checked' : ''}><span>${x(a)}<small>${x(b)}</small></span></label>`;
       const help = t('cxH_' + e.key);
@@ -376,21 +409,23 @@ window.CompletionTab = ctx => {
         : st === 'missed' && !post ? note(x(e.alreadyOn && e.key === 'noPawsClause' ? 'cxMePawsAgain' : 'cxMeNoWay')) : '';
       return `<article class="cx-event${on ? ' on' : ''}${can ? ' can' : ''}" data-cx-event="${esc(e.key)}"><div class="cx-event-h"><h4>${esc(e.name)}</h4>${can ? (ME_TESTED.has(e.key) || e.status === 'tested' ? tested() : pill(x('cxExpTag'), 'exp')) : ''}</div>${help ? note(esc(help)) : ''}<p class="cx-ev-st ${st === 'missed' ? 'bad' : ''}">${esc(st === 'done' && e.key === 'noPawsClause' ? t('cxMePawsDone') : text)}</p>${bodyHtml}</article>`;
     };
-    return `${note(x('cxMeD'))}${more('me', `<p>${x('cxMeMore')}</p>`)}<div class="cx-events">${(C.events || []).map(card).join('')}</div>${note(x('cxMeFoot'))}`;
+    const cards = (C.events || []).map(card).join('');
+    return `${note(x('cxMeD'))}${more('me', `<p>${x('cxMeMore')}</p>`)}${cards || !ui.show ? `<div class="cx-events">${cards}</div>` : none()}${note(x('cxMeFoot'))}`;
   }
 
   // ---- cheats: one pick unlocks them all (his engine does them as a set); the names are the game's own
   const ARROW = {UP:['↑', 'cxUP'], DOWN:['↓', 'cxDOWN'], LEFT:['←', 'cxLEFT'], RIGHT:['→', 'cxRIGHT']};
   const pad = keys => `<ol class="cx-pad">${(keys || []).filter(k=>ARROW[k]).map(k=>`<li><span aria-hidden="true">${ARROW[k][0]}</span><span class="screen-reader">${x(ARROW[k][1])}</span></li>`).join('')}</ol>`;
   function cheatList() {
-    const all = cheatsAll(), q = ui.cq.trim().toLowerCase();
-    const list = (S.C.cheats?.cheats || []).filter(c=>(!ui.cf || (ui.cf === 'open') === !!c.unlocked) && (!q || [c.name, c.effect, c.condition, phrase(c.effect || ''), phrase(c.condition || '')].join(' ').toLowerCase().includes(q)));
+    const all = cheatsAll(), q = ui.cq.trim().toLowerCase(), cf = ui.cf || (ui.show === 'left' ? 'locked' : ui.show === 'done' ? 'open' : '');   // 2.1.8: the Show filter when this list has none of its own
+    const list = (S.C.cheats?.cheats || []).filter(c=>(!cf || (cf === 'open') === !!c.unlocked) && (!q || [c.name, c.effect, c.condition, phrase(c.effect || ''), phrase(c.condition || '')].join(' ').toLowerCase().includes(q)));
     return list.map(c=>`<li class="cx-cheat${c.unlocked ? ' open' : all ? ' on' : ''}"><div class="cx-cheat-h"><b>${esc(c.name)}</b>${c.unlocked ? pill(x('cxUnlocked'), 'good') : all ? pill(x('cxChWillS'), 'will') : ''}</div>${c.effect ? `<p>${esc(phrase(c.effect))}</p>` : ''}${pad(c.buttons)}${c.condition ? `<p class="cx-cond"><b>${x('cxChTo')}</b> ${esc(phrase(c.condition))}</p>` : ''}</li>`).join('') || `<li class="cx-empty">${x('cxChNo')}</li>`;
   }
   function cheats(C) {
     const has = cheatsHas(), n = C.cheats.length;
     const act = control({id:'cheats', picked:cheatsAll() && !has, will:'cxChWill', undo:'cxCheatsUndo', add:'cxCheats', data:{}, done:has, doneText:'cxChHas', label:'cxChAll'}).replace('{n}', money(n));
-    const seg = [['', 'cxFAll'], ['locked', 'cxChLocked'], ['open', 'cxUnlocked']].map(([v, k])=>`<button type="button" id="cx-chf-${v || 'all'}" data-action="cxCheatF" data-v="${v}" aria-pressed="${ui.cf === v}">${x(k)}</button>`).join('');
+    const cf = ui.cf || (ui.show === 'left' ? 'locked' : ui.show === 'done' ? 'open' : '');
+    const seg = [['', 'cxFAll'], ['locked', 'cxChLocked'], ['open', 'cxUnlocked']].map(([v, k])=>`<button type="button" id="cx-chf-${v || 'all'}" data-action="cxCheatF" data-v="${v}" aria-pressed="${cf === v}">${x(k)}</button>`).join('');
     return `<div class="cx-intro">${note(x('cxChD'))}${tested()}</div><div class="cx-cheat-a">${act}${C.storyFlag?.set ? '' : `<label class="cx-check"><input type="checkbox" id="cx-flag" data-cx="flag" ${S.P.cheats?.story_flag ? 'checked' : ''} ${ctx.blocked() ? 'disabled' : ''}><span>${x('cxChFlag')}<small>${x('cxChFlagD')}</small></span></label>`}</div>
       ${warn(`<p>${x('cxChWarn')}</p>`)}<p class="cx-note how">${x('cxChHow')}</p>
       <div class="cx-find"><label class="cx-search">${icon('search')}<span class="screen-reader">${x('cxChQ')}</span><input class="text-input" type="search" id="cx-cheat-q" data-cx="cq" placeholder="${x('cxChQ')}" value="${esc(ui.cq)}" autocomplete="off" spellcheck="false"></label><div class="cx-seg" role="group">${seg}</div></div>
@@ -401,7 +436,7 @@ window.CompletionTab = ctx => {
   function stunts(C) {
     const on = new Set(S.P.stunts?.groups || []), left = C.groups.filter(g=>g.done < g.count && !on.has(g.id)).length;
     return `${note(x('cxStuntsD', {n:money(C.for100), u:C.uniqueTotal == null ? '–' : money(C.uniqueTotal)}) + ' ' + x('cxStuntsMore'))}${left > 1 ? btn(x('cxStuntsAll'), 'cxStunt', {g:'all'}, '', false, 'cx-b-stunt-all') : ''}${rows(C.groups.map(g=>row(esc(phrase(g.label)), x('cxInSave', {n:money(g.done), of:money(g.count)}),
-      control({id:'stunt-' + g.id, picked:on.has(g.id) && !S.tk.has(g.id), will:'cxWillComp', undo:'cxStuntUndo', add:'cxStunt', data:{g:g.id}, label:'cxMarkAll', done:g.done >= g.count, doneText:'cxAllDone'}), '', on.has(g.id) && !S.tk.has(g.id))).join(''))}${ticks(C)}`;
+      control({id:'stunt-' + g.id, picked:on.has(g.id) && !S.tk.has(g.id), will:'cxWillComp', undo:'cxStuntUndo', add:'cxStunt', data:{g:g.id}, label:'cxMarkAll', done:g.done >= g.count, doneText:'cxAllDone'}), '', on.has(g.id) && !S.tk.has(g.id), g.done >= g.count)).join(''))}${ticks(C)}`;
   }
   // 1.2.7 his stunt challenges on the map (savedit STUNT_OPTIONS; #231, tested on a PS5 by a player): the stunt jumps'
   // challenge box and the base jumps' Par Time Beaten, ticked the way the game ticks them; "Apply again" when his reapply
@@ -411,24 +446,24 @@ window.CompletionTab = ctx => {
     if (!list.length) return '';
     const one = g => { const left = g.count - g.doneExtra, on = ticked(g.id), tAgain = again && (again.groups || []).includes(g.id);
       return row(`${x(g.id === 'jumps' ? 'cxZTickJ' : 'cxZTickB', {n:money(g.doneExtra), of:money(g.count)})} ${trial()}`, '', control({id:'tick-' + g.id, picked:on, will:'cxZTickWill', undo:'cxTickUndo', add:'cxTick', data:{g:g.id},
-        label:'cxZTickDo', vars:{n:money(left)}, done:!left && !tAgain, doneText:'cxAllDone', again:!left && !!tAgain}), '', on); };
+        label:'cxZTickDo', vars:{n:money(left)}, done:!left && !tAgain, doneText:'cxAllDone', again:!left && !!tAgain}), '', on, !left); };
     return `<div class="cx-sub"><h5>${x('cxZTickH')}</h5>${note(x('cxZTickD'))}${rows(list.map(one).join(''))}</div>`;
   }
   const compTypes = C => (C.types || []).filter(q=>q.group === 'animals' || q.group === 'weapons');
   function compendium(C) {
     const on = new Set(S.P.compendium?.groups || []);
     return `${note(x('cxCompD'))}${rows(compTypes(C).map(q=>row(x(q.group === 'animals' ? 'cxAnimals' : 'cxWeapons'), x('cxDiscN', {n:money(q.discovered), of:money(q.candidates)}),
-      control({id:'comp-' + q.group, picked:on.has(q.group), will:'cxWillDisc', undo:'cxUndo', add:'cxAdd', data:{f:'compendium', v:q.group}, label:'cxMarkDisc', done:q.discovered >= q.candidates, doneText:'cxAllDisc'}), '', on.has(q.group))).join(''))}`;
+      control({id:'comp-' + q.group, picked:on.has(q.group), will:'cxWillDisc', undo:'cxUndo', add:'cxAdd', data:{f:'compendium', v:q.group}, label:'cxMarkDisc', done:q.discovered >= q.candidates, doneText:'cxAllDisc'}), '', on.has(q.group), q.discovered >= q.candidates)).join(''))}`;
   }
   function discovery() {
     const list = places(), left = list.filter(p=>p.state !== 'complete');
     return `<div class="cx-intro">${note(x('cxDiscD', {n:list.length - left.length, of:list.length}) + ' ' + x('cxDiscMore'))}${tested()}</div>${rows(row(x('cxEvery'), left.length ? '' : x('cxAllDone'), control({id:'discovery', picked:!!S.P.discovery, will:'cxWillPlaces', undo:'cxUndo', add:'cxAdd', data:{f:'discovery', v:'all'}, label:'cxDiscAll', done:!left.length, doneText:'cxAllDisc'}),
-      left.length ? `<ul class="cx-chips">${left.map(p=>`<li>${esc(p.label)} <b>${money(p.found)}/${money(p.locations)}</b></li>`).join('')}</ul>` : '', !!S.P.discovery))}`;
+      left.length ? `<ul class="cx-chips">${left.map(p=>`<li>${esc(p.label)} <b>${money(p.found)}/${money(p.locations)}</b></li>`).join('')}</ul>` : '', !!S.P.discovery, !left.length))}`;
   }
   function challenges(C) {
     const on = new Set(chalPicked());
     return `${note(x('cxChalD', {n:money(C.done ?? 0)}) + ' ' + x('cxChalMore'))}${C.categories.some(c=>c.done < c.of && !on.has(c.key)) ? btn(x('cxChalAll'), 'cxAdd', {f:'challenges', v:'all'}, '', false, 'cx-b-chal-all') : ''}${rows(C.categories.map(c=>row(esc(phrase(c.label)), x('cxCompleted', {n:c.done, of:c.of}),
-      control({id:'chal-' + c.key, picked:on.has(c.key), will:'cxWillComp', undo:'cxUndo', add:'cxAdd', data:{f:'challenges', v:c.key}, label:'cxDo', done:c.done >= c.of, doneText:'cxAllDone'}), singles(c, on.has(c.key)), on.has(c.key))).join(''))}`;
+      control({id:'chal-' + c.key, picked:on.has(c.key), will:'cxWillComp', undo:'cxUndo', add:'cxAdd', data:{f:'challenges', v:c.key}, label:'cxDo', done:c.done >= c.of, doneText:'cxAllDone'}), singles(c, on.has(c.key)), on.has(c.key), c.done >= c.of)).join(''))}`;
   }
   // 1.2.7: a kind's open challenges one by one (his #308), with their names where the game's text has one
   function singles(c, whole) {
@@ -440,49 +475,55 @@ window.CompletionTab = ctx => {
   function gyms(C) {
     const list = C.gyms || [], n = list.filter(g=>g.owned).length;
     return `<div class="cx-intro">${note(x('cxGymsD', {n}) + ' ' + x('cxGymsMore'))}${tested()}</div>${rows(row(x('cxGymsAll'), x('cxOf', {n, of:list.length}), control({id:'gyms', picked:!!S.P.gyms, will:'cxWillAdd', undo:'cxUndo', add:'cxAdd', data:{f:'gyms', v:'all'}, label:'cxAddAll', done:n >= list.length, doneText:'cxAllOwned'}),
-      `<ul class="cx-chips">${list.map(g=>`<li class="${g.owned ? 'good' : ''}">${esc(g.label)}${g.owned ? ` <small>${x('cxOwned')}</small>` : g.grade !== 'confirmed' ? ` <small>${x('cxNotSeen')}</small>` : ''}</li>`).join('')}</ul>`, !!S.P.gyms))}`;
+      `<ul class="cx-chips">${list.filter(g=>!hide(!!g.owned)).map(g=>`<li class="${g.owned ? 'good' : ''}">${esc(g.label)}${g.owned ? ` <small>${x('cxOwned')}</small>` : g.grade !== 'confirmed' ? ` <small>${x('cxNotSeen')}</small>` : ''}</li>`).join('')}</ul>`, !!S.P.gyms, n >= list.length))}`;
   }
   function meditation(C) {
     const m = C.meditation;
-    return `${note(x('cxMedD', {n:m.done, of:m.total}) + ' ' + x('cxMedMore'))}${rows(row(x('cxMedEvery'), x('cxOfDone', {n:m.done, of:m.total}), control({id:'activities', picked:!!S.P.activities, will:'cxWillComp', undo:'cxUndo', add:'cxAdd', data:{f:'activities', v:'all'}, label:'cxDoAll', done:m.done >= m.total, doneText:'cxAllDone'}), '', !!S.P.activities))}`;
+    // 2.1.8: what the game shows after (the spots are kept on the map for more meditations)
+    return `${note(x('cxMedD', {n:m.done, of:m.total}) + ' ' + x('cxMedMore') + ' ' + x('cxYMedMap'))}${rows(row(x('cxMedEvery'), x('cxOfDone', {n:m.done, of:m.total}), control({id:'activities', picked:!!S.P.activities, will:'cxWillComp', undo:'cxUndo', add:'cxAdd', data:{f:'activities', v:'all'}, label:'cxDoAll', done:m.done >= m.total, doneText:'cxAllDone'}), '', !!S.P.activities, m.done >= m.total))}`;
   }
   // robberies and fencing: each line marked as the game records it
   function robLines(feat, C, intro) {
     const on = new Set(S.P[feat]?.lines || []), open = C.lines.filter(l=>!l.done && !on.has(l.key));
-    return `${intro}${open.length > 1 ? btn(x('cxDoAll'), 'cxRob', {f:feat, v:'all'}, '', false, `cx-b-${feat}-all`) : ''}${rows(C.lines.map(l=>row(esc(phrase(sentence(l.label))), esc(of(l.value, l.of)), control({id:`${feat}-${l.key}`, picked:on.has(l.key), will:'cxWillComp', undo:'cxRobUndo', add:'cxRob', data:{f:feat, v:l.key}, label:'cxDo', done:l.done, again:!!S.again?.[feat === 'fencing' && l.key === 'vehicles' ? 'vehiclesfenced' : l.key]}), '', on.has(l.key))).join(''))}`;
+    return `${intro}${open.length > 1 ? btn(x('cxDoAll'), 'cxRob', {f:feat, v:'all'}, '', false, `cx-b-${feat}-all`) : ''}${rows(C.lines.map(l=>row(esc(phrase(sentence(l.label))), esc(of(l.value, l.of)), control({id:`${feat}-${l.key}`, picked:on.has(l.key), will:'cxWillComp', undo:'cxRobUndo', add:'cxRob', data:{f:feat, v:l.key}, label:'cxDo', done:l.done, again:!!S.again?.[feat === 'fencing' && l.key === 'vehicles' ? 'vehiclesfenced' : l.key]}), '', on.has(l.key), !!l.done)).join(''))}`;
   }
   const robberies = C => robLines('robberies', C, note(x('cxRobD')) + more('rob', `<p>${x('cxRobMore', {n:C.vaultBanks?.length ?? 5, of:C.lines.find(l=>l.key === 'vaults')?.of ?? 8, v:C.likelyVaults?.length ?? 13})}</p>`));
   const fencing = C => robLines('fencing', C, note(x('cxFenceD') + ' ' + x('cxFenceMore')));
   function courses(l) {
     const on = srPicked(), below = new Set(belowGold()), n = [...below].filter(id=>on.has(id)).length, open = ui.open.has('courses');
     const course = i => { const gold = (i.medal || 0) >= 4, tick = gold || on.has(i.id);
+      if (hide(gold)) return '';                                                   // 2.1.8 Show: a course at gold is done
       return `<li><label class="cx-course${gold ? ' gold' : tick ? ' on' : ''}"><input type="checkbox" id="cx-sr-${esc(i.id.replace('/', '-'))}" data-cx="sr" data-k="${esc(i.id)}" ${tick ? 'checked' : ''} ${gold || ctx.blocked() ? 'disabled' : ''}><span>${x('cxT_' + i.tier)}</span><small class="m-${esc(i.medalName || 'none')}">${x('cxM_' + (i.medalName || 'none'))}</small></label></li>`; };
-    const range = r => { const list = l.items.filter(i=>i.range === r); return `<div class="cx-range"><h6>${esc(list[0].rangeLabel || r)}</h6><ul>${list.map(course).join('')}</ul></div>`; };
-    return `<div class="cx-courses"><button type="button" class="cx-see" id="cx-courses" data-action="cxFold" data-k="courses" aria-expanded="${open}">${icon('chevron')}<span>${x('cxCourses')}</span>${n ? ` <b>${x('cxPickedN', {n})}</b>` : ''}</button>${open ? `${note(x('cxCoursesD'))}<div class="cx-acts">${btn(x('cxPickAll'), 'cxSrAll', {}, '', !below.size || n >= below.size, 'cx-sr-all')}${btn(x('cxNone'), 'cxSrNone', {}, 'quiet', !n, 'cx-sr-none')}</div>${(l.venues || []).map(v=>`<h5>${esc(v.label)}</h5><div class="cx-ranges">${[...new Set(l.items.filter(i=>i.venue === v.id).map(i=>i.range))].map(range).join('')}</div>`).join('')}` : ''}</div>`;
+    const range = r => { const list = l.items.filter(i=>i.range === r), li = list.map(course).join(''); return li ? `<div class="cx-range"><h6>${esc(list[0].rangeLabel || r)}</h6><ul>${li}</ul></div>` : ''; };
+    return `<div class="cx-courses"><button type="button" class="cx-see" id="cx-courses" data-action="cxFold" data-k="courses" aria-expanded="${open}">${icon('chevron')}<span>${x('cxCourses')}</span>${n ? ` <b>${x('cxPickedN', {n})}</b>` : ''}</button>${open ? `${note(x('cxCoursesD'))}<div class="cx-acts">${btn(x('cxPickAll'), 'cxSrAll', {}, '', !below.size || n >= below.size, 'cx-sr-all')}${btn(x('cxNone'), 'cxSrNone', {}, 'quiet', !n, 'cx-sr-none')}</div>${(l.venues || []).map(v=>{ const r = [...new Set(l.items.filter(i=>i.venue === v.id).map(i=>i.range))].map(range).join(''); return r ? `<h5>${esc(v.label)}</h5><div class="cx-ranges">${r}</div>` : ''; }).join('') || (ui.show ? none() : '')}` : ''}</div>`;
   }
   function activities(C) {
-    const on = new Set(S.P.activities2?.lines || []), open = C.lines.filter(l=>!l.done_line && l.counter < l.of && !on.has(l.key) && l.key !== 'bret');
+    const on = new Set(S.P.activities2?.lines || []), open = C.lines.filter(l=>!l.done_line && l.counter < l.of && !on.has(l.key) && (l.key !== 'bret' || bretOpen()));
     // 1.2.7: the range rewards come per range on quit or fail, not on a finish (his #378, #390); a slower race challenge
     // sets its medal back (#278); the range cheats come with the gold (his RANGE CHEATS, #366)
-    const help = l => l.key === 'shootingranges' ? ['cxHSr', 'cxHSr2', 'cxZHSr3', 'cxZCheats'] : l.confidence === 'verified' ? ['cxHPlayed'] : l.key === 'races' ? ['cxHRaces', 'cxHRacesT'] : l.key === 'drones' ? ['cxHDrones', 'cxHDronesT'] : l.key === 'bret' ? ['cxHBret'] : l.key === 'racechallenges' ? ['cxHCount', 'cxZRaceSlow'] : ['cxHCount'];
+    // 2.1.8: every race series (engine/complete_more.py) and the ones not open yet; the race challenges written whole;
+    // Bret's decks as a normal line, or why they wait
+    const help = l => l.key === 'shootingranges' ? ['cxHSr', 'cxHSr2', 'cxZHSr3', 'cxZCheats'] : l.confidence === 'verified' ? ['cxHPlayed'] : l.key === 'races' ? ['cxYRaces', 'cxHRacesT'] : l.key === 'drones' ? ['cxHDrones', 'cxHDronesT'] : l.key === 'bret' ? [bretOpen() ? 'cxYBret' : 'cxYBretLock'] : l.key === 'racechallenges' ? ['cxYRaceGold', 'cxZRaceSlow'] : ['cxHCount'];
     const cheatsNow = l => { const it = l.cheats?.items || []; return it.length ? ' ' + x('cxZCheatsHas', {n:it.filter(i=>i.unlocked).length}) : ''; };
     const line = l => { const k = l.key, some = k === 'shootingranges' && S.P.activities2?.courses?.length;
-      let ctl = control({id:'act-' + k, picked:on.has(k), will:'cxWillComp', undo:'cxActUndo', add:'cxAct', data:{v:k}, label:'cxDo', done:l.counter >= l.of, again:!!S.again?.[k], raise:canRaise(l), exp:k === 'bret' && l.counter < l.of});
+      let ctl = k === 'bret' && !bretOpen() && l.counter < l.of ? `<span class="cx-why">${x('cxYBretLock')}</span>`
+        : control({id:'act-' + k, picked:on.has(k), will:'cxWillComp', undo:'cxActUndo', add:'cxAct', data:{v:k}, label:'cxDo', done:l.counter >= l.of, again:!!S.again?.[k], raise:canRaise(l)});
       if (on.has(k) && some) ctl = ctl.replace(x('cxWillComp'), some === 1 ? x('cxCourse1') : x('cxCourseN', {n:some}));
-      return row(esc(phrase(sentence(l.label))), `<span class="cx-v">${esc(of(l.counter, l.of))}</span> · ${help(l).map(h=>x(h)).join(' ')}${k === 'shootingranges' ? cheatsNow(l) : ''}${oldSilver(l) ? ' ' + x('cxSilver') : ''}`, ctl, k === 'shootingranges' && (l.items || []).length ? courses(l) : '', on.has(k)) + (k === 'races' ? vc() : ''); };
-    const vc = () => { const v = C.vc; return !v ? '' : row(esc(v.label), `<span class="cx-v">${esc(of(v.counter, v.of))}</span> · ${x('cxReward')} ${esc(v.reward)}${v.available ? '' : '. ' + x('cxUnread')}`, !v.available ? '' : control({id:'act-vc', picked:on.has('vc') && !v.done_line, will:'cxWillComp', undo:'cxActUndo', add:'cxAct', data:{v:'vc'}, label:'cxDo', done:v.done_line}), '', on.has('vc')); };
+      const shut = k === 'races' ? raceShut() : '';
+      return row(esc(phrase(sentence(l.label))), `<span class="cx-v">${esc(of(l.counter, l.of))}</span> · ${help(l).map(h=>x(h)).join(' ')}${k === 'shootingranges' ? cheatsNow(l) : ''}${oldSilver(l) ? ' ' + x('cxSilver') : ''}${shut ? ' ' + shut : ''}`, ctl, k === 'shootingranges' && (l.items || []).length ? courses(l) : '', on.has(k), l.counter >= l.of) + (k === 'races' ? vc() : ''); };
+    const vc = () => { const v = C.vc; return !v ? '' : row(esc(v.label), `<span class="cx-v">${esc(of(v.counter, v.of))}</span> · ${x('cxReward')} ${esc(v.reward)}${v.available ? '' : '. ' + x('cxUnread')}`, !v.available ? '' : control({id:'act-vc', picked:on.has('vc') && !v.done_line, will:'cxWillComp', undo:'cxActUndo', add:'cxAct', data:{v:'vc'}, label:'cxDo', done:v.done_line}), '', on.has('vc'), !!v.done_line); };
     return `${note(x('cxActsD'))}${open.length > 1 ? btn(x('cxDoAll'), 'cxAct', {v:'all'}, '', false, 'cx-b-act-all') : ''}${rows(C.lines.map(line).join(''))}`;
   }
   function hoops(C) {
     const all = C.scored >= C.total;
     return `<div class="cx-intro">${note(x('cxHoopsD', {f:C.found, s:C.scored}))}${tested()}</div>${more('hoops', `<p>${x('cxHoopsMore')}</p>`)}${rows(row(x('cxHoopsEvery'), x('cxScored', {n:C.scored, of:C.total}) + (all && C.mapToComplete ? ' ' + x('cxHoopsMap', {n:C.mapToComplete}) : ''),
-      control({id:'hoops', picked:!!S.P.hoops, will:'cxWillScore', undo:'cxUndo', add:'cxAdd', data:{f:'hoops', v:'all'}, label:all ? 'cxMapDo' : 'cxScoreAll', done:all && !C.mapToComplete, doneText:'cxAllScored'}), '', !!S.P.hoops))}`;
+      control({id:'hoops', picked:!!S.P.hoops, will:'cxWillScore', undo:'cxUndo', add:'cxAdd', data:{f:'hoops', v:'all'}, label:all ? 'cxMapDo' : 'cxScoreAll', done:all && !C.mapToComplete, doneText:'cxAllScored'}), '', !!S.P.hoops, all && !C.mapToComplete))}`;
   }
   function vehicles(C) {
     const adds = C.min ? C.min.adds : C.needed, can = C.min ? C.min.adds : C.candidates, on = !!S.P.vehicles;
     const ctl = on ? control({id:'vehicles', picked:true, will:'cxWillPlaces', undo:'cxUndo', data:{f:'vehicles'}})
       : `${!C.needed ? pill(x('cxDone'), 'good') : !can ? pill(x('cxNoCand')) : btn(x('cxVehDo'), 'cxAdd', {f:'vehicles', v:'min'}, '', false, 'cx-b-vehicles')}${C.all?.adds ? btn(x('cxDiscAll'), 'cxAdd', {f:'vehicles', v:'all'}, '', false, 'cx-b-vehicles-all') : pill(x('cxAllDisc'), 'good')}`;
-    return `${note(x('cxVehD', {n:money(C.checklist.value), of:money(C.checklist.of)}))}${more('veh', `<p>${x('cxVehMore')}</p>`)}${rows(row(x('cxVehN', {n:money(adds)}), x('cxVehR', {n:money(C.min ? C.min.reaches : C.checklist.value + C.needed), of:money(C.checklist.of), c:money(C.candidates)}), ctl, '', on))}`;
+    return `${note(x('cxVehD', {n:money(C.checklist.value), of:money(C.checklist.of)}))}${more('veh', `<p>${x('cxVehMore')}</p>`)}${rows(row(x('cxVehN', {n:money(adds)}), x('cxVehR', {n:money(C.min ? C.min.reaches : C.checklist.value + C.needed), of:money(C.checklist.of), c:money(C.candidates)}), ctl, '', on, !C.needed))}`;
   }
   // collectibles: the proven kinds and the experimental ones
   const COLL = ['magazines', 'bookswaps', 'cards', 'watches', 'magazinestyles', 'flamingos'];
@@ -497,7 +538,7 @@ window.CompletionTab = ctx => {
     // 1.2.7 his CARD SETS (#403, tested on an Xbox): one player per set stays on the map for Don't Touch My Deck
     const sets = cards?.setsButOne ? `<label class="cx-check"><input type="checkbox" id="cx-sets" data-cx="sets" ${o.sets ? 'checked' : ''} ${ctx.blocked() ? 'disabled' : ''}><span>${x('cxZSets')} ${trial()}<small>${x('cxZSetsD')}</small></span></label>${left.length ? `<button type="button" class="cx-see" id="cx-setsleft" data-action="cxFold" data-k="setsleft" aria-expanded="${shown}">${icon('chevron')}<span>${x('cxZSetsLeft')}</span></button>${shown ? `<ul class="cx-chips">${left.map(q=>`<li>${esc(q.name)}: ${esc((q.leftOut || []).join(', '))}</li>`).join('')}</ul>` : ''}` : ''}` : '';
     const pocket = `<div class="cx-pocket">${sets}<label class="cx-check"><input type="checkbox" id="cx-give" data-cx="give" ${o.give || o.sets ? 'checked' : ''} ${ctx.blocked() || o.sets ? 'disabled' : ''}><span>${x('cxGive')}<small>${x('cxZGiveD')}</small></span></label><label class="cx-who"><span>${x('cxWho')}</span><select id="cx-who" data-cx="who" ${ctx.blocked() ? 'disabled' : ''}>${['lucia', 'jason'].map(w=>`<option value="${w}" ${o.who === w ? 'selected' : ''}>${w === 'lucia' ? 'Lucia' : 'Jason'}</option>`).join('')}</select></label></div>`;
-    return `${note(x('cxCollD'))}${warn(`<p>${x('cxCollWarn')}</p>`)}${rows(collCats(C).map(c=>row(x('cxK_' + c.key), help(c), c.blocked ? pill(x('cxUnread')) : control({id:'coll-' + c.key, picked:on.has(c.key), will:'cxWillFound', undo:'cxCollUndo', add:'cxColl', data:{v:c.key}, label:'cxMarkFound', done:collFull(c), doneText:'cxAllFound', exp:EXP_COLL.includes(c.key)}), c.key === 'cards' ? pocket : '', on.has(c.key))).join('') + repairRows(C))}${flamingos(C)}`;
+    return `${note(x('cxCollD'))}${warn(`<p>${x('cxCollWarn')}</p>`)}${rows(collCats(C).map(c=>row(x('cxK_' + c.key), help(c), c.blocked ? pill(x('cxUnread')) : control({id:'coll-' + c.key, picked:on.has(c.key), will:'cxWillFound', undo:'cxCollUndo', add:'cxColl', data:{v:c.key}, label:'cxMarkFound', done:collFull(c), doneText:'cxAllFound', exp:EXP_COLL.includes(c.key)}), c.key === 'cards' ? pocket : '', on.has(c.key), collFull(c))).join('') + repairRows(C))}${flamingos(C)}`;
   }
   // his undo repairs: a row each, only with "Include experiments" on and only when his read reports something to undo
   function repairRows(C) {
@@ -538,12 +579,14 @@ window.CompletionTab = ctx => {
   // ---- what is left to play (read only)
   function tasks(C) {
     const np = (C.sideMissions || []).some(m=>m.title) ? C.sideMissions.filter(m=>m.state !== 'done') : C.notPassed || [], named = np.filter(m=>m.title), un = np.length - named.length;
-    return `${note(x('cxTasksD', {n:money(C.checklist.value), of:money(C.checklist.of)}) + ' ' + (C.left > 0 ? x('cxTasksLeft', {n:money(C.left)}) : x('cxTasksFull')))}${named.length ? `${note(x('cxTasksSide'))}<ul class="cx-chips">${named.map(m=>`<li>${esc(m.title)}</li>`).join('')}${un ? `<li>${esc(t('cxTasksUn').replace('{n}', un).replace(/^\s*[,，、]\s*/,''))}</li>` : ''}</ul>` : ''}`;
+    // 2.1.8 Show: these are the tasks left to play (none of them is done)
+    return `${note(x('cxTasksD', {n:money(C.checklist.value), of:money(C.checklist.of)}) + ' ' + (C.left > 0 ? x('cxTasksLeft', {n:money(C.left)}) : x('cxTasksFull')))}${named.length && !hide(false) ? `${note(x('cxTasksSide'))}<ul class="cx-chips">${named.map(m=>`<li>${esc(m.title)}</li>`).join('')}${un ? `<li>${esc(t('cxTasksUn').replace('{n}', un).replace(/^\s*[,，、]\s*/,''))}</li>` : ''}</ul>` : ''}`;
   }
   const gangLeft = C => (C.locations || []).filter(l=>!l.cleared && l.counted !== false);
   function gangs(C) {
     const left = gangLeft(C), name = Object.fromEntries((C.gangs || []).map(g=>[g.key, g.name]));
-    return `${note(x('cxGangsD', {n:money(C.checklist.value), of:money(C.checklist.of)}) + ' ' + x('cxWhyGangs'))}${left.length ? `<p class="cx-note"><b>${x('cxGangsLeft', {n:left.length})}</b></p><div class="cx-table" tabindex="0" role="region" aria-label="${x('cxGangs')}"><table><thead><tr><th>${x('cxGOp')}</th><th>${x('cxGGang')}</th><th>${x('cxFlState')}</th></tr></thead><tbody>${left.map(l=>`<tr><td>${esc(l.label || l.owner || l.id)}${l.hint ? `<small>${esc(l.hint)}</small>` : ''}</td><td>${esc(name[l.gang] || l.gang || '')}</td><td>${esc(phrase(l.state || ''))}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+    // 2.1.8 Show: the operations left (none of them is done)
+    return `${note(x('cxGangsD', {n:money(C.checklist.value), of:money(C.checklist.of)}) + ' ' + x('cxWhyGangs'))}${left.length && !hide(false) ? `<p class="cx-note"><b>${x('cxGangsLeft', {n:left.length})}</b></p><div class="cx-table" tabindex="0" role="region" aria-label="${x('cxGangs')}"><table><thead><tr><th>${x('cxGOp')}</th><th>${x('cxGGang')}</th><th>${x('cxFlState')}</th></tr></thead><tbody>${left.map(l=>`<tr><td>${esc(l.label || l.owner || l.id)}${l.hint ? `<small>${esc(l.hint)}</small>` : ''}</td><td>${esc(name[l.gang] || l.gang || '')}</td><td>${esc(phrase(l.state || ''))}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
   }
 
   // ---- 1.2.7: the extras of Save Garage 1.58 to 1.63.1, each a Trial (sgx/storyfixes, heistprep, rangerewards, encounters,
@@ -555,15 +598,15 @@ window.CompletionTab = ctx => {
     const D = S.P.storyFixes || {};
     return rows((C.fixes || []).map(f=>{ const raul = f.key === 'raulCall', st = SF_STATES.includes(f.state) ? f.state : 'unknown', on = !!D[f.key];
       const ctl = f.canFix ? control({id:'sf-' + f.key, picked:on, will:'cxPicked', undo:'cxSfUndo', add:'cxSf', data:{k:f.key}, label:'cxZSfDo'}) : '';
-      return row(`${raul ? x('cxZSfRaul') : esc(f.name)} ${trial()}`, `${raul ? x('cxZSfRaulD') + ' ' : ''}${x('cxZSf_' + st)}`, ctl, on ? note(x('cxZSfAfter')) : '', on); }).join(''));
+      return row(`${raul ? x('cxZSfRaul') : esc(f.name)} ${trial()}`, `${raul ? x('cxZSfRaulD') + ' ' : ''}${x('cxZSf_' + st)}`, ctl, on ? note(x('cxZSfAfter')) : '', on, !f.canFix); }).join(''));
   }
   const HP_WHY = ['heist_done', 'not_active', 'no_missing_link', 'out_of_step', 'no_towers', 'all_towers'], hpWhy = w => x('cxZHpW_' + (HP_WHY.includes(w) ? w : 'not_active'));
   function heistPrep(C) {
     const I = C.intel, T = C.towers, P = S.P.heistPrep || {};
     const intel = !I ? '' : row(`${x('cxZIntel')} ${trial()}`, `${x('cxZIntelD')} ${I.have || I.why === 'has_intel' ? x('cxZIntelHas') : I.canAdd ? '' : hpWhy(I.why)}`,
-      I.canAdd ? control({id:'hp-intel', picked:!!P.intel, will:'cxPicked', undo:'cxHpUndo', add:'cxHp', data:{k:'intel'}, label:'cxZIntelDo'}) : '', '', !!P.intel);
+      I.canAdd ? control({id:'hp-intel', picked:!!P.intel, will:'cxPicked', undo:'cxHpUndo', add:'cxHp', data:{k:'intel'}, label:'cxZIntelDo'}) : '', '', !!P.intel, !I.canAdd);
     const towers = !T ? '' : row(`${x('cxZTowers', {n:T.count, of:T.of})} ${pill(x('cxExpTag'), 'exp')}`, `${x('cxZTowersD')} ${T.canRaise ? '' : hpWhy(T.why)}`,
-      !T.canRaise ? '' : !ui.exp && !P.towers ? onlyExp() : control({id:'hp-towers', picked:!!P.towers, will:'cxPicked', undo:'cxHpUndo', add:'cxHp', data:{k:'towers'}, label:'cxZTowersDo'}), '', !!P.towers);
+      !T.canRaise ? '' : !ui.exp && !P.towers ? onlyExp() : control({id:'hp-towers', picked:!!P.towers, will:'cxPicked', undo:'cxHpUndo', add:'cxHp', data:{k:'towers'}, label:'cxZTowersDo'}), '', !!P.towers, !T.canRaise);
     return rows(intel + towers);
   }
   const srWhole = () => !!S.P.activities2?.lines?.includes('shootingranges') && !S.P.activities2.courses && !S.P.activities2.medals;
@@ -571,34 +614,36 @@ window.CompletionTab = ctx => {
     const on = !!S.P.rangeRewards, goldAll = C.gold >= C.courses || srWhole();
     const ctl = !C.missing ? pill(x('cxAllDone'), 'good') : on ? control({id:'rr', picked:true, will:'cxPicked', undo:'cxUndo', data:{f:'rangeRewards'}})
       : !ui.exp ? onlyExp() : !goldAll ? `<span class="cx-why">${x('cxZRrGold', {n:C.gold, of:C.courses})}</span>` : control({id:'rr', add:'cxRr', data:{}, label:'cxZRrDo', vars:{n:C.missing}, exp:true});
-    return `${note(x('cxZRrD'))}${rows(row(x('cxZRrN', {n:C.given, of:C.total}), '', ctl, `<ul class="cx-chips">${(C.rewards || []).map(r=>`<li class="${r.given ? 'good' : ''}">${esc(r.name || r.id)}${r.given ? ` <small>${x('cxDone')}</small>` : ''}</li>`).join('')}</ul>`, on))}`;
+    return `${note(x('cxZRrD'))}${rows(row(x('cxZRrN', {n:C.given, of:C.total}), '', ctl, `<ul class="cx-chips">${(C.rewards || []).filter(r=>!hide(!!r.given)).map(r=>`<li class="${r.given ? 'good' : ''}">${esc(r.name || r.id)}${r.given ? ` <small>${x('cxDone')}</small>` : ''}</li>`).join('')}</ul>`, on, !C.missing))}`;
   }
   function encounters(C) {
     const picked = new Set(S.P.encounters?.families || []), o = C.others || {};
     const one = f => { const on = picked.has(f.id), tested = x(f.tested === 'ps5' ? 'cxZEncP' : 'cxZEncX');
       const ctl = !f.canReset ? (f.records ? `<span class="cx-why">${x('cxZEncFree')}</span>` : '') : on ? control({id:'enc-' + f.id, picked:true, will:'cxPicked', undo:'cxEncUndo', data:{k:f.id}})
         : !ui.exp ? onlyExp() : control({id:'enc-' + f.id, add:'cxEnc', data:{k:f.id}, label:'cxZEncDo', exp:true});
-      return row(`${esc(encName(f.id))} ${pill(x('cxExpTag'), 'exp')}`, `${f.records ? x('cxZEncRec', {n:f.records, m:f.never}) : x('cxZEncNone')} ${tested}`, ctl, '', on); };
+      return row(`${esc(encName(f.id))} ${pill(x('cxExpTag'), 'exp')}`, `${f.records ? x('cxZEncRec', {n:f.records, m:f.never}) : x('cxZEncNone')} ${tested}`, ctl, '', on, !f.canReset); };
     return `${note(x('cxZEncD'))}${rows((C.families || []).map(one).join(''))}${o.families ? note(x('cxZEncOthers', {n:o.families})) : ''}`;
   }
   function awards(C) {
     const on = !!S.P.awards, full = C.done >= C.of;
     const ctl = full ? pill(x('cxAllDone'), 'good') : on ? control({id:'awards', picked:true, will:'cxPicked', undo:'cxUndo', data:{f:'awards'}}) : !ui.exp ? onlyExp()
       : control({id:'awards', add:'cxAw', data:{}, label:'cxZAwDo', vars:{n:C.of}, exp:true});
-    return `${warn(`<p>${x('cxTrophy')}</p>`)}${rows(row(`${x('cxZAw')} ${pill(x('cxExpTag'), 'exp')}`, `${x('cxOf', {n:C.done, of:C.of})} · ${x('cxZAwD', {of:C.of})}`, ctl, '', on))}`;
+    return `${warn(`<p>${x('cxTrophy')}</p>`)}${rows(row(`${x('cxZAw')} ${pill(x('cxExpTag'), 'exp')}`, `${x('cxOf', {n:C.done, of:C.of})} · ${x('cxZAwD', {of:C.of})}`, ctl, '', on, full))}`;
   }
   const otOffered = C => (C.tasks || []).filter(q=>q.state === 'offered');
   function sidemissions(C) {
     const offered = otOffered(C), picked = new Set(S.P.sidemissions?.tasks || []);
-    const list = !offered.length ? note(x('cxZOtNone')) : !ui.exp ? onlyExp()
+    // 2.1.8 Show: the tasks offered are all left to do
+    const list = !offered.length ? note(x('cxZOtNone')) : hide(false) ? none() : !ui.exp ? onlyExp()
       : `<div class="cx-acts">${btn(x('cxZOtAll', {n:offered.length}), 'cxOtAll', {}, '', picked.size >= offered.length, 'cx-ot-all')}${btn(x('cxNone'), 'cxOtNone', {}, 'quiet', !picked.size, 'cx-ot-none')}</div><ul class="cx-chips">${offered.map(q=>`<li><label class="cx-check"><input type="checkbox" id="cx-ot-${esc(q.id)}" data-cx="ot" data-k="${esc(q.id)}" ${picked.has(q.id) ? 'checked' : ''} ${ctx.blocked() ? 'disabled' : ''}><span>${esc(q.title || tv('cxZOtUnnamed', {id:q.id}))}</span></label></li>`).join('')}</ul>`;
     return `<div class="cx-intro">${note(x('cxZOtD'))}${pill(x('cxExpTag'), 'exp')}</div>${note(x('cxZOtN', {n:offered.length}))}${list}`;
   }
   function missions(C) {                                                          // read only: the story, chapter by chapter
     const next = (C.missions || []).find(m=>m.id === C.upNext);
-    const chapter = c => { const k = 'mi-' + c.n, open = ui.open.has(k), list = (C.missions || []).filter(m=>m.chapter === c.n);
-      return `<div class="cx-sub"><button type="button" class="cx-see" id="cx-mi-${c.n}" data-action="cxFold" data-k="${k}" aria-expanded="${open}">${icon('chevron')}<span>${x('cxZMiCh', {n:c.n})} · ${x('cxZMiOf', {n:c.done, of:c.of})}</span></button>${bar(c.of ? c.done / c.of * 100 : 0)}${open ? `<ul class="cx-chips">${list.map(m=>`<li class="${m.done ? 'good' : ''}">${esc(m.title || m.id)}${m.optional ? ` <small>${x('cxZMiOpt')}</small>` : ''}${m.done ? ` <small>${x('cxDone')}</small>` : ''}</li>`).join('')}</ul>` : ''}</div>`; };
-    return `${note(x('cxZMiD'))}${next ? `<p class="cx-note"><b>${x('cxZMiNext', {m:next.title || next.id})}</b></p>` : ''}${(C.chapters || []).map(chapter).join('')}`;
+    const chapter = c => { const k = 'mi-' + c.n, open = ui.open.has(k), list = (C.missions || []).filter(m=>m.chapter === c.n && !hide(!!m.done));   // 2.1.8 Show
+      return `<div class="cx-sub"><button type="button" class="cx-see" id="cx-mi-${c.n}" data-action="cxFold" data-k="${k}" aria-expanded="${open}">${icon('chevron')}<span>${x('cxZMiCh', {n:c.n})} · ${x('cxZMiOf', {n:c.done, of:c.of})}</span></button>${bar(c.of ? c.done / c.of * 100 : 0)}${open ? chips(list.map(m=>`<li class="${m.done ? 'good' : ''}">${esc(m.title || m.id)}${m.optional ? ` <small>${x('cxZMiOpt')}</small>` : ''}${m.done ? ` <small>${x('cxDone')}</small>` : ''}</li>`)) : ''}</div>`; };
+    const shown = (C.chapters || []).filter(c=>!(ui.show === 'left' && c.done >= c.of) && !(ui.show === 'done' && !c.done));   // 2.1.8 Show
+    return `${note(x('cxZMiD'))}${next ? `<p class="cx-note"><b>${x('cxZMiNext', {m:next.title || next.id})}</b></p>` : ''}${shown.map(chapter).join('') || (ui.show ? none() : '')}`;
   }
   // Export progress (his progexport.py, 1.60.0): read only, a file to save
   const exportBox = () => `<section class="cx-export" id="cx-export"><header class="cx-h"><h3>${x('cxZExH')}</h3><p>${x('cxZExD')}</p></header><div class="cx-acts">${btn(x('cxZExCsv'), 'cxExport', {f:'csv'}, '', false, 'cx-ex-csv')}${btn(x('cxZExJson'), 'cxExport', {f:'json'}, 'quiet', false, 'cx-ex-json')}</div>${S.ex ? `<p class="cx-note" role="status" id="cx-ex-st">${esc(S.ex)}</p>` : ''}</section>`;
@@ -625,7 +670,7 @@ window.CompletionTab = ctx => {
     const h = (key, text, sub = '') => `<header class="cx-h"><h3>${x(key)}</h3>${sub ? `<p>${x(sub)}</p>` : ''}</header>`;
     return `<div class="cx" id="completion"><p class="cx-credit">${trial()}</p>
       ${hero()}${bad.length ? `<div id="cx-missing">${warn(`<p>${x('cxMissing')} <b>${bad.map(k=>x(PART_NAME[k])).join(', ')}</b>. ${x('cxRest')}</p><p>${x('cxEarly')}</p>`)}</div>` : ''}
-      ${h('cxChecklist')}${checklist()}
+      ${showBar()}${h('cxChecklist')}${checklist()}
       ${h('cxMoreH')}<div class="cx-folds">
       ${part('missedEvents', 'clock', c=>{ const k = (c.events || []).filter(ok).length; return k === 1 ? x('cxMe1') : k ? x('cxMeN', {n:k}) : x('cxMe0'); }, null, !!P.missedEvents, missed)}
       ${part('cheats', 'sparkle', c=>x('cxChState', {n:money(c.unlocked), of:money(c.cheats.length)}), c=>ratio(c.unlocked, c.cheats.length), !!P.cheats, cheats)}</div>
@@ -659,7 +704,8 @@ window.CompletionTab = ctx => {
   const ACTS = {
     cxFold(d) { if (ui.open.has(d.k)) ui.open.delete(d.k); else ui.open.add(d.k); render(); },
     cxRetry() { const P = S.P; S = fresh(); S.P = P; S.for = ''; render(); },
-    cxFilter(d) { ui.line[d.k] = d.v || ''; render(); },
+    // 2.1.8: '*' is the Show filter over every list (a card's own choice gives way to it, the cheats' list too)
+    cxFilter(d) { if (d.k === '*') { ui.show = d.v || ''; ui.line = {}; ui.cf = ''; } else ui.line[d.k] = d.v || ''; render(); },
     cxCheatF(d) { ui.cf = d.v || ''; render(); },
     cxAll() { pickEverything(ui.exp); commit(); },
     cxClear() { S.P = {}; S.card = null; S.tk = new Set(); S.cb = new Set(); commit(); },
@@ -687,7 +733,7 @@ window.CompletionTab = ctx => {
     cxAct(d) {
       if (d.v !== 'all') { pickAct(d.v, true); commit(); return; }
       const cur = new Set(S.P.activities2?.lines || []);
-      for (const l of actLines()) if (l.counter < l.of && l.key !== 'bret') cur.add(l.key);
+      for (const l of actLines()) if (l.counter < l.of && (l.key !== 'bret' || bretOpen())) cur.add(l.key);   // 2.1.8: Bret's decks too, once hunting is open
       setAct(cur, null); commit();
     },
     cxActUndo(d) { pickAct(d.v, false); commit(); },

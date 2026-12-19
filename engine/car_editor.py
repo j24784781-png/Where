@@ -20,7 +20,12 @@ What is refused: a word that is no known part; a tracker, the marker or armour; 
 car that has one; its wheel (option r does that), paint and plate words; on a bike a part no bike has; on a boat, a bicycle or
 an aircraft every part that is not its own (an aircraft with foreign parts never comes, air_foreign).
 No save of the game holds a part of another car, so all of it is a Trial. Whether a part sits right is told by grade data
-(Save Garage's garagepartswap: the mount points of a part and of a car)."""
+(Save Garage's garagepartswap: the mount points of a part and of a car).
+  a=<word>,<word>..   2.1.8 Any part on any car (Trial): words of f= the user put on after the page's warning ("Not tested on this
+                      car ..."): only the refusals nobody tested go for them (may anyway), never what is known to break.
+Where a part sits is never in the save: a car's record holds the words of its parts and nothing else about them (tag 1 is a
+count and the words; 255 records of 20 saves read again on 2026-12-18), so the game places a part of another car by its own
+model data. The page's 3D view only previews it fitted (ui/carfit.js fitPart) and says so."""
 import functools, json, os, re, sys
 
 import car_parts
@@ -277,9 +282,61 @@ def _family(model, place, word):
     return bool(mine) and any(word in o.get(place, ()) and mine & set(o.get(place, ())) for h, o in cars.items() if h != base_model(model))
 
 
-def may(model, kind, word, parts=(), factory=()):
+# 2.1.8 Any part on any car (Trial; the owner, 2026-12-18: "Even like parts that doesn't go on the car, people still can add
+# them, but they say like not tested yet. Maybe it will not work"). A part of another model that may() refuses ONLY because
+# nobody has tried it on this car goes on when the user said yes to the page's warning for that very part (option a=):
+#   own_only  the place is not proven for parts of other models (outside Save Garage's 26, never kept or seen, not the family)
+#   no_place  this model has no such place (Save Garage: no_slot)
+#   bike      a car part on a motorcycle, a motorcycle part on a car
+# and only in a place of the body with a shape and a name (any_place: bumpers, spoilers, skirts, hoods, roofs, exhausts,
+# grilles, fenders, lights, bars, racks, arches, seats ...). What is known to break stays refused whatever the page sends:
+# another model's body, chassis or turret (crash study 3c), wheels (r= does rims), paint, plate, tracker, wear and dirt, the
+# police kit (3b), two body shells, two parts in one place (the game keeps one), more than 211 words, every part of another
+# model on an aircraft (it never came: couldn't deliver), a boat or a bicycle; stickers, paint jobs and cargo are not offered
+# (the game dropped another car's 2 of 2, 1 of 1, 1 of 1). Places without a name (wear overlays, a digger's boom ...) neither.
+ANY_WHY = ('own_only', 'no_place', 'bike')
+ANY_NOT = re.compile(r'^(livery\w*|46268fee|sticker\w*|stickers_\w+|badges_sticker|mudflaps_stickers|plate_\w+|cargo|kits|chassis\w*|'
+                     r'bodyshell|heli_body|turret|paint\w*|manufacturer_paint\w*|wear\w*|dirt|tracker)$')
+
+
+@functools.lru_cache(maxsize=1)
+def any_places():
+    """The places where Any part on any car may put a part nobody tried on this car: named places of the body whose parts have a
+    3D shape (shape_places), not a wheel part, a setting or one of ANY_NOT."""
+    return frozenset(s for s in shape_places() if not re.fullmatch(r'[0-9a-f]{8}', s) and _shape(s) and not ANY_NOT.match(s))
+
+
+@functools.lru_cache(maxsize=1)
+def _bike_places():
+    """The places of a motorcycle's frame (forks, handlebars, mudguards, fairings, sprocket: bike_* and sprocket, which only
+    motorcycles, a bicycle and a quad have) and the places only motorcycles' own lists have."""
+    bikes, cars = _bike_words()[1], load()['cars']
+    on_bikes = {s for h in bikes for s in cars.get(h, {})}
+    frame = {s for o in cars.values() for s in o if re.match(r'^(bike_\w+|sprocket)$', s)}
+    return frozenset(frame | (on_bikes - {s for h, o in cars.items() if h not in bikes for s in o}))
+
+
+@functools.lru_cache(maxsize=1)
+def air_only():
+    """The words only aircraft's own lists have (a helicopter's body kit, a jet's wing): Any part on any car never puts one on
+    another vehicle (aircraft are where parts of other vehicles are known to break: air_foreign)."""
+    import neon_vehicles as nv
+    air = {m['hash'] & 0xffffffff for m in nv.catalog_data()['offer'].values() if (m.get('build') or {}).get('air')}
+    cars = load()['cars']
+    on_air = {w for h in air for ws in cars.get(h, {}).values() for w in ws}
+    return frozenset(on_air - {w for h, o in cars.items() if h not in air for ws in o.values() for w in ws})
+
+
+def _any_lift(model, place, word=None):
+    """True when Any part on any car may lift may()'s untested refusals for a part in `place` on a car of this model: an
+    any_places place; a place only motorcycles have (forks, handlebars ...) only on a motorcycle; never a part only aircraft have."""
+    return place in any_places() and not (place in _bike_places() and model not in _bike_words()[1]) and word not in air_only()
+
+
+def may(model, kind, word, parts=(), factory=(), anyway=False):
     """None when `word` may go on a car of this model and kind (catalog class), else why not: 'unknown', 'own_only', 'bike',
-    'never', 'not_foreign', 'no_place' (the model has no such place), 'police_kit', 'too_many', 'shell'."""
+    'never', 'not_foreign', 'no_place' (the model has no such place), 'police_kit', 'too_many', 'shell'. anyway (2.1.8 Any part
+    on any car, Trial): the user said yes to the warning for this part, so ANY_WHY's refusals go in an any_places place."""
     s = place_of(word)
     if s is None:
         return 'unknown'
@@ -305,11 +362,12 @@ def may(model, kind, word, parts=(), factory=()):
     if s in SHELLS and any(place_of(p) in SHELLS for p in parts):
         return 'shell'
     words, bikes = _bike_words()
-    if (model in bikes) != (word in words) and (model in bikes or not _car_word(word)):
+    lift = bool(anyway) and _any_lift(model, s, word)     # 2.1.8: only the three untested refusals below, nothing above
+    if not lift and (model in bikes) != (word in words) and (model in bikes or not _car_word(word)):
         return 'bike'
-    if s not in proven_places() and (model, word) not in kept() and not _seen_pair(model, word) and not _family(model, s, word):
+    if not lift and s not in proven_places() and (model, word) not in kept() and not _seen_pair(model, word) and not _family(model, s, word):
         return 'own_only'                           # 2026-12-16: a place nobody proved for parts of other models, outside the family
-    if _shape(s, word) and not has_place(model, s, word):
+    if not lift and _shape(s, word) and not has_place(model, s, word):
         return 'no_place'                           # 2026-12-16: a body part where this model has no such place (Save Garage: no_slot)
     if parts and len([p for p in parts if place_of(p) != s]) + 1 > MAX_WORDS:
         return 'too_many'
@@ -358,11 +416,16 @@ def _clash(a, b):
                 and ((a in FIT and b in FIT) or x.group(1) == 'suspension'))
 
 
-def plan(parts, model, kind, put=(), off=(), finish=None, factory=()):
+def plan(parts, model, kind, put=(), off=(), finish=None, factory=(), anyway=()):
     """The parts list with `put` on, `off` taken off and the paint finish `finish` ('8 hex'): (new parts, {'on': n, 'off': n, 'other':
-    n of other cars, 'finish': name}, words of other cars). Raises ValueError(why) when something may not be: nothing is guessed
-    or left out without a word. factory: the parts of the car's own build."""
+    n of other cars, 'any': n not tested on this model, 'finish': name}, words of other cars). Raises ValueError(why) when something
+    may not be: nothing is guessed or left out without a word. factory: the parts of the car's own build. anyway (2.1.8, Trial):
+    words of `put` the user put on through Any part on any car (may(anyway=True)); a word not in `put` is refused."""
     factory = [p & 0xffffffff for p in factory]
+    anyway = {w & 0xffffffff for w in anyway}
+    if not anyway <= {w & 0xffffffff for w in put}:
+        raise ValueError('unknown')
+    untested = set()
     home, out = load()['home'], [p & 0xffffffff for p in parts]
     places = [home.get(w) for w in put]
     if None in places or len(set(places)) != len(places):
@@ -387,9 +450,12 @@ def plan(parts, model, kind, put=(), off=(), finish=None, factory=()):
         i = out.index(w)
         out[i:i + 1] = [build[s]] if s in build and build[s] not in out else []
     for w, s in zip(put, places):
-        why = may(model, kind, w, [p for p in out if p != w], factory)
+        rest = [p for p in out if p != w]
+        why = may(model, kind, w, rest, factory, anyway=w in anyway)
         if why:
             raise ValueError(why)
+        if w in anyway and may(model, kind, w, rest, factory) is not None:
+            untested.add(w)                         # 2.1.8: on only because the user said yes to "Not tested on this car"
         if not own(model, w) and w not in factory:
             other.add(w)
         if w in out and sum(home.get(p) == s for p in out) == 1:
@@ -409,6 +475,8 @@ def plan(parts, model, kind, put=(), off=(), finish=None, factory=()):
         what['off'] = len(off)
     if other:
         what['other'] = len(other)
+    if untested:
+        what['any'] = len(untested)
     if finish is not None:
         if kind in AIR:
             raise ValueError('own_only')
@@ -523,7 +591,10 @@ def _fit_page(d):
            'placesOf': {hx(h): sorted(ps) for h, ps in places_of().items()}, 'base': {hx(a): hx(b) for a, b in base_models().items()},
            'handlingPlaces': sorted(_handling_places()), 'bonehash': [hx(b) for b in garagepartswap.BONES], 'kept': {},
            'shapePlaces': sorted(s for s in shape_places() if not WHEELISH.match(s) and s not in _handling_places()), 'drops': DROPS,
-           'maxWords': MAX_WORDS, 'proven': sorted(proven_places()), 'neverForeign': NEVER_FOREIGN.pattern, 'policeKit': {'%08x' % w: s for w, s in police_kit().items() if s}}
+           'maxWords': MAX_WORDS, 'proven': sorted(proven_places()), 'neverForeign': NEVER_FOREIGN.pattern, 'policeKit': {'%08x' % w: s for w, s in police_kit().items() if s},
+           # 2.1.8 Any part on any car (Trial): where the page may offer a part nobody tried on this car, behind its warning (may
+           # anyway); anyBike: of those, the places only motorcycles have (never on a car); anyAir: the parts only aircraft have (never)
+           'anyPlaces': sorted(any_places()), 'anyBike': sorted(_bike_places() & any_places()), 'anyAir': ''.join('%08x' % w for w in sorted(air_only()))}
     for h, w in sorted(kept() | seen()['pairs']):                 # 2.1.5: the seen pairs go on as kept ones (may, has_place)
         out['kept'][hx(h)] = out['kept'].get(hx(h), '') + hx(w)
     # 2.1.5 (Trial): "What the game will show" (records per place of the real saves), the police looks of each model, and the

@@ -310,7 +310,7 @@
       + `<button type="button" class="shc-dlg-x" id="shc-dlg-x" data-action="shcDlgClose" aria-label="${h.esc(h.t('shcDlgClose'))}" title="${h.esc(h.t('shcDlgClose'))}">${h.icon('x')}</button></div>`
       + `<div class="shc-dlg-body">${old ? warnHtml(h, h.t('shcOldCode'), 'shc-old') : ''}${body}</div>`
       + `<div class="shc-acts shc-dlg-acts">${h.button(h.t('shcCopy'), 'shcDlgCopy', 'primary small-btn', busy, `id="shc-dlg-copy" data-k="${h.esc(d.k)}"`)}${more}${postBtn(h, d.key, 'ghost small-btn', 'id="shc-dlg-post"')}</div>`
-      + `${more ? `<p class="muted small shc-short-note">${h.esc(h.t('shcShortNote'))}</p>` : ''}${parts ? `<div class="shc-acts shc-dlg-parts">${parts}</div>` : ''}</section></div>${over}`;
+      + `${more ? `<p class="muted small shc-short-note">${h.esc(h.t('shcShortNote'))}</p>` : ''}${parts ? `<div class="shc-acts shc-dlg-parts">${parts}</div>` : ''}${window.ShareHub?.carParts?.(h, d.k) || ''}</section></div>${over}`;   // 2.1.8 HOOK: each part's own code (ui/sharehub.js)
   }
   // el: the Share button that was pressed (the keyboard goes back to it); pop: it stands on a pop-out card (the Garage page's),
   // which stays open under the window
@@ -469,7 +469,7 @@
     if (h.selected() !== sel) { S.msgs.set(key, {kind:'bad', text:h.t('shcWait')}); endRun(); h.render(); return; }
     const why = h.addCar(r.pick), own = why && typeof why === 'object' ? String(why.text || '') : '';   // own: a reason in the car list's words
     S.msgs.set(key, why ? {kind:why === 'already' ? 'ok' : 'bad', text:own || h.t('shcCarWhy_' + why) || h.tv('shcWhyOther', {code:why}), go:IN_CARS.has(why) ? 'cars' : ''}
-      : {kind:'ok', text:h.tv('shcCarAdded', {name:r.game || r.name || r.id, button:h.t('generate')}), go:'cars'});
+      : {kind:'ok', added:true, text:h.tv('shcCarAdded', {name:r.game || r.name || r.id, button:h.t('generate')}), go:'cars'});   // 2.1.8 HOOK: 'added' (Paste a code's Undo)
     endRun(); h.render();
   }
   // an outfit: a free outfit place of that character, then the engine fits the code to that place the way the Outfits page
@@ -660,5 +660,10 @@
   const change = (el, h) => /^spo-/.test(el?.id || '') && !!window.SharePost?.change(el, h);   // its screenshot, its switch
   function reset() { clear(); S.msgs.clear(); S.made.clear(); S.all = false; S.dlg = null; endRun(); S.picks = null; }
   const dlgCar = () => S.dlg?.k || '';   // the car of the small window that is open, '' when none is (ui/share-parts.js asks it)
-  window.ShareCodes = Object.freeze({page, zone, box, action, input, change, pasted, reset, opened, dialog, key, shut, dlgCar, _state:S});
+  // 2.1.8 HOOK (Paste a code, ui/sharehub.js): its Add is this page's own Add (an outfit into a free outfit place, a car onto
+  // the Scooter Bros list), under a key of its own; said(key) is what that Add said; take() reads a text on this page
+  const add = (h, key, r) => r?.kind === 'vehicle' ? addCar(h, key, r) : r?.kind === 'outfit' ? addOutfit(h, key, r) : Promise.resolve();
+  const said = key => S.msgs.get(key) || null, busyKey = () => S.busy;
+  function take(h, text) { clear(); S.text = String(text || '').slice(0, MAX_TEXT); h.open(); void read(h); }
+  window.ShareCodes = Object.freeze({page, zone, box, action, input, change, pasted, reset, opened, dialog, key, shut, dlgCar, add, said, busyKey, take, _state:S});
 })();

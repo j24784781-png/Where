@@ -268,6 +268,13 @@ try:
             check([via[x]['why'] for x in via] == ['id_empty', 'id_format', 'id_format', 'id_format', 'id_zero', 'unknown_id', 'not_clothing', 'not_clothing']
                   and not any(x['ok'] for x in via.values()), 'D. save %d %s: the route refuses the same (empty, 7 and 9 digits, not hex, 0, made-up, weapon, car)' % (si, who),
                   {x: via[x]['why'] for x in via})
+            # 2.1.8: Dook's jeans (a Clothes of characters piece) are marked for that card (npcwear: Jason's), whoever asks;
+            # a shop piece of this save's cards is not
+            npc = app.outfit_item_id('IID-test', nth, 'C3EEC7E4')
+            shop = app.outfit_item_id('IID-test', nth, '0x' + next(iter(mine_ids)))
+            check(npc.get('npcwear') == 1 and npc.get('id') == 'c3eec7e4' and 'npcwear' not in shop,
+                  'H2. save %d %s: Dook\'s jeans C3EEC7E4 are sent to Clothes of characters (Jason\'s), a shop piece is not' % (si, who),
+                  (npc.get('npcwear'), npc.get('why'), shop.get('npcwear')))
             # an id no list knows cannot be saved either way: Prepare refuses it in an outfit (unverified_garment), nothing written
             e2 = {who: {'slots': {free['slot']: {'kits': [[MADE_UP, I.BASE]], 'label': GENERIC}}}}
             try:

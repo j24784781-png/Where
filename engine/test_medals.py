@@ -52,6 +52,26 @@ def stats(b):
     return ents, secs, i, nm._table(secs[i])
 
 
+def opened(b):
+    """{pool: {(ContentId, unlock)}} of the range pools the game has made in save b (Save Garage's activities2 tables)."""
+    from sgx import activities2 as a2, featurelib as fl
+    t = fl.Save(b).text(a2.POOLS)
+    have = a2._pool_states(t)
+    return {p: set(a2._pool_pairs(t, have[p])[0]) for p in a2.RANGE_CONTENT if p in have}
+
+
+def opened_courses(b):
+    """The courses (ContentIds) of the ranges the game has opened in save b."""
+    from sgx import activities2 as a2
+    return [c for p in opened(b) for c in a2.RANGE_CONTENT[p]]
+
+
+def records_gold(b):
+    """The courses whose record (the map and the range's challenges) holds gold: all four of Save Garage's RANGE_PLACES."""
+    from sgx import activities2 as a2
+    return sum(1 for p, pairs in opened(b).items() for c in a2.RANGE_CONTENT[p] if all((c, u) in pairs for u in a2.RANGE_PLACES))
+
+
 # 1. the data file
 raw = json.loads((HERE / 'range_medals.json').read_text(encoding='utf-8'))
 don = nm.donor()
@@ -140,8 +160,16 @@ for b, r in _all:
     ch = (srl.get('cheats') or {}).get('items') or []
     check(nm.read(full)['gold'] == 42 and (not ch or all(c['unlocked'] for c in ch)) and set(flog) >= {'records', 'cheats'},
           'save %d: the whole write: 42 gold, the range cheats unlocked' % tried, (ch, flog))
+    # 2.1.9: the row counts what the game SHOWS (neon_medals.status): 42 of 42 in Progress ('gold') after the stats; the
+    # value only as far as the courses' records go too (the map and the challenges), the stats alone add none of those
     row = [x for x in money.scan(out)['items'] if x['kind'] == 'medals']
-    check(row and row[0]['value'] == row[0]['max'] == 42, 'save %d: money.scan shows 42 of 42' % tried, row)
+    check(row and row[0].get('gold') == row[0]['max'] == 42 and records_gold(out) == records_gold(b)
+          and row[0]['value'] == min(42, records_gold(b)),
+          'save %d: money.scan shows 42 of 42 in Progress, and on the map only the records there are' % tried, (row, records_gold(b)))
+    rowf = money.medal_items(full)
+    n_open = len(opened_courses(full))
+    check(rowf and rowf[0].get('gold') == 42 and rowf[0]['value'] == rowf[0].get('can') == n_open == records_gold(full)
+          and rowf[0].get('locked') == (n_open < 42), 'save %d: the whole write: every course of a range the game opened shows gold' % tried, (rowf, n_open))
     # through money.patch (what the page sends)
     it = next(x for x in money.scan(b)['items'] if x['kind'] == 'medals')
     money._RNG = random.Random(5)
@@ -190,6 +218,115 @@ check("const MAX_LEAVE_OUT = ['medals','uniquecars','stunts','waink','activities
       'Max everything leaves the medals out (0.8.5: the tiers are gone)')
 check("if (id === 'medals' && !pack.on.has(id) && !window.confirm(MEDAL_WARN)) return;" in js and 'The Shootist' in js
       and 'cannot be taken back' in js, 'turning it on asks first: the trophy The Shootist cannot be taken back')
+
+# 6. 2.1.9 (a user on Discord: "I used the Shooting Range All Gold and it didn't work in the save files and I
+# cant untoggle or toggle it back on"). The map and a range's own challenges read the course's record in that range's pool
+# (ContentPools), which the game makes only when it opens the range. The write could give those only where the pool was
+# there, and the card then read 42 (the stats) and said "Already full in this save" for good. Here, on real saves of this
+# PC: after the write the card counts what the game shows and names the ranges never opened; when only those are left it
+# is locked and the card's change writes nothing; once the game has opened one more (its empty pool added the way the game
+# writes it) the card is open again and the write gives that range its gold. Then which pool is which range (RANGE_POOLS).
+from sgx import activities2 as a2, featurelib as fl  # noqa: E402
+
+RANGE_IDS = ['%s%srange' % (v, n) for v, n, _ in a2.RANGES]
+
+
+def with_pool(b, pool):
+    """Save b as the game leaves it once it has opened that range: the range's empty pool in ContentPools, in key order,
+    written as the game writes one (20261130-210842 SARC0000: {"$key":"0x04568609","$0x9147ec30":[],"$0xee18971a":[]})."""
+    s = fl.Save(b)
+    t = s.text(a2.POOLS)
+    arr = fl.walk(t, fl.CODE, fl.key(a2.POOLS), fl.key(a2.K_POOL_STATES))[0]
+    els = fl.elements(t, arr)
+    obj = b'{"$key":"0x%08x","$0x9147ec30":[],"$0xee18971a":[]}' % pool
+    later = [a for a, _ in els if int(json.loads(t[slice(*fl.member(t, a, '$key'))]), 16) > pool]
+    new = (t[:later[0]] + obj + b',' + t[later[0]:]) if later else (t[:els[-1][1]] + b',' + obj + t[els[-1][1]:]) if els \
+        else t[:arr + 1] + obj + t[arr + 1:]
+    s.set_text(a2.POOLS, new)
+    out = s.build()
+    doc = json.loads(new)[fl.CODE][fl.key(a2.POOLS)][fl.key(a2.K_POOL_STATES)]
+    assert [int(x['$key'], 16) for x in doc] == sorted(int(x['$key'], 16) for x in doc) and pool in opened(out), 'with_pool'
+    return out
+
+
+def card(b):
+    return money.medal_items(b)[0]
+
+
+def write(b, row):
+    money._RNG = random.Random(5)
+    return money.patch(b, [{'src': 'medals', 'inv': 0, 'idx': 0, 'value': row['value'], 'newValue': 42}])
+
+
+def closed_ids(b):
+    """The ranges whose pool the game has not made in b, in Save Garage's order (by RANGE_POOLS)."""
+    have = opened(b)
+    return [r for r in RANGE_IDS if r not in {nm.RANGE_POOLS[p] for p in have}]
+
+
+may = {money.SEC_STAT & 0xffffffff, 0xba7a26ca, 0x3000010d, 0x6df5d2cf, 0x7f587594}
+some = [(b, r) for b, r in _all if r['state'] in ('locked', 'open') and 0 < len(opened(b)) < 12]
+none_open = [(b, r) for b, r in _all if r['state'] == 'locked' and not opened(b)][:2]
+# the user's case: ranges opened and not all of them, with the stats below gold (most ranges opened first, one save per
+# number of ranges), with the stats at gold already (an earlier write: Progress gold, the map not), and none opened yet
+by_n = {}
+for b, r in sorted((x for x in some if x[1]['state'] == 'locked'), key=lambda x: -len(opened(x[0]))):
+    by_n.setdefault(len(opened(b)), (b, r))
+flow = list(by_n.values())[:4] + [x for x in some if x[1]['state'] == 'open'][:2] + none_open
+users = reopened = 0
+for n, (b, r) in enumerate(flow, 1):
+    tag = 'flow save %d (%d of 12 ranges opened, stats %s)' % (n, len(opened(b)), r['state'])
+    row0 = card(b)
+    check(not row0.get('locked') and row0['value'] < 42, tag + ': before, the card is open', row0)
+    out, log = write(b, row0)
+    row1, n_open = card(out), len(opened_courses(out))
+    # before 2.1.9 row1 read 42 of 42 here (the stats) while the map and the challenges showed n_open: the card was closed
+    check(row1['value'] == n_open == records_gold(out) and row1.get('gold') == 42 and row1.get('can') == n_open,
+          tag + ': after the write the card counts what the game shows: %d, not the stats\' 42' % n_open, row1)
+    check([c['id'] for c in row1.get('closed') or []] == closed_ids(out) and all(c.get('name') and c.get('venue') for c in row1.get('closed') or [])
+          and row1.get('locked') is True, tag + ': the ranges never opened, by name; only those left: locked', row1)
+    out_l, log_l = write(out, row1)
+    check(out_l == out and not any(x.get('what') == 'medals' for x in log_l), tag + ': a locked card\'s change writes nothing', log_l)
+    users += 1
+    # the game opens one range more (the user starts a challenge there): the card is open again, and the write gives its gold
+    pool = next(p for p, rng in nm.RANGE_POOLS.items() if rng == closed_ids(out)[0])
+    out2 = with_pool(out, pool)
+    row2 = card(out2)
+    check(not row2.get('locked') and row2['value'] == n_open < row2.get('can') == n_open + len(a2.RANGE_CONTENT[pool])
+          and nm.RANGE_POOLS[pool] not in [c['id'] for c in row2.get('closed') or []],
+          tag + ': a range opened in the game since: the card is open again (the user could not turn it on again)', row2)
+    out3, log3 = write(out2, row2)
+    e2, s2, *_ = money._load(out2)
+    e3, s3, *_ = money._load(out3)
+    row3 = card(out3)
+    check(row3['value'] == row3.get('can') == n_open + len(a2.RANGE_CONTENT[pool]) == records_gold(out3)
+          and all((c, u) in opened(out3)[pool] for c in a2.RANGE_CONTENT[pool] for u in a2.RANGE_PLACES)
+          and any(x.get('what') == 'medals' and x.get('trial') for x in log3),
+          tag + ': written again, that range\'s challenges show gold too', (row3, log3))
+    check([e[0] for e in e3] == [e[0] for e in e2] and all(s3[k] == s2[k] for k, e in enumerate(e2) if e[0] & 0xffffffff not in may)
+          and nm.read(out3) == {'state': 'open', 'gold': 42, 'all': 42}, tag + ': written again, only the medal sections change', log3)
+    reopened += 1
+check(users >= 4 and reopened >= 4, 'the user\'s case on at least 4 real saves with ranges never opened', (users, reopened))
+
+# which pool is which range (RANGE_POOLS): in every save where the game's two records agree as a whole (stats medals and
+# pool medals as the same set), they agree range by range, and a range's pool is there exactly when its range is unlocked
+medal = lambda us: 4 if a2.PASSED_GOLD in us else 3 if a2.PASSED_SILVER in us else 2 if a2.PASSED_BRONZE in us else 1 if a2.FINISHED in us else 0
+tiers = {'%s%srange' % (v, n): t for v, n, t in a2.RANGES}
+told = agree = 0
+check(sorted(nm.RANGE_POOLS) == sorted(a2.RANGE_CONTENT) and sorted(nm.RANGE_POOLS.values()) == sorted(RANGE_IDS)
+      and all(len(a2.RANGE_CONTENT[p]) == len(tiers[r]) for p, r in nm.RANGE_POOLS.items()),
+      'RANGE_POOLS: the 12 pools, the 12 ranges, each pool as many courses as its range has tiers')
+for b, r in [x for x in _all if x[1]['state'] in ('locked', 'open') and 0 < len(opened(x[0])) < 12]:
+    st = fl.Stats(fl.Save(b).text(fl.STATS))
+    have = opened(b)
+    sm = {rng: sorted(st.value('highestmedal', q, rng) or 0 for q in tiers[rng]) for rng in RANGE_IDS}
+    pm = {rng: sorted(medal({u for c2, u in have.get(p, ()) if c2 == c}) for c in a2.RANGE_CONTENT[p]) for p, rng in nm.RANGE_POOLS.items()}
+    if sorted(sum(sm.values(), [])) != sorted(sum(pm.values(), [])):
+        continue                                       # an edited save (the stats and the records disagree): no evidence
+    told += 1
+    agree += sm == pm and all(bool(st.value('unlocked', 0, rng)) == (p in have) for p, rng in nm.RANGE_POOLS.items())
+check(told >= 3 and agree == told, 'RANGE_POOLS: range by range, the game\'s two records agree on every save that tells them apart (%d)' % told, (told, agree))
+print('  (2.1.9: %d saves through the user\'s case, %d saves telling the ranges apart)' % (users, told))
 
 print('%d passed, %d failed' % (len(PASS), len(FAIL)))
 sys.exit(1 if FAIL else 0)

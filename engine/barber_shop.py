@@ -3,7 +3,7 @@
 # Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage)
 # Modified by Astra XO (JazzBuzz), 2026-12. This is a modified version, not the official Save Garage;
 # NotHGM does not make, check or support it. See NOTICE.md.
-"""The barber's beards as the game wears them (1.2.7, Trial; package "barber"). Save Garage's Barber (engine/sgx161/barber.py,
+"""The barber's beards as the game wears them (1.2.7, Trial; package "barber"). Save Garage's Barber (engine/sgx164/barber.py,
 1.61.0, by NotHGM, GPL-3.0, unchanged) offers a bought beard only when it knows the look piece the game wears for it
 (BEARD_WORN: 6 of the 42 the barbers sell). The game's own saves on this PC show ten more, read only on 2026-12-16
 (scratchpad kept/order.py, beards.py, twobeards.py; 383 saves with a beard row): each one is ONE inventory row at the facial
@@ -78,7 +78,7 @@ def _i(x):
 
 
 def extend(BB, CL, more=None):
-    """Adds the beards to Save Garage's Barber (BB, engine/sgx161/barber.py) and its look code (CL, charlooks.py), once
+    """Adds the beards to Save Garage's Barber (BB, engine/sgx164/barber.py) and its look code (CL, charlooks.py), once
     and thread-safe; then more.extend(BB) (barber_more.py), whose beards a barber beard wears are taken out again."""
     with _ONCE:
         if getattr(BB, '_shop_beards', False):

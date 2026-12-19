@@ -192,7 +192,7 @@ NEW_MODULES = {
     # it off again, with its own checks; own_looks.py keeps the own look in the app's data folder first. Their own tests:
     # engine/test_characters.py
     # 2026-12-12 (da765aa): only the name of Briana's look changed, to the owner's "Lucia Big Booty" (one line of _TABLE)
-    # 2026-12-14 (Trial, the owner: "Yes, add them"): Save Garage 1.61.0's looks (engine/sgx161: 1,246, Niko too), written his new way;
+    # 2026-12-14 (Trial, the owner: "Yes, add them"): Save Garage 1.61.0's looks (engine/sgx164: 1,246, Niko too), written his new way;
     # the hairstyle row and what Niko changes go back too; a look an older version wrote says "again". own_looks.py also keeps what
     # such a save loses ('left'). Two reviews, each finding fixed and tested on real saves
     'characters.py': 'dba9a39e000a7348be5be50c15c58d2dbc0918db602566ba2781eaaece332dfc',     # 1.2.6 Body sliders (test_body_sliders_126.py)

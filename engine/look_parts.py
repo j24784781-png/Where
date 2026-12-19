@@ -6,7 +6,7 @@ marks (Jason), Lucia's tattoos and skin details. Women's parts on Lucia, men's o
 Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage)
   The way one kit is written is his "Custom hash" (charlookshash.py, Save Garage 1.62.0, GPL-3.0): a part goes into every
   look record that holds a head, into the outfit the character wears (9d26590d) with its render-cache entry, and both
-  outfit pointers go on that outfit, exactly as a look's drawn piece (engine/sgx161/charlooks.py, his, unchanged: this
+  outfit pointers go on that outfit, exactly as a look's drawn piece (engine/sgx164/charlooks.py, his, unchanged: this
   module calls it). The rules of _put below are his _put, ported; the rest (the offer, reading, the way back, the copy on
   this PC) is ours.
 
@@ -105,7 +105,7 @@ from pathlib import Path
 import characters as CH
 import money
 from sgx import charlooksdata as CD, featurelib as fl, guns, hairdata, storyhair as SH
-from sgx161 import barber as BB, charlooks as CL
+from sgx164 import barber as BB, charlooks as CL
 
 WHO = CL.WHO                                               # ('lucia', 'jason'); inv 0 = Lucia, 1 = Jason
 KINDS = {'lucia': ('hair', 'lashes', 'tattoos', 'skin'), 'jason': ('hair', 'beard', 'brows', 'tattoos')}

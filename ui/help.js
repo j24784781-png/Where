@@ -88,7 +88,9 @@
     ngplus_empty: ['edit', 'again'], no_point: ['edit', 'choose'], plan_changed: ['edit', 'again'], testing_other: ['edit', 'busy'],
     upload_failed: ['up', 'upload', 'up_how', 'ce112025', 'net_ipv6'], upload_stalled: ['up', 'upload', 'net_ipv6', 'ce112069'],
     upload_unconfirmed: ['up', 'check', 'up_old', 'sv_load'], upload_changed: ['up', 'restore'], nothing_to_upload: ['up', 'change'],
-    internal: ['other', 'reload', 'tips'], tool_failed: ['other', 'again', 'tips'], request_failed: ['other', 'reload'], busy: ['other', 'busy'], not_found: ['other', 'reload']
+    internal: ['other', 'reload', 'tips'], tool_failed: ['other', 'again', 'tips'], request_failed: ['other', 'reload'], busy: ['other', 'busy'], not_found: ['other', 'reload'],
+    // 2.1.8 Trial: My saves (ui/mysaves.js; its steps faqR_mscheck are in ui/mysaves.locales.js)
+    mysaves_ps5: ['ps5', 'find', 'net_same'], mysaves_check: ['up', 'mscheck'], mysaves_unfinished: ['dl', 'choose'], mysaves_disk: ['dl', 'space'], mysaves_copy: ['dl', 'space']
   };
   // codes by their kind (a new code of these kinds has its entry at once)
   const RULES = [[/^comm_login/, 'comm', 'login'], [/^(comm|friend)_too_many/, 'comm', 'later'], [/^(comm|friend)_/, 'comm', 'comm'], [/^saves_/, 'axo', 'axo'],

@@ -5,7 +5,7 @@
 // 2026-12-16 "Clothes of characters" (Trial), on the Clothes page: pieces of other characters that no shop sells (Dook's
 // cross-patch jeans C3EEC7E4 first), each with a "Put it on", and Dook's outfits in one click. The picks go to /api/patch
 // as 'npcWear' [{inv, kit, state}]; the engine refuses with words and writes nothing it cannot check.
-//   POST /api/npcwear {slot}   {offers: {characters: {lucia, jason}, outfits, credit}, save: [{inv, problem, worn, free, on}]}
+//   POST /api/npcwear {slot}   {offers: {characters: {lucia, jason}, outfits, credit}, save: [{inv, problem, worn, saved, why, free, on}]}
 // app.js gives its helpers (ctx), draws block(n) under the Clothes page and codeCard(n, hex) in the code card, and sends body().
 window.NpcWearTab = ctx => {
   const {esc, icon, t, tv} = ctx;
@@ -31,7 +31,12 @@ window.NpcWearTab = ctx => {
   // the empty places the picks still need (a piece already on keeps its own place)
   const needs = n => [...pick[n].keys()].filter(k=>!(save(n)?.on || []).some(o=>o.kit === k && o.record !== 'none')).length;
   const room = n => (save(n)?.free || 0) - needs(n);
-  const why = n => { const c = save(n); return !c ? '' : c.problem ? t('nwCantRead') : !c.worn ? tv('nwNotWorn', {who:WHO[n]}) : ''; };
+  // 2026-12-19: a saved outfit worn now is taken over by the engine ('saved': the pieces go on a copy of it, the saved outfit
+  // stays); only clothes the game gave for the moment ('not_worn') or a saved outfit another editor changed ('saved_differs')
+  // stop the picks, each with its own words
+  const why = n => { const c = save(n); return !c ? '' : c.problem ? t('nwCantRead') : c.why === 'saved_differs' ? tv('nwDiffers', {who:WHO[n]})
+    : c.why || (!c.worn && !c.saved) ? tv('nwNotWorn', {who:WHO[n]}) : ''; };
+  const took = n => !why(n) && save(n)?.saved ? `<p class="muted small nw-saved">${esc(tv('nwSaved', {who:WHO[n]}))}</p>` : '';
 
   function put(n, kit, state) {               // one piece per wardrobe slot: a pick for the same slot takes the other one's place
     const p = piece(kit);
@@ -77,7 +82,7 @@ window.NpcWearTab = ctx => {
     if (!list.length) return `<section class="group tt outfit-card nw" id="npcwear">${head}<p class="muted small">${x('nwNone', {who:WHO[n]})}</p></section>`;
     const stop = why(n), left = room(n);
     const line = stop ? `<p class="inline-error nw-why">${esc(stop)}</p>` : `<p class="muted small nw-room">${esc(left > 0 ? tv('nwFree', {n:left}) : t('nwFull'))}</p>`;
-    return `<section class="group tt outfit-card nw" id="npcwear">${head}${line}<div class="nw-fits">${outfits(n)}</div>`
+    return `<section class="group tt outfit-card nw" id="npcwear">${head}${line}${took(n)}<div class="nw-fits">${outfits(n)}</div>`
       + `<div class="ch-grid tt-chs">${list.map((p, k)=>card(n, p, k)).join('')}</div></section>`;
   }
   // the code card of the Clothes page's search, for a code of one of these pieces ('' for any other code)
@@ -88,9 +93,10 @@ window.NpcWearTab = ctx => {
     const p = piece(kit);
     if (!p) return '';
     const mine = offers(n).some(o=>o.kit === kit), on = pick[n].has(kit), now = onNow(n, kit), stop = ctx.blocked() || !!why(n) || (!on && !now && room(n) < 1);
-    const act = !mine ? `<p class="muted small">${x('nwSwitch', {who:WHO[1 - n]})}</p>`
+    // 2.1.8 (a user on Lucia searched Dook's jeans): one button switches to the character the piece is made for (the page's own wardWho)
+    const act = !mine ? `<p class="muted small">${x('nwSwitch', {who:WHO[1 - n]})}</p><div class="code-row"><button type="button" class="row-btn primary" data-action="wardWho" data-who="${1 - n}">${icon('user')}<span>${x('nwToWho', {who:WHO[1 - n]})}</span></button></div>`
       : now && !on ? `<p class="muted small">${x('nwOn')}</p>`
-      : `<div class="code-row"><button type="button" class="row-btn${on ? '' : ' primary'}" data-action="nwPick" data-kit="${esc(kit)}" data-who="${n}" aria-pressed="${on}" ${stop && !on ? 'disabled' : ''}>${icon(on ? 'undo' : 'plus')}${x(on ? 'nwBack' : 'nwPut')}</button></div>${why(n) ? `<p class="inline-error">${esc(why(n))}</p>` : ''}`;
+      : `<div class="code-row"><button type="button" class="row-btn${on ? '' : ' primary'}" data-action="nwPick" data-kit="${esc(kit)}" data-who="${n}" aria-pressed="${on}" ${stop && !on ? 'disabled' : ''}>${icon(on ? 'undo' : 'plus')}${x(on ? 'nwBack' : 'nwPut')}</button></div>${why(n) ? `<p class="inline-error">${esc(why(n))}</p>` : took(n)}`;
     return `<div class="code-card on nw-code"><span class="code-i" aria-hidden="true">${icon('shirt')}</span><div class="code-main"><b>${esc(p.name)} ${trial()}</b>`
       + `<small>${x('nwCode', {code:kit.toUpperCase()})} · ${esc(tv('nwWornBy', {who:wornBy(p)}))} · ${x('nwTitle')}</small><p class="small nw-say">${x('nwSay')}</p>${act}<small class="muted">${x('nwCredit')}</small></div></div>`;
   }

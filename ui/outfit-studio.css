@@ -445,6 +445,9 @@
 .ost .ost-acts .btn{flex:1 1 auto;min-height:36px;padding:0 9px;font-size:13px;gap:6px;transition:transform .16s var(--ease-spring),box-shadow .16s,background-color .16s}
 .ost .ost-acts .btn:active:not(:disabled){transform:scale(.96);transition-duration:.07s}
 .ost .ost-stays{margin:0;font-size:12px;line-height:1.4}
+/* 2.1.8 Wear now over a look (Trial): the note under the buttons */
+.ost .ost-dress-note{display:flex;align-items:flex-start;gap:7px;margin:0;color:#ffd58a;font-size:13px;line-height:1.4}
+.ost .ost-dress-note .ico{flex:none;width:15px;height:15px;margin-top:1px}
 
 /* ---- advanced options, the space in the save ---- */
 .ost-adv,.ost-space{box-sizing:border-box;min-width:0;border-radius:18px;background:rgba(255,255,255,.035);box-shadow:inset 0 0 0 1px var(--line-2)}
@@ -574,3 +577,9 @@ html.ost-full,html.ost-full body{overflow:hidden}
   :is(.ost-zone-card,.ost-call,.ost-swatch,.ost-x,.ost-tab,.ost-of,.ost-whoc):is(:hover,:active),.ost-tab:hover>.ico,.ost .ost-card:hover .pic-hit{transform:none}
 }
 @media (forced-colors:active){:is(.ost-tab.on,.ost-whoc.on,.ost-of.on,.ost .bx-card.on){outline:2px solid Highlight}}
+/* 2.1.8: a look on: its name and face on the card, "on Lucia" under the name */
+.ost-3d-face .who-face.who-look{display:grid;place-items:center;font-size:17px}
+.ost-3d-card.bare .ost-3d-face .who-face.who-look{font-size:30px}
+.ost-fig-on{font:600 12.5px/1.2 var(--font-ui);color:var(--ink-3);letter-spacing:0;text-transform:none}
+/* 2.1.8: the ID box's line for a Clothes of characters piece (the owner: bold, white, a soft white glow) */
+.ost-idres-l.nwgo span{font-weight:700;color:#fff;text-shadow:0 0 8px rgba(255,255,255,.55)}

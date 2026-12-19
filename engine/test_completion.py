@@ -82,10 +82,11 @@ ACTS = ['races', 'racechallenges', 'shootingranges', 'videogames', 'pool', 'mini
 
 
 def act_pick(b, keys):
-    """actPick of his page: 'full' where the line can be written whole, else the counter."""
+    """actPick of his page: 'full' where the line can be written whole, else the counter. 2.1.8: our page sends the race
+    challenges whole too (ui/completion.js FULL_LINES)."""
     lines = {x['key']: x for x in activities2.read(b)['lines']}
     level = {k: 'full' if lines[k].get('confidence') in ('verified', 'tested', 'experimental') or reapply._can_raise(lines[k])
-             else 'counter' for k in keys}
+             or k == 'racechallenges' else 'counter' for k in keys}
     return {'activities2': {'lines': list(keys), 'level': level, 'unverified_ok': any(
         level[k] == 'full' and lines[k].get('confidence') not in ('verified', 'tested') for k in keys)}}
 
@@ -135,7 +136,16 @@ def one(b, tag):
     picks = {k: (p, ls) for k, (p, ls) in PICKS.items()}
     picks['activities'] = (act_pick(b, ACTS), ACTS)
     acts = {x['key']: x for x in r['activities2']['lines']}
-    picks['bret'] = ({'activities2': {'lines': ['bret'], 'level': {'bret': 'full'}, 'unverified_ok': True}}, ['bret'])
+    # 2.1.8: Bret's decks only once the story has opened hunting (engine/complete_more.py); before, refused with a reason
+    bret = r['more']['bret'] is True
+    if bret:
+        picks['bret'] = ({'activities2': {'lines': ['bret'], 'level': {'bret': 'full'}, 'unverified_ok': True}}, ['bret'])
+    else:
+        try:
+            C.apply(b, {'activities2': {'lines': ['bret'], 'level': {'bret': 'full'}, 'unverified_ok': True}})
+            check(False, tag + ": Bret's decks are refused while hunting is not open")
+        except C.CompletionError as e:
+            check(str(e) == 'bret_locked', tag + ": Bret's decks are refused while hunting is not open", str(e))
     vc = r['activities2']['vc']['available']       # his page has no button for it on a save that has not got the race records
     if vc:
         picks['hit n run'] = ({'activities2': {'lines': ['vc'], 'level': {'vc': 'full'}, 'unverified_ok': True}}, [])
@@ -184,7 +194,7 @@ def one(b, tag):
         for part, choice in p.items():
             if part == 'activities2':             # one pick for the tab: every line, as his actPick builds it
                 every[part] = act_pick(b, ACTS)[part]
-                for k in ['bret'] + (['vc'] if vc else []):
+                for k in (['bret'] if bret else []) + (['vc'] if vc else []):
                     every[part]['lines'].append(k)
                     every[part]['level'][k] = 'full'
                 every[part]['unverified_ok'] = True

@@ -2285,13 +2285,23 @@ def goldcamo_items(b):
 
 def medal_items(b):
     """2026-12-05 Trial: "Gold medals: shooting range" (engine/neon_medals.py): value = challenges at gold now, max 42; no
-    row when the save lacks one of the range stats, its layout differs or range_medals.json is missing."""
+    row when the save lacks one of the range stats, its layout differs or range_medals.json is missing.
+    2.1.9 (a user: "it didn't work in the save files and I cant untoggle or toggle it back on"): value = the challenges
+    the game SHOWS at gold (neon_medals.status 'shown': the stats, the map and the challenges, the 100% list), no longer
+    the stats alone, which read 42 after a write on a save with ranges never opened and closed the card for good.
+    'gold' (the stats: Progress, the trophy), 'map' (the courses' records), 'can' (value after the write) and 'closed'
+    (ranges never opened, {id, name, venue}) say why; 'locked': True when the stats are all gold and only ranges never
+    opened are left (value == can < max): nothing to write until the game opens them, and patch writes nothing for it.
+    A save whose stats are below gold stays open even with no range opened: the write gives the stats' 42 (Progress, the
+    trophy, the range cheats) and the card says the map's part comes once the ranges are opened (Save Garage's way,
+    NotHGM, GitHub #117: records only where the game made them, Apply again once a course was started there)."""
     import neon_medals
-    r = neon_medals.read(b)
+    r = neon_medals.status(b)
     if r['state'] not in ('locked', 'open'):
         return []
     return [{'src': 'medals', 'inv': 0, 'idx': 0, 'kind': 'medals', 'name': 'Gold medals: shooting range',
-             'value': r['gold'], 'max': r['all']}]
+             'value': r['shown'], 'max': r['all'], 'gold': r['stats'], 'map': r['map'], 'can': r['can'],
+             'closed': r['closed'], 'locked': r['shown'] < r['all'] and r['stats'] >= r['all'] and r['can'] <= r['shown']}]
 
 
 EXPLORE_KINDS = ('uniquecars', 'stunts', 'waink', 'activities', 'fishing', 'explore')   # explore_trials.IDS
@@ -2734,6 +2744,7 @@ def patch(b, changes, policy=None):
     look_on = {x['inv'] for x in info['items'] if x['kind'] == 'playas' and x['value'] == 1     # ... who has a look on now
                or x['kind'] == 'characters' and x['now'] not in (None, 'own')}
     outfit_for = set()                           # ... whose saved outfits / worn outfit this edit changes
+    look_held = set()                            # 2.1.8 ... who wear a look and get saved outfits only (npc_dress.guard)
     want_props = []                              # 2026-12-04 Trial: Garages & properties to give (neon_properties.apply)
     want_upgrades = {}                           # 2026-12-04 Trial: car upgrades to add {record key: [ids]} (neon_upgrades.apply)
     add_tune = []                                # Car Studio changes to cars already owned (neon_vehicles.tune_entry)
@@ -2803,7 +2814,10 @@ def patch(b, changes, policy=None):
         if it['kind'] in OUTFIT_KINDS:           # 0.4.0 presets, outfitwear, garments: never capped (neon_outfits hook 2)
             if it['kind'] in ('presets', 'outfitwear'):      # 2026-12-10 Play as an NPC: saved outfits and "wear it now"
                 if it['inv'] in look_on:         # write the look records and the worn-outfit slots that look fills. Never
-                    raise SaveError('playas_look_on')        # on a character who has the look on, and never in one edit
+                    if it['kind'] == 'outfitwear' or ch.get('wear') is not None or ch.get('pieces'):
+                        raise SaveError('playas_look_on')    # on a character who has the look on, and never in one edit
+                    look_held.add(it['inv'])     # 2.1.8: saved outfits only (added or taken out, nothing worn now): the
+                                                 # look is held and checked (npc_dress.guard, below)
                 if it['inv'] in [n for n, _ in want_playas] + [w['inv'] for w in want_looks if w['look'] is not None]:    # with a look. The wardrobe's
                     raise SaveError('playas_with_outfits')   # clothes ('garments') and the game's outfit list ('named': only its
                 outfit_for.add(it['inv'])        # own label slots, neon_outfits._put_named) touch none of them: allowed
@@ -2938,7 +2952,9 @@ def patch(b, changes, policy=None):
         if it['kind'] == 'medals':               # 2026-12-05 Trial: all 42 or nothing, on the finished save (neon_medals)
             if ch['newValue'] not in (it['value'], it['max']):
                 raise SaveError('stale_item')
-            want_medals = want_medals or ch['newValue'] > it['value']
+            # 2.1.9: a locked row (only ranges never opened are left) has nothing to write; the same Prepare's Completion
+            # pick may have written it all already (app._after_completion keeps the change), so it is no refusal
+            want_medals = want_medals or (ch['newValue'] > it['value'] and not it.get('locked'))
             continue
         if it['kind'] == 'fog':                  # only reveals; never covers the map again
             if nv > old:
@@ -3120,6 +3136,13 @@ def patch(b, changes, policy=None):
     if time_seen and len(time_seen) == len(changes):
         return _play_write(b, want_playtime) if want_playtime else (b, [])
     out = _rebuild(head, ents, secs, gaps, tail)
+    if look_held:                                # 2.1.8: saved outfits for a character who wears another character's look
+        import npc_dress                         # (Save Garage's npcdress guard): the look as before, or nothing is written
+        try:
+            out, glog = npc_dress.guard(b, out, look_held)
+        except npc_dress.DressError:
+            raise SaveError('playas_look_on')
+        log.extend(dict(x, what='look_kept') for x in glog)
     if want_tracker:                             # 2026-12-05 Trial: on the finished save; checks itself, all or nothing
         import neon_tracker
         import save_doctor

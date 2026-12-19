@@ -192,3 +192,9 @@
   .cl-dot i,.cl-sw{forced-color-adjust:none}
   .cl-card.on,.cl-line.on{outline:2px solid Highlight}
 }
+/* 2.1.8: a look on: the person button shows the look; one plain line under the bar */
+.cl-w .who-face.who-look{font-size:12px}
+.cl-w .cl-w-on{font:600 12px/1 var(--font-ui);color:var(--ink-3)}
+.cl-what{display:flex;align-items:flex-start;gap:8px;margin:10px 2px 4px;color:var(--ink-2);font-size:14px;line-height:1.45}
+.cl-what svg{flex:none;width:16px;height:16px;margin-top:2px;color:#b99bff}
+.cl-what b{color:#ffd58a;font-weight:700}

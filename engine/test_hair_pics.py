@@ -6,7 +6,7 @@ import hashlib, json, os, sys
 here = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, here)
 import app
-B = app._barber_mod()[0]              # 1.2.7: the Barber the Hair editor runs (engine/sgx161), with Jason's more beards (barber_more.py)
+B = app._barber_mod()[0]              # 1.2.7: the Barber the Hair editor runs (engine/sgx164), with Jason's more beards (barber_more.py)
 # and the barber's beards the game wears as other kits (barber_shop.py)
 
 ok = bad = 0

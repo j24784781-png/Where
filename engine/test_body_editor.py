@@ -118,7 +118,7 @@ def groom_at(inv, kits):
 
 def part_a():
     import characters as C
-    from sgx161 import bodysliders
+    from sgx164 import bodysliders
     table = {s['id']: {k: a for a, k in s['opts']} for s in bodysliders.DATA['sliders']}
     looks = C.looks()
     two = [x for x in looks if x.get('noShape')]
@@ -452,7 +452,7 @@ def w_combo(task):
             # style: its own row. And the inventory otherwise as it was: the rows that are not the Barber's, the other lists.
             style = (hair.get('lucia') or {}).get('style')
             if style:
-                from sgx161 import barber as B161
+                from sgx164 import barber as B161
                 rows_now = now['lucia']['rows'].get('style') or []
                 row = _offer_row('lucia', 'style', style)
                 why = B161.style_row(C._text_of(b, C.INV), 'lucia')[1]
@@ -591,7 +591,7 @@ def _outside_barber(t0, t1):
     characters: their other rows the same, token for token, and the other lists the same; else what differs."""
     import characters as C
     from sgx import guns
-    from sgx161 import barber as B161
+    from sgx164 import barber as B161
     if t0 == t1:
         return None
     (_, i0), (_, i1) = guns._inventories(t0), guns._inventories(t1)
@@ -638,7 +638,7 @@ def _same_items(t0, t1, b, back, uhair, two):
     -> a note, or None."""
     import characters as C
     from sgx import guns
-    from sgx161 import barber as B161
+    from sgx164 import barber as B161
     try:
         (top0, i0), (top1, i1) = guns._inventories(t0), guns._inventories(t1)
         mine = {guns.NTH[C.WHO[inv]] for inv in (0, 1)}
@@ -867,7 +867,7 @@ def w_apply(task):
             # 1.2.7 (review): look on, then a hairstyle bought at the barber, then Back with the copy: the kept row cannot go back while
             # the bought one holds its place, and that is said ('lost' with 'stays'), never silent. Without the bought one: no such line.
             import app
-            from sgx161 import barber as B161
+            from sgx164 import barber as B161
             if not B161.style_row(C._text_of(b, C.INV), 'lucia')[0]:
                 return kind, 'skip', True, 'no hairstyle row'
             copy = C.own(b, 0)

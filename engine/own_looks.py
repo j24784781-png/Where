@@ -95,7 +95,8 @@ def with_copies(folder, account, slot, raw, changes):
             c = {k: v for k, v in c.items() if k not in ('own', 'here', 'rest')}
             inv = c.get('inv')
             if type(inv) is int and inv in (0, 1):
-                mine = characters.own(raw, inv) if c.get('look') != 'own' else None
+                tat = c.get('look') == characters.HOSTESS       # 2.1.8: that card takes the tattoo rows out: they are kept too
+                mine = characters.own(raw, inv, tattoos=tat) if c.get('look') != 'own' else None
                 g = characters.game(raw, inv)
                 kept = find(folder, account, slot, inv, g)
                 if mine and kept and kept['here'] and characters.fell(raw, inv):
@@ -105,13 +106,14 @@ def with_copies(folder, account, slot, raw, changes):
                 if kept:
                     if kept['here'] and not mine:
                         more = characters.with_rest(kept['look'], raw, inv)
+                        more = (characters.with_tattoos(more or kept['look'], raw, inv) if tat else None) or more
                         if more:
                             kept['look'] = more
                             new.append((inv, more))
                     c.update(own=kept['look'], here=kept['here'])
                 if g and not mine and not (kept and kept['here']):
                     had = left(folder, account, slot, inv, g)
-                    now = characters.rest(raw, inv, had) if c.get('look') != 'own' else had
+                    now = characters.rest(raw, inv, had, tattoos=tat) if c.get('look') != 'own' else had
                     if now != had:
                         new.append((inv, {'game': g, 'rest': now}))
                     if now:

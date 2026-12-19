@@ -12,14 +12,15 @@
   if (typeof module === 'object' && module.exports) module.exports = api; else root.CarFit = api;
 })(typeof self !== 'undefined' ? self : this, function () {
   // ---- what kind of place: an add-on sits on the car, a panel stands in for one of the car's own panels
-  const ADDON = /^(spoiler|roof_spoiler|boot_lip_spoiler|roof_attachments|roof_accessories|roof_extras|roof_scoops|intakes|induction|snorkel|lights_roof|lights_truckbed|searchlight|sirens_\w+|exhaust|wing_mirrors|aerials|aerial_mounts|towing|towing_front|bullbars|sidesteps|sidestep_[lr]|truckbed|truckbed_accessories|truckbed_extras|skidplate|curbfeelers|wheelie_bar|spare_wheels|mudflaps_[fr]|bumper_f_canards|bumper_[fr]_accessories|bonnet_accessories|bonnet_catches|boot_accessories|fuel_tank|drag_chute|utility|badges|plaques|sign_mesh|flag)$/;
-  const INSIDE = /^(steering|seat_lf|seat_rf|seats|interior|interior_\w+|doorcard)$/;
+  const ADDON = /^(spoiler|roof_spoiler|boot_lip_spoiler|roof_attachments|roof_accessories|roof_extras|roof_scoops|intakes|induction|snorkel|lights_roof|lights_truckbed|searchlight|sirens_\w+|exhaust|wing_mirrors|aerials|aerial_mounts|towing|towing_front|bullbars|sidesteps|sidestep_[lr]|truckbed|truckbed_accessories|truckbed_extras|skidplate|curbfeelers|wheelie_bar|spare_wheels|mudflaps_[fr]|bumper_f_canards|bumper_[fr]_accessories|bonnet_accessories|bonnet_catches|boot_accessories|fuel_tank|drag_chute|utility|badges|sign_mesh|flag)$/;
+  const INSIDE = /^(steering|seat_lf|seat_rf|seats|interior|interior_\w+|doorcard|plaques)$/;      // (2.1.8: plaques are on the dashboard)
   const PANEL = /^(bumper_f|bumper_r|bonnet|boot|wing_l|wing_r|wings|doors|doors_front|doors_rear|grill|skirts|skirt_splitter|splitter|diffuser|roof|body_kit|arch_covers|main_trim|headlights|lights_front|windows)$/;
   const WHEEL = /^(rims(_front|_rear)?|tyres(_rear)?|brakediscs(_rear)?|calipers(_front|_rear)?|lights_rims(_rear)?)$/;
   const DECAL = /^(livery|46268fee|sticker|stickers_\w+|badges_sticker|mudflaps_stickers)$/;
   // the side a panel meets the car on: [axis 0 x, 1 y, 2 z; face 0 min, 1 max] in the 3D files' axes (x right, y up, z to the back)
   // the joints a factory panel of the body hangs on, when the manifest does not say which triangles a new one hides
-  const PANEL_BONES = {bumper_f: ['bumper_f'], bumper_r: ['bumper_r'], bonnet: ['bonnet'], boot: ['boot'], wing_l: ['wing_lf'], wing_r: ['wing_rf'], grill: ['grill'], roof: ['roof']};
+  // 2.1.8: the car's own mirrors too, when they are part of the body (another car's mirrors stood inside them)
+  const PANEL_BONES = {bumper_f: ['bumper_f'], bumper_r: ['bumper_r'], bonnet: ['bonnet'], boot: ['boot'], wing_l: ['wing_lf'], wing_r: ['wing_rf'], grill: ['grill'], roof: ['roof'], wing_mirrors: ['mirror_l', 'mirror_r']};
   const ATTACH = {bumper_f: [2, 1], bumper_r: [2, 0], grill: [2, 1], splitter: [1, 1], skirt_splitter: [1, 1], diffuser: [1, 1], bonnet: [1, 0], boot: [1, 0], roof: [1, 0],
     wing_l: [0, 1], wing_r: [0, 0], skirts: [1, 1], doors: [0, 1], doors_front: [0, 1], doors_rear: [0, 1], headlights: [2, 1], lights_front: [2, 1]};
   const NONE = /^(chassis|chassis_damage|plate_\w+|bodyshell|heli_body|paint\d.*|manufacturer_paint\w*|tracker|wear\w*|dirt|engine_wear)$/;
@@ -239,6 +240,8 @@
       m.height = cm((b[1] + b[4]) / 2 - (o[1] + o[4]) / 2);
       m.low = cm(b[1] - o[1]);
       if (at) m.attach = cm(b[at[0] + 3 * at[1]] - o[at[0] + 3 * at[1]]);
+      // 2.1.8: and on its outer side (a panel of another depth lines up with the car's own one there, or where it meets the car)
+      if (at) m.outer = cm(b[at[0] + 3 * (1 - at[1])] - o[at[0] + 3 * (1 - at[1])]);
       m.size = [0, 1, 2].map(k => Math.round(((b[k + 3] - b[k]) / Math.max(1e-3, o[k + 3] - o[k]) - 1) * 100));
     }
     m.ms = Date.now() - t0;
@@ -263,7 +266,9 @@
     if (kind === 'panel' && m.middle !== undefined) {
       test(m.middle, L.middle, 'toSide');
       test(m.height, L.height, m.height < 0 ? 'tooLow' : 'tooHigh');
-      if (m.attach !== undefined) test(m.attach, L.attach, 'offAttach');
+      if (m.attach !== undefined) test(m.outer !== undefined && Math.abs(m.outer) < Math.abs(m.attach) ? m.outer : m.attach, L.attach, 'offAttach');
+      // 2.1.8: more than half of it inside the rest of the car: it can not be seen, wherever the car's own one was
+      if (m.inside !== undefined && m.inside > 0.5) bad.push({why: 'hidden', over: m.inside - 0.5, close: false, n: Math.round(m.inside * 100)});
     } else {
       const lim = kind === 'panel' ? Math.max(BASE.addon.inside, 0.25) : L.inside;      // a panel with no own one to compare: buried is buried
       if ((kind === 'addon' || kind === 'panel') && m.inside !== undefined && m.inside > lim) bad.push({why: 'hidden', over: m.inside - lim, close: false, n: Math.round(m.inside * 100)});
@@ -282,6 +287,7 @@
   }
   // the words of a verdict: T(key, {n}) from the page; without T the English ones
   const EN = {fits: 'Fits this car', close: 'Close ({n} cm)', notChecked: 'Not checked yet', noMount: 'No mount point on this car: the game puts it in the middle of the car', tooMany: 'This car has too many parts. The game never wrote more than 211.', wheels: 'Fits your wheels',
+    fitted: 'Fitted to this car in 3D', inGame: 'In the game: {why}',
     underGround: '{n} cm under the ground', apart: 'Not on the car', tooLow: '{n} cm too low', tooHigh: '{n} cm too high', toSide: '{n} cm to the side', offAttach: '{n} cm out of line',
     hidden: 'Hidden inside the car', floats: 'Floats {n} cm', noOwnPanel: 'Not checked yet', setting: 'Setting', damaged: 'Damaged part', noPlace: 'This car has no place for this part'};
   function say(j, T) {
@@ -371,8 +377,308 @@
     return out;
   }
 
+  // ---- 2.1.8 Fit preview (Trial; the owner, 2026-12-18: "they try to fit all the parts on the cars ... a high car ... a four wheel,
+  // and we put like a part, bumper of a small car, it goes under the four wheel"; every kind of part, from any car on any car, low
+  // or high, wide or narrow). The save can not hold where a part sits: a car's record keeps only the words of its parts (tag 1:
+  // a count and the words; 255 records of 20 saves read again on 2026-12-18, no number for a place, a size or a turn anywhere),
+  // and the game puts each part where its own model data says. So this moves parts in the 3D view only, and the page says so:
+  // "Preview: in the game it may sit differently". Each kind of place has its area on this car, the first one there is of: the
+  // car's own part of that place, the panel it replaces, its measured box (car_geometry.json P), the body on the place's joints,
+  // a region of the body (the front's low band, the top at the back, the roof ...). The part as its own car has it (not bent by
+  // this car's joints) is made as big as one side of the area (the same scale on all three sides, at most a third more or a
+  // quarter less), put on the area as its kind wants and moved until it touches the body; never under the ground.
+  const BOTH = 0.12;                 // a part whose box reaches this far past the middle line on both sides is made for both sides
+  const hkey = (a, b) => (a + 4096) * 8192 + (b + 4096);           // one number per cell, never two cells on one (up to 160 m out)
+  // the body seen from its three sides (as prepBody's outline): [x: (y, z) -> [x min, x max], y: (z, x) -> [y min, y max], z: (x, y)
+  // -> [z min, z max]], cells of HULL, every triangle sampled at HULL
+  function hullOf(tris) {
+    const H = [new Map(), new Map(), new Map()], n = tris.length / 9 | 0;
+    const mark = (x, y, z) => {
+      const c = [Math.floor(x / HULL), Math.floor(y / HULL), Math.floor(z / HULL)], v = [x, y, z];
+      for (let ax = 0; ax < 3; ax++) { const q = hkey(c[(ax + 1) % 3], c[(ax + 2) % 3]), m = H[ax].get(q); if (!m) H[ax].set(q, [v[ax], v[ax]]); else { if (v[ax] < m[0]) m[0] = v[ax]; if (v[ax] > m[1]) m[1] = v[ax]; } }
+    };
+    for (let t = 0; t < n; t++) {
+      const o = t * 9, A = [tris[o], tris[o + 1], tris[o + 2]], B = [tris[o + 3], tris[o + 4], tris[o + 5]], C = [tris[o + 6], tris[o + 7], tris[o + 8]];
+      const len = Math.max(Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]), Math.hypot(C[0] - A[0], C[1] - A[1], C[2] - A[2]), Math.hypot(C[0] - B[0], C[1] - B[1], C[2] - B[2]));
+      const s = Math.min(40, Math.max(1, Math.ceil(len / HULL)));
+      for (let i = 0; i <= s; i++) for (let j = 0; i + j <= s; j++) { const u = i / s, w = j / s, r = 1 - u - w; mark(r * A[0] + u * B[0] + w * C[0], r * A[1] + u * B[1] + w * C[1], r * A[2] + u * B[2] + w * C[2]); }
+    }
+    return H;
+  }
+  const cellAt = (H, ax, p) => { const c = [Math.floor(p[0] / HULL), Math.floor(p[1] / HULL), Math.floor(p[2] / HULL)]; return H[ax].get(hkey(c[(ax + 1) % 3], c[(ax + 2) % 3])) || null; };
+  // the body along its length, in 5 cm slices: [top, bottom, x min, x max, top of the middle band (the middle 60 % of the width),
+  // bottom of the sides (the outer fifths of the width)]
+  const SLICE = 0.05;
+  function profileOf(tris, box) {
+    const n = Math.max(1, Math.ceil((box[5] - box[2]) / SLICE) + 1), P = Array.from({length: n}, () => [-Infinity, Infinity, Infinity, -Infinity, -Infinity, Infinity]);
+    const cx = (box[0] + box[3]) / 2, band = (box[3] - box[0]) * 0.3, outer = (box[3] - box[0]) * 0.3;
+    for (let i = 0; i < tris.length; i += 3) {
+      const x = tris[i], y = tris[i + 1], z = tris[i + 2], s = P[Math.min(n - 1, Math.max(0, Math.floor((z - box[2]) / SLICE)))], d = Math.abs(x - cx);
+      if (y > s[0]) s[0] = y; if (y < s[1]) s[1] = y; if (x < s[2]) s[2] = x; if (x > s[3]) s[3] = x; if (d <= band && y > s[4]) s[4] = y; if (d >= outer && y < s[5]) s[5] = y;
+    }
+    return P;
+  }
+  // what of this car the fit preview needs. tris: the body as shown (no wheels, no stickers), metres; bone(t) or bone[t]: the joint
+  // a triangle hangs on; own {place: box}: the car's own part of each place (as its files have it); panels {place: box}: the body's
+  // panel a part replaces; geoP: car_geometry.json P of this model (cm); wheels: the boxes of its wheels; ground: its tyres' lowest point
+  // ground: its tyres' lowest point; joints {name: [x, y, z]}: where its joints are (metres)
+  // the box of the triangles on each joint, and how many: {bones: Map(name -> box), count: Map(name -> n)}
+  function bonesOf(tris, bone) {
+    const n = tris.length / 9 | 0, bones = new Map(), count = new Map();
+    for (let t = 0; t < n && bone; t++) {
+      const name = typeof bone === 'function' ? bone(t) : bone[t];
+      if (!name) continue;
+      let b = bones.get(name); if (!b) { bones.set(name, b = box0()); count.set(name, 0); }
+      count.set(name, count.get(name) + 1);
+      for (let k = 0; k < 9; k += 3) { const o = t * 9 + k; for (let a = 0; a < 3; a++) { const v = tris[o + a]; if (v < b[a]) b[a] = v; if (v > b[a + 3]) b[a + 3] = v; } }
+    }
+    return {bones, count};
+  }
+  function target({tris, bone = null, own = {}, panels = {}, geoP = null, wheels = [], ground = null, joints = null} = {}) {
+    const box = boxOf(tris), n = tris.length / 9 | 0, {bones, count} = bonesOf(tris, bone);
+    const W = (wheels || []).filter(b => b && !empty(b)), mid = (box[2] + box[5]) / 2, zc = b => (b[2] + b[5]) / 2, avg = l => l.reduce((s, v) => s + v, 0) / l.length;
+    const F = W.filter(b => zc(b) < mid), R = W.filter(b => zc(b) >= mid), L = box[5] - box[2];
+    const axle = {f: F.length ? avg(F.map(zc)) : box[2] + 0.2 * L, r: R.length ? avg(R.map(zc)) : box[5] - 0.2 * L, R: W.length ? avg(W.map(b => (b[4] - b[1]) / 2)) : 0.33,
+      track: W.length ? Math.max(...W.map(b => b[3])) - Math.min(...W.map(b => b[0])) : (box[3] - box[0]) * 0.9};
+    const g = Number.isFinite(ground) ? ground : W.length ? Math.min(...W.map(b => b[1])) : box[1];
+    return {box, H: n ? hullOf(tris) : [new Map(), new Map(), new Map()], P: profileOf(tris, box), bones, count, own: own || {}, panels: panels || {}, geoP: geoP || null, axle, ground: g, n, J: joints || {}};
+  }
+  // the slices of the profile between z0 and z1 -> {top, bot, x0, x1, mid, side}
+  function slab(T, z0, z1) {
+    const b = T.box, out = {top: -Infinity, bot: Infinity, x0: Infinity, x1: -Infinity, mid: -Infinity, side: Infinity};
+    for (let i = Math.max(0, Math.floor((z0 - b[2]) / SLICE)); i <= Math.min(T.P.length - 1, Math.floor((z1 - b[2]) / SLICE)); i++) {
+      const s = T.P[i]; if (s[0] > out.top) out.top = s[0]; if (s[1] < out.bot) out.bot = s[1]; if (s[2] < out.x0) out.x0 = s[2]; if (s[3] > out.x1) out.x1 = s[3]; if (s[4] > out.mid) out.mid = s[4]; if (s[5] < out.side) out.side = s[5];
+    }
+    return Number.isFinite(out.top) ? out : null;
+  }
+  // how wide the body is between heights y0..y1 and lengths z0..z1, from its outline seen from the side: [x min, x max] or null
+  function sideAt(T, y0, y1, z0, z1) {
+    let lo = Infinity, hi = -Infinity;
+    for (let cy = Math.floor(y0 / HULL); cy <= Math.floor(y1 / HULL); cy++) for (let cz = Math.floor(z0 / HULL); cz <= Math.floor(z1 / HULL); cz++) { const m = T.H[0].get(hkey(cy, cz)); if (m) { if (m[0] < lo) lo = m[0]; if (m[1] > hi) hi = m[1]; } }
+    return lo < hi ? [lo, hi] : null;
+  }
+  const boneBox = (T, re) => { let b = null; for (const [name, x] of T.bones) if (re.test(name) && (T.count.get(name) || 0) >= 20) { b = b || box0(); for (let i = 0; i < 3; i++) { b[i] = Math.min(b[i], x[i]); b[i + 3] = Math.max(b[i + 3], x[i + 3]); } } return b; };
+  // regions of the body, for a place this car has nothing of: the front's and the back's low band (bumpers), the hood (up to the
+  // windscreen), the top at the back (a boot lid, or the back of the roof on a car with a hatch), the roof, the sills between the
+  // wheels, the room inside, behind the wheels
+  const REGION = {
+    front: T => { const b = T.box, z1 = b[2] + Math.min(0.55, 0.13 * (b[5] - b[2])), s = slab(T, b[2], z1); if (!s) return null; const lo = Math.max(s.bot, T.ground + 0.08); return [s.x0, lo, b[2], s.x1, lo + 0.55 * (s.top - lo), z1]; },
+    rear: T => { const b = T.box, z0 = b[5] - Math.min(0.55, 0.13 * (b[5] - b[2])), s = slab(T, z0, b[5]); if (!s) return null; const lo = Math.max(s.bot, T.ground + 0.08); return [s.x0, lo, z0, s.x1, lo + 0.55 * (s.top - lo), b[5]]; },
+    below: T => { const f = REGION.front(T); return f && [f[0] + 0.05, f[1] - 0.08, f[2], f[3] - 0.05, f[1] + 0.02, f[5]]; },
+    belowRear: T => { const f = REGION.rear(T); return f && [f[0] + 0.05, f[1] - 0.08, f[2], f[3] - 0.05, f[1] + 0.02, f[5]]; },
+    grille: T => { const f = REGION.front(T); return f && [f[0] + 0.25 * (f[3] - f[0]), f[1] + 0.45 * (f[4] - f[1]), f[2], f[3] - 0.25 * (f[3] - f[0]), f[4] + 0.08, f[5]]; },
+    lights: T => { const f = REGION.front(T); return f && [f[0], f[4] - 0.08, f[2], f[3], f[4] + 0.12, f[5]]; },
+    hood: T => {
+      const b = T.box, a = T.axle, ws = boneBox(T, /^windscreen$/), z0 = b[2] + 0.05 * (b[5] - b[2]);
+      const z1 = ws ? Math.max(z0 + 0.3, ws[2]) : Math.max(z0 + 0.3, a.f + 0.12 * (a.r - a.f));
+      const s = slab(T, z0, z1); if (!s) return null;
+      const w = s.x1 - s.x0; return [s.x0 + 0.1 * w, s.mid - 0.12, z0, s.x1 - 0.1 * w, s.mid, z1];
+    },
+    back: T => { const b = T.box, L = b[5] - b[2], z0 = b[5] - Math.max(0.35, 0.22 * L), s = slab(T, z0, b[5] - 0.02); if (!s) return null; const w = s.x1 - s.x0; return [s.x0 + 0.08 * w, s.mid - 0.1, z0, s.x1 - 0.08 * w, s.mid, b[5]]; },
+    roof: T => {
+      const b = T.box, L = b[5] - b[2], top = slab(T, b[2] + 0.2 * L, b[5] - 0.15 * L); if (!top) return null;
+      let z0 = Infinity, z1 = -Infinity;
+      T.P.forEach((s, i) => { const z = b[2] + (i + 0.5) * SLICE; if (s[4] >= top.mid - 0.08 && z > b[2] + 0.15 * L && z < b[5] - 0.1 * L) { z0 = Math.min(z0, z); z1 = Math.max(z1, z); } });
+      const s = Number.isFinite(z0) && slab(T, z0, z1); if (!s) return null;
+      return [s.x0 + 0.12 * (s.x1 - s.x0), top.mid - 0.06, z0, s.x1 - 0.12 * (s.x1 - s.x0), top.mid, z1];          // narrower than the body at the mirrors
+    },
+    sill: T => {
+      const a = T.axle, z0 = a.f + a.R * 1.1, z1 = a.r - a.R * 1.1; if (!(z1 > z0 + 0.2)) return null;
+      const s = slab(T, z0, z1); if (!s) return null;
+      const y = Number.isFinite(s.side) ? s.side : s.bot, w = sideAt(T, y, y + 0.16, z0, z1) || [s.x0, s.x1];
+      return [w[0], y - 0.1, z0, w[1], y + 0.06, z1];
+    },
+    cabin: T => { const a = T.axle, s = slab(T, a.f, a.r), wb = a.r - a.f; if (!s) return null; const w = s.x1 - s.x0; return [s.x0 + 0.18 * w, s.bot + 0.15, a.f + 0.15 * wb, s.x1 - 0.18 * w, s.top - 0.15, a.r - 0.1 * wb]; },
+    wheelsF: T => { const a = T.axle; return [-a.track / 2 - 0.03, T.ground + 0.03, a.f + a.R * 0.9, a.track / 2 + 0.03, T.ground + 0.03 + a.R * 1.2, a.f + a.R * 1.25]; },
+    wheelsR: T => { const a = T.axle; return [-a.track / 2 - 0.03, T.ground + 0.03, a.r + a.R * 0.9, a.track / 2 + 0.03, T.ground + 0.03 + a.R * 1.2, a.r + a.R * 1.25]; },
+    body: T => T.box.slice(),
+  };
+  // the rules of the places. area: where to look, in order (own, panel, geo, bones:<joints>, a REGION); size: the side of the area
+  // the part is made as big as (x, y, z; 0: its own size); one: the same for a part of one side (x is no measure then); fill: sides
+  // that follow the area too, at most a quarter more or less than the first (a bumper as high as the car's own); at, per side x, y,
+  // z: c the middle, lo / hi the area's low / high side, on the part's low side on the area's high side (on top of it, behind it),
+  // under its high side on the area's low side (under it, in front of it), out its own side of the area, keep where the game puts
+  // it (inside the area); atExact: the same where the area is the car's own spot; touch: then moved down / up / back (towards the
+  // back) / fwd / in until it meets the body, or out of it by the shortest way; loose: touch only where the area is not exact
+  const R = (re, o) => [re, Object.assign({k: [0.7, 1.45]}, o)];
+  const PANEL_AREA = j => ['own', 'panel', 'geo', 'bones:' + j];
+  const FITS = [
+    R(/^bumper_f$/, {name: 'bumperF', area: [...PANEL_AREA('bumper_f'), 'front'], size: 'x', fill: 'y', at: ['c', 'c', 'lo'], touch: 'back', loose: true, face: 'back'}),
+    R(/^bumper_r$/, {name: 'bumperR', area: [...PANEL_AREA('bumper_r'), 'rear'], size: 'x', fill: 'y', at: ['c', 'c', 'hi'], touch: 'fwd', loose: true, face: 'fwd'}),
+    R(/^bonnet$/, {name: 'hood', area: [...PANEL_AREA('bonnet'), 'hood'], size: 'x', fill: 'yz', at: ['c', 'hi', 'c'], touch: 'down', loose: true}),
+    R(/^boot$/, {name: 'boot', area: [...PANEL_AREA('boot|boot_2|tailgate'), 'back'], size: 'x', fill: 'y', at: ['c', 'hi', 'hi'], touch: 'down', loose: true}),
+    R(/^roof$/, {name: 'roof', area: [...PANEL_AREA('roof'), 'roof'], size: 'x', fill: 'z', at: ['c', 'hi', 'c'], touch: 'down', loose: true}),
+    R(/^grill$/, {name: 'grille', area: [...PANEL_AREA('grill|grille'), 'grille'], size: 'x', fill: 'y', at: ['c', 'c', 'c'], touch: 'back', loose: true}),
+    R(/^(headlights|lights_front)$/, {name: 'lights', area: [...PANEL_AREA('headlight_l|headlight_r'), 'lights'], size: 'x', one: 0, at: ['out', 'c', 'lo'], touch: 'back', loose: true}),
+    R(/^wing_l$/, {name: 'wing', area: [...PANEL_AREA('wing_lf|wing_l'), 'body'], size: 'z', fill: 'y', at: ['c', 'c', 'c'], touch: 'in', loose: true}),
+    R(/^wing_r$/, {name: 'wing', area: [...PANEL_AREA('wing_rf|wing_r'), 'body'], size: 'z', fill: 'y', at: ['c', 'c', 'c'], touch: 'in', loose: true}),
+    R(/^(wings|arch_covers|body_kit|main_trim)$/, {name: 'wide', area: [...PANEL_AREA('wing_lf|wing_rf|wing_l|wing_r'), 'body'], size: 'x', fill: 'z', at: ['c', 'c', 'c'], touch: 'out'}),
+    R(/^doors(_front|_rear)?$/, {name: 'doors', area: [...PANEL_AREA('door_dside_f|door_pside_f|door_dside_r|door_pside_r'), 'body'], size: 'x', one: 'z', fill: 'y', at: ['out', 'c', 'c']}),
+    R(/^windows$/, {name: 'windows', area: [...PANEL_AREA('windscreen|windscreen_r|window_lf|window_rf|window_lr|window_rr'), 'body'], size: 'x', fill: 'yz', at: ['c', 'c', 'c']}),
+    R(/^(skirts|sidesteps|sidestep_[lr]|curbfeelers|skirt_splitter)$/, {name: 'skirts', area: ['own', 'geo', 'bones:skirt_l|skirt_r', 'sill'], size: 'x', one: 'z', fill: 'z', k: [0.6, 1.7], at: ['out', 'hi', 'c'], touch: 'in'}),
+    R(/^(splitter|bumper_f_canards)$/, {name: 'splitter', area: ['own', 'geo', 'bones:splitter_f|splitter', 'below'], size: 'x', at: ['c', 'hi', 'lo'], touch: 'up'}),
+    R(/^diffuser$/, {name: 'diffuser', area: ['own', 'geo', 'bones:splitter_r|diffuser', 'belowRear'], size: 'x', at: ['c', 'hi', 'hi'], touch: 'up'}),
+    R(/^skidplate$/, {name: 'skid', area: ['own', 'geo', 'below'], size: 'x', at: ['c', 'hi', 'lo'], touch: 'up'}),
+    R(/^(spoiler|boot_lip_spoiler)$/, {name: 'spoiler', area: ['own', 'geo', 'bones:spoiler|mod_spoiler_attach|boot|boot_2|tailgate', 'back'], size: 'x', one: 0, k: [0.7, 1.3], at: ['c', 'on', 'hi'], touch: 'down', half: 'rear'}),
+    R(/^roof_spoiler$/, {name: 'roofSpoiler', area: ['own', 'geo', 'roof'], size: 'x', at: ['c', 'on', 'hi'], touch: 'down'}),
+    R(/^(roof_attachments|roof_accessories|roof_extras)$/, {name: 'rack', area: ['own', 'geo', 'roof'], size: 'x', one: 0, at: ['c', 'on', 'c'], touch: 'down'}),
+    R(/^(lights_roof|sirens_roof|searchlight|roof_scoops|aerials)$/, {name: 'onRoof', area: ['own', 'geo', 'roof'], size: 0, at: ['keep', 'on', 'keep'], touch: 'down'}),
+    R(/^(intakes|bonnet_accessories|bonnet_catches)$/, {name: 'onHood', area: ['own', 'geo', 'hood'], size: 0, at: ['keep', 'on', 'keep'], touch: 'down'}),
+    // a blower or a scoop through the hood: where it stood over its own car's hood joint, over this car's (else on the hood)
+    R(/^induction$/, {name: 'throughHood', area: ['own', 'geo', 'hood'], size: 0, ref: ['bonnet', 'engine', 'engineblock'], at: ['keep', 'on', 'keep'], atRef: ['keep', 'ref', 'ref'], touch: 'down', touchRef: 'out'}),
+    R(/^exhaust$/, {name: 'exhaust', area: ['own', 'geo', 'rear'], size: 0, at: ['keep', 'lo', 'hi'], atExact: ['c', 'lo', 'hi'], touch: 'up', narrow: true}),
+    R(/^(bullbars|towing_front|bumper_f_accessories|sirens_ext|sirens_ext_bumper_f|sirens_ext_grill)$/, {name: 'bullbar', area: ['own', 'geo', 'bones:bumper_f', 'front'], size: 'x', at: ['c', 'c', 'under'], touch: 'back', face: 'back'}),
+    R(/^(towing|bumper_r_accessories|wheelie_bar|drag_chute)$/, {name: 'tow', area: ['own', 'geo', 'bones:bumper_r', 'rear'], size: 0, at: ['c', 'lo', 'on'], touch: ['fwd', 'up']}),
+    R(/^(truckbed|truckbed_accessories|truckbed_extras|lights_truckbed|spare_wheels|utility|fuel_tank|boot_accessories|boot_catches|interior_boot)$/, {name: 'bed', area: ['own', 'geo', 'bones:mod_bed_attach|boot|tailgate', 'back'], size: 'x', one: 0, at: ['c', 'on', 'keep'], touch: 'down'}),
+    R(/^mudflaps_f$/, {name: 'flaps', area: ['own', 'geo', 'wheelsF'], size: 'x', at: ['c', 'lo', 'c'], touch: 'up'}),
+    R(/^mudflaps_r$/, {name: 'flaps', area: ['own', 'geo', 'wheelsR'], size: 'x', at: ['c', 'lo', 'c'], touch: 'up'}),
+    R(/^wing_mirrors$/, {name: 'mirrors', area: ['own', 'geo', 'bones:mirror_l|mirror_r'], size: 'x', one: 0, at: ['out', 'c', 'c'], touch: 'out'}),
+    R(/^steering$/, {name: 'steering', area: ['own', 'geo', 'bones:steeringwheel|steering'], size: 0, at: ['c', 'c', 'c'], inside: true}),
+    R(/^(seat_lf|seat_rf|seats)$/, {name: 'seats', area: ['own', 'geo', 'bones:seat_base_lf|seat_base_rf|seat_dside_f|seat_pside_f|seat_back_lf|seat_back_rf', 'cabin'], size: 0, at: ['keep', 'lo', 'keep'], inside: true}),
+    R(/^(interior\w*|doorcard|plaques|interior_shifter_\w+)$/, {name: 'inside', area: ['own', 'geo'], size: 0, at: ['keep', 'keep', 'keep'], inside: true}),
+    R(/^(badges|sign_mesh|flag|aerial_mounts)$/, {name: 'small', area: ['own', 'geo', 'body'], size: 0, at: ['keep', 'keep', 'keep'], touch: 'stick', k: [1, 1]}),
+  ];
+  const GENERIC = {name: 'onBody', area: ['own', 'geo', 'body'], size: 0, at: ['keep', 'keep', 'keep'], touch: 'stick', k: [1, 1]};
+  const fitRule = place => { const x = FITS.find(([re]) => re.test(place || '')); return x ? x[1] : GENERIC; };
+  const big = b => !empty(b) && [0, 1, 2].filter(i => b[i + 3] - b[i] >= 0.02).length >= 2;
+  function areaOf(T, place, rule) {
+    for (const src of rule.area) {
+      let b = null;
+      if (src === 'own') b = T.own[place] || null;
+      else if (src === 'panel') b = T.panels[place] || null;
+      else if (src === 'geo') b = T.geoP && Array.isArray(T.geoP[place]) && T.geoP[place].length === 6 ? T.geoP[place].map(v => v / 100) : null;
+      else if (src.startsWith('bones:')) b = boneBox(T, new RegExp('^(' + src.slice(6) + ')$'));
+      // 2.1.8: joints in the wrong half of the car are not the place (the boot of a car with its engine behind the seats is in
+      // front: a wing goes at the back all the same)
+      if (b && rule.half && src.startsWith('bones:') && ((b[2] + b[5]) / 2 < (T.box[2] + T.box[5]) / 2) !== (rule.half === 'front')) b = null;
+      else if (REGION[src]) b = REGION[src](T);
+      if (b && big(b)) return {box: b, from: src.startsWith('bones:') ? 'bones' : REGION[src] ? 'region' : src, exact: src === 'own' || src === 'panel' || src === 'geo'};
+    }
+    return null;
+  }
+  // inside the body seen from all three sides (the outline of hullOf)
+  const within = (T, p) => { for (let ax = 0; ax < 3; ax++) { const c = cellAt(T.H, ax, p); if (!c || p[ax] < c[0] + 0.01 || p[ax] > c[1] - 0.01) return false; } return true; };
+  const insideShare = (T, pts, k, t) => { const p = [0, 0, 0], n = pts.length / 3 | 0; let m = 0; for (let i = 0; i < n; i++) { for (let a = 0; a < 3; a++) p[a] = pts[i * 3 + a] * k[a] + t[a]; if (within(T, p)) m++; } return n ? m / n : 0; };
+  // how far to move a part along one side until its nearest point meets the body (m), null when the body is not there. out: the
+  // shortest way out of the body when a quarter of it or more is buried (up to 60 cm, 2 cm a step)
+  function touch(T, pts, k, t, dir) {
+    if (Array.isArray(dir)) { for (const d of dir) { const r = touch(T, pts, k, t, d); if (r) return r; } return null; }
+    if (dir === 'stick') {
+      const o = touch(T, pts, k, t, 'out');
+      if (o) return o;
+      let best = null;
+      for (const d of ['down', 'up', 'back', 'fwd', 'in']) { const r = touch(T, pts, k, t, d); if (r && (!best || Math.abs(r.d) < Math.abs(best.d))) best = r; }
+      return best && Math.abs(best.d) > 0.012 ? best : null;
+    }
+    if (dir === 'out') {
+      if (insideShare(T, pts, k, t) < 0.25) return null;
+      for (let d = 0.02; d <= 0.6; d += 0.02) for (const [ax, s] of [[1, 1], [0, -1], [0, 1], [2, -1], [2, 1], [1, -1]]) { const u = t.slice(); u[ax] += s * d; if (insideShare(T, pts, k, u) < 0.1) return {ax, d: s * d}; }
+      return null;
+    }
+    const ax = dir === 'down' || dir === 'up' ? 1 : dir === 'in' ? 0 : 2, p = [0, 0, 0], n = pts.length / 3 | 0;
+    let best = Infinity, sideSum = 0;
+    for (let i = 0; i < n; i++) sideSum += pts[i * 3] * k[0] + t[0];
+    const left = sideSum / Math.max(1, n) < (T.box[0] + T.box[3]) / 2, gaps = [];
+    if (dir === 'in') { let x0 = Infinity, x1 = -Infinity; for (let i = 0; i < n; i++) { const x = pts[i * 3] * k[0] + t[0]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); } if (x0 < (T.box[0] + T.box[3]) / 2 - BOTH && x1 > (T.box[0] + T.box[3]) / 2 + BOTH) return null; }
+    for (let i = 0; i < n; i++) {
+      for (let a = 0; a < 3; a++) p[a] = pts[i * 3 + a] * k[a] + t[a];
+      const c = cellAt(T.H, ax, p); if (!c) continue;
+      gaps.push(dir === 'down' ? p[1] - c[1] : dir === 'up' ? c[0] - p[1] : dir === 'back' ? c[0] - p[2] : dir === 'fwd' ? p[2] - c[1] : left ? c[0] - p[0] : p[0] - c[1]);
+    }
+    // parts hug the body: the 3rd lowest gap in a hundred, not the lowest one (a leg or a lip that goes into the panel)
+    gaps.sort((x, y) => x - y);
+    best = gaps.length >= 30 ? gaps[Math.floor(gaps.length * 0.03)] : gaps.length ? gaps[0] : Infinity;
+    if (!Number.isFinite(best) || Math.abs(best) > 1.6) return null;
+    const sign = dir === 'down' || dir === 'fwd' || (dir === 'in' && !left) ? -1 : 1;
+    return {ax, d: sign * (best - 0.004)};
+  }
+  // how wide the body is where a part meets it from the back (fwd) or the front (back): the cells of the outline seen from behind
+  // (x, y -> z min .. z max) at the part's heights that reach the part's near side (within 6 cm), widest left to right; null if none
+  function faceWidth(T, pts, k, t, dir) {
+    let y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let i = 0; i < pts.length; i += 3) { const y = pts[i + 1] * k[1] + t[1], z = pts[i + 2] * k[2] + t[2]; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+    let lo = Infinity, hi = -Infinity;
+    for (const [key, m] of T.H[2]) {
+      const cy = key % 8192 - 4096, y = (cy + 0.5) * HULL;
+      if (y < y0 || y > y1) continue;
+      if (dir === 'fwd' ? m[1] < z0 - 0.06 : m[0] > z1 + 0.06) continue;
+      const x = (Math.floor(key / 8192) - 4096 + 0.5) * HULL;
+      if (x < lo) lo = x; if (x > hi) hi = x;
+    }
+    return hi > lo ? hi - lo + HULL : null;
+  }
+  // part: {place, box: its box as its own car has it, pts: its points so, game: its box where the game's rule puts it on this car}
+  // -> {k: [x, y, z] scale, t: [x, y, z] (a point p of the part goes to p * k + t), rule, from: where the area came from, area} or null
+  function fitPart(part, T) {
+    const rule = fitRule(part.place), P = part.box;
+    if (!T || !P || empty(P)) return null;
+    const A = areaOf(T, part.place, rule), sym = P[0] < -BOTH && P[3] > BOTH, side = (P[0] + P[3]) / 2 < 0 ? -1 : 1;
+    const sz = (b, i) => b[i + 3] - b[i], clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v)), mid = (T.box[0] + T.box[3]) / 2;
+    // a part of one side keeps its side: an area of the other side only is mirrored over to it
+    let a = A && A.box;
+    const centred = Math.abs((P[0] + P[3]) / 2) < 0.04;
+    if (a && !sym && !centred && ((a[0] + a[3]) / 2 - mid) * side < 0 && (side < 0 ? a[0] > mid - BOTH : a[3] < mid + BOTH)) a = [2 * mid - a[3], a[1], a[2], 2 * mid - a[0], a[4], a[5]];
+    // the joint the part stood by on its own car (rule.ref) and the same joint here: where it goes by them
+    const refJ = (rule.ref || []).find(j => part.joints && part.joints[j] && T.J[j]), dJ = refJ ? [0, 1, 2].map(i => T.J[refJ][i] - part.joints[refJ][i]) : null;
+    const by = sym || rule.one === undefined ? rule.size : rule.one, ax = by ? 'xyz'.indexOf(by) : -1;
+    const c = [0, 1, 2].map(i => (P[i] + P[i + 3]) / 2), G = part.game && !empty(part.game) ? part.game : P;
+    const how = (dJ && rule.atRef) || (A && A.exact && rule.atExact) || rule.at;
+    // the scale (k1 on the side the rule measures, the fill sides as near the area's as a quarter more or less allows) and where
+    // the part goes on the area for it
+    const place = k1 => {
+      const k = [k1, k1, k1];
+      if (a && ax >= 0) for (const f of rule.fill || '') { const i = 'xyz'.indexOf(f); if (i >= 0 && i !== ax && (sym || f !== 'x')) k[i] = clamp(sz(a, i) / Math.max(0.03, sz(P, i)), k1 * 0.8, k1 * 1.25); }
+      const h = [0, 1, 2].map(i => sz(P, i) * k[i] / 2), at = [0, 0, 0];
+      for (let i = 0; i < 3; i++) {
+        let m = (G[i] + G[i + 3]) / 2;
+        const w = how[i];
+        if (w === 'ref' && dJ) m = c[i] + dJ[i];
+        else if (i === 0 && centred) m = mid;                            // a part made for the middle of its car: the middle here
+        else if (a) {
+          if (w === 'c') m = i === 0 && !sym && !centred && Math.abs((a[0] + a[3]) / 2 - mid) < 0.15 ? mid + c[0] * k[0] : (a[i] + a[i + 3]) / 2;
+          else if (w === 'lo') m = a[i] + h[i];
+          else if (w === 'hi') m = a[i + 3] - h[i];
+          else if (w === 'on') m = a[i + 3] + h[i];
+          else if (w === 'under') m = a[i] - h[i];
+          else if (w === 'out') m = sym ? (a[i] + a[i + 3]) / 2 : side < 0 ? a[i] + h[i] : a[i + 3] - h[i];
+          else if (w === 'keep') m = sz(a, i) > 2 * h[i] ? clamp(m, a[i] + h[i], a[i + 3] - h[i]) : (a[i] + a[i + 3]) / 2;
+        }
+        at[i] = m;
+      }
+      return {k, t: [0, 1, 2].map(i => at[i] - c[i] * k[i])};
+    };
+    let k1 = 1;
+    if (a && ax >= 0) k1 = clamp(sz(a, ax) / Math.max(0.05, sz(P, ax)), rule.k[0], rule.k[1]);
+    // 2.1.8: a part for both sides that keeps its own size (exhausts): no wider than its area here, the same scale on all sides
+    else if (a && rule.narrow && sym && sz(P, 0) > sz(a, 0)) k1 = Math.max(0.6, sz(a, 0) / Math.max(0.05, sz(P, 0)));
+    let {k, t} = place(k1);
+    const pts = part.pts && part.pts.length ? thin(part.pts, 400) : null;
+    // 2.1.8 (the lead, 2026-12-18: "rear bumper ON the rear, touching the body, centred, right height and width"): a part that meets
+    // a face of the body (a bumper, bull bars) where the area is not this car's own part: no wider than the body is where the part
+    // meets it (a straight part of a boxy car does not stand out past the round corners of another car), its other sides with it
+    if (rule.face && a && sym && pts && ax === 0 && !(A && A.from === 'own')) {
+      const fw = faceWidth(T, pts, k, t, rule.face);
+      if (fw && fw < sz(P, 0) * k[0]) ({k, t} = place(Math.max(k1 * 0.6, fw / Math.max(0.05, sz(P, 0)))));
+    }
+    const tw = (dJ && rule.touchRef) || rule.touch;
+    if (tw && pts && (a || dJ) && !(rule.loose && A && A.exact)) { const d = touch(T, pts, k, t, tw); if (d) t[d.ax] += d.d; }
+    if (!rule.inside && Number.isFinite(T.ground)) {
+      let low = Infinity;
+      if (pts) for (let i = 1; i < pts.length; i += 3) low = Math.min(low, pts[i] * k[1] + t[1]); else low = P[1] * k[1] + t[1];
+      if (low < T.ground + 0.01) t[1] += T.ground + 0.01 - low;
+    }
+    const r3 = v => Math.round(v * 1000) / 1000;
+    return {k: k.map(r3), t, rule: rule.name, from: dJ ? 'joint' : A ? A.from : 'game', area: a || null};
+  }
+  // the points of a part moved by fitPart's answer
+  function fitApply(pts, f) { const out = new Float32Array(pts.length); for (let i = 0; i < pts.length; i += 3) for (let a = 0; a < 3; a++) out[i + a] = pts[i + a] * f.k[a] + f.t[a]; return out; }
+  // which of two verdicts is better: fits, then close, then not checked, then off (and nearer before farther)
+  const RANKV = {fits: 0, should: 0, close: 1, unknown: 2, off: 3};
+  const better = (a, b) => (RANKV[a.v] ?? 2) - (RANKV[b.v] ?? 2) || (a.n || 0) - (b.n || 0);
+
   // ---- the page's side: the numbers file, verdicts kept on this PC, the words, the chip over the 3D car, "Next one that fits"
-  const api = {PANEL_BONES, kindOf, limits, setRules, rules: () => RULES, boxOf, prepBody, nearest, inside, thin, measure, judge, say, estimate, groups, candidates, checkBuild, d2tri, ATTACH, EN, geo: null};
+  const api = {PANEL_BONES, kindOf, limits, setRules, rules: () => RULES, boxOf, prepBody, nearest, inside, thin, measure, judge, say, estimate, groups, candidates, checkBuild, d2tri, ATTACH, EN, geo: null,
+    target, bonesOf, areaOf, fitRule, fitPart, fitApply, better, FITS, REGION};
   function joaat(s) {
     let h = 0;
     const b = typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(String(s).toLowerCase()) : Buffer.from(String(s).toLowerCase(), 'utf8');
@@ -480,14 +786,16 @@
     familyMemo.set(key, ok);
     return ok;
   };
-  api.why = (d, hash, place, w, n = 0, held = []) => {
+  // lift (2.1.8 Any part on any car, Trial: the user says yes to the warning for this part): own_only and no_place go, as in the
+  // engine's may(anyway=True); the police kit, another model's body and too many parts stay
+  api.why = (d, hash, place, w, n = 0, held = [], lift = false) => {
     if (!d || !place) return '';
     const kit = d.policeKit && !Array.isArray(d.policeKit) ? d.policeKit : {};
     if ((held || []).some(x => x !== w && kit[x] === place)) return 'police_kit';
     if (d.neverForeign && new RegExp(d.neverForeign).test(place)) return 'not_foreign';
     if (kit[w]) return 'police_kit';
-    if (d.proven && !d.proven.includes(place) && !keptHas(d, hash, w) && !family(d, hash, place, w)) return 'own_only';
-    if (!api.placeOk(d, hash, place, w)) return 'no_place';
+    if (!lift && d.proven && !d.proven.includes(place) && !keptHas(d, hash, w) && !family(d, hash, place, w)) return 'own_only';
+    if (!lift && !api.placeOk(d, hash, place, w)) return 'no_place';
     if (d.maxWords && n + 1 > d.maxWords) return 'too_many';
     return '';
   };
@@ -512,8 +820,9 @@
   // option that is not damaged), or ''
   api.cleanFor = (own, factory, dmg) => (factory && !dmg.has(factory) ? factory : (own || []).find(w => !dmg.has(w)) || '');
   // the chip over the 3D car after a part is put on: the true result, and for "off" the offer to take it off
-  // host: the stage's element; d: the stage's 'fit' event; name(w): the part's name; onOff(w): take it off
-  api.chip = (host, d, {lang = 'en', name = w => w, onOff = null, only = ''} = {}) => {
+  // host: the stage's element; d: the stage's 'fit' event; name(w): the part's name; onOff(w): take it off; 2.1.8 twin(w): this car's
+  // own part of that place that fits in the game ({name, same}: the same name, or a look-alike) and onTwin(w): put that one on
+  api.chip = (host, d, {lang = 'en', name = w => w, onOff = null, only = '', twin = null, onTwin = null} = {}) => {
     if (!host || typeof document === 'undefined') return null;
     let el = host.querySelector('.cf-chip');
     const all = (d && d.parts) || [], pick = only || (d && d.focus) || '', list = all.some(x => x.part === pick) ? all.filter(x => x.part === pick) : pick ? [] : all;
@@ -521,11 +830,18 @@
     if (!el) { el = document.createElement('div'); el.className = 'cf-chip'; el.setAttribute('role', 'status'); host.append(el); }
     const T = api.T(lang), x = list[list.length - 1], j = x.j || {v: 'unknown'};
     const esc = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
-    el.dataset.v = j.v;
-    el.innerHTML = `<b>${esc(name(x.part))}</b> <span>${esc(say(j, T))}</span> <i class="cf-trial">${esc(T('fit_trial'))}</i>`
-      + (j.v === 'off' || j.v === 'close' ? ` <button type="button" class="cf-off" data-w="${esc(x.part)}">${esc(T('fit_takeOff'))}</button>` : '')
-      + ` <button type="button" class="cf-x" aria-label="${esc(T('fit_dismiss'))}">×</button>`;
+    // 2.1.8: fitted to this car in the 3D view (the fit preview): said so, and what the game's own rule gives
+    const fitted = !!(d && d.fitOn !== false && x.fit && x.fit.use);
+    el.dataset.v = fitted ? 'fitted' : j.v;
+    el.innerHTML = `<b>${esc(name(x.part))}</b> <span>${fitted ? `${esc(T('fit_fitted'))} · ${esc(T('fit_inGame', {why: say(j, T)}))}` : esc(say(j, T))}</span> <i class="cf-trial">${esc(T('fit_trial'))}</i>`
+      + (j.v === 'off' || j.v === 'close' ? ` <button type="button" class="cf-off" data-w="${esc(x.part)}">${esc(T('fit_takeOff'))}</button>` : '');
+    // 2.1.8: the car's own part that fits in the game, first in its own line, with one button
+    const tw = twin && onTwin ? twin(x.part) : null;
+    if (tw) el.innerHTML += `<span class="cf-twin-row"><span>${esc(T(tw.same ? 'fit_twinSame' : 'fit_twinLike', {name: tw.name}))}</span> <button type="button" class="cf-twin" data-w="${esc(x.part)}">${esc(T('fit_twinUse'))}</button></span>`;
+    el.innerHTML += ` <button type="button" class="cf-x" aria-label="${esc(T('fit_dismiss'))}">×</button>`;
     el.querySelector('.cf-x').onclick = () => el.remove();
+    const tb = el.querySelector('.cf-twin');
+    if (tb) tb.onclick = () => { el.remove(); onTwin(x.part); };
     const off = el.querySelector('.cf-off');
     if (off && onOff) off.onclick = () => { el.remove(); onOff(x.part); };
     style();
@@ -536,8 +852,9 @@
     const s = document.createElement('style');
     s.id = 'cf-style';
     s.textContent = '.cf-chip{position:absolute;left:50%;top:58px;transform:translateX(-50%);z-index:5;max-width:min(92%,560px);display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:7px 10px;border-radius:10px;background:rgba(14,16,22,.86);color:#fff;font:13px/1.35 system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.35)}'
-      + '.cf-chip[data-v=fits]{border-left:4px solid #3fbf6f}.cf-chip[data-v=close]{border-left:4px solid #e0b030}.cf-chip[data-v=off]{border-left:4px solid #e05050}.cf-chip[data-v=unknown]{border-left:4px solid #8a8f99}'
+      + '.cf-chip[data-v=fitted]{border-left:4px solid #ffb84d}.cf-chip[data-v=fits]{border-left:4px solid #3fbf6f}.cf-chip[data-v=close]{border-left:4px solid #e0b030}.cf-chip[data-v=off]{border-left:4px solid #e05050}.cf-chip[data-v=unknown]{border-left:4px solid #8a8f99}'
       + '.cf-chip button{font:inherit;border:0;border-radius:7px;padding:3px 9px;cursor:pointer}.cf-chip .cf-off{background:#e05050;color:#fff}.cf-chip .cf-x{background:transparent;color:#ccc;font-size:16px;padding:0 4px}'
+      + '.cf-chip .cf-twin-row{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:#c8f5d6}.cf-chip .cf-twin{background:#3fbf6f;color:#06210f;font-weight:700}'
       + '.cf-chip .cf-trial{font-style:normal;font-size:11px;opacity:.75;border:1px solid rgba(255,255,255,.4);border-radius:6px;padding:0 5px}';
     document.head.append(s);
   }

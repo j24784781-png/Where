@@ -620,7 +620,7 @@ html:has(dialog.s3d-full[open]){overflow:hidden;scrollbar-gutter:auto}
   }
 
   // ---- 2.1.3 the hair and beard colour on the figure (the owner: "I'm changing colors. Nothing is working"). The game's hair
-  // colours carry no RGB in its files; the page's dots are Save Garage's approximate tones (engine/sgx161/barber.py swatch: a
+  // colours carry no RGB in its files; the page's dots are Save Garage's approximate tones (engine/sgx164/barber.py swatch: a
   // root tone, and a tip tone for highlights, a balayage or an ombre). Strand hair has a colour per point (the file's own,
   // darker at the root): each strand takes the tone instead, its light and dark kept (each point's brightness against the
   // hair's average, within TONE), the tip tone over the strand's outer half. Brows and lashes keep theirs; tone null: the

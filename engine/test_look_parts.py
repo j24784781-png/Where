@@ -13,7 +13,7 @@ sys.path.insert(0, HERE)
 import characters as CH
 import look_parts as LP
 from sgx import barber as OB, charlooksdata as CD, featurelib as fl, guns
-from sgx161 import charlooks as CL, barber as BB
+from sgx164 import charlooks as CL, barber as BB
 import money
 
 ok = bad = 0

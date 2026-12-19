@@ -11,12 +11,26 @@ PART B, real saves (testdata/learn, testdata/vehicles and the editor's own downl
   worn, the replaced one of the same slot is gone and every other kit stays in its order; each kit has exactly one cache
   entry, equal to the data byte for byte; no other cache entry changed but the empty ones taken (12..21, never 22); the
   jeans' wardrobe row is marked worn with its state and the old bottoms' row is not, every other row and Lucia's inventory
-  stay; the same again changes nothing; undo gives the save back byte for byte; the Outfit editor, the Characters page and
-  Save Doctor read the result as before. With another character's look on (Characters: Dook, Kodak), the look's pieces and
-  their cache entries stay and the look still reads as on.
+  stay; PlayerAppearance parsed is the old one with only Jason's worn kits, his drawing data and (a saved outfit worn) his
+  two pointers changed; the same again changes nothing; undo gives the save back byte for byte; the Outfit editor, the
+  Characters page and Save Doctor read the result as before. With another character's look on (Characters: Dook, Kodak),
+  the look's pieces and their cache entries stay and the look still reads as on. Saves refused for the outfit Jason has on
+  ('not_worn', 'saved_differs') are refused with that reason.
 PART C, refused with no change: a full cache, a save without the cache, the data without the record, Lucia asked for
-  Jason's piece, an unknown piece or state, two pieces in one slot, the pointers on a saved outfit, the record in a place the
-  game uses, the piece's row in another slot, kits not in the game's text form, a broken clothing table, the item cap.
+  Jason's piece, an unknown piece or state, two pieces in one slot, only one pointer on a saved outfit, the record in a place
+  the game uses, the piece's row in another slot, kits not in the game's text form, a broken clothing table, the item cap.
+  2026-12-19, built on the same save: both pointers on a saved outfit that holds the worn kits (in any order) go on; one
+  with other kits or none ('saved_differs') and clothes the game gives for the moment ('not_worn') are refused; the way back
+  puts both pointers back, is stale once they moved or when that saved outfit no longer holds the kits it gives back, and
+  refuses a copy not in apply's form (no saved outfit, two different ones, kits or drawing data not in the game's form);
+  the jeans already on in a saved outfit worn change nothing (the pointers stay), and only their row's mark moves the
+  pointers with it.
+PART D (2026-12-19, a saved outfit worn now): real saves where Jason wears a saved outfit, the owner's SARC0005 and SARC0000
+  of session 20261219-014009 first: at least 10 take the jeans with every check of PART B (Save Doctor and the readers on
+  four), Dook's whole outfit on one or more; real saves refused with 'saved_differs' and 'not_worn'. And the game's own
+  wardrobe step on the owner's SARC0001 (the copy his PS5 loaded on 2026-12-19 and the save after he changed one piece):
+  both pointers from the saved outfit to 9d26590d, one piece swapped there, the saved outfit and the cache as they were;
+  ours on the same save moves the same pointers and leaves the saved outfit as it was.
 
 Run: python -I -B -X utf8 engine/test_npcwear.py"""
 import glob
@@ -38,7 +52,7 @@ import npcwear as N  # noqa: E402
 import npcwear_data as D  # noqa: E402
 import save_doctor  # noqa: E402
 from sgx import outfiteditor as OE  # noqa: E402
-from sgx161 import charlooks as CL  # noqa: E402
+from sgx164 import charlooks as CL  # noqa: E402
 
 ok = bad = 0
 
@@ -92,7 +106,7 @@ check({o['id'] for o in off['outfits']} == {'dook', 'dook_party', 'dook_boots'} 
       "A: Dook's three outfits, the cross-patch one has 9 pieces")
 
 import app  # noqa: E402
-codes = {'layout', 'not_worn', 'no_cache_room', 'slot_twice', 'cache_conflict', 'row_conflict', 'too_many', 'items_limit',
+codes = {'layout', 'not_worn', 'saved_differs', 'no_cache_room', 'slot_twice', 'cache_conflict', 'row_conflict', 'too_many', 'items_limit',
          'wrong_body', 'unknown_kit', 'bad_state', 'bad_request', 'verify_failed'}
 check(codes <= set(app.NPCWEAR_SAY) and all("'%s'" % c in N.__doc__ or c in N.__doc__ for c in codes),
       'A: every refusal code is in the module text and has words', sorted(codes - set(app.NPCWEAR_SAY)))
@@ -136,7 +150,8 @@ print('B: %d distinct saves read' % len(saves))
 
 
 def sig(b):
-    """The layout of Jason's part of a save: pointers, empty cache entries, how many kits worn, the look on."""
+    """The layout of Jason's part of a save: pointers (9d26590d, a saved outfit taken over, or why not), empty cache
+    entries, how many kits worn, the look on."""
     r = {x['inv']: x for x in N.read(b)}.get(1)
     if not r or r['problem']:
         return ('problem', r and r['problem'])
@@ -145,7 +160,7 @@ def sig(b):
         look = C._state(t, 1)['now']                     # the look on (characters.read without its slow 'again')
     except C.PlayAsError:
         look = None
-    return (r['worn'], min(r['free'], 9), len(CL.worn_state(t, 'jason')['kits'][1]) // 5, look)
+    return (r['worn'], 'saved' if r.get('saved') else r.get('why'), min(r['free'], 9), len(CL.worn_state(t, 'jason')['kits'][1]) // 5, look)
 
 
 def parts(b):
@@ -183,9 +198,36 @@ def norm(b):
     return M._rebuild(head, [list(e) for e in ents], secs, gaps, tail)
 
 
+def jason(doc):
+    """Jason's parsed entry of PlayerAppearance."""
+    return next(e for e in doc[N.PA.CODE]['$0x%08x' % N.SEC_LOOKS][N.PA.K_ENTS] if N.PA._hash(e['$key']) == N.PA.PEDS[1])
+
+
+def ptrs(doc):
+    e = jason(doc)
+    return e[N.PA.K_ACTIVE]['$data'][2:], e[N.PA.K_PREF]['$data'][2:]
+
+
+SLOTS11 = frozenset(CL.D.OUTFIT_SLOTS)                  # the 11 saved-outfit slots, as Save Garage's outfit data lists them
+
+
+def wears_saved(b):
+    """Read here on its own (not by npcwear): None unless both of Jason's pointers name one of the 11 saved-outfit slots;
+    else (that slot, whether 9d26590d holds the same kits in any order)."""
+    doc = json.loads(parts(b)[1][parts(b)[2]])
+    a, p = ptrs(doc)
+    if a != p or a not in SLOTS11:
+        return None
+    recs = {'%08x' % N.PA._hash(r['$key']): sorted((k[N.PA.K_KIT]['$data'], k[N.PA.K_STATE]['$data']) for k in r[N.PA.K_KITS])
+            for r in jason(doc)[N.PA.K_RECS]}
+    return a, bool(recs[a]) and recs[a] == recs[N.WORN]
+
+
 def full_check(tag, b, wants, look=None, deep=True):
     """apply + everything PART B promises (the three readers only when deep: they take seconds); True when it was written,
-    else the refusal's code."""
+    else the refusal's code. A save where Jason wears a saved outfit (D) is checked the same way, plus the two pointers."""
+    saved = wears_saved(b)
+    saved = saved[0] if saved and saved[1] else None
     try:
         out, log = N.apply(b, wants)
     except N.NpcWearError as e:
@@ -194,6 +236,18 @@ def full_check(tag, b, wants, look=None, deep=True):
     e2, s2, _, _ = parts(out)
     check([e[0] for e in e1] == [e[0] for e in e2] and all(s1[k] == s2[k] for k in range(len(s1)) if k not in (ia, ii)),
           '%s: only PlayerAppearance and the inventory change' % tag)
+    pa, pb = json.loads(s1[ia]), json.loads(s2[ia])
+    exp = json.loads(s1[ia])
+    ej, nj = jason(exp), jason(pb)
+    for rec in ej[N.PA.K_RECS]:
+        if N.PA._hash(rec['$key']) == int(N.WORN, 16):
+            rec[N.PA.K_KITS] = next(r for r in nj[N.PA.K_RECS] if N.PA._hash(r['$key']) == int(N.WORN, 16))[N.PA.K_KITS]
+    ej[N.PA.K_HEAD] = nj[N.PA.K_HEAD]
+    if saved:
+        ej[N.PA.K_ACTIVE] = ej[N.PA.K_PREF] = {'$data': '0x' + N.WORN}
+    check(exp == pb and ptrs(pa) == ((saved, saved) if saved else (N.WORN, N.WORN)) and ptrs(pb) == (N.WORN, N.WORN)
+          and [x.get('saved') for x in log] == [saved],
+          '%s: PlayerAppearance parsed: only Jason\'s worn kits, his drawing data%s changed' % (tag, ' and both pointers (saved outfit %s to 9d26590d; the saved outfit itself as it was)' % saved if saved else ''))
     a1, a2 = CL.worn_state(s1[ia], 'jason'), CL.worn_state(s2[ia], 'jason')
     old, new = a1['kits'][1], a2['kits'][1]
     want = [(w['kit'], w.get('state', BASE)) for w in wants]
@@ -258,15 +312,17 @@ order = sorted(groups.items(), key=lambda x: str(x[0]))
 chosen = [lst[0] for _, lst in order] + [lst[1] for _, lst in order if len(lst) > 1] + [lst[2] for _, lst in order if len(lst) > 2]
 print('B: %d layouts' % len(groups))
 jason_ok = outfit_ok = refused_room = refused_worn = 0
-tried = []
+tried, whys = [], {}
 for h, b in chosen:                                    # one save of each layout first, then a second, a third
     if jason_ok >= 22 and outfit_ok >= 6:
         break
     r = {x['inv']: x for x in N.read(b)}.get(1, {})
-    if r.get('problem') or not r.get('worn'):
-        if refused_worn < 3:                            # a few of them, for the refusal
+    if r.get('problem') or r.get('why') or not (r.get('worn') or r.get('saved')):
+        why = r.get('why') if r and not r.get('problem') else 'layout'
+        if whys.get(why, 0) < 3:                        # a few of each, for the refusal
             got = refused(lambda: N.apply(b, [{'inv': 1, 'kit': JEANS}]))
-            check(got == ('not_worn' if r and not r.get('problem') else 'layout'), 'save %s: refused (%s): %s' % (h, 'pointers' if r and not r.get('problem') else 'layout', got))
+            check(got == why and why in ('not_worn', 'saved_differs', 'layout'), 'save %s: refused (%s): %s' % (h, why, got))
+            whys[why] = whys.get(why, 0) + 1
             refused_worn += 1
         continue
     got = full_check('save %s jeans' % h, b, [{'inv': 1, 'kit': JEANS}], deep=jason_ok < 6)
@@ -281,7 +337,7 @@ for h, b in chosen:                                    # one save of each layout
         else:
             check(got == 'no_cache_room' and r['free'] < 9, 'save %s: the outfit refused only for room (%d empty places)' % (h, r['free']), got)
             refused_room += 1
-print('B: jeans on %d saves, the outfit on %d; refused: %d saved outfit worn, %d no room' % (jason_ok, outfit_ok, refused_worn, refused_room))
+print('B: jeans on %d saves, the outfit on %d; refused: %d (%s), %d no room' % (jason_ok, outfit_ok, refused_worn, whys, refused_room))
 print('B: %d layouts among the saves that took the jeans: %s' % (len(set(tried)), sorted(set(map(str, tried)))))
 check(jason_ok >= 20 and len(set(tried)) >= 10 and outfit_ok >= 5, 'B: at least 20 real saves (10 or more layouts) took the jeans, and 5 the whole outfit', (jason_ok, len(set(tried)), outfit_ok))
 
@@ -383,6 +439,152 @@ out, log = N.apply(good, [{'inv': 1, 'kit': JEANS}])
 check(refused(lambda: N.undo(good, [log[0]['back']])) == 'stale', 'C: the way back on a save without the change: stale')
 later, _ = N.apply(out, [{'inv': 1, 'kit': '4928ba55'}])
 check(refused(lambda: N.undo(later, [log[0]['back']])) == 'stale', 'C: the way back after another change: stale')
+
+
+# the pointers (2026-12-19, A SAVED OUTFIT WORN NOW), built on the same save: both on a saved-outfit slot that holds exactly
+# the worn record's kits (the game's own state) go on; both on one that holds other kits or none, both on a slot of clothes
+# the game gives for the moment, and a way back that names no saved outfit are refused
+PTR = b'{"$data":"0x%s"}'                                 # a pointer as the game writes it
+
+
+def rec_span(t, slot):
+    m = CL._entry(t, 'jason')
+    for ra, _ in N.fl.elements(t, m[CL.K_SAVED][0]):
+        rm = {k: (vs, ve) for k, vs, ve in N.fl.members(t, ra)}
+        if t[slice(*rm['$key'])] == b'"0x%s"' % slot.encode():
+            return rm[CL.K_KITS]
+
+
+def pspans(t):
+    p = CL.worn_state(t, 'jason')['ptr']
+    return [p[k][0] for k in (CL.K_ACTIVE, CL.K_LAST)]
+
+
+def pointer_checks():
+    sv, ctx = sorted(SLOTS11)[0], 'ebb951c3'                # a saved-outfit slot; the context slot most saves put Jason in
+    check(getattr(N, 'SAVED', None) == SLOTS11 and len(SLOTS11) == 11 and ctx not in SLOTS11 and N.WORN not in SLOTS11,
+          'C: the 11 saved-outfit slots, a context slot and 9d26590d are told apart')
+    ks, worn_kits = rec_span(t, sv), st['worn'][1]
+
+    def wearing(slot, kits=None):
+        """good, with both pointers on slot (and that slot's kits, when given)."""
+        ed = [(a, z, PTR % slot.encode()) for a, z in pspans(t)]
+        if kits is not None:
+            ed.append((ks[0], ks[1], CL._text(kits)))
+        return with_app(M._splice(t, ed))
+
+    took = wearing(sv, worn_kits)
+    check(full_check('C: built, saved outfit %s worn' % sv, took, [{'inv': 1, 'kit': JEANS}], deep=False) is True,
+          'C: both pointers on a saved outfit that holds the worn kits: the jeans go on')
+    check(full_check('C: built, saved outfit %s worn, same kits in another order' % sv, wearing(sv, worn_kits[::-1]), [{'inv': 1, 'kit': JEANS}], deep=False) is True,
+          'C: the same kits in another order (3 game-written saves hold that): the jeans go on')
+    check(refused(lambda: N.apply(wearing(sv, worn_kits[:-1]), [{'inv': 1, 'kit': JEANS}])) == 'saved_differs'
+          and refused(lambda: N.apply(wearing(sv, []), [{'inv': 1, 'kit': JEANS}])) == 'saved_differs',
+          'C: both pointers on a saved outfit with other kits, or with none: saved_differs')
+    check(refused(lambda: N.apply(wearing(ctx), [{'inv': 1, 'kit': JEANS}])) == 'not_worn', 'C: both pointers on clothes the game gives for the moment: not_worn')
+    check({x['inv']: x for x in N.read(took)}[1].get('saved') == sv and {x['inv']: x for x in N.read(wearing(ctx))}[1].get('why') == 'not_worn'
+          and {x['inv']: x for x in N.read(wearing(sv, []))}[1].get('why') == 'saved_differs', "C: read() says which: 'saved' or 'why'")
+    tout, tlog = N.apply(took, [{'inv': 1, 'kit': JEANS}])
+    back = tlog[0]['back']
+    check(back.get('ptr') == [sv, sv] and tlog[0].get('saved') == sv, 'C: the way back keeps both old pointers')
+    e3, ts, g3, h3, t3 = M._load(tout)
+    picked = M._rebuild(h3, [list(e) for e in e3], [M._splice(s, [(a, z, PTR % sv.encode()) for a, z in pspans(s)]) if k == ia else s for k, s in enumerate(ts)], g3, t3)
+    check(refused(lambda: N.undo(picked, [back])) == 'stale', 'C: the way back after the saved outfit was picked again (pointers moved): stale')
+    check(refused(lambda: N.undo(tout, [dict(back, ptr=['12345678', '12345678'])])) == 'bad_request'
+          and refused(lambda: N.undo(tout, [dict(back, ptr=[N.WORN, N.WORN])])) == 'bad_request', 'C: a way back that names no saved outfit: bad_request')
+    other = next(x for x in sorted(SLOTS11) if x != sv and sorted(N._record_kits(t, 'jason', x) or []) != sorted(worn_kits))
+    check(refused(lambda: N.undo(tout, [dict(back, ptr=[sv, other])])) == 'bad_request' and refused(lambda: N.undo(tout, [dict(back, ptr={sv: 1, other: 2})])) == 'bad_request',
+          'C: a way back with two different pointers, or not a list: bad_request')
+    check(refused(lambda: N.undo(tout, [dict(back, ptr=[other, other])])) == 'stale', 'C: a way back to a saved outfit that does not hold the kits it gives back: stale')
+    fake = next(x for x in sorted(SLOTS11) if sorted(N._record_kits(t, 'jason', x) or []) != sorted(worn_kits))
+    check(refused(lambda: N.undo(out, [dict(log[0]['back'], ptr=[fake, fake])])) == 'stale',
+          'C: a pointer copy added to the way back of a save that wore 9d26590d (that saved outfit holds other kits): stale')
+    check(refused(lambda: N.undo(tout, [dict(back, kits=[['0e4ce3c3"}', BASE]] + back['kits'][1:])])) == 'bad_request'
+          and refused(lambda: N.undo(tout, [dict(back, cache=[[i, 'x', n] for i, o, n in back['cache']])])) == 'bad_request',
+          'C: a way back whose kits or drawing data are not in the game\'s form: bad_request')
+    check(N.undo(tout, [back]) == norm(took), 'C: the way back puts both pointers back, byte for byte')
+    # the jeans already on in a saved outfit worn: nothing changes, the pointers stay; only the row not marked worn: the
+    # mark and the pointers change together, and the way back is exact
+    on_kits = CL.worn_state(ts[ia], 'jason')['kits'][1]
+    tk = M._splice(ts[ia], [(a, z, PTR % sv.encode()) for a, z in pspans(ts[ia])] + [(rec_span(ts[ia], sv)[0], rec_span(ts[ia], sv)[1], CL._text(on_kits))])
+    on_saved = M._rebuild(h3, [list(e) for e in e3], [tk if k == ia else s for k, s in enumerate(ts)], g3, t3)
+    same, nolog = N.apply(on_saved, [{'inv': 1, 'kit': JEANS}])
+    check(same == on_saved and nolog == [] and ptrs(json.loads(parts(same)[1][ia])) == (sv, sv), 'C: the jeans already on in a saved outfit worn: nothing changes, the pointers stay')
+    row = next(x for x in N._state(tk, ts[ii], 1)['closet']['rows'] if x['item'] == int(JEANS, 16))
+    a, q = N._cols(ts[ii], 1)[NO.K_FLAG]
+    vals = NO._tokens(ts[ii], a, q)
+    vals[row['row']] = b'false'
+    unflagged = M._rebuild(h3, [list(e) for e in e3], [tk if k == ia else ts[ii][:a] + b','.join(vals) + ts[ii][q:] if k == ii else s for k, s in enumerate(ts)], g3, t3)
+    check(full_check('C: built, the jeans in a saved outfit worn, its row not marked worn', unflagged, [{'inv': 1, 'kit': JEANS}], deep=False) is True,
+          'C: only the row not marked worn: the mark and both pointers change together, the way back exact')
+
+
+try:
+    pointer_checks()
+except Exception as e:  # noqa: BLE001 - an engine without this part: one FAIL, the rest of the test goes on
+    check(False, 'C: the pointers: the engine could not do them', repr(e)[:200])
+
+# ------------------------------------------------------------------------------------------------- D
+# real saves where Jason wears a saved outfit (2026-12-19, the owner: "just wear it and it will show"): the owner's two
+# slots of 20261219-014009 first, then every other such save read in B; and the game's own wardrobe step they copy
+SESS = Path(H) / 'GTA6SaveEditor' / 'consoles' / 'BC33296FC6A8' / 'sessions'
+OWNER = [SESS / '20261219-014009' / 'dec' / ('sdimg_SAVEDATA' + s) / s for s in ('SARC0005', 'SARC0000')]
+dsaves = [('%s of 20261219-014009' % p.name, p.read_bytes()) for p in OWNER if p.exists()]
+first = {hashlib.sha256(b).hexdigest()[:10] for _, b in dsaves}
+dsaves += [(h, b) for h, b in saves if h not in first]
+on_saved = fits = differs = context = 0
+owner_ok = []
+for h, b in dsaves:
+    r = {x['inv']: x for x in N.read(b)}.get(1, {})
+    if r.get('problem'):
+        continue
+    ws = wears_saved(b)                                # read here on its own, not by npcwear
+    if ws and ws[1] and on_saved < 14:
+        got = full_check('D: save %s, saved outfit %s' % (h, ws[0]), b, [{'inv': 1, 'kit': JEANS}], deep=on_saved < 4)
+        check(got is True and r.get('saved') == ws[0], 'D: save %s: Jason wears saved outfit %s; read() says so, the jeans go on with no step in the game' % (h, ws[0]), got)
+        on_saved += got is True
+        if got is True and h.startswith('SARC'):
+            owner_ok.append(h)
+        if got is True and fits < 3 and r['free'] >= 9:
+            got = full_check('D: save %s, saved outfit, Dook\'s outfit' % h, b, [{'inv': 1, 'kit': k, 'state': s} for k, s in OUTFIT], deep=False)
+            check(got is True, "D: save %s: Dook's whole outfit goes on over a saved outfit" % h, got)
+            fits += got is True
+    elif ws and not ws[1] and differs < 3:
+        check(refused(lambda: N.apply(b, [{'inv': 1, 'kit': JEANS}])) == 'saved_differs' and r.get('why') == 'saved_differs',
+              'D: save %s: 9d26590d holds other kits than the saved outfit worn: saved_differs' % h)
+        differs += 1
+    elif not ws and ptrs(json.loads(parts(b)[1][parts(b)[2]])) != (N.WORN, N.WORN) and context < 3:
+        check(refused(lambda: N.apply(b, [{'inv': 1, 'kit': JEANS}])) == 'not_worn' and r.get('why') == 'not_worn',
+              'D: save %s: clothes the game gave for the moment: not_worn' % h)
+        context += 1
+print('D: %d saves with a saved outfit worn took the jeans (the owner\'s: %s), %d Dook\'s outfit; refused %d saved_differs, %d not_worn'
+      % (on_saved, owner_ok, fits, differs, context))
+check(on_saved >= 10 and fits >= 1 and differs >= 1 and context >= 1 and len(owner_ok) == len(OWNER if all(p.exists() for p in OWNER) else owner_ok),
+      'D: at least 10 real saves in a saved outfit took the jeans (the owner\'s two of 2026-12-19 among them), and both refusals on real saves',
+      (on_saved, owner_ok, fits, differs, context))
+# the game's own step (module text): the owner's SARC0001 as his PS5 loaded it (2026-12-19 01:22, the copy uploaded) and as the
+# game saved it after he changed one piece at a wardrobe (01:40)
+PAIR = [SESS / '20261219-012208' / 'mod' / 'sdimg_SAVEDATASARC0001' / 'SARC0001', SESS / '20261219-014009' / 'dec' / 'sdimg_SAVEDATASARC0001' / 'SARC0001']
+if all(p.exists() for p in PAIR):
+    gb, ga = (p.read_bytes() for p in PAIR)
+    (jb, cb), (ja, ca) = ((jason(json.loads(parts(x)[1][parts(x)[2]])), CL.worn_state(parts(x)[1][parts(x)[2]], 'jason')['cache'][1]) for x in (gb, ga))
+    rb_, ra_ = ({N.PA._hash(r['$key']): r for r in e[N.PA.K_RECS]} for e in (jb, ja))
+    S0, W0 = N.PA._hash(jb[N.PA.K_ACTIVE]), int(N.WORN, 16)
+    kl = lambda r: [(k[N.PA.K_KIT]['$data'], k[N.PA.K_STATE]['$data']) for k in r[N.PA.K_KITS]]   # noqa: E731
+    gone, came = [x for x in kl(rb_[W0]) if x not in kl(ra_[W0])], [x for x in kl(ra_[W0]) if x not in kl(rb_[W0])]
+    check('%08x' % S0 in SLOTS11 and N.PA._hash(jb[N.PA.K_PREF]) == S0 and N.PA._hash(ja[N.PA.K_ACTIVE]) == N.PA._hash(ja[N.PA.K_PREF]) == W0
+          and kl(rb_[W0]) == kl(rb_[S0]) and rb_[S0] == ra_[S0] and len(gone) == len(came) == 1 and kl(ra_[W0])[-1] == came[0]
+          and [x for x in kl(rb_[W0]) if x not in gone] == kl(ra_[W0])[:-1] and cb == ca,
+          "D: the game's own wardrobe step (the owner's SARC0001): both pointers from saved outfit %08x to 9d26590d, which held its kits; one piece "
+          "out, the new one at the end; the saved outfit and the drawing data as they were" % S0, (gone, came))
+    mo, ml = N.apply(gb, [{'inv': 1, 'kit': JEANS}])
+    jo = jason(json.loads(parts(mo)[1][parts(mo)[2]]))
+    ro = {N.PA._hash(r['$key']): r for r in jo[N.PA.K_RECS]}
+    check(ptrs(json.loads(parts(mo)[1][parts(mo)[2]])) == (N.WORN, N.WORN) and ro[S0] == rb_[S0]
+          and kl(ro[W0]) == [x for x in kl(rb_[W0]) if x[0] != '0x0e4ce3c3'] + [('0x' + JEANS, '0x' + BASE)],
+          'D: ours on the save his PS5 loaded: the same pointers as the game wrote, the saved outfit as it was, the jeans in place of his bottoms at the end')
+else:
+    print("D: the owner's SARC0001 of 2026-12-19 01:22 / 01:40 is not on this PC: the game's own step not compared")
 
 print('%.0f s' % (time.time() - T0))
 print('%d passed, %d failed' % (ok, bad))

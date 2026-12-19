@@ -2337,7 +2337,7 @@ def pick_entry(i):
     o = {}
     for x in opts:
         k, eq, v = x.partition('=')
-        if not eq or k in o or k not in ('r', 'l', 'p', 'm', 'x', 'b', 'f', 'd', 't'):
+        if not eq or k in o or k not in ('r', 'l', 'p', 'm', 'x', 'b', 'f', 'd', 't', 'a'):      # 2.1.8 a: Any part on any car
             return None
         o[k] = v
     if 'x' in o:                                  # 2026-12-07: a saved look, the whole parts list of a car from a save
@@ -2377,7 +2377,7 @@ def pick_entry(i):
         parts, custom['armour'] = _armoured(m, parts, o['b']), o['b']
         if parts is None:
             return None
-    if set(o) & {'f', 'd', 't'}:                  # 1.2.0: the Car Editor's parts and paint finish (car_editor)
+    if set(o) & {'f', 'd', 't', 'a'}:             # 1.2.0: the Car Editor's parts and paint finish (car_editor)
         ed = _edited(parts, m['hash'], body_kind(m), o, b['parts'], m.get('base') or m['id'])
         if ed is None:
             return None
@@ -2461,15 +2461,17 @@ def _police_kept(before, after, model):
 
 def _edited(parts, model, kind, o, factory, mid):
     """1.2.0 The Car Editor's options f (parts on), d (parts off) and t (paint finish) of a pick or a tune on a parts list:
-    car_editor.plan's answer, or None when one does not check. A place of `m` or `l` can not be one of f or d too."""
-    put, off = (car_editor.parse(o[k]) if k in o else [] for k in ('f', 'd'))
-    if put is None or off is None:
+    car_editor.plan's answer, or None when one does not check. A place of `m` or `l` can not be one of f or d too.
+    2.1.8 (Trial): option a, the words of f the user put on through Any part on any car after its warning (car_editor.may
+    anyway: only the untested refusals go, never what is known to break); every word of a must be one of f."""
+    put, off, anyway = (car_editor.parse(o[k]) if k in o else [] for k in ('f', 'd', 'a'))
+    if put is None or off is None or anyway is None or not set(anyway) <= set(put):
         return None
     taken = {car_editor.place_of(_hex8(w) or 0) for k in ('m', 'l') if k in o for w in o[k].split(',')} - {None}
     if taken & {car_editor.place_of(w) for w in put + off}:
         return None
     try:
-        got = car_editor.plan(parts, model, kind, put, off, o.get('t'), factory)
+        got = car_editor.plan(parts, model, kind, put, off, o.get('t'), factory, anyway)
     except ValueError:
         return None
     if is_air(model) and air_foreign(model, got[0]) and set(air_foreign(model, got[0])) - set(air_foreign(model, parts)):
@@ -3498,8 +3500,13 @@ def place_rows(inv_txt, veh_txt, order, moving):
 def place_swapped(inv_txt, veh_txt, orig, pairs):
     """money.patch's call after a phone-list swap: pairs [(the new car's record key, the row guid of the car it
     replaces)], orig the table's row guids before the edit. While every new car stands within the first LIMIT rows
-    nothing changes. Else each new car goes into the row its old car had (place_rows), and a new car still past the
-    LIMIT-th row is refused (phone_full: the game would never show it). -> (inventory text, log or None)."""
+    nothing changes. Else each new car goes into the row its old car had (place_rows). 2.1.8 (a user's Replace refused
+    phone_full: the car he replaced stood past the 40th row): a new car whose old car's place is still past the LIMIT-th
+    row takes a free place within the first LIMIT rows when this Prepare left one, i.e. a place there that no car the game
+    shows today needs (a car of the first LIMIT taken out with nothing in its place); that place would otherwise go to a car
+    from past the LIMIT-th row, which then stays where it was, past it (the game did not show it before either). No car the
+    game shows today ever leaves the first LIMIT rows and no other new car is moved. With no such place it is refused
+    (phone_full: the game would never show it). -> (inventory text, log or None)."""
     st = _state(inv_txt, veh_txt)
     if st['why'] == 'layout' or not st.get('cols'):
         raise SaveError('layout_changed')
@@ -3510,12 +3517,30 @@ def place_swapped(inv_txt, veh_txt, orig, pairs):
         raise SaveError('verify_failed')
     if all(guids.index(g) < LIMIT for g, _ in news):
         return inv_txt, None
-    order = swap_order(list(orig), guids, news)
-    moving = [g for g, _ in news if order.index(g) != guids.index(g)]
+    order, took = swap_order(list(orig), guids, news), []
     if any(order.index(g) >= LIMIT for g, _ in news):
+        # 2.1.8: the cars past the LIMIT-th row before (hidden) that are still here, and the new cars of the ones that went.
+        # From the first of them on, the new cars come first (each keeps its order), then those cars (theirs too): the places
+        # within the first LIMIT that cars of the first LIMIT left go to the new cars before the cars from past the LIMIT-th
+        # row. Every car before them (all the game showed, and the new cars of those) and every other new row (at the end)
+        # stays where swap_order put it.
+        hidden = set(list(orig)[LIMIT:])
+        late = [g for g in order if g in {n for n, old in news if old in hidden}]
+        olds = [g for g in order if g in hidden]
+        if late:
+            at = min(order.index(g) for g in late + olds)
+            was = {g: order.index(g) for g in late}
+            order = order[:at] + late + olds + [g for g in order[at:] if g not in hidden and g not in late]
+            took = [order.index(g) for g in late if order.index(g) != was[g]]
+    shown_now = set(list(orig)[:LIMIT]) & set(guids)
+    if any(order.index(g) >= LIMIT for g, _ in news) or any(order.index(g) >= LIMIT for g in shown_now):
         raise SaveError('phone_full')
+    moving = [g for g, _ in news if order.index(g) != guids.index(g)]
     txt = place_rows(inv_txt, veh_txt, order, moving)
-    return txt, {'what': 'swap_places', 'rows': [[guids.index(g), order.index(g)] for g, _ in news]}
+    log = {'what': 'swap_places', 'rows': [[guids.index(g), order.index(g)] for g, _ in news]}
+    if took:
+        log['free'] = took                        # 2.1.8: the places within the first LIMIT new cars took (row numbers)
+    return txt, log
 
 
 def phone_room(inv_txt, veh_txt, policy=None):
@@ -3875,7 +3900,7 @@ def tune_entry(t):
     o = {}
     for x in opts:
         a, eq, v = x.partition('=')
-        if not eq or a in o or a not in ('r', 'l', 'p', 'm', 'x', 'b', 'f', 'd', 't'):
+        if not eq or a in o or a not in ('r', 'l', 'p', 'm', 'x', 'b', 'f', 'd', 't', 'a'):      # 2.1.8 a: Any part on any car
             return None
         o[a] = v
     if 'x' in o and set(o) - {'x', 'b'}:
@@ -4116,7 +4141,7 @@ def _tune_cars(inv_txt, veh_txt, tunes, leaving=()):
                 raise _named(SaveError('not_in_catalog'), car, k)
             what['armour'] = int(o['b'])
         chosen, other = what.pop('slots', {}), set()
-        if set(o) & {'f', 'd', 't'}:              # 1.2.0: the Car Editor (car_editor)
+        if set(o) & {'f', 'd', 't', 'a'}:         # 1.2.0: the Car Editor (car_editor)
             e, factory = _factory_of(rec, _row_preset(st, rs[0]))
             ed = _edited(parts, rec['model'], car_kind(e, rec['model']), o, factory, mid)
             if ed is None:

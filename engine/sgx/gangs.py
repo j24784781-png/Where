@@ -535,8 +535,8 @@ def read(b):
             g = sums.setdefault(gang, {'discovered': 0, 'cleared': 0, 'hits': 0, 'itemsFound': 0, 'uniqueHits': 0})
             g['discovered'] += bool(discovered)
             g['cleared'] += bool(cleared)
-            g['hits'] += hits
-            g['itemsFound'] += items
+            g['hits'] += hits or 0              # Astra XO 2.1.8: a stat that is there with no value (None) counts 0,
+            g['itemsFound'] += items or 0       # as the page shows it (a real save of 2026-12-03 has uniqueitemsfound None)
             g['uniqueHits'] += bool(hits)
 
     for o, (slots_left, basis) in _watch116(b, locations).items():
