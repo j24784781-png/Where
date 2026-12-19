@@ -2695,6 +2695,9 @@
     // categories. "All clothing" stays a part of Max everything, without a box of its own here
     {id:'clothing', icon:'shirt', get name() { return t('cat_clothing'); }, get hint() { return t('catHint_clothing'); }, groups:['wardrobe'], tabs:['wardrobe']},
     {id:'outfits', icon:'hanger', get name() { return t('cat_outfits'); }, get hint() { return t('catHint_outfits'); }, get intro() { return t('ozIntro'); }, tabs:['presets']},
+    // 2.1.9 NPC clothes (Trial; the owner, 2026-12-19): pieces only other characters wear, for Lucia and Jason, a Wardrobe tab of
+    // its own (ui/npcwear.js draws it; the engine's engine/npcwear.py). Where the save has clothes, not in a library copy
+    {id:'npcclothes', icon:'users', trial:true, get name() { return t('nwTab'); }, get hint() { return t('mnSay_npcclothes'); }},
     // 2026-12-11 Share codes (Trial): ui/share.js, a tab of its own (the owner: "maybe we have to have its own tab")
     {id:'share', icon:'share', trial:true, get name() { return t('shcName'); }, get hint() { return t('shcHint'); }},
     {id:'tattoos', icon:'user', get name() { return t('cat_tattoos'); }, get hint() { return t('catHint_tattoos'); }, tabs:['tattoos'], feats:['tattoos']},
@@ -2725,8 +2728,13 @@
   // 1.2.7 Player & World (Trial): ui/player-page.js; its picks go as /api/patch's 'player'. Not in a library copy
   const PW = typeof window.PlayerPage === 'function' ? window.PlayerPage({esc, icon, t, tv:(k, v)=>tv(k, v), money, skeleton, render, request, blocked, root, MOCK, lang:()=>lang, file:()=>selected === LIB ? '' : selected}) : null;
   const pwCount = () => PW && selected !== LIB ? PW.count() : 0;
-  // 2026-12-16 Clothes of characters (Trial, ui/npcwear.js, VIce Studio's way): its block under the Clothes page, its code card and its picks ('npcWear')
-  const NW = typeof window.NpcWearTab === 'function' ? window.NpcWearTab({esc, icon, t, tv:(k, v)=>tv(k, v), render, request, blocked, MOCK, errorText:e=>errorText(e), shown:()=>edCat === 'clothing', file:()=>selected === LIB ? '' : selected}) : null;
+  // 2026-12-16 Clothes of characters (Trial, ui/npcwear.js, VIce Studio's way): its code card and its picks ('npcWear'); 2.1.9 NPC
+  // clothes: its own Wardrobe tab (the category 'npcclothes', NW.pane()), the Clothes page's group opens it (go). pic: a piece's
+  // picture the Clothes page's way (our own, else Save Garage's where the build shows them, else the group's icon)
+  const NW = typeof window.NpcWearTab === 'function' ? window.NpcWearTab({esc, icon, t, tv:(k, v)=>tv(k, v), render, request, blocked, MOCK, errorText:e=>errorText(e),
+    shown:()=>edCat === 'clothing' || edCat === 'npcclothes', file:()=>selected === LIB ? '' : selected, face:n=>face(n), who:()=>wardUi.who,
+    go:()=>menuGo({cat:'npcclothes'}), part:(id, html)=>paintPart(id, html), focus:id=>document.getElementById(id)?.focus?.({preventScroll:true}),
+    pic:(n, p, ic)=>picBox('g', {pic:p.pic || '', credit:OWN_CLOTH, sg:`${WHO_ID[n]}/${p.kit}`, icon:ic, square:true})}) : null;
   const nwCount = () => NW && selected !== LIB ? NW.count() : 0;
   // 2026-12-16 Mask wheel (Trial): mascot heads and masks on the item wheel (ui/maskwheel.js), a block under the Outfits page
   const MW = typeof window.MaskWheel === 'function' ? window.MaskWheel({esc, t, tv:(k, v)=>tv(k, v), render, request, MOCK, file:()=>selected === LIB ? '' : selected}) : null, mwCount = () => MW ? MW.count() : 0;
@@ -2843,6 +2851,7 @@
     if (c.id === 'bodyed') return {rows, tabs, feats, xfeats:[], any:bdOn() && slot.file !== LIB};   // 2026-12-16 Body Editor: with Characters
     if (bodyHas(c.id, slot)) return {rows, tabs:[], feats:[], xfeats:[], any:false};   // 2.0.2: in the Body Editor (bodyFor)
     if (c.id === 'lookbuilder') return {rows, tabs, feats, xfeats:[], any:!!window.LookBuilder && tabsHere.has('presets') && slot.file !== LIB};   // 2.0.1 Look builder
+    if (c.id === 'npcclothes') return {rows, tabs, feats, xfeats:[], any:!!NW && slot.file !== LIB && (tabsHere.has('wardrobe') || tabsHere.has('presets'))};   // 2.1.9 NPC clothes: where the save has clothes
     const xfeats = catFeats({feats:c.pack?.feats});   // 2026-12-10: the category's own Trial group (Exploration pack)
     return {rows, tabs, feats, xfeats, any:(c.id === 'completion' && !!CX && slot.file !== LIB) || (c.id === 'radio' && !!RD && slot.file !== LIB) || (c.id === 'player' && !!PW && slot.file !== LIB) || (c.id === 'characters' && !!CH && slot.file !== LIB && !!(rowOf('characters', 0) || rowOf('characters', 1))) || rows.length > 0 || tabs.length > 0 || feats.length > 0 || xfeats.length > 0};
   }
@@ -2854,7 +2863,7 @@
   function catPicked(c, picked, rows) {
     const tabN = (c.tabs || []).reduce((a,t)=>a + (picked[t] || 0), 0);
     const rowN = rows.filter(i=>{ const v = parseAmount(draft[itemKey(i)]); return v !== null && (v !== i.value || i.kind === 'bank' && keepsRow(i)); }).length;
-    return tabN + rowN + (c.id === 'completion' ? cxCount() : c.id === 'characters' ? chCount() : c.id === 'radio' ? rdCount() : c.id === 'player' ? pwCount() : c.id === 'bodyed' ? bdCount() : 0);
+    return tabN + rowN + (c.id === 'completion' ? cxCount() : c.id === 'characters' ? chCount() : c.id === 'radio' ? rdCount() : c.id === 'player' ? pwCount() : c.id === 'bodyed' ? bdCount() : c.id === 'npcclothes' ? nwCount() : 0);
   }
   // 2026-12-11 the category photos (the owner: "better images ... super organized and in line together"): the first of a strip
   // ui/cats/<id>.webp (made by tools/make_cat_pics.py); 2026-12-12 it stands still (the owner: "dont switch it keep it static
@@ -2872,7 +2881,7 @@
   const MENU = [
     {id:'player', photo:'character', word:'mnPlayer', subs:[{cat:'money', icon:'money'}, {cat:'character', icon:'heart'}, {cat:'player', icon:'map'}, {cat:'playtime', icon:'clock'}]},
     {id:'looks', photo:'styles', word:'mnLooks', subs:[{cat:'bodyed', icon:'user', word:'mnBody'}, {cat:'styles', icon:'sparkle'}, {cat:'tattoos', icon:'edit'}, {cat:'lookbuilder', icon:'sparkle'}, {cat:'characters', icon:'users'}]},
-    {id:'wardrobe', photo:'clothing', word:'mnWardrobe', subs:[{cat:'outfits', oz:'make', icon:'jacket', word:'ozMake'}, {cat:'clothing', icon:'shirt'}, {cat:'outfits', oz:'looks', icon:'hanger'}]},
+    {id:'wardrobe', photo:'clothing', word:'mnWardrobe', subs:[{cat:'outfits', oz:'make', icon:'jacket', word:'ozMake'}, {cat:'clothing', icon:'shirt'}, {cat:'outfits', oz:'looks', icon:'hanger'}, {cat:'npcclothes', icon:'users'}]},
     {id:'garage', photo:'vehicles', word:'mnGarage', subs:[{cat:'vehicles', veh:'garage', icon:'car', word:'mnMyCars'}, {cat:'vehicles', veh:'app', icon:'phone', word:'mnAddCars'}, {cat:'careditor', icon:'edit'},
       {cat:'vehicles', veh:'ups', icon:'bolt'}, {cat:'vehicles', veh:'props', icon:'key'}, {cat:'vehicles', veh:'comm', icon:'sparkle'}]},
     {id:'weapons', photo:'weapons', word:'cat_weapons', subs:[{cat:'weapons', icon:'weapon'}]},
@@ -5235,7 +5244,7 @@
     const chip = (key, label, ic) => `<button type="button" class="bx-cat${at(key) ? ' on' : ''}${V.count[key] ? '' : ' none'}" data-action="wardGroup" data-group="${esc(key)}" aria-pressed="${at(key)}" title="${esc(label)}">${icon(ic)}<span>${esc(label)}</span><small>${V.picked[key] ? `<em>+${money(V.picked[key])}</em> ` : V.going?.[key] ? `<em class="tk-n">−${money(V.going[key])}</em> ` : ''}${money(V.count[key] || 0)}</small></button>`;
     const part = keys => keys.filter(k=>V.groups.has(k)).map(k=>chip(k, word('wardGroup', k), WARD_ICON[k] || 'hanger')).join('');
     const rest = part(order.filter(k=>!WARD_CLOTHES.includes(k)));
-    return chip('all', t('catAll'), 'grid') + part(WARD_CLOTHES) + (rest ? `<i class="cl-div" aria-hidden="true"></i>${rest}` : '') + (NW ? NW.chip() : '');   // 2026-12-16 + Clothes of characters
+    return chip('all', t('catAll'), 'grid') + part(WARD_CLOTHES) + (rest ? `<i class="cl-div" aria-hidden="true"></i>${rest}` : '') + (NW ? NW.chip() : '');   // 2026-12-16 + Clothes of characters (2.1.9: it opens the NPC clothes tab)
   }
   // the line over the cards: what is shown, the trial note (here, so a first pick moves no card), "Add all", Clear
   function clothesHead(n, list, V) {
@@ -5248,7 +5257,6 @@
   const clothesCell = (V, g) => wardUi.f === 'out' ? TK.card(V, g) : clothesCard(V, g);
   const clothesTop = (n, list, V) => wardUi.f === 'out' ? TK.head(V) : clothesHead(n, list, V);
   function clothesMain(n, list, V) {
-    if (NW?.isOpen() && !wardUi.q.trim()) return NW.block(1);   // 2026-12-16 Clothes of characters (Trial): its group shows its own block (a search shows the list)
     const sel = wardUi.sel[n], who = WHO[n], page = V.shown.slice(0, CARD_PAGE * (2 * wardUi.page - 1)), rest = V.shown.length - page.length;
     const none = `<div class="bx-none">${icon(wardUi.f === 'sel' ? 'hanger' : 'search')}<b>${esc(wardUi.f === 'sel' && !sel.size ? t('clNoPick') : wardUi.f === 'lack' && !V.q ? tv('clNoLack',{who}) : t('catNone'))}</b>${button(t('clShowAll'),'wardReset','row-btn')}</div>`;
     const info = `<button type="button" class="cl-info" data-action="wardInfo" aria-expanded="${wardUi.info}" title="${esc(tv('clInfoLong',{who}))}">${icon('info')}<span>${esc(t('clInfo'))}</span></button>${wardUi.info ? `<p class="cl-info-t">${esc(tv('clInfoLong',{who}))}</p>` : ''}`;
@@ -6500,6 +6508,7 @@
       const tabbed = c.id === 'vehicles' && phoneOpen(), extra = c.id !== 'vehicles' || (tabbed && !['garage', 'app'].includes(vehSide())) ? '' : (tabbed || !window.GaragePage ? '' : window.GaragePage.props(garageHost()) + window.GaragePage.ups(garageHost())) + shareZone(c.id, on);   // 2026-12-11: Share codes (Trial); the outfit codes are in Outfits
       // 2026-12-11 (the owner: "super organized, not everything on top of each other"): Clothes is one page and nothing else (clothesPage)
       if (c.id === 'playtime') return `<section class="ecat-pane" id="ecat-pane-playtime" role="tabpanel" aria-labelledby="cat-playtime" ${on ? '' : 'hidden'}>${on ? playPane() : ''}</section>`;
+      if (c.id === 'npcclothes') return `<section class="ecat-pane ecat-npcclothes" id="ecat-pane-npcclothes" role="tabpanel" aria-labelledby="cat-npcclothes" ${on ? '' : 'hidden'}>${on ? NW.pane() : ''}</section>`;   // 2.1.9 (ui/npcwear.js draws all of it)
       if (c.id === 'radio') return `<section class="ecat-pane ecat-radio" id="ecat-pane-radio" role="tabpanel" aria-labelledby="cat-radio" ${on ? '' : 'hidden'}>${on ? RD.pane() : ''}</section>`;   // 1.2.7 (ui/radio.js draws all of it)
       if (c.id === 'money') return `<section class="ecat-pane ecat-money" id="ecat-pane-money" role="tabpanel" aria-labelledby="cat-money" ${on ? '' : 'hidden'}>${window.MoneyPage.pane(moneyHost())}</section>`;   // and so is Money (ui/money-page.js)
       if (c.id === 'clothing') return `<section class="ecat-pane ecat-clothing" id="ecat-pane-clothing" role="tabpanel" aria-labelledby="cat-clothing" ${on ? '' : 'hidden'}>${Q.tabs.map(id=>`<div class="unlock-pane ecat-tabpane" role="tabpanel" id="pane-${id}" aria-labelledby="cat-clothing" ${tabNow === id ? '' : 'hidden'}>${U.body(id)}</div>`).join('')}</section>`;
@@ -7794,6 +7803,7 @@
     if (/^lkb-/.test(el?.id || '') && window.LookBuilder && window.LookBuilder.input(el, lbHost())) return;   // 2.0.1 Look builder: its search and its Look # box
     if (/^bd-/.test(el?.id || '') && window.BodyPage && CH?.body && window.BodyPage.input(el, bodyHost())) return;   // 2026-12-16 Body Editor: a slider moving (no draw), its boxes
     if (CX?.input(el) || CH?.input(el) || PW?.input(el)) return;   // 2026-12-10 Completion tab: its two searches, 2026-12-14 Characters: its two
+    if (NW?.input(el)) return;   // 2.1.9 NPC clothes: its search
     if (el.id === 'garlic-key') { keyUi.value = el.value; return; }
     if (el.id === 'ts-q' && window.TestingPage?.input(el, testingHost())) return;   // 2026-12-16 Testing: the mission search
     if (/^faq-/.test(el.id || '') && window.HelpPage?.input(el, faqHost())) return;   // 2.1.5 Help & errors: its search and its code lookup

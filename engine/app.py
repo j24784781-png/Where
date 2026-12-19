@@ -97,7 +97,7 @@ if community is not None and not MAC:
     community.REMEMBER_FILE = DATA / 'community_login.bin'     # 0.7.7b: the free edition remembers its sign-in (DPAPI)
 # GarlicTransfer（Electron）的用户数据目录
 GT_DIR = Path.home() / 'Library' / 'Application Support' / 'garlic-transfer' if MAC else Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
-VERSION = '2.1.8'
+VERSION = '2.1.9'
 PORT = int(os.environ.get('GSE_PORT', '46606'))
 if LINUX:      # 2026-12-10: where GarlicTransfer (Electron) keeps its data on Linux; the GT_DIR line above is Windows and macOS
     _xdg = os.environ.get('XDG_CONFIG_HOME') or ''     # 2026-12-12: a relative one counts as unset (XDG: it is not valid)
@@ -3511,9 +3511,10 @@ def _player_apply(data, player):
 # 2026-12-19 (the owner: "just wear it and it will show"): a saved outfit worn now is taken over by itself, as the game's
 # wardrobe does it (engine/npcwear.py A SAVED OUTFIT WORN NOW); the saved outfit stays as it is, and the log says so.
 NPCWEAR_SAY = {'layout': "this save's clothes are not laid out as expected",
-               'not_worn': 'Jason wears clothes the game gave him for the moment (like boxers, swim shorts or a mission outfit). '
-                           'In the game, put on his own clothes at a wardrobe, save, download again and try again',
-               'saved_differs': "Jason wears a saved outfit, but another editor changed the clothes he has on in this save. "
+               # 2.1.9: Lucia's pieces too ({who}: the character the refusal is about, from the refusal's detail)
+               'not_worn': '{who} wears clothes the game gave for the moment (like underwear, swimwear or a mission outfit). '
+                           'In the game, change clothes at a wardrobe, save, download again and try again',
+               'saved_differs': "{who} wears a saved outfit, but another editor changed the clothes worn in this save. "
                                 'In the game, change one piece at a wardrobe, save, download again and try again',
                'no_cache_room': 'the save has no free place left for the drawing data. Pick fewer pieces',
                'slot_twice': 'two pieces would go in the same place', 'cache_conflict': 'the drawing data of this piece is in a place the game uses',
@@ -3541,12 +3542,13 @@ def _npcwear_apply(data, wants, pol=None):
         out, done = npcwear.apply(data, wants, items_max=money_policy(pol).get('items_max_new'))
     except npcwear.NpcWearError as e:
         name = npcwear.PIECES.get(e.detail, {}).get('name')
-        raise Fail('npcwear_refused', 'Clothes of characters: %s%s.' % (NPCWEAR_SAY.get(e.code, e.code), ' (%s)' % name if name else ''))
+        who = e.detail.capitalize() if e.detail in npcwear.WHO else 'The character'
+        raise Fail('npcwear_refused', 'NPC clothes: %s%s.' % (NPCWEAR_SAY.get(e.code, e.code).replace('{who}', who), ' (%s)' % name if name else ''))
     for x in done:
-        log('Clothes of characters (Trial, VIce Studio by Loomirr): %s: %s' % (x['who'].capitalize(), ', '.join(
+        log('NPC clothes (Trial): %s: %s' % (x['who'].capitalize(), ', '.join(
             '%s %s' % (p['name'], p['kit'].upper()) for p in x['pieces'])))
         if x.get('saved'):
-            log('Clothes of characters: %s wore a saved outfit. It is now the outfit %s has on, with the new pieces; the saved '
+            log('NPC clothes: %s wore a saved outfit. It is now the outfit %s has on, with the new pieces; the saved '
                 'outfit in the wardrobe did not change.' % (x['who'].capitalize(), 'she' if x['who'] == 'lucia' else 'he'))
     return out, sum(len(x['pieces']) for x in done)
 
@@ -10112,6 +10114,10 @@ def news_seen():
 # What's new: a popup after each update, once. Owner's rule: every update gets notes here; keep them short and organised,
 # only what users notice (no technical details). Newest version first; the popup shows the versions since the last one seen.
 WHATS_NEW = {
+    '2.1.9': [   # 2026-12-19: NPC clothes (118 more NPC-only pieces with their drawing records, Lucia too) in their own Wardrobe tab
+        ('New', 'NPC clothes: a Wardrobe tab with 135 pieces only other characters wear, for Lucia and Jason, one Put it on each (Trial).'),
+        ('Improved', 'Search NPC clothes by name, code or character; the page says how many free places for pieces the save has.'),
+    ],
     '2.1.8': [   # 2026-12-18/19: one combined release: Character Swap's looks (and the JOH Hostess card), Dress any look, Share and
                  # Paste codes, My saves, Clothes of characters over a saved outfit, the Car Editor and the armed cards, 100% completion,
                  # the shooting range gold, fixes (at most 6 lines, each under 140 characters: test_whats_new)

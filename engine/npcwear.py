@@ -1,10 +1,21 @@
 # Contains material from VIce Studio by Loomirr, GPL-3.0 (https://github.com/Loomirr/VIceStudio): the method below (an NPC
-# piece goes on together with its full drawing record) and the data in engine/npcwear_data.py. VIce Studio is an
-# unofficial modified version of Save Garage. Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage):
-# the model and the wearers of each piece (its npcpiecedata.py). Both GPL-3.0; see NOTICE.md. The code is Astra XO's own.
+# piece goes on together with its full drawing record) and the data in engine/npcwear_data.py and engine/npcclothes_data.py.
+# VIce Studio is an unofficial modified version of Save Garage. Based on Save Garage by NotHGM
+# (https://github.com/NotHGM/save-garage): the model and the wearers of each piece (its npcpiecedata.py), drawing records of
+# its charlooks. Both GPL-3.0; see NOTICE.md. The code is Astra XO's own.
 """Clothes of characters (Trial, 2026-12-16): a piece of another character's clothes that no shop of the game sells goes
 on Jason together with its drawing data. First case: Dook's "cross patch" jeans, 0xC3EEC7E4. With only the piece's code in
 the outfit (what this editor and Save Garage wrote until now) the PS5 showed camo shorts instead.
+
+NPC CLOTHES (2.1.9, its own Wardrobe tab; the owner, 2026-12-19: many more pieces, for Jason AND Lucia): beside the 17 of
+  engine/npcwear_data.py, every piece of engine/npcclothes_data.py (tools/gen_npcclothes_data.py says which and why: 118 on
+  2026-12-19, 84 for Jason and 34 for Lucia; each with a drawing record from VIce Studio, Save Garage, its PS5-confirmed Niko
+  Bellic recipe, or the game's own bytes in a real save; a piece without one is never offered). They go on the same way as the
+  17, with every check below, for the character whose body they are made for. A drawing record that sits in the game's own
+  part of the cache (entries 0..11) already, as the exact text of ours, is used as it is ('kept': the game drew that piece in
+  that save before); any other text there is still 'cache_conflict'. The cache has 10 places for such records (entries
+  12..21): with the game's own clothes there, fewer; each piece takes one, so at most that many pieces at once (offers()
+  'places', read() 'free').
 
 WHICH WAY VICE STUDIO'S AUTHOR SAW WORKING (read in VIce Studio's source, 2026-12-16, src/npc_wear.rs)
   Two ways, both reported by him for a PS5:
@@ -52,18 +63,19 @@ A SAVED OUTFIT WORN NOW (2026-12-19; the owner: users should "just wear it and i
   piece into the saved outfit itself): VIce refuses it for the outfit worn ("Reopen the saved outfit before preparing its
   clothes"); what its author saw on a PS5 was an outfit prepared that way and then picked in the game.
 
-WHAT IT WRITES, for each character asked for (only Jason has pieces), in two sections and nowhere else
+WHAT IT WRITES, for each character asked for (Lucia and Jason since 2.1.9), in two sections and nowhere else
   PlayerAppearance 9653b39d, the character's entry: the kits of the worn record 9d26590d (a piece of the same wardrobe
   slot goes out, the new one goes in at the end; the look's face, hair and body kits and every other piece stay) and, for
   each piece, its record in the render cache (an empty entry 12..21; an entry that holds the piece already is kept, or
-  written again with our record when it differs: never a second one); for a saved outfit worn, the two pointers.
+  written again with our record when it differs, in 12..21 only: never a second one); for a saved outfit worn, the two
+  pointers.
   Inventory d3f59a5e, the character's clothing table: the piece's row marked worn with the piece's state (a new row,
   exactly as the wardrobe writes one, when it has none); every other row of that slot marked worn is no longer marked
   worn. Nothing is deleted.
   Refused with no change: a save not laid out as known ('layout'), pointers on clothes the game picked or on two outfits
   ('not_worn'), a saved outfit worn that 9d26590d does not hold ('saved_differs'), no empty cache entry left
-  ('no_cache_room'), two worn pieces or wants in one slot ('slot_twice'), a cache entry of the piece in 0..11 / 22 or twice
-  ('cache_conflict'), a wardrobe row of the piece in another slot, twice, or in a locker ('row_conflict'), more than 60 kits
+  ('no_cache_room'), two worn pieces or wants in one slot ('slot_twice'), a cache entry of the piece twice, or in 0..11 / 22
+  with another text than ours ('cache_conflict'), a wardrobe row of the piece in another slot, twice, or in a locker ('row_conflict'), more than 60 kits
   ('too_many'), the item cap ('items_limit'), a piece of the other body ('wrong_body'), an unknown piece or state
   ('unknown_kit', 'bad_state'), wants not in the page's form ('bad_request'). The result is read back (both sections parsed
   against the plan, the cache entries as exact text, every other section byte for byte; 'verify_failed' otherwise); the
@@ -87,6 +99,7 @@ import zlib
 
 import money as M
 import neon_outfits as NO
+import npcclothes_data as D2
 import npcwear_data as D
 import play_as as PA
 from sgx import featurelib as fl
@@ -108,7 +121,17 @@ _AT = {'2413b688': 17, 'ac629c44': 18, '958612ae': 19, '4928ba55': 19, 'f612293f
 SEEN = frozenset({'c3eec7e4', '4928ba55'})  # pieces VIce Studio's author marks as seen on a PS5 (wear now)
 SEEN_OUTFITS = frozenset({'dook_party'})    # "Wear Dook's party outfit", marked the same
 SLOT_NAME = {'7b3af719': 'Bottoms', '85fc2386': 'Shoes', '025dd593': 'Top', '022bd537': 'Jacket', 'a94cdcc3': 'Necklace',
-             '5f8d7725': 'Piercing', '01add2ee': 'Watch', '0c065c44': 'Bracelet', '259c49af': 'Rings', '671df70d': 'Glasses'}
+             '5f8d7725': 'Piercing', '01add2ee': 'Watch', '0c065c44': 'Bracelet', '259c49af': 'Rings', '671df70d': 'Glasses',
+             # 2.1.9 the other slots of the wardrobe (neon_outfits.custom_slots), for the NPC clothes
+             'f3c4b861': 'Top', '1023711e': 'OnePiece', '106d71ba': 'Jacket', 'f3d6b88d': 'Jacket', '74b680fb': 'Socks',
+             'a037e99f': 'Hat', '31ef8d0c': 'Hat', '54c8d2be': 'Hat', '1078a25f': 'Headphones', 'f5da1b9e': 'Gloves',
+             '3edc3c10': 'Underwear', '75eb6957': 'Underwear', '9fd13851': 'Armour'}
+# 2.1.9 the page's groups, by wardrobe slot, in the page's order (tools/gen_npcclothes_data.py GROUPS: the same)
+GROUPS = (('tops', ('025dd593', 'f3c4b861', '1023711e')), ('jackets', ('106d71ba', '022bd537', 'f3d6b88d')),
+          ('bottoms', ('7b3af719',)), ('shoes', ('85fc2386', '74b680fb')), ('hats', ('a037e99f', '31ef8d0c', '54c8d2be', '1078a25f')),
+          ('glasses', ('671df70d',)), ('jewellery', ('a94cdcc3', '5f8d7725', '01add2ee', '0c065c44', '259c49af')),
+          ('gloves', ('f5da1b9e',)), ('under', ('3edc3c10', '75eb6957')), ('armour', ('9fd13851',)))
+GROUP_OF = {s: g for g, ss in GROUPS for s in ss}
 CREDIT = 'VIce Studio by Loomirr (GPL-3.0); wearers: Save Garage by NotHGM (GPL-3.0)'
 HEX = re.compile(r'[0-9a-f]{8}')
 KIT_FIRST = re.compile(rb'\{"\$0x65121749":\{"\$data":"0x[0-9a-f]{8}"\}')   # a cache entry starts with its kit (charlooks._kitid)
@@ -123,32 +146,48 @@ class NpcWearError(M.SaveError):
 
 
 def records():
-    """{kit: its record, the exact text of VIce's cast-layers.json line (bytes)}; checked against RECORD_SHA."""
+    """{kit: its record (bytes)}: the 17 of engine/npcwear_data.py (the exact text of VIce's cast-layers.json lines) and the
+    NPC clothes of engine/npcclothes_data.py (the exact text at their source); each checked against its RECORD_SHA."""
     if not _RECS:
-        blob = zlib.decompress(base64.b64decode(''.join(D.RECORDS_Z)))
-        got = dict(zip(D.ORDER, blob.split(b'\n')))
-        if len(got) != len(D.ORDER) or any(hashlib.sha256(v).hexdigest() != D.RECORD_SHA[k] for k, v in got.items()):
-            raise NpcWearError('layout', 'data')
+        got = {}
+        for mod in (D, D2):
+            part = dict(zip(mod.ORDER, zlib.decompress(base64.b64decode(''.join(mod.RECORDS_Z))).split(b'\n')))
+            if (len(part) != len(mod.ORDER) or set(part) & set(got)
+                    or any(hashlib.sha256(v).hexdigest() != mod.RECORD_SHA[k] for k, v in part.items())):
+                raise NpcWearError('layout', 'data')
+            got.update(part)
         _RECS.update(got)
     return _RECS
 
 
-PIECES = {p['kit']: p for p in D.PIECES}
+PIECES = {p['kit']: p for p in (*D.PIECES, *D2.PIECES)}
 OUTFITS = {o['id']: o for o in D.OUTFITS}
 
 
+def picture(kit):
+    """The file stem of this editor's own picture of a piece, or None. 2.1.9: none of these pieces has one yet; the page
+    draws Save Garage's picture where the build shows them (its pic/sg route), else a plain placeholder. A list of our own
+    pictures of these pieces goes here (engine/rims/clothes, served by /pic/g/<stem>.webp)."""
+    return None
+
+
 def offers():
-    """What can be put on: {'characters': {'lucia': [], 'jason': [piece...]}, 'outfits': [...], 'credit'}. A piece:
-    kit, name, model, slot, slotName, states, base (the state a single pick uses), wearers, seen (VIce's author saw it on a
-    PS5), shop False. An outfit: id, name, who, inv, pieces [{kit, state}], seen."""
+    """What can be put on: {'characters': {'lucia': [piece...], 'jason': [piece...]}, 'outfits': [...], 'groups': [the page's
+    groups in order], 'places': how many places for drawing data a cache has (entries 12..21), 'credit'}. A piece: kit, name,
+    model, slot, slotName, group, states, base (the state a single pick uses), wearers (at most 6), more (how many more), seen
+    (VIce's author saw it on a PS5), shop False, inv (0 Lucia, 1 Jason), src (where its drawing record is from), pic (our own
+    picture's stem, picture()). An outfit: id, name, who, inv, pieces [{kit, state}], seen."""
     out = {'lucia': [], 'jason': []}
-    for p in D.PIECES:
+    for p in (*D.PIECES, *D2.PIECES):
+        w = list(p['wearers'])
         out[p['body']].append({'kit': p['kit'], 'name': p['name'], 'model': p['model'], 'slot': p['slot'],
-                               'slotName': SLOT_NAME.get(p['slot'], 'Piece'), 'states': list(p['states']), 'base': BASE,
-                               'wearers': list(p['wearers']), 'seen': p['kit'] in SEEN, 'shop': False, 'inv': 1})
+                               'slotName': SLOT_NAME.get(p['slot'], 'Piece'), 'group': GROUP_OF.get(p['slot'], 'tops'),
+                               'states': list(p['states']), 'base': BASE, 'wearers': w[:6], 'more': p.get('more', 0) + max(0, len(w) - 6),
+                               'seen': p['kit'] in SEEN, 'shop': False, 'inv': WHO.index(p['body']), 'src': p.get('src', 'vice'),
+                               'pic': picture(p['kit'])})
     fits = [{'id': o['id'], 'name': o['name'], 'who': o['who'], 'inv': 1, 'seen': o['id'] in SEEN_OUTFITS,
              'pieces': [{'kit': k, 'state': s} for k, s in o['pieces']]} for o in D.OUTFITS]
-    return {'characters': out, 'outfits': fits, 'credit': CREDIT}
+    return {'characters': out, 'outfits': fits, 'groups': [g for g, _ in GROUPS], 'places': len(ZONE), 'credit': CREDIT}
 
 
 # ------------------------------------------------------------------------------------------------- reading a save
@@ -368,9 +407,9 @@ def _plan_one(t, inv_txt, nth, mine, recs):
             if same:
                 del kits[same[0]]
             kits.append((kit, state))
-        # the drawing record
+        # the drawing record (2.1.9: in the game's own part, 0..11 or 22, only as the exact text of ours: then it stays)
         at = [i for i, e in enumerate(entries) if _kitid(e) == kit]
-        if len(at) > 1 or (at and (at[0] < 12 or at[0] == 22)):
+        if len(at) > 1 or (at and (at[0] < 12 or at[0] == 22) and entries[at[0]] != recs[kit]):
             raise NpcWearError('cache_conflict', kit)
         if at:
             how = 'kept' if entries[at[0]] == recs[kit] else 'refreshed'

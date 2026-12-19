@@ -2804,11 +2804,11 @@ async function catsChecks() {
   const subs = QA('.mn-stab'), sbuild = b => b.children.map(c=>c.tagName + '.' + cls(c)[0]).join(' '), row = g => QA(`#mn-sub-${g} .mn-stab`);
   check(subs.length && subs.every(b=>b.attrs.role === 'tab' && /^SVG\.ico SPAN\.mn-sname( EM\.trial-chip)?( SMALL\.mn-n| SMALL\.mn-info| SPAN\.ts-badge)?$/.test(sbuild(b)) && word(b) && (b.attrs['data-action'] === 'openView' || h.doc.getElementById(b.attrs['aria-controls'])))
     && subs.filter(b=>b.attrs.tabindex === '0').map(b=>b.id).join() === 'cat-money,cat-styles,cat-outfits-make,veh-side-app,cat-weapons,cat-completion', 'Menu: every sub tab the same build (icon, name, Trial or a count) and tied to its page; one of each row can be reached by Tab');
-  check(['player','looks','wardrobe','garage','weapons','progress'].map(g=>row(g).map(b=>b.id).join()).join('|') === 'cat-money,cat-character|cat-styles,cat-tattoos,cat-lookbuilder|cat-outfits-make,cat-clothing,cat-outfits|veh-side-app,veh-side-ups,veh-side-props,veh-side-comm|cat-weapons|cat-completion,cat-trophies,nav-testing'
-    && ['player','looks','wardrobe','garage','weapons','progress'].map(g=>row(g).map(word).join(',')).join('|') === [[EN.cat_money, EN.mnSkills], [EN.mnHair, EN.cat_tattoos, h.sandbox.LookBuilder.words().name], [EN.ozMake, EN.cat_clothing, EN.cat_outfits], [EN.mnAddCars, 'Upgrades', 'Homes & more garages', EN.ccName], [EN.cat_weapons], [EN.cxTab, EN.cat_trophies, EN.mnReplay]].map(x=>x.join(',')).join('|')
+  check(['player','looks','wardrobe','garage','weapons','progress'].map(g=>row(g).map(b=>b.id).join()).join('|') === 'cat-money,cat-character|cat-styles,cat-tattoos,cat-lookbuilder|cat-outfits-make,cat-clothing,cat-outfits,cat-npcclothes|veh-side-app,veh-side-ups,veh-side-props,veh-side-comm|cat-weapons|cat-completion,cat-trophies,nav-testing'
+    && ['player','looks','wardrobe','garage','weapons','progress'].map(g=>row(g).map(word).join(',')).join('|') === [[EN.cat_money, EN.mnSkills], [EN.mnHair, EN.cat_tattoos, h.sandbox.LookBuilder.words().name], [EN.ozMake, EN.cat_clothing, EN.cat_outfits, EN.nwTab], [EN.mnAddCars, 'Upgrades', 'Homes & more garages', EN.ccName], [EN.cat_weapons], [EN.cxTab, EN.cat_trophies, EN.mnReplay]].map(x=>x.join(',')).join('|')
     && row('garage').every(b=>b.attrs['data-cat'] === 'vehicles' && b.attrs['aria-controls'] === 'veh-pane-' + b.attrs['data-veh']) && Q('#cat-outfits').attrs['data-oz'] === 'looks' && Q('#cat-outfits-make').attrs['data-oz'] === 'make'
     && Q('#nav-testing').attrs['data-view'] === 'testing' && Q('#cat-money').attrs.title === EN.catHint_money,
-    'Menu: each main tab’s sub tabs in the owner’s order and words (Garage: one for each side of Vehicles; Wardrobe: Create your outfit; Progress: Mission replay); a category’s line on the mouse');
+    'Menu: each main tab’s sub tabs in the owner’s order and words (Garage: one for each side of Vehicles; Wardrobe: Create your outfit, 2.1.9 NPC clothes last; Progress: Mission replay); a category’s line on the mouse');
   // something picked: its sub tab and its main tab count it ("Picked:" is read out), no other; put back: no count
   h.click('[data-action="mnyAll"]'); const n = say(Q('#cat-money .mn-n b'));
   check(Number(n) > 0 && say(Q('#cat-money .mn-n')) === EN.tabPicked.replace('{n}', n) && say(Q('#mn-player .mn-n b')) === n && QA('.mn-n').length === 2 && subs.length === QA('.mn-stab').length, 'Menu: a pick: its sub tab and its main tab count it, no other one; the build stays');
@@ -3296,7 +3296,7 @@ async function main() {
   const feat = id => h.root.querySelector(`[data-feature="${id}"]`), pressed = id => feat(id)?.attrs['aria-pressed'] === 'true';
   const paneOf = id => h.doc.getElementById('ecat-pane-' + id), shown = id => paneOf(id) && !('hidden' in paneOf(id).attrs);
   check(!h.root.querySelector('.tier-card') && !h.root.querySelector('.trial-zone') && !h.root.querySelector('.preloads') && !h.root.querySelector('[data-action="pickTier"]'),'0.8.5: no tiers, no preloads, no New features zone');
-  check(menuCats(h).join(',') === 'money,character,styles,tattoos,lookbuilder,outfits,clothing,vehicles,weapons,completion,trophies' && !h.root.querySelectorAll('.ecat-tile').length,'0.8.5: the categories, in order (2.0.0: the sub tabs of the menu: Player, Looks, Wardrobe, Garage, Weapons, Progress; 2.0.1: the Look builder in Looks, before Characters; 2.1.0: Create your outfit, the Outfits page, first in Wardrobe)');
+  check(menuCats(h).join(',') === 'money,character,styles,tattoos,lookbuilder,outfits,clothing,npcclothes,vehicles,weapons,completion,trophies' && !h.root.querySelectorAll('.ecat-tile').length,'0.8.5: the categories, in order (2.0.0: the sub tabs of the menu: Player, Looks, Wardrobe, Garage, Weapons, Progress; 2.0.1: the Look builder in Looks, before Characters; 2.1.0: Create your outfit, the Outfits page, first in Wardrobe; 2.1.9: NPC clothes last in Wardrobe)');
   check(h.doc.getElementById('cat-money').attrs['aria-selected'] === 'true' && shown('money') && ['character','vehicles','weapons','clothing','outfits','tattoos','styles','trophies','completion'].every(c=>paneOf(c) && !shown(c)),'0.8.5: Money opens first; the other categories are in the page, hidden');
   check(paneOf('money').querySelector('[data-action="mnyAll"]') && !feat('money') && paneOf('character').querySelector('[data-feature="health"]') && paneOf('weapons').querySelector('[data-feature="weapons"]') && paneOf('weapons').querySelector('[data-feature="medals"]')
     && paneOf('tattoos').querySelector('[data-feature="tattoos"]') && paneOf('trophies').querySelector('[data-feature="cheats"]') && paneOf('vehicles').querySelector('[data-feature="properties"]')
@@ -5271,7 +5271,7 @@ async function completionChecks() {
   h.click('[data-action="edCat"][data-cat="completion"]'); await flush();
   check(of('/api/completion').length === 1 && of('/api/completion_again').length === 1 && J(of('/api/completion')[0].body) === J({slot:of('/api/completion')[0].body.slot}), 'Completion: opened, the save is read once, then Apply again is asked');
   check(Q('.cx-credit').querySelector('.trial-chip') && !deep(Q('.cx-credit')).includes('NotHGM'), 'Completion: Trial; the credit is in About and on GitHub (the owner, 2026-12-10)');
-  check(Q('#cat-completion').querySelector('.trial-chip') && h.root.querySelectorAll('.mn-stab .trial-chip').length === 2 && Q('#cat-lookbuilder')?.querySelector('.trial-chip') && deep(Q('#cat-completion').querySelector('.mn-sname')).trim() === 'Completion', 'Completion: its sub tab says Trial, beside the name (2026-12-11; 2.0.1: the Look builder is the only other one here)');
+  check(Q('#cat-completion').querySelector('.trial-chip') && h.root.querySelectorAll('.mn-stab .trial-chip').length === 3 && Q('#cat-lookbuilder')?.querySelector('.trial-chip') && Q('#cat-npcclothes')?.querySelector('.trial-chip') && deep(Q('#cat-completion').querySelector('.mn-sname')).trim() === 'Completion', 'Completion: its sub tab says Trial, beside the name (2026-12-11; 2.0.1: the Look builder and 2.1.9 NPC clothes are the only other ones here)');
   check(QA('.cx-card').length === 5 && QA('.cx-fold').length === 23 && !QA('.cx-cheat').length && !QA('.cx-line').length && deep(Q('.cx-num')).includes('27.52%'), 'Completion: five checklist cards, 23 closed parts (1.2.7: 16 and the seven of Save Garage 1.63.1), the 100% figure');
   for (const k of ['cat-story','cat-crime','cat-collect','cat-acts','cat-disc','missedEvents','cheats','stunts','compendium','discovery','challenges','gyms','activities','robberies','fencing','activities2','hoops','vehicles','collectibles','tasks','gangs','courses','flamingos']) h.click(`[data-action="cxFold"][data-k="${k}"]`);
   await flush();
@@ -7582,7 +7582,7 @@ async function catalogChecks() {
   const putInGarage = key => { h.dispatch('click', freeSpot()); const b = q(`[data-action="gpAddPick"][data-key="${key}"]`); if (b) h.click(`[data-action="gpAddPick"][data-key="${key}"]`); else h.click('[data-action="gpAddClose"]'); return !!b; };
   check(q('#veh-side-garage').attrs['aria-selected'] === 'true' && cls(q('#mn-garage')).includes('on') && label(q('#mn-garage').querySelector('.mn-name')) === 'Homes & garages' && label(q('#veh-side-garage').querySelector('.mn-sname')) === 'My cars' && !('hidden' in q('#ecat-pane-vehicles').attrs),'Vehicles: open in Garage, on My cars (0.8.5: categories in place of the tabs; 2.0.0: the menu)');
   check(label(q('#cat-tattoos').querySelector('.mn-sname')) === 'Tattoos' && !qa('.mn-sname').some(s=>label(s) === 'Cars'),'Categories: My cars and Add cars (not Cars), and Tattoos');
-  check(qa('.mn-tab .mn-name').map(label).join('|') === 'Player|Looks|Wardrobe|Homes & garages|Weapons|Progress' && qa('.mn-stab .mn-sname').map(label).join('|') === 'Money|Skills and health|Hair and beards|Tattoos|Look builder|Create your outfit|Clothes|Outfits|My cars|Add cars|Upgrades|Homes & more garages|Community cars|Weapons|Completion|Trophies & Map|Mission replay' && !qa('.ecat-subtab').length,'0.8.5 categories in order; 2026-12-11: Clothes and Outfits are two categories, each with one page and no sub tabs; 2026-12-14: Styles; 2.0.0: the menu, six main tabs and their sub tabs');
+  check(qa('.mn-tab .mn-name').map(label).join('|') === 'Player|Looks|Wardrobe|Homes & garages|Weapons|Progress' && qa('.mn-stab .mn-sname').map(label).join('|') === 'Money|Skills and health|Hair and beards|Tattoos|Look builder|Create your outfit|Clothes|Outfits|NPC clothes|My cars|Add cars|Upgrades|Homes & more garages|Community cars|Weapons|Completion|Trophies & Map|Mission replay' && !qa('.ecat-subtab').length,'0.8.5 categories in order; 2026-12-11: Clothes and Outfits are two categories, each with one page and no sub tabs; 2026-12-14: Styles; 2.0.0: the menu, six main tabs and their sub tabs');
   check(!q('[data-action="vehWay"]') && !q('#veh-phone') && !q('#veh-garage') && !q('#veh-mine') && !q('#veh-grid') && !q('[data-action="seeMine"]') && !q('[data-nv]') && !q('[data-car]') && sc() && !('hidden' in sc().attrs) && sc().querySelector('.sc-phone'),
     '0.8.5 Vehicles: no All cars, Garage copies or By place tabs, no whole list on the page: your Scooter Bros app cars straight away');
   const newRows = () => sc().querySelectorAll('.sc-car').filter(li=>hasClass(li, 'new'));
@@ -10789,10 +10789,10 @@ async function shareCodesChecks() {
   // 2.0.0 (the owner's plan): Share codes is a page of the left menu's Community group, under Share with Friends; it opens in the
   // edit page as before (its title there is #cat-share, which share.js looks for), and is no part of the menu or its rail
   { const cats = menuCats(h), row = h.doc.getElementById('nav-share'), group = row?.closest('.side-community'), plain = createHarness(); plain.scenario('edit');
-    check(cats.join() === 'money,character,styles,tattoos,lookbuilder,outfits,clothing,vehicles,weapons,completion,trophies' && row && row.attrs['data-action'] === 'edCat' && row.attrs['data-cat'] === 'share' && !row.disabled && row.querySelector('.trial-chip') && deep(row).includes(EN.shcName) && row.attrs.title === EN.shcHint
+    check(cats.join() === 'money,character,styles,tattoos,lookbuilder,outfits,clothing,npcclothes,vehicles,weapons,completion,trophies' && row && row.attrs['data-action'] === 'edCat' && row.attrs['data-cat'] === 'share' && !row.disabled && row.querySelector('.trial-chip') && deep(row).includes(EN.shcName) && row.attrs.title === EN.shcHint
       && group && group.querySelectorAll('.nav-item').map(b=>b.id).join() === 'nav-community,nav-friends,nav-share' && deep(h.doc.getElementById('cat-share')).trim() === EN.shcName && h.doc.getElementById('cat-share').closest('#ecat-pane-share')
       && !QA('.mn-stab[data-cat="share"]').length && !QA('.rail-btn[data-cat="share"]').length,'Share codes: a page of the left menu’s Community (under Share with Friends, with a Trial chip), opened in the edit page; not in the menu or its rail');
-    check(!plain.doc.getElementById('cat-share') && !plain.doc.getElementById('nav-share') && !plain.doc.getElementById('rail-share') && menuCats(plain).length === 11 && !menuCats(plain).includes('share'),'Share codes: a page without ui/share.js has no such page'); }
+    check(!plain.doc.getElementById('cat-share') && !plain.doc.getElementById('nav-share') && !plain.doc.getElementById('rail-share') && menuCats(plain).length === 12 && !menuCats(plain).includes('share'),'Share codes: a page without ui/share.js has no such page (12 categories: 2.1.9 NPC clothes)'); }
   const zone = () => h.doc.getElementById('shc-zone');
   h.click('[data-action="edCat"][data-cat="clothing"]'); await settle();
   check(!zone() && !h.doc.getElementById('ecat-pane-clothing').querySelector('[data-action="shcOpen"]'),'Share codes: no such card in Clothes any more (2026-12-11: outfit codes have their place in Outfits)');
@@ -13688,9 +13688,13 @@ async function radioChecks() {
 }
 //</radio>
 
-// 2026-12-16 Clothes of characters (Trial, ui/npcwear.js): the block under the Clothes page with Dook's pieces (no picture: none
-// may be shown), Trial and its one sentence, the credits; "Put it on" and Dook's outfit in one click; one piece per slot; the
-// review and the Trial count; the code card of a typed code; Lucia; the words in 10 languages; what Prepare sends (npcWear).
+// 2026-12-16 Clothes of characters (Trial, ui/npcwear.js); 2.1.9 NPC clothes: its own Wardrobe tab (the owner, 2026-12-19: many
+// more pieces, Lucia's too). The sub tab with its Trial chip and the bold line under the menu; the page: the Lucia/Jason
+// switch, the search (name, code, character), the groups by slot, a card per piece (no picture of our own: the drawn icon),
+// "Put it on" and Dook's outfits in one click; one piece per slot; the room for drawing data said in one line, every button
+// that cannot be pressed with its reason; the review and the Trial count; the Clothes page's group opens the tab; the code
+// card of a typed code; Jason's outfit the game gave (and the saved outfit taken over); what Prepare sends (npcWear); the
+// words in 10 languages.
 async function npcWearChecks() {
   const flush = () => new Promise(resolve=>setImmediate(resolve));
   const deep = el => el ? el.textContent + ' ' + el.children.map(deep).join(' ') : '';
@@ -13699,76 +13703,120 @@ async function npcWearChecks() {
   r.sandbox.fetch = async (url, options = {}) => { if (options.method === 'POST') { sent.push({url, body:JSON.parse(options.body || '{}')}); if (url === '/api/npcwear') return {ok:true,json:async()=>J(wear)}; if (url === '/api/wardrobe_list') return {ok:true,json:async()=>({items:J(D.wardrobe(JSON.parse(options.body).inv, server))})}; if (url === '/api/patch') return {ok:true,json:async()=>({job:1})}; return {ok:true,json:async()=>({})}; }
     return {ok:true,json:async()=>J(server)}; };
   await r.timeouts.pop().fn(); await flush();
-  r.click('[data-action="edCat"][data-cat="clothing"]'); for (let k = 0; k < 6; k++) await flush();
-  const nwChip = r.root.querySelector('[data-action="nwOpen"]');
-  check(nwChip && nwChip.closest('#ward-chips') && nwChip.querySelector('.ico') && /\d/.test(deep(nwChip.querySelector('small'))) && nwChip.attrs['aria-pressed'] === 'false' && !r.root.querySelector('#npcwear'),
-    'Clothes of characters: a group of its own among the Clothes page’s groups (icon, name, how many), closed at first');
-  r.click('[data-action="nwOpen"]'); for (let k = 0; k < 4; k++) await flush();
-  const Q = s => r.root.querySelector(s), QA = s => r.root.querySelectorAll(s), box = () => Q('#npcwear'), text = el => deep(el).replace(/\s+/g,' ').trim();
-  const rv = () => text(r.doc.getElementById('review-list'));
-  const cards = () => box() ? box().querySelectorAll('.nw-card') : [];
-  check(box() && text(box()).includes('Clothes of characters') && box().querySelector('.trial-chip') && text(box()).includes('The game’s shops do not sell it. It goes on together with its drawing data. One other editor’s author saw it work on a PS5; we have not tested it yet. Changing clothes in the game can take it off.')
-    && text(box()).includes('Credit: Loomirr (VIce Studio).') && text(box()).includes('Credit: NotHGM.'), 'Clothes of characters: its block under the Clothes page, Trial, its one sentence, both credits', box() && text(box()).slice(0, 300));
-  check(cards().length === 11 && text(cards()[0]).includes('Chrome Hearts jeans (cross patches)') && text(cards()[0]).includes('Worn by Dook') && text(cards()[0]).includes('C3EEC7E4') && !box().querySelector('img,image'),
-    'Clothes of characters: a card per piece, the cross-patch jeans first, who wears them and the code; no picture', cards().length);
-  check(sent.some(p=>p.url === '/api/npcwear') && text(box()).includes('Free places for drawing data: 9'), 'Clothes of characters: the page reads /api/npcwear and says the free places');
-  r.click('[data-action="nwPick"][data-kit="c3eec7e4"]');
-  check(cards()[0].attrs.class.includes(' on') && rv().includes('Clothes of characters for Jason') && rv().includes('Chrome Hearts jeans (cross patches)') && text(box()).includes('Free places for drawing data: 8'),
-    'Put it on: the card is picked, the review names it, one place less', rv());
+  const EN = r.sandbox.UI_COPY.en, Q = s => r.root.querySelector(s), QA = s => r.root.querySelectorAll(s), text = el => deep(el).replace(/\s+/g,' ').trim();
+  const fill = (s, v) => Object.entries(v).reduce((a, [k, x])=>a.split('{' + k + '}').join(String(x)), s);
+  const page = () => Q('#nw-page'), rv = () => text(r.doc.getElementById('review-list')), cards = () => page() ? page().querySelectorAll('.nwp-card') : [];
+  const card = kit => cards().find(c=>c.querySelector(`[data-kit="${kit}"]`) || text(c).includes(kit.toUpperCase()));
+  const settle = async (k = 4) => { for (let i = 0; i < k; i++) await flush(); };
+  // the sub tab: in Wardrobe, last, with its Trial chip; its page and the one bold line under the menu
+  const tab = Q('#cat-npcclothes');
+  check(tab && tab.closest('#mn-sub-wardrobe') && QA('#mn-sub-wardrobe .mn-stab').at(-1) === tab && tab.querySelector('.trial-chip') && text(tab.querySelector('.mn-sname')) === EN.nwTab && EN.nwTab === 'NPC clothes',
+    'NPC clothes: a sub tab of Wardrobe of its own, the last one, with its Trial chip');
+  r.click('#cat-npcclothes'); await settle(6);
+  check(page() && Q('#mn-say') && text(Q('#mn-say')) === EN.mnSay_npcclothes && EN.mnSay_npcclothes === 'Pieces only other characters wear, not sold in any shop. Put them on with your own clothes.',
+    'NPC clothes: the tab opens its page, with its one line under the menu', page() && text(Q('#mn-say') || page()).slice(0, 200));
+  check(sent.filter(p=>p.url === '/api/npcwear').length === 1 && sent.find(p=>p.url === '/api/npcwear').body.slot, 'NPC clothes: the page reads /api/npcwear once');
+  // Lucia first (the Clothes page's character), her pieces; then Jason
+  const who = () => QA('#nw-page .cl-w').map(b=>[text(b), b.attrs['aria-pressed']]);
+  check(who().length === 2 && who()[0][0].startsWith('Lucia') && who()[0][1] === 'true' && Q('#nw-q') && Q('#nw-q').attrs.placeholder === EN.nwSearch && cards().length === wear.offers.characters.lucia.length
+      && text(Q('#nw-say')).includes(fill(EN.nwRoom, {n:8, who:'Lucia', m:10})) && Q('#nw-say .trial-chip'),
+    'NPC clothes: Lucia first, her pieces, the search, the room in one line with the Trial chip', text(page()).slice(0, 300));
+  r.click('[data-action="nwWho"][data-who="1"]'); await settle();
+  const jason = wear.offers.characters.jason;
+  check(who()[1][1] === 'true' && cards().length === jason.length && text(cards()[0]).includes('Chrome Hearts jeans (cross patches)') && text(cards()[0]).includes('Worn by Dook')
+      && text(cards()[0]).includes('C3EEC7E4') && !page().querySelector('img') && cards().every(c=>c.querySelector('.bx-pic svg')) && text(Q('#nw-say')).includes(fill(EN.nwRoom, {n:9, who:'Jason', m:10})),
+    'NPC clothes: Jason: a card per piece, the cross-patch jeans first, who wears them, the code; the drawn icon (no picture of our own)', cards().length);
+  // the groups by slot: All and each group of his pieces, with counts
+  const groups = () => QA('#nw-groups [data-action="nwGroup"]').map(b=>b.attrs['data-group']);
+  const jg = [...new Set(jason.map(p=>p.group))];
+  check(groups()[0] === 'all' && groups().slice(1).join() === wear.offers.groups.filter(g=>jg.includes(g)).join() && QA('#nw-groups .bx-cat').every(b=>/\d/.test(text(b.querySelector('small')))),
+    'NPC clothes: the groups by slot (All first, then his groups in order), each with how many', groups().join());
+  r.click('[data-action="nwGroup"][data-group="bottoms"]'); await settle();
+  check(cards().length === jason.filter(p=>p.group === 'bottoms').length && cards().every(c=>text(c).includes(EN.nwSBottoms)) && !QA('[data-action="nwOutfit"]').length,
+    'NPC clothes: a group shows only its pieces (and no outfit buttons)', cards().length);
+  r.click('[data-action="nwGroup"][data-group="all"]'); await settle();
+  // the search: a name, a code (0x too), a character; nothing found says so, with Show all
+  const type = async v => { const i = Q('#nw-q'); i.value = v; r.dispatch('input', i); await settle(); };
+  await type('cap'); check(cards().length >= 1 && cards().every(c=>/cap/i.test(text(c))) && !QA('[data-action="nwOutfit"]').length, 'Search: a name (cap): only its pieces', cards().length);
+  await type('0x005CC7BA'); check(cards().length === 1 && text(cards()[0]).includes('Cargo pants'), 'Search: a code with 0x: that piece');
+  await type('Dook'); check(cards().length >= 9 && cards().every(c=>text(c).includes('Dook')), 'Search: a character (Dook): the pieces he wears', cards().length);
+  await type('zzzz'); check(!cards().length && text(page()).includes(EN.nwNoHit) && Q('#nw-main [data-action="nwQClear"]'), 'Search: nothing found: it says so, with Show all');
+  r.click('#nw-main [data-action="nwQClear"]'); await settle(); check(cards().length === jason.length && Q('#nw-q').value === '', 'Show all: the search is cleared');
+  // Put it on, one per slot, Dook's outfit
+  r.click('[data-action="nwPick"][data-kit="c3eec7e4"]'); await settle();
+  check(card('c3eec7e4').attrs.class.includes(' on') && rv().includes(fill(EN.nwReview, {who:'Jason'})) && rv().includes('Chrome Hearts jeans (cross patches)') && text(Q('#nw-say')).includes(fill(EN.nwRoom, {n:8, who:'Jason', m:10}))
+      && text(card('c3eec7e4').querySelector('[data-action="nwPick"]')).includes(EN.nwBack), 'Put it on: the card is picked, Take back, the review names it, one place less', rv());
   check(/Trial pick/.test(rv()) || /\d+ Trial/.test(rv()) || QA('.basket-trial').length > 0, 'Put it on: it counts as a Trial pick', rv());
-  r.click('[data-action="nwPick"][data-kit="4928ba55"]');
-  check(!cards()[0].attrs.class.includes(' on') && cards()[1].attrs.class.includes(' on'), 'One piece per slot: the dark jeans take the place of the cross-patch ones');
-  r.click('[data-action="nwOutfit"][data-id="dook"]');
+  check(text(Q('#cat-npcclothes .mn-n')) && /1/.test(text(Q('#cat-npcclothes .mn-n'))), 'Put it on: its sub tab counts the pick', Q('#cat-npcclothes') && text(Q('#cat-npcclothes')));
+  r.click('[data-action="nwPick"][data-kit="4928ba55"]'); await settle();
+  check(!card('c3eec7e4').attrs.class.includes(' on') && card('4928ba55').attrs.class.includes(' on'), 'One piece per slot: the dark jeans take the place of the cross-patch ones');
+  r.click('[data-action="nwPick"][data-kit="005cc7ba"]'); await settle();
+  check(!card('4928ba55').attrs.class.includes(' on') && card('005cc7ba').attrs.class.includes(' on'), 'One piece per slot: a new piece (cargo pants) takes the place of the dark jeans');
+  r.click('[data-action="nwOutfit"][data-id="dook"]'); await settle();
   const picked = () => cards().filter(c=>c.attrs.class.includes(' on')).length;
-  check(picked() === 9 && cards()[0].attrs.class.includes(' on') && !cards()[1].attrs.class.includes(' on') && Q('[data-action="nwOutfit"][data-id="dook"]').attrs['aria-pressed'] === 'true',
+  check(picked() === 9 && card('c3eec7e4').attrs.class.includes(' on') && !card('005cc7ba').attrs.class.includes(' on') && Q('[data-action="nwOutfit"][data-id="dook"]').attrs['aria-pressed'] === 'true',
     "Dook's outfit in one click: its 9 pieces, the cross-patch jeans among them", picked());
-  check(text(box()).includes('Free places for drawing data') === false && text(box()).includes('No free place left'), 'All 9 free places taken: the page says none is left');
-  check(QA('[data-action="nwPick"]').filter(b=>!b.attrs.class.includes('tt-add')).length === 9 && QA('[data-action="nwPick"].tt-add').every(b=>b.disabled), 'No place left: the other pieces cannot be picked');
-  // the code card: the code typed into the search (the demo: its clothes lists are there), for Lucia and for Jason
+  const off = QA('#nw-page [data-action="nwPick"]').filter(b=>!b.attrs.class.includes(' on'));
+  check(text(Q('#nw-say')).includes(fill(EN.nwNoRoomPick, {who:'Jason', m:10})) && off.length === jason.length - 9 && off.every(b=>b.disabled && b.attrs.title === fill(EN.nwNoRoom, {who:'Jason', m:10})),
+    'All 9 free places taken: the line says so, and every other Put it on is off with its reason', text(Q('#nw-say')));
+  // Lucia: her own pieces, her own room
+  r.click('[data-action="nwWho"][data-who="0"]'); await settle();
+  r.click(`[data-action="nwPick"][data-kit="${wear.offers.characters.lucia[0].kit}"]`); await settle();
+  check(rv().includes(fill(EN.nwReview, {who:'Lucia'})) && rv().includes(wear.offers.characters.lucia[0].name) && text(Q('#nw-say')).includes(fill(EN.nwRoom, {n:7, who:'Lucia', m:10}))
+      && who()[0][0].includes('+1') && who()[1][0].includes('+9'), 'Lucia: Put it on for her, the review names her, her room, the switch counts each one', rv());
+  // the Clothes page: its group opens the tab; the code card of a typed code (the demo: its clothes lists are there)
+  r.click('[data-action="edCat"][data-cat="clothing"]'); await settle(6);
+  const chip = Q('#ward-chips [data-action="nwOpen"]');
+  check(chip && chip.querySelector('.ico') && text(chip).includes(EN.nwTitle) && /10/.test(text(chip.querySelector('small'))), 'Clothes: a group NPC clothes among its groups (icon, name, picks)', chip && text(chip));
+  r.click('#ward-chips [data-action="nwOpen"]'); await settle(6);
+  check(page() && Q('#cat-npcclothes').attrs['aria-selected'] === 'true', 'Clothes: that group opens the NPC clothes tab');
   { const m = createHarness(true); m.scenario('edit'); await flush(); m.click('[data-action="edCat"][data-cat="clothing"]'); for (let k = 0; k < 6; k++) await flush();
-    const mq = sel => m.root.querySelector(sel), type = async v => { const i = mq('#ward-search'); i.value = v; m.dispatch('input', i); for (let k = 0; k < 4; k++) await flush(); };
-    await type('C3EEC7E4');
+    const mq = sel => m.root.querySelector(sel), typeC = async v => { const i = mq('#ward-search'); i.value = v; m.dispatch('input', i); for (let k = 0; k < 4; k++) await flush(); };
+    await typeC('C3EEC7E4');
     check(mq('.nw-code') && text(mq('.nw-code')).includes('Chrome Hearts jeans (cross patches)') && text(mq('.nw-code')).includes('Trial') && text(mq('.nw-code')).includes('drawing data')
       && text(mq('.nw-code')).includes('made for Jason') && !mq('[data-action="wardCodeAdd"]'), 'Code card, Lucia: the jeans code shows this piece, Trial, its sentence and that it is made for Jason, not "Add code"', mq('.nw-code') && text(mq('.nw-code')));
-    m.click('[data-action="wardWho"][data-who="1"]'); for (let k = 0; k < 4; k++) await flush(); if (!mq('.nw-code')) await type('C3EEC7E4');
+    m.click('[data-action="wardWho"][data-who="1"]'); for (let k = 0; k < 4; k++) await flush(); if (!mq('.nw-code')) await typeC('C3EEC7E4');
     const put = mq('.nw-code [data-action="nwPick"]'); check(put && !put.disabled, 'Code card, Jason: Put it on is there', mq('.nw-code') && text(mq('.nw-code')));
-    m.click('.nw-code [data-action="nwPick"]'); check(text(m.doc.getElementById('review-list')).includes('Chrome Hearts jeans (cross patches)') && m.fetches.length === 0, 'Code card: Put it on picks it (the demo makes no request)'); }
-  // Prepare sends the picks as npcWear
+    m.click('.nw-code [data-action="nwPick"]'); check(text(m.doc.getElementById('review-list')).includes('Chrome Hearts jeans (cross patches)') && m.fetches.length === 0, 'Code card: Put it on picks it (the demo makes no request)');
+    await typeC(wear.offers.characters.lucia[1].kit.toUpperCase()); m.click('[data-action="wardWho"][data-who="0"]'); for (let k = 0; k < 4; k++) await flush(); if (!mq('.nw-code')) await typeC(wear.offers.characters.lucia[1].kit.toUpperCase());
+    check(mq('.nw-code [data-action="nwPick"]') && text(mq('.nw-code')).includes(wear.offers.characters.lucia[1].name), "Code card, Lucia: one of her pieces has its card and Put it on", mq('.nw-code') && text(mq('.nw-code'))); }
+  // Prepare sends the picks as npcWear, both characters
   r.click('[data-action="patch"]'); await flush(); const b = sent.find(p=>p.url === '/api/patch')?.body;
-  check(b && Array.isArray(b.npcWear) && b.npcWear.length === 9 && b.npcWear.every(w=>w.inv === 1) && b.npcWear.some(w=>w.kit === 'c3eec7e4' && w.state === '44e21c90') && b.npcWear.some(w=>w.kit === '6d82a4a8' && w.state === '1e2f0834'),
-    'Prepare sends each pick as /api/patch’s npcWear {inv, kit, state}', JSON.stringify(b?.npcWear));
-  // which outfit Jason has on (2026-12-19, the owner: "just wear it and it will show"): a saved outfit is taken over by the
-  // engine ('saved'), so every piece can be picked and one line says the pieces go on a copy and the saved outfit stays;
-  // clothes the game gave for the moment ('not_worn'), a saved outfit another editor changed ('saved_differs') or an answer
-  // without 'saved' (worn false) stop every pick, each with its own words
+  check(b && Array.isArray(b.npcWear) && b.npcWear.length === 10 && b.npcWear.filter(w=>w.inv === 1).length === 9 && b.npcWear.some(w=>w.inv === 0 && w.kit === wear.offers.characters.lucia[0].kit && w.state === '44e21c90')
+      && b.npcWear.some(w=>w.kit === 'c3eec7e4' && w.state === '44e21c90') && b.npcWear.some(w=>w.kit === '6d82a4a8' && w.state === '1e2f0834'),
+    'Prepare sends each pick as /api/patch’s npcWear {inv, kit, state}, for both characters', JSON.stringify(b?.npcWear));
+  // which outfit Jason has on (2026-12-19): a saved outfit is taken over ('saved'); clothes the game gave for the moment
+  // ('not_worn'), a saved outfit another editor changed ('saved_differs') or an answer without 'saved' (worn false) stop every
+  // pick, each with its own words, in the page's one line
   { const open2 = async patch => { const r2 = createHarness(false), D2 = r2.sandbox.SaveDemo, w2 = J(r2.sandbox.SaveDemoNpcWear()); Object.assign(w2.save[1], patch); await flush();
       const st2 = J(D2.create('edit').state);
       r2.sandbox.fetch = async (url, options = {}) => { if (options.method === 'POST') return {ok:true,json:async()=>url === '/api/npcwear' ? J(w2) : url === '/api/wardrobe_list' ? {items:J(D2.wardrobe(JSON.parse(options.body).inv, st2))} : {}}; return {ok:true,json:async()=>J(st2)}; };
-      await r2.timeouts.pop().fn(); await flush(); r2.click('[data-action="edCat"][data-cat="clothing"]'); for (let k = 0; k < 6; k++) await flush();
-      r2.click('[data-action="nwOpen"]'); for (let k = 0; k < 4; k++) await flush();
-      return {r2, bx:r2.root.querySelector('#npcwear')}; };
-    const EN = r.sandbox.UI_COPY.en, say = k => EN[k].replace('{who}', 'Jason');
-    const off = bx => bx.querySelectorAll('[data-action="nwPick"]').length === 11 && bx.querySelectorAll('[data-action="nwPick"]').every(x=>x.disabled) && bx.querySelectorAll('[data-action="nwOutfit"]').every(x=>x.disabled);
+      await r2.timeouts.pop().fn(); await flush(); r2.click('#cat-npcclothes'); for (let k = 0; k < 6; k++) await flush();
+      r2.click('[data-action="nwWho"][data-who="1"]'); for (let k = 0; k < 4; k++) await flush();
+      return {r2, bx:r2.root.querySelector('#nw-page')}; };
+    const say = k => EN[k].replace('{who}', 'Jason');
+    const stopped = bx => bx.querySelectorAll('[data-action="nwPick"]').length === jason.length && bx.querySelectorAll('[data-action="nwPick"]').every(x=>x.disabled && x.attrs.title)
+      && bx.querySelectorAll('[data-action="nwOutfit"]').every(x=>x.disabled);
     for (const [patch, key, what] of [[{worn:false}, 'nwNotWorn', 'not on his current outfit (an answer without saved)'], [{worn:false, why:'not_worn'}, 'nwNotWorn', 'in clothes the game gave for the moment'],
                                       [{worn:false, why:'saved_differs'}, 'nwDiffers', 'in a saved outfit another editor changed']]) {
       const {bx} = await open2(patch);
-      check(bx && text(bx).includes(say(key)) && text(bx).includes('wardrobe') && !text(bx).includes(say('nwSaved')) && off(bx), 'Jason ' + what + ': the page says what to do in the game, nothing can be picked', bx && text(bx).slice(0, 400)); }
+      check(bx && text(bx.querySelector('#nw-say')).includes(say(key)) && bx.querySelector('#nw-say').attrs.class.includes('bad') && text(bx).includes('wardrobe') && !text(bx).includes(say('nwSaved')) && stopped(bx),
+        'Jason ' + what + ': the line says what to do in the game, nothing can be picked (each button says why)', bx && text(bx).slice(0, 400)); }
     const {r2, bx} = await open2({worn:false, saved:'ca6379ea', why:null}), picks = bx ? bx.querySelectorAll('[data-action="nwPick"]') : [];
-    check(bx && text(bx).includes(say('nwSaved')) && !bx.querySelector('.nw-why') && text(bx).includes('Free places for drawing data: 9') && picks.length === 11 && picks.every(x=>!x.disabled)
+    check(bx && text(bx).includes(say('nwSaved')) && !bx.querySelector('#nw-say.bad') && text(bx.querySelector('#nw-say')).includes(fill(EN.nwRoom, {n:9, who:'Jason', m:10})) && picks.length === jason.length && picks.every(x=>!x.disabled)
       && bx.querySelectorAll('[data-action="nwOutfit"]').every(x=>!x.disabled), 'Jason in a saved outfit: no step in the game, every piece can be picked, one line says the saved outfit stays', bx && text(bx).slice(0, 400));
-    r2.click('[data-action="nwPick"][data-kit="c3eec7e4"]');
-    check(text(r2.doc.getElementById('review-list')).includes('Chrome Hearts jeans (cross patches)') && text(r2.root.querySelector('#npcwear')).includes('Free places for drawing data: 8'),
+    r2.click('[data-action="nwPick"][data-kit="c3eec7e4"]'); for (let k = 0; k < 3; k++) await flush();
+    check(text(r2.doc.getElementById('review-list')).includes('Chrome Hearts jeans (cross patches)') && text(r2.root.querySelector('#nw-say')).includes(fill(EN.nwRoom, {n:8, who:'Jason', m:10})),
       'Jason in a saved outfit: Put it on picks the jeans (one place less)'); }
-  // the words: the same keys in the 10 languages, and the block in each of them without a missing word
+  // the words: the same keys in the 10 languages, the line under the menu, and the page in each of them without a missing word
   { const C = r.sandbox.UI_COPY, keys = l => Object.keys(C[l]).filter(k=>/^nw/.test(k)).sort().join();
     const LANGS = ['en','zh','zh-TW','ja','ko','es','pt-BR','de','fr','ru'];
-    check(LANGS.every(l=>keys(l) === keys('en') && C[l].errors?.npcwear_refused) && keys('en').split(',').length >= 30, 'Clothes of characters: its words in all 10 languages, the refusal too');
-    for (const l of LANGS) { r.language(l); await flush(); const x = text(box());
-      check(x && !/undefined|\{\w+\}|\bnw[A-Z]\w*/.test(x) && x.includes('Loomirr') && x.includes('NotHGM'), 'Clothes of characters in ' + l + ': no missing word, the credits stay', x.slice(0, 160)); }
+    check(LANGS.every(l=>keys(l) === keys('en') && C[l].errors?.npcwear_refused && C[l].mnSay_npcclothes && C[l].nwTab && (C[l].nwTab !== C.en.nwTab) === (l !== 'en'))
+      && keys('en').split(',').length >= 60, 'NPC clothes: its words in all 10 languages, the line under the menu and the refusal too');
+    for (const l of LANGS) { r.language(l); await settle(); const x = text(page()), y = text(Q('#mn-say'));
+      check(x && y === C[l].mnSay_npcclothes && !/undefined|\{\w+\}|\bnw[A-Z]\w*/.test(x + y) && x.includes('Loomirr') && x.includes('NotHGM'), 'NPC clothes in ' + l + ': no missing word, its line under the menu, the credits stay', x.slice(0, 160)); }
     r.language('en'); }
-  r.click('.bx-cat[data-group="all"]'); for (let k = 0; k < 3; k++) await flush();
-  check(!box() && r.root.querySelectorAll('.cl-card').length > 0 && r.root.querySelector('[data-action="nwOpen"]').attrs['aria-pressed'] === 'false', 'Another group: the list of clothes again, the picks stay', rv());
-  console.log('PASS: 2026-12-16 Clothes of characters (Trial): the block, Put it on, one per slot, Dook’s outfit, the room for drawing data, the code card, the review, npcWear, 10 languages.');
+  console.log('PASS: 2026-12-16 Clothes of characters, 2.1.9 NPC clothes (Trial): its Wardrobe tab, Lucia and Jason, search, groups, Put it on, one per slot, Dook’s outfit, the room in one line, the code card, the review, npcWear, 10 languages.');
 }
 
 // 2.1.3 Bella and Build from IDs (Trial; the owner: "how they managed to add it ... I want to have something like this in my tool that people can
