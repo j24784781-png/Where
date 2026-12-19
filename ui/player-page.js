@@ -66,7 +66,7 @@ window.PlayerPage = ctx => {
   const cant = part => `<p class="cx-note">${x('pwCant')}${S.D?.[part]?.problem ? ` <span class="mono">(${esc(S.D[part].problem)})</span>` : ''}</p>`;
   function fold(key, ic, title, state, picked, draw, his = true) {   // his: the part runs Save Garage's code (its credit beside it)
     const open = ui.open.has(key);
-    return `<section class="cx-fold${open ? ' open' : ''}${picked ? ' on' : ''}"><button type="button" class="cx-fold-h" id="pw-f-${key}" data-action="pwFold" data-k="${key}" aria-expanded="${open}" ${open ? `aria-controls="pw-p-${key}"` : ''}><span class="cx-ic" aria-hidden="true">${icon(ic)}</span><span class="cx-fold-t"><b>${x(title)}</b>${trial()}</span>${picked ? `<span class="cx-fold-p">${icon('check')}${x('pwPicked')}</span>` : ''}<span class="cx-fold-s">${state}</span><span class="cx-chev" aria-hidden="true">${icon('chevron')}</span></button>${open ? `<div class="cx-fold-b" id="pw-p-${key}">${draw()}${his ? `<p class="cx-why pw-credit">${x('pwCredit')}</p>` : ''}</div>` : ''}</section>`;
+    return `<section class="cx-fold${open ? ' open' : ''}${picked ? ' on' : ''}"><button type="button" class="cx-fold-h" id="pw-f-${key}" data-action="pwFold" data-k="${key}" aria-expanded="${open}" ${open ? `aria-controls="pw-p-${key}"` : ''}><span class="cx-ic" aria-hidden="true">${icon(ic)}</span><span class="cx-fold-t"><b>${x(title)}</b>${trial()}</span>${picked ? `<span class="cx-fold-p">${icon('check')}${x('pwPicked')}</span>` : ''}<span class="cx-fold-s">${state}</span><span class="cx-chev" aria-hidden="true">${icon('chevron')}</span></button>${open ? `<div class="cx-fold-b" id="pw-p-${key}">${draw()}</div>` : ''}</section>`;
   }
   const pad = n => String(n).padStart(2, '0');
 

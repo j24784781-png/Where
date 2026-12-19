@@ -459,7 +459,7 @@ async function carReviewChecks() {
     await part('1.1.0 bulletproof', async() => { const p = await open(({of}) => { of('tempesta').studio.armour = {...arm(0),can:true}; of('emerus').studio.armour = {...arm(0),can:true}; of('emerus').own[0].armour = arm(0,{glass:true,tyres:true,weak:true}); of('emerus').own[1].armour = arm(1); });
       const on = () => p.A('.st-arm').filter(x=>x.attrs['aria-pressed'] === 'true').map(x=>x.attrs['data-v']).join(), body = () => deep(p.Q('.st-body')), done = () => p.click('[data-action="studioDone"]');
       await p.add('tempesta'); await p.studio('[data-action="studioOpen"][data-id="tempesta"]','armour');
-      check(p.A('.st-arm').map(x=>x.attrs['data-v']).join() === '0,1,2' && on() === '0' && p.A('.st-arm').map(x=>!!x.querySelector('.trial-chip')).join() === 'false,true,true' && body().includes(p.EN.stArmBy) && p.EN.stArmBy.includes('Save Garage by NotHGM') && body().includes(p.EN.stArmNote),'Bulletproof: Off, Bulletproof and Max, Off is what a new car has, the other two are Trials, Save Garage and its testers are named');
+      check(p.A('.st-arm').map(x=>x.attrs['data-v']).join() === '0,1,2' && on() === '0' && p.A('.st-arm').map(x=>!!x.querySelector('.trial-chip')).join() === 'false,true,true' && body().includes(p.EN.stArmBy) && p.EN.stArmBy.includes('RH-J3') && !/Save Garage|NotHGM/.test(p.EN.stArmBy) && body().includes(p.EN.stArmNote),'Bulletproof: Off, Bulletproof and Max, Off is what a new car has, the other two are Trials, its testers are named (no Save Garage name: the owner, 2.1.11)');
       await p.click('#st-arm-2'); check(on() === '2' && p.Q(TAB).querySelector('.st-dot') && deep(p.Q('.st-side')).includes(p.EN.stArmMax),'A click picks it: the tab has its dot and Your build names it');
       await p.click('#st-arm-0'); check(on() === '0' && !p.Q(TAB).querySelector('.st-dot'),'Off takes the pick back');
       await p.click('#st-arm-1'); await done();
@@ -477,7 +477,7 @@ async function carReviewChecks() {
       await p.add('tempesta'); await p.old('[data-action="studioOpen"][data-id="tempesta"]'); check(p.A('.st-tab').length > 2 && !p.Q(TAB),'A vehicle that cannot have it has no Bulletproof tab'); await p.click('[data-action="studioDone"]');
       await p.old('[data-action="studioOpen"][data-own="000000aa"]'); check(p.Q('[data-action="studioTab"][data-tab="plate"]') && !p.Q(TAB),'nor has a car with armor parts the editor cannot read'); });
     await part('1.1.0 bulletproof words', async() => { const C = createHarness().sandbox, EN = C.UI_COPY.en, keys = ['stArmour','stArmIntro','stArmOff','stArmOffD','stArmOn','stArmOnD','stArmMax','stArmMaxD','stArmNow','stArmHas','stArmGlass','stArmTyres','stArmWeak','stArmNote','stArmBy','stAirColour','docAirT','docAirD','docDo_aircraft'];
-      for (const lang of Object.keys(C.UI_LANGUAGES)) { const T = C.UI_COPY[lang]; check(keys.every(k=>T[k] && (lang === 'en' || k === 'stArmMax' || T[k] !== EN[k])) && T.stArmBy.includes('NotHGM') && T.stArmHas.includes('{list}') && T.docAirT.includes('{car}') && T.errors.save_aircraft_parts && (lang === 'en' || T.errors.save_aircraft_parts !== EN.errors.save_aircraft_parts),`${lang}: Bulletproof and the aircraft lines have their own words`, keys.filter(k=>!T[k] || (lang !== 'en' && T[k] === EN[k])).join()); } });
+      for (const lang of Object.keys(C.UI_LANGUAGES)) { const T = C.UI_COPY[lang]; check(keys.every(k=>T[k] && (lang === 'en' || k === 'stArmMax' || T[k] !== EN[k])) && T.stArmBy.includes('RH-J3') && !/Save Garage|NotHGM/.test(T.stArmBy) && T.stArmHas.includes('{list}') && T.docAirT.includes('{car}') && T.errors.save_aircraft_parts && (lang === 'en' || T.errors.save_aircraft_parts !== EN.errors.save_aircraft_parts),`${lang}: Bulletproof and the aircraft lines have their own words`, keys.filter(k=>!T[k] || (lang !== 'en' && T[k] === EN[k])).join()); } });
     // a user on Discord, 2026-12-14: a LAZER in another colour was not delivered
     await part('1.1.0 aircraft colour', async() => { const p = await open(({of}) => { of('tempesta').air = 'plane'; }); await p.add('tempesta'); await p.old('[data-action="studioOpen"][data-id="tempesta"]');
       check(deep(p.Q('.st-cols-note')).includes(p.EN.stAirColour) && !p.A('.st-col').length && !p.A('[data-action="studioCol"]').length,'An aircraft has no colours to try: it keeps its own, and the Studio says why');
@@ -559,7 +559,7 @@ async function carReviewChecks() {
     const engine = Object.fromEntries([...read('../engine/neon_upgrades.py').matchAll(/^ {4}'(\w+)': \('\w+', .*'(\w+)'\),/gm)].map(m=>[m[1],m[2]])), mine = new Function('return ' + page[1])();
     check(Object.keys(engine).join() === U.join() && U.every(u=>slots[mine[u]]?.suffix === engine[u]),`The card's places (UP_SLOT) are the slots neon_upgrades.py writes to (${JSON.stringify([mine, engine])})`); });
   await part('names of the plate designs', async() => { const h = createHarness(); h.scenario('about');
-    check(deep(h.root.querySelector('.main-card')).includes('Plate designs that no shop sells have no name in the game: the names here are Save Garage’s own.'),'About & credits says whose words the names of the plate designs are that the game has no name for'); });
+    check(!deep(h.root.querySelector('.main-card')).includes('Plate designs that no shop sells have no name in the game: the names here are Save Garage’s own.'),'About & credits no longer names Save Garage for the plate design names (the owner, 2.1.11: credits only on GitHub)'); });
   check(!all.length, 'Review of the car pages:\n  ' + all.join('\n  '));
 }
 // 2026-12-10 (the owner: "we have duplicated cars in our tool, same pictures ... we don't need duplicated things"): one card
@@ -821,8 +821,8 @@ async function explorePackChecks() {
   h.scenario('about');
   // 2026-12-14 the Tattoo editor names who wrote it, Save Garage and Game8 (the pictures themselves carry no label: the owner, 2026-12-03)
   { const a = deep(h.root.querySelector('.main-card')); check(a.includes('Tattoo editor (Trial)') && a.includes('Written by lm3dptfy (github.com/lm3dptfy), GPL-3.0') && a.includes('used with their permission and shown with “via Game8.co”: they are not under the GPL') && a.includes('via Game8'),'About & credits names lm3dptfy, Save Garage and Game8 for the Tattoo editor'); }
-  { const a = deep(h.root.querySelector('.main-card')); check(a.includes('Hair editor (Trial)') && a.includes('the Tattoo editor’s twin') && a.includes('engine/sgx/barber.py') && a.includes('Save Garage by NotHGM') && a.includes('game8.co/games/GTA-6/archives/640779'),'About & credits names lm3dptfy, Save Garage’s Barber and Game8’s hairstyle pictures for the Hair editor'); }
-  { const a = deep(h.root.querySelector('.main-card')); check(a.includes('Bulletproof cars (Trial)') && a.includes('Save Garage 1.61.0 by NotHGM') && ['RH-J3','LeeXDA21','KillerBoy001'].every(n=>a.includes(n)) && a.includes('github.com/NotHGM/save-garage/issues/370'),'About & credits names Save Garage, NotHGM and the players who tested the bulletproof cars'); }
+  { const a = deep(h.root.querySelector('.main-card')); check(a.includes('Hair editor (Trial)') && a.includes('the Tattoo editor’s twin') && !a.includes('engine/sgx/barber.py') && !a.includes('come from Save Garage by NotHGM') && a.includes('engine/barber_more.py') && a.includes('game8.co/games/GTA-6/archives/640779'),'About & credits names lm3dptfy, Mic and Game8’s hairstyle pictures for the Hair editor, and no Save Garage paragraph'); }
+  { const a = deep(h.root.querySelector('.main-card')); check(a.includes('Bulletproof cars (Trial)') && !a.includes('Save Garage 1.61.0') && ['RH-J3','LeeXDA21','KillerBoy001'].every(n=>a.includes(n)) && !a.includes('github.com/NotHGM/save-garage/issues/370'),'About & credits names the players who tested the bulletproof cars, no Save Garage paragraph'); }
   { const a = deep(h.root.querySelector('.main-card')); check(a.includes('Exploration pack (Trial)') && a.includes('written by Whiteshark (github.com/whiteshark-1975), GPL-3.0, and adapted for this editor (engine/contrib)'),'About & credits names Whiteshark for the Exploration pack'); }
   // real transport (memory only): Prepare sends Unique cars as the usual 0 -> 1 row change
   const real = createHarness(false); await flush();
@@ -918,11 +918,11 @@ async function stage3dStudioChecks() {
   };
   const open = async h => { toOutfits(h, 'make'); await flush(); await flush(); await flush(); };
   const copy = (()=>{ const c = {}; const box = {window:c}; vm.runInNewContext(fs.readFileSync(path.join(here,'stage3d.locales.js'),'utf8'), box); return c.STAGE3D_COPY; })();
-  check(LANGS.every(l=>copy[l] && ['show','retry','askNote','missingList','switchLabel','failed'].every(k=>typeof copy[l][k] === 'string' && copy[l][k]) && copy[l].askNote.includes('savegarage.dev') && copy[l].askNote.includes('NotHGM') && copy[l].show.includes('{who}')),
-    '3D body: the card\'s texts are there in all 10 languages, and the first-time note says the models come from savegarage.dev (Save Garage by NotHGM)');
+  check(LANGS.every(l=>copy[l] && ['show','retry','askNote','missingList','switchLabel','failed'].every(k=>typeof copy[l][k] === 'string' && copy[l][k]) && !/savegarage|Save Garage|NotHGM/i.test(copy[l].askNote + copy[l].switchNote + copy[l].credit) && copy[l].show.includes('{who}')),
+    '3D body: the card\'s texts are there in all 10 languages, and no text names savegarage.dev, Save Garage or NotHGM (the owner, 2.1.11)');
   // 2026-12-11 review: the switch and the first-time note also say what savegarage.dev sees (the internet address and which clothes, cars and parts)
-  check(LANGS.every(l=>['askNote','switchNote'].every(k=>copy[l][k].split('savegarage.dev').length === 3)) && copy.en.askNote.endsWith(' savegarage.dev sees your internet address and which clothes, cars and parts you look at, nothing else about you or your save.'),
-    '3D body: in all 10 languages the switch and the first-time note say what savegarage.dev sees: the internet address and which clothes, cars and parts, nothing else');
+  check(LANGS.every(l=>copy[l].switchNote.length > 40 && copy[l].askNote.endsWith(copy[l].switchNote.slice(-30))) && copy.en.askNote.endsWith(' The 3D models are downloaded from the internet. That site sees your internet address and which clothes, cars and parts you look at, nothing else about you or your save.') && copy.en.switchNote.endsWith(' That site sees your internet address and which clothes, cars and parts you look at, nothing else about you or your save.'),
+    '3D body: in all 10 languages the switch and the first-time note say the models come from the internet and what that site sees: the internet address and which clothes, cars and parts, nothing else');
   { const html = fs.readFileSync(path.join(here,'index.html'),'utf8'), js = fs.readFileSync(path.join(here,'outfit-studio.js'),'utf8');
     check(/<script defer src="stage3d\.locales\.js"><\/script>\s*<script defer src="stage3d\.js"><\/script>/.test(html) && html.indexOf('stage3d.js') < html.indexOf('outfit-studio.js') && !/type="module"/.test(html),'3D body: index.html loads stage3d.js as a classic deferred script, before the studio, and no module before it');
     check((js.match(/const USERS_3D = '(ask|on)';/g) || []).length === 1,'3D body: the users\' default is one constant, \'ask\' or \'on\''); }
@@ -930,8 +930,8 @@ async function stage3dStudioChecks() {
   // users' build, first time: no stage, no request, the portrait card with the big button beside the piece board
   { const {h, log} = make('edit', null), n0 = h.fetches.length; await open(h);
     const Q = s=>h.root.querySelector(s), card = Q('.ost-3d-card'), go = Q('[data-action="ost3d"][data-go="1"]');
-    check(card && card.querySelector('.who-face') && go && deep(go).includes('Show Lucia in 3D') && deep(card).includes('savegarage.dev') && h.root.querySelectorAll('.ost-call').length === 8 && !Q('.ost-svg'),
-      '3D body, users\' build first time: the portrait card says the models come from savegarage.dev, with one big "Show Lucia in 3D" button, beside the piece board; no drawn body');
+    check(card && card.querySelector('.who-face') && go && deep(go).includes('Show Lucia in 3D') && deep(card).includes('The 3D models are downloaded from the internet.') && !/savegarage|NotHGM/i.test(deep(card)) && h.root.querySelectorAll('.ost-call').length === 8 && !Q('.ost-svg'),
+      '3D body, users\' build first time: the portrait card says the models come from the internet (no site name), with one big "Show Lucia in 3D" button, beside the piece board; no drawn body');
     check(log.creates === 0 && log.thumbs === 0 && !Q('#ost-stage-host') && h.fetches.length === n0,'3D body, users\' build first time: no stage and no request');
     // the click: on for good, the stage mounts and gets the look
     h.dispatch('click', go); await flush(); await flush();
@@ -1439,7 +1439,7 @@ async function trophyChecks() {
     check(['trGivenPart','trNote_given','trAskGiven'].every(k=>lang === 'en' || T[k] !== EN[k]) && T.trGivenPart.includes('All trophies & challenges') && T.trGivenPart.includes(T.maxAll),`${lang}: the words for a trophy marked but not done`);
     check(T.trAsk.includes('{name}') && T.trReview.includes('{name}') && ['layout','map_open','verify_failed','failed','unknown_trophy','not_settable'].every(k=>T.errors['trophy_' + k] && (lang === 'en' || T.errors['trophy_' + k] !== EN.errors['trophy_' + k])),`${lang}: the trophy question and error texts`); }
   h.scenario('about');
-  { const a = deep(h.root.querySelector('.main-card')); check(a.includes('Trophies (Trial)') && a.includes('come from Save Garage by NotHGM, GPL-3.0'),'About & credits names Save Garage for the trophies'); }
+  { const a = deep(h.root.querySelector('.main-card')); check(a.includes('Trophies (Trial)') && a.includes('Whiteshark’s modules') && !a.includes('come from Save Garage by NotHGM'),'About & credits names Whiteshark for the trophies, no Save Garage paragraph'); }
   // real transport (memory only): the list is asked for once when the category opens, Prepare sends the chosen ids
   const real = createHarness(false); await flush();
   const posts = [], server = real.sandbox.SaveDemo.create('edit').state;
@@ -1657,7 +1657,7 @@ async function carEditorPageChecks() {
     await k.tab('interior'); check(text(C('.ce-body')).includes(EN.stInteriorNote) && chips(C('#ce-r-steering')) === 1,'Interior: the note that these parts are new and not tested on a PS5, Trial on the steering wheel');
     // A4 Bulletproof on the Car tab, with its credit
     await k.tab('car'); const arms = CA('.ce-arm'), body = text(C('.ce-body'));
-    check(arms.map(x=>x.attrs['data-v']).join() === '0,1,2' && arms.map(chips).join() === '0,1,1' && arms[0].attrs['aria-pressed'] === 'true' && [EN.stArmIntro, EN.stArmOffD, EN.stArmOnD, W.armMaxD, EN.stArmNote, EN.stArmBy].every(x=>body.includes(x)) && !body.includes(EN.stArmMaxD) && EN.stArmBy.includes('Save Garage by NotHGM') && body.includes(EN.stArmHas.replace('{list}', [EN.stArmGlass, EN.stArmWeak].join(', '))),'Bulletproof on the Car tab: Off, Bulletproof and Max with what each does (2.1.5: Max says it is the same as Bulletproof now, never "all five"), Trial on the two, what the car has now, the warning and the credit (Save Garage by NotHGM and its testers)');
+    check(arms.map(x=>x.attrs['data-v']).join() === '0,1,2' && arms.map(chips).join() === '0,1,1' && arms[0].attrs['aria-pressed'] === 'true' && [EN.stArmIntro, EN.stArmOffD, EN.stArmOnD, W.armMaxD, EN.stArmNote, EN.stArmBy].every(x=>body.includes(x)) && !body.includes(EN.stArmMaxD) && EN.stArmBy.includes('RH-J3') && !/Save Garage|NotHGM/.test(body) && body.includes(EN.stArmHas.replace('{list}', [EN.stArmGlass, EN.stArmWeak].join(', '))),'Bulletproof on the Car tab: Off, Bulletproof and Max with what each does (2.1.5: Max says it is the same as Bulletproof now, never "all five"), Trial on the two, what the car has now, the warning and the testers (no Save Garage name)');
     await press('#ce-arm-2'); check(k.pick()?.b === '2' && C('#ce-arm-2').attrs['aria-pressed'] === 'true' && text(C('#ce-picks')).includes(`${W.armour}: ${W.armMax}`),'A click picks Max; the list of changes names it');
     // A7 Changes on this car: one line each, its x takes back only that one; Surprise me; one-of-a-kind
     check(k.CA('#ce-picks li').length === 2 && text(C('#ce-picks')).includes('Exhaust: Side Exhaust'),'Changes on this car: the scene\'s exhaust and the armour, a line each');
@@ -1683,7 +1683,7 @@ async function carEditorPageChecks() {
     check(!k.ce() && k.toast().includes(k.h.sandbox.UI_COPY.en.vehHave.replace('{name}', 'Progen Emerus')) && !/phone list is full/i.test(k.toast()),'Done on a new car that cannot go on the list: the true reason, with the words of the car\'s tile (here: you have it)', k.toast());
     k.h.sandbox.Car3D = {has3d:()=>true, on:()=>false, action:()=>false, placeView:()=>'front', html:()=>'', after(){}};
     await k.forge({id:'akane'}); const ask = k.C('.ce-ask');
-    check(ask && ask.children[0].attrs.class === 'ce-ask-q' && text(ask.children[0]) === k.W.ask3dQ && ask.children[1].attrs['data-ce'] === 'on3d' && (ask.children[1].attrs.class || '').includes('big') && text(ask).includes('savegarage.dev'),'Not chosen yet: the question comes first, one big Show in 3D button, then where the models come from');
+    check(ask && ask.children[0].attrs.class === 'ce-ask-q' && text(ask.children[0]) === k.W.ask3dQ && ask.children[1].attrs['data-ce'] === 'on3d' && (ask.children[1].attrs.class || '').includes('big') && text(ask).includes('downloaded from the internet') && !/savegarage|NotHGM/i.test(text(ask)),'Not chosen yet: the question comes first, one big Show in 3D button, then where the models come from (no site name)');
     await k.close(); }
   // words: "Car Studio" is the Car Editor wherever a user reads it, by the page's own title in 10 languages
   { const box = createHarness().sandbox; withEditor({sandbox:box}, ['careditor.locales.js']); const U = box.UI_COPY, G = box.GARAGE_COPY, T = box.CAREDITOR_COPY;
@@ -2162,10 +2162,10 @@ async function charactersChecks() {
     check(!/customer/i.test(JSON.stringify(CT)) && !/Save Garage|NotHGM/.test(JSON.stringify(CT)),'Characters: "user" words only, and no credit on the cards');
     g.language('de'); go(g, 'characters'); check(deep(pane()).includes(CT.de.warnText) && deep(el(g, 'cat-characters')).includes('Charaktertausch') && deep(el(g, 'ch-h-0')).includes('Für Lucia'),'The language of the page is used'); g.language('en'); }
   // About & credits: Save Garage is named for it in this build
-  { const a = deep((await withLook('about', '', {owner:true})).root.querySelector('.main-card')); check(a.includes('Character Swap (Trial)') && a.includes('come from Save Garage by NotHGM, GPL-3.0 (engine/sgx164: its writer and its tables of looks of 1.64.0, unchanged but for two fixes of his 1.65.0: a face-and-hair look keeps the player’s own skin tone, and which look a save holds).')   /* 2.1.4: his looks' tables of 1.64.0; 2.1.8: his writer too, and two fixes of 1.65.0 ported (engine/sgx164/SOURCE.txt) */ && a.includes('JOH Hostess (blonde, fit), 2.1.8: her face is Save Garage 1.65.0’s “Bella (JOH Hostess)” by NotHGM')   /* 2.1.8: the owner's PS5-tested card */ && a.includes('Nicole is from a community save by 1djj.') && !a.includes('Mandy'),'About, the owner’s build: the Characters line names Save Garage by NotHGM');
+  { const a = deep((await withLook('about', '', {owner:true})).root.querySelector('.main-card')); check(a.includes('Character Swap (Trial)') && !a.includes('come from Save Garage by NotHGM, GPL-3.0 (engine/sgx164: its writer and its tables of looks of 1.64.0, unchanged but for two fixes of his 1.65.0: a face-and-hair look keeps the player’s own skin tone, and which look a save holds).')   /* 2.1.4: his looks' tables of 1.64.0; 2.1.8: his writer too, and two fixes of 1.65.0 ported (engine/sgx164/SOURCE.txt) */ && a.includes('VIce Studio by Loomirr, GPL-3.0 (engine/new_looks_data.py)') && !a.includes('JOH Hostess (blonde, fit), 2.1.8: her face is Save Garage 1.65.0’s “Bella (JOH Hostess)” by NotHGM')   /* 2.1.8: the owner's PS5-tested card */ && a.includes('Nicole is from a community save by 1djj.') && !a.includes('Mandy'),'About, the owner’s build: the Characters lines name 1djj, Loomirr and Mic, no Save Garage paragraph');
     // 2.1.4: Save Garage 1.64.0's game data and the GTA 6 hash database (MIT) are credited
-    check(a.includes('the game data of Save Garage 1.64.0 (commit 81bd977)') && a.includes('GTA 6 hash database') && a.includes('GTA 6 hash database by NotHGM, under the MIT licence')
-      && a.includes('github.com/NotHGM/gta6-hash-database'), 'About: Save Garage 1.64.0 and the GTA 6 hash database by NotHGM (MIT) are credited'); }
+    check(!a.includes('the game data of Save Garage 1.64.0 (commit 81bd977)') && a.includes('GTA 6 hash database') && a.includes('come from GTA 6 hash database, under the MIT licence') && !a.includes('GTA 6 hash database by NotHGM')
+      && !a.includes('github.com/NotHGM/gta6-hash-database'), 'About: the GTA 6 hash database (MIT) is credited, without the Save Garage data paragraph or a maker name'); }
   // real transport (memory only): what Prepare sends for a look, without its clothes, and for the way back
   const sendAfter = async (clicks, change = null) => { const r = createHarness(false, new Map(), false, '&ch=1'); await flush();
     const D = r.sandbox.SaveDemo, srv = D.create('edit').state, sent = []; if (change) change(srv);
@@ -2313,8 +2313,8 @@ async function car3dChecks() {
     const C = load(createHarness(),'car3d.locales.js').sandbox.CAR3D_COPY, keys = Object.keys(C.en);
     const bad = LANGS.flatMap(l=>keys.filter(k=>typeof C[l]?.[k] !== 'string' || !C[l][k] || marks(C[l][k]) !== marks(C.en[k])).map(k=>l + ':' + k));
     check(keys.length >= 25 && !bad.length && LANGS.every(l=>Object.keys(C[l]).every(k=>keys.includes(k))),'Car Studio 3D: every text in all 10 languages with the same {marks}' + (bad.length ? ' (' + bad.slice(0, 5).join(', ') + ')' : ''));
-    check(LANGS.every(l=>C[l].askNote.includes('NotHGM') && C[l].askNote.split('savegarage.dev').length === 3) && C.en.askNote.endsWith(' savegarage.dev sees your internet address and which clothes, cars and parts you look at, nothing else about you or your save.'),
-      'Car Studio 3D: in all 10 languages the first-time card says where the models come from and what savegarage.dev sees'); }
+    check(LANGS.every(l=>C[l].askNote.length > 60 && !/savegarage|Save Garage|NotHGM/i.test(C[l].askNote)) && C.en.askNote.endsWith(' The 3D models are downloaded from the internet. That site sees your internet address and which clothes, cars and parts you look at, nothing else about you or your save.'),
+      'Car Studio 3D: in all 10 languages the first-time card says the models come from the internet and what that site sees, with no site or maker name'); }
 
   // ---- which files make up a car
   const G = await import('data:text/javascript;base64,' + Buffer.from(read('sg3d/garage3d.js')).toString('base64'));
@@ -2381,11 +2381,11 @@ async function car3dChecks() {
 
   // ---- when the stage is there: users choose first, the owner's build has it on
   { const H = (stored, owner) => { const calls = [], C = load(stage(createHarness(), stored, calls),'car3d.locales.js','car3d.js').sandbox.Car3D, x = {id:'akane', owner, lang:'en', esc:s=>s}; return {on:C.on(x), html:C.html(x), calls, C, x}; };
-    const u = H(null, false), o = H(null, true), off = H(false, true), yes = H(true, false), clothes = !yes.on && yes.html.includes('data-action="car3dOn"') && yes.html.includes('savegarage.dev') && !yes.calls.length;
+    const u = H(null, false), o = H(null, true), off = H(false, true), yes = H(true, false), clothes = !yes.on && yes.html.includes('data-action="car3dOn"') && yes.html.includes('downloaded from the internet') && !/savegarage/i.test(yes.html) && !yes.calls.length;
     yes.C.action('car3dOn'); yes.on = yes.C.on(yes.x);
     check(clothes && yes.on,'Car Studio 3D: a user who turned 3D on for the clothes is asked once for the cars too');
     { const ph = load(stage(createHarness(), true, []),'car3d.locales.js','car3d.js').sandbox; ph.document.documentElement = {classList:{contains:c=>c === 'phone'}}; check(!ph.Car3D.on({id:'akane', owner:true}) && ph.Car3D.html({id:'akane', owner:true, lang:'en', esc:s=>s}) === '','Car Studio 3D: not offered on a paired phone (the models are for this PC only)'); }
-    check(!u.on && u.html.includes('data-action="car3dOn"') && u.html.includes('savegarage.dev') && !u.html.includes('c3-host') && !u.calls.length,'Car Studio 3D, users\' first time: no stage, no request, a button and what savegarage.dev sees');
+    check(!u.on && u.html.includes('data-action="car3dOn"') && u.html.includes('downloaded from the internet') && !/savegarage/i.test(u.html) && !u.html.includes('c3-host') && !u.calls.length,'Car Studio 3D, users\' first time: no stage, no request, a button and what the site sees (no site name)');
     check(o.on && o.html.includes('c3-host') && !off.on && off.html.includes('car3dOn') && yes.on,'Car Studio 3D: on in the owner\'s build until turned off; the user\'s own choice stays');
     let drawn = 0; check(u.C.action('car3dOn', null, {render:()=>drawn++}) && drawn === 1 && u.C.on(u.x) && !u.C.action('studioClose') && !u.C.on(null),'Car Studio 3D: the button turns it on and draws the page again');
     yes.C._page.none.add('akane'); check(!yes.C.on(yes.x) && yes.C.html(yes.x).includes(yes.C.words('en').noModel) && !yes.C.html(yes.x).includes('car3dOn'),'Car Studio 3D: a car without a model says so and shows the normal picture');
@@ -2532,7 +2532,7 @@ async function sharePartsChecks() {
   { const ids = QA('[id]').map(e=>e.id).filter(Boolean);
     check(new Set(ids).size === ids.length && !h.fetches.length,'Car parts codes (demo): every id on the page is unique; no request leaves the page'); }
   h.scenario('about'); await settle();
-  check(/Car parts codes and share files \(Trial\)/.test(deep(h.root)) && /Save Garage’s formats, by NotHGM/.test(deep(h.root)) && deep(h.root).includes('Car Editor Studio, by expcodes'),'Car parts codes: About & credits names Save Garage by NotHGM and its Car Editor Studio by expcodes');
+  check(/Car parts codes and share files \(Trial\)/.test(deep(h.root)) && !/Save Garage’s formats, by NotHGM/.test(deep(h.root)) && deep(h.root).includes('Car Editor Studio, by expcodes'),'Car parts codes: About & credits names the Car Editor Studio by expcodes, no Save Garage paragraph');
   check(![...Array(10).keys()].some(i=>/NotHGM|expcodes/.test(J(h.sandbox.UI_COPY[LANGS[i]].shpHow))) && !/NotHGM|expcodes/.test(fs.readFileSync(path.join(here,'share-parts.js'),'utf8').split('(() => {')[1]),'Car parts codes: no credit line on the cards');
 
   // ---- real transport: the routes, the tune and the phone pick, the cars offered, merging, refusals, hostile text
@@ -3896,6 +3896,7 @@ async function main() {
   await maskWheelChecks();   // 2026-12-16 Mask wheel (Trial)
   await closeBlockChecks();   // 2.0.2 X closes Astra XO again
   await freeKeyGoneChecks();   // 2.1.2 the Free key (Save Garage by NotHGM) is gone from every build
+  await sgNameGoneChecks();   // 2.1.11 no Save Garage, NotHGM or LotteWS word in the tool; About keeps only the licence block
   await velocityCardChecks();   // 2.1.2 the big Velocity card (Trial) on Connect, Pair and Download
   await helpChecks();   // 2.1.5 Help & errors (ui/help.js), the key tip and the key chip
   await undoLimitChecks();
@@ -7696,7 +7697,7 @@ async function catalogChecks() {
       if (id === 'about') { const first = q('.main-card').querySelector('.about-sec'), using = h.sandbox.UI_COPY[lang].aboutUsing;
         check(deep(q('.main-card')).split(US_LINE).length === 2 && deep(first).includes(US_LINE) && using && deep(first).includes(using) && first.querySelector('[data-action="openDiscord"]'),`${lang}/about: our own line once, at the top, with what to keep and the Discord button`);
         check(deep(q('.main-card')).includes('github.com/CoreyLyu76/gta6-save-editor'),`${lang}/about: the first version's maker is credited`); }
-      if (id === 'about') check(deep(q('.main-card')).split(SG_LINE).length === 2 && /not the official Save Garage, and NotHGM does not make, check or support it/.test(deep(q('.main-card'))) && /Copyright \(C\) 2026 NotHGM/.test(deep(q('.main-card'))),`${lang}/about: the Save Garage line once, its copyright and the modified-version note`);
+      if (id === 'about') check(deep(q('.main-card')).split(SG_LINE).length === 2 && /This is a modified version, not the official Save Garage; NotHGM does not make, check or support it\./.test(deep(q('.main-card'))) && /Copyright \(C\) 2026 NotHGM/.test(deep(q('.main-card'))),`${lang}/about: the Save Garage line once, its copyright and the modified-version note`);
     } }
   h.language('en');
   // ---- Vehicles (0.8.5; owner 2026-12-09: "Yes, remove them"): one view, no All cars / Garage copies / By place tabs: your
@@ -8030,7 +8031,7 @@ async function catalogChecks() {
       const bs = bq('#ward-search'); bs.value = 'C3EEC7E4'; b.dispatch('input', bs); for (let k = 0; k < 4; k++) await flush();
       const card = bq('.code-card'), txt = deep(card).replace(/\s+/g,' ');
       check(!b.sandbox.NpcWearTab && !!card && cls(card).includes('code-npc') && txt.includes('Jeans') && txt.includes('Dook, DWNPLY') && txt.includes(EN.cdNpcBody.replace('{who}','Jason')) && txt.includes(EN.cdNpcNotHers.replace('{who}','Lucia'))
-        && [EN.cdNpcNoShop, EN.cdNpcNoRow, EN.cdNpcOutfit, EN.cdNpcUntested, EN.cdNpcTrial, EN.cdCredit, EN.cdNpcTag, 'Trial'].every(w=>txt.includes(w)) && txt.includes('Credit: NotHGM')
+        && [EN.cdNpcNoShop, EN.cdNpcNoRow, EN.cdNpcOutfit, EN.cdNpcUntested, EN.cdNpcTrial, EN.cdCredit, EN.cdNpcTag, 'Trial'].every(w=>txt.includes(w)) && !txt.includes('NotHGM') && txt.includes('Kerosene')
         && !bq('[data-action="wardCodeAdd"]') && !bq('#ward-code-slot'),'Codes: Dook’s jeans C3EEC7E4 on Lucia (a page without Clothes of characters): who wears them, Jason’s body (not hers), no shop, not added to the wardrobe, swapped in an outfit, nobody saw them work, Trial and credit; no "Add code"', txt.slice(0, 400)); }
     await look('0x9300B144'); const g = deep(q('.code-card')).replace(/\s+/g,' ');
     check(g.includes('Delights Bouncer') && g.includes(EN.cdNpcShown.replace('{platform}','PS5').replace('{ref}','GitHub #312')) && !q('[data-action="wardCodeAdd"]'),'Codes: the gilet 9300B144: a player saw it on a PS5 (GitHub #312), still not added', g.slice(0, 300));
@@ -8133,7 +8134,7 @@ async function catalogChecks() {
     const w = D.wardrobe(0, server).filter(x=>x.name === 'Sneakers'), im = () => r.root.querySelector('.cl-card').querySelector('image'), a = w.find(x=>x.style === 1 && !x.owned && !x.story && !x.watch && !x.locked && !x.trial);
     check(im().attrs.href === `pic/sg/lucia/${a.item}.webp` && !r.root.querySelector('.sg-credit') && !/savegarage\.dev/.test(JSON.stringify(r.root.querySelectorAll('image').map(x=>x.attrs))),'Owner build: the picture comes from the engine’s pic/sg route; the credit is in About, not on the page');
     const t0 = r.sandbox.Date.now(), own = () => /^pic\/g\//.test(im().attrs.href || '');
-    r.click('#nav-about'); check(deep(r.root.querySelector('.about')).includes('load from savegarage.dev'),'About, owner build: the pictures load from savegarage.dev'); r.click('[data-action="closeView"]');
+    r.click('#nav-about'); check(!/savegarage|load from/.test(deep(r.root.querySelector('.about'))),'About, owner build: no site name for the pictures (the owner, 2.1.11)'); r.click('[data-action="closeView"]');
     r.dispatch('error', im()); await flush();
     check(/^pic\/g\/shoessneakers_fr1_001\.webp/.test(im().attrs.href || ''),'No picture there (or no internet): our own picture of the style instead', im().attrs);
     r.advance(30000); await flush(); check(own(),'Half a minute later it is still our own');
@@ -8160,7 +8161,7 @@ async function catalogChecks() {
         return {ok:true,json:async()=>url === '/api/wardrobe_list' ? {items:JSON.parse(JSON.stringify(mix))} : url === '/api/catalog' ? JSON.parse(JSON.stringify(D.catalog(body.kind,body.inv,'clothing_names',server.policy))) : {}}; }
       return {ok:true,json:async()=>JSON.parse(JSON.stringify(server))}; };
     await r.timeouts.pop().fn(); await flush();
-    r.click('#nav-about'); check(!/load from savegarage\.dev/.test(deep(r.root.querySelector('.about'))) && deep(r.root.querySelector('.about')).includes('Save Garage 1.56.0'),'About, a build without his pictures: no word that they load'); r.click('[data-action="closeView"]');
+    r.click('#nav-about'); check(!/load from savegarage\.dev/.test(deep(r.root.querySelector('.about'))) && !deep(r.root.querySelector('.about')).includes('Save Garage 1.56.0'),'About, a build without his pictures: no word that they load, no Save Garage data paragraph'); r.click('[data-action="closeView"]');
     r.click('[data-action="edCat"][data-cat="clothing"]'); for (let k = 0; k < 4; k++) await flush();
     // 2026-12-11 the Clothes page: four of the seven colours are on the card, a click on it opens them all; what is special
     // stands in the line of the colour, and why in a sentence under the list, for the colour shown
@@ -8243,9 +8244,9 @@ async function catalogChecks() {
   { const tt = () => pane('tattoos'), chips = () => tt().querySelectorAll('.tt-chip'), names = () => chips().map(c=>label(c.querySelector('.ch-name')));
     const zones = () => tt().querySelectorAll('[data-action="ttZone"]'), adds = () => tt().querySelectorAll('[data-action="ttPick"]');
     const pic = el => el?.querySelector('image')?.attrs.href || '';
-    check(deep(tt()).includes('Tattoo editor') && deep(tt()).includes('Save Garage by NotHGM') && deep(tt()).includes('Trial') && names().join('|') === 'Barbed Rose|Blossoming Snake|Bed of Roses'
+    check(deep(tt()).includes('Tattoo editor') && !/Save Garage|NotHGM/.test(deep(tt())) && deep(tt()).includes('Trial') && names().join('|') === 'Barbed Rose|Blossoming Snake|Bed of Roses'
       && !deep(tt()).includes('Before 0.4.0 they were called outfits'),
-      'Tattoos: the Tattoo editor (Trial, credited to Save Garage by NotHGM) shows Lucia’s 3 tattoos by name; the old "Tattoo n" list is gone', names().join('|'));
+      'Tattoos: the Tattoo editor (Trial, no Save Garage name) shows Lucia’s 3 tattoos by name; the old "Tattoo n" list is gone', names().join('|'));
     // 2026-12-13 the Characters page's cards with pictures, Game8's terms (via Game8.co on each, a link to its page), a drop-down per body part
     check(tt().querySelectorAll('.tt-chip.ch-card').length === 3 && chips().every(c=>/^pic\/t\/[0-9a-f]{8}\.webp\?v=t1$/.test(pic(c)) && label(c.querySelector('.tt-credit')) === 'via Game8.co' && /owned/i.test(label(c.querySelector('.ch-tag'))))
       && pic(chips()[0]) === 'pic/t/573121bc.webp?v=t1' && chips().every(c=>c.querySelector('[data-action="ttOff"]')),
@@ -8327,8 +8328,8 @@ async function catalogChecks() {
   h.click('[data-action="edCat"][data-cat="styles"]');
   { const hr = () => pane('hair').querySelector('#hair'), nows = () => hr().querySelectorAll('.ch-card').filter(c=>!c.closest('#bb-add-box')), nm = c => label(c.querySelector('.ch-name'));
     const kinds = () => hr().querySelectorAll('[data-action="bbKind"]'), picks = () => hr().querySelectorAll('[data-action="bbPick"]'), rev = () => deep(h.doc.getElementById('review-list'));
-    check(!!hr() && deep(hr()).includes('Hair editor') && deep(hr()).includes('Save Garage by NotHGM') && deep(hr()).includes('Trial') && nows().map(nm).join('|') === 'Long Straight Ponytail|Copper Brown|Her own brows|Her own lashes'
-      && nows().every(c=>/wearing/i.test(label(c.querySelector('.ch-tag')))), 'Hair: the Hair editor (Trial, credited to Save Garage by NotHGM) shows what Lucia wears now, one card per kind', nows().map(nm).join('|'));
+    check(!!hr() && deep(hr()).includes('Hair editor') && !/Save Garage|NotHGM/.test(deep(hr())) && deep(hr()).includes('Trial') && nows().map(nm).join('|') === 'Long Straight Ponytail|Copper Brown|Her own brows|Her own lashes'
+      && nows().every(c=>/wearing/i.test(label(c.querySelector('.ch-tag')))), 'Hair: the Hair editor (Trial, no Save Garage name) shows what Lucia wears now, one card per kind', nows().map(nm).join('|'));
     check(kinds().map(label).map(s=>s.replace(/\d+$/, '').trim()).join('|') === 'Hairstyle|Hair colour|Brows|Lashes' && !picks().length, 'Hair: Lucia’s 4 kinds in closed drop-downs, no card drawn yet', kinds().map(label).join('|'));
     h.click('[data-action="bbKind"][data-kind="style"]');
     const jojo = picks().find(b=>b.attrs['data-id'] === '9b3c1601')?.closest('.ch-card');
@@ -8732,9 +8733,9 @@ async function catalogChecks() {
     { // 2026-12-08 Pocket items (Trial): Save Garage's consumables, by NotHGM, in the Weapons tab. Tick = fill to the most
       r6.click('[data-action="edCat"][data-cat="weapons"]'); await flush(); await flush(); await flush();
       const rows = QA('.pk-row');
-      check(sent.some(x=>x.url === '/api/pocket') && Q('#pocket') && deep(Q('#pocket')).includes('Save Garage by NotHGM') && deep(Q('#pocket')).includes('Trial') && rows.length === 4
+      check(sent.some(x=>x.url === '/api/pocket') && Q('#pocket') && !/Save Garage|NotHGM/.test(deep(Q('#pocket'))) && deep(Q('#pocket')).includes('Trial') && rows.length === 4
         && !Q('[data-pocket="10000004"]') && !deep(Q('#pocket')).includes('Trauma Kit'),
-        'Pocket items: /api/pocket loads, 4 items for Lucia, Trial, credited to Save Garage by NotHGM; not the experimental Trauma Kit (Save Garage keeps it behind its Experimental switch)');
+        'Pocket items: /api/pocket loads, 4 items for Lucia, Trial, no Save Garage name; not the experimental Trauma Kit (Save Garage keeps it behind its Experimental switch)');
       check(deep(rows[0]).includes('Adrenaline') && deep(rows[0]).includes('3') && deep(rows[2]).includes('full') && Q('[data-pocket="10000002"]').attrs.disabled !== undefined,
         'Pocket items: Adrenaline 1 → 3; Cigarettes already full, not tickable');
       { const b = Q('[data-pocket="10000000"]'); b.checked = true; r6.dispatch('change', b); await flush(); }
@@ -8798,9 +8799,9 @@ async function catalogChecks() {
       check(oz6.text(Q('.oz-meter')) === '3 of 10 places used' && QA('.oz-pips i').length === 10 && QA('.oz-pips i').filter(x=>oz6.has(x,'in')).length === 3 && !Q('[data-action="ozUndoAll"]'),'"3 of 10 places used", and nothing to undo'); }
     toOutfits(r6);
     { const bad = all0.filter(id=>id[0] === 'n').filter(id=>{ const x = N0.find(y=>'n' + y.n === id); oz6.open(id); const tag = QA('#pop-card .oz-tags .of-sg'), quick = !!oz6.card(id).querySelector('.oz-quick');
-        return !Q('#pop-card .oz-tags .trial') || (x.ps5 ? tag.length !== 1 || oz6.text(tag[0]) !== 'Tested by Save Garage' || !tag[0].attrs.title.includes('Not tested on yours yet') : tag.length) || quick !== !x.have || !!oz6.btn('ozPick') !== !x.have || /tested on your/i.test(oz6.pop()); });
-      oz6.shut(); check(!bad.length && oz6.text(oz6.card('n29').querySelector('.bx-name')) === 'Overnight Charges' && oz6.text(oz6.card('n29').querySelector('.bx-note')) === 'Bunny pyjamas','Every outfit of the list is a Trial; a PS5 test is named as Save Garage’s, never as ours; only what the save lacks can be added; the game name with its variant: ' + bad);
-      r6.click('[data-action="ozTested"]'); check(oz6.ids().sort().join() === N0.filter(x=>x.ps5).map(x=>'n' + x.n).sort().join() && Q('[data-action="ozTested"]').attrs.title.startsWith('Save Garage saw it'),'"Tested on a PS5": only the ones Save Garage tested, and it says who'); r6.click('[data-action="ozTested"]'); }
+        return !Q('#pop-card .oz-tags .trial') || (x.ps5 ? tag.length !== 1 || oz6.text(tag[0]) !== 'Tested on a PS5' || !tag[0].attrs.title.includes('Not tested on yours yet') || /Save Garage/.test(tag[0].attrs.title) : tag.length) || quick !== !x.have || !!oz6.btn('ozPick') !== !x.have || /tested on your/i.test(oz6.pop()); });
+      oz6.shut(); check(!bad.length && oz6.text(oz6.card('n29').querySelector('.bx-name')) === 'Overnight Charges' && oz6.text(oz6.card('n29').querySelector('.bx-note')) === 'Bunny pyjamas','Every outfit of the list is a Trial; a PS5 test is never named as ours (and names no other tool); only what the save lacks can be added; the game name with its variant: ' + bad);
+      r6.click('[data-action="ozTested"]'); check(oz6.ids().sort().join() === N0.filter(x=>x.ps5).map(x=>'n' + x.n).sort().join() && Q('[data-action="ozTested"]').attrs.title.startsWith('Seen in the game’s wardrobe and worn on a PS5'),'"Tested on a PS5": only the ones tested on a PS5, and it says how (no tool name)'); r6.click('[data-action="ozTested"]'); }
     { oz6.open('n7'); check(Q('#pop-card .oz-pieces').children.length === 7 && oz6.pop().includes('7 pieces') && oz6.pop().split(EN.ozNameless).length === 2 && !oz6.pop().includes('Costume') && !oz6.btn('ozEvery'),'An outfit’s card lists every piece (7), the nameless costume piece counted'); oz6.shut(); }
     { const s = Q('#oz-q'); s.value = 'mall'; r6.dispatch('input',s); check(oz6.ids().join() === 'n5' && Q('#oz-q').value === 'mall','Search "mall": Mall Rats only, the word stays in the box (that the box itself stays: outfitsPageChecks, on the live page)'); s.value = ''; r6.dispatch('input',s); check(oz6.ids().length === all0.length,'and empty again: every outfit'); }
     check(!Q('.sg-credit') && !deep(Q('#oz-page')).includes('Based on Save Garage'),'The outfit list has no credit line: it is in About and on GitHub (the owner, 2026-12-10)');
@@ -10769,8 +10770,8 @@ async function bodyEditorChecks() {
   check(deep(g.root.querySelector('.bd-msg')).trim() === EN.bdNoFigure && g.root.querySelectorAll('.bd-msg').length === 1 && el(g, 'bd-view-full').disabled && !el(g, 'bd-qs-slim').disabled,
     'Body Editor: no 3D here: one line says so, the camera buttons wait, the sliders and shapes work');
   // 2.0.0: the Body tab is no Trial any more: its "Trial: keep a backup" note is on the Trial tabs only (checked below with Hair)
-  check(deep(page()).includes(EN.bdFigCredit) && deep(page()).includes(EN.bdCredit) && !deep(page()).includes(EN.bdN_backup) && deep(page()).includes(EN.bdN_load) && deep(page()).includes(EN.bdN_model),
-    'Body Editor: the credits (NotHGM, MakeHuman CC0) and the notes: load it in the game, our own model (no Trial note on the Body tab)');
+  check(deep(page()).includes(EN.bdFigCredit) && EN.bdCredit === undefined && !/NotHGM|Save Garage/.test(deep(page())) && !deep(page()).includes(EN.bdN_backup) && deep(page()).includes(EN.bdN_load) && deep(page()).includes(EN.bdN_model),
+    'Body Editor: the credits (MakeHuman CC0; no NotHGM line: the owner, 2.1.11) and the notes: load it in the game, our own model (no Trial note on the Body tab)');
   // ---- the simple view first (the owner, 2026-12-16): quick shapes, 8 easy sliders, one big "Advanced editing" button; over the figure only turn, camera, Before
   { const EASY0 = ['weight', 'muscle', 'chest', 'waist', 'hips', 'butt', 'legs', 'arms'], adv = el(g, 'bd-adv'), bar = deep(el(g, 'bd-stagebox'));
     check(g.root.querySelectorAll('.bd-easy').length === 8 && EASY0.every(k=>el(g, 'bd-m-' + k) && deep(el(g, 'bd-row-m-' + k)).includes(EN['bdE_' + k])) && g.root.querySelectorAll('.bd-qs').length === 6
@@ -11084,7 +11085,7 @@ async function shareCodesChecks() {
     const errs = ['share_empty','share_too_long','share_not_code','share_outfit_code','share_version','share_checksum','share_bad_code','share_base_changed','share_unknown_model','bad_slot','bad_request','not_offered','share_empty_outfit','share_unsupported','garage_layout','stale_item','record_shared','share_no_record','model_held_back','share_edition_car','share_preset_code'];
     check(errs.every(c=>EN['shcErr_' + c]),'Share codes: every refusal code of the share routes (docs/API.md) has its own short sentence');
     const whys = ['model_held_back','share_edition_car','share_tracker','look_refused','share_wrong_part','share_not_this_car','share_unknown_parts'], sgs = ['share_wrong_part','share_foreign_row','share_tracker'];
-    check(whys.every(c=>EN['shcWhy_' + c]) && sgs.every(c=>EN['shcSg_' + c]) && EN.shcWhyOther.includes('{code}') && EN.shcSgOther.includes('{code}') && sgs.every(c=>EN['shcSg_' + c].includes('Save Garage')),'Share codes: every reason a car is not added (pickWhy) and every refusal of Save Garage\'s own import has its own sentence'); }
+    check(whys.every(c=>EN['shcWhy_' + c]) && sgs.every(c=>EN['shcSg_' + c]) && EN.shcWhyOther.includes('{code}') && EN.shcSgOther.includes('{code}') && sgs.every(c=>!/Save Garage|NotHGM/.test(EN['shcSg_' + c])) && !/Save Garage|NotHGM/.test(EN.shcSgOther),'Share codes: every reason a car is not added (pickWhy) and every refusal of the other import has its own sentence, without a tool name'); }
 
   // ---- the demo: a category of its own after Outfits (2026-12-11, the owner: "maybe we have to have its own tab and it
   // works properly"). Vehicles keeps one line with a button that opens it; Clothes has none, Outfits has "Paste a code"
@@ -11332,7 +11333,7 @@ async function shareCodesChecks() {
   { h.scenario('outfit_presets'); await settle();
     const oz = ozKit(h); h.click('[data-action="ozWho"][data-who="1"]'); await settle(); oz.open('p60');
     check(oz.text(Q('#pop-card h3')) === 'Blue Fur Mascot' && Q('#pop-card .trial') && oz.text(Q('#pop-card .oz-note')).includes('three of its eight pieces are in no garment list'),'Share codes: an own outfit from a share code (ownTrial) shows its Trial tag and its note'); oz.shut(); }
-  check(/Share codes \(Trial\)/.test(fs.readFileSync(path.join(here,'app.js'),'utf8')) && /share code formats are Save Garage/.test(fs.readFileSync(path.join(here,'app.js'),'utf8')),'Share codes: About & credits says the code formats are Save Garage\'s');
+  check(/Share codes \(Trial\)/.test(fs.readFileSync(path.join(here,'app.js'),'utf8')) && !/share code formats are Save Garage/.test(fs.readFileSync(path.join(here,'app.js'),'utf8')),'Share codes: About & credits no longer says the code formats are Save Garage\'s (the owner, 2.1.11)');
 
   // ---- real transport: the routes, the phone pick, the Outfit editor path, hostile text
   { const D0 = createHarness().sandbox, st = D0.SaveDemo.create('edit').state, sent = [];
@@ -12060,7 +12061,7 @@ async function shareCodesChecks() {
     const lines = id => ['shc-old', 'shc-limit', 'shc-gone'].flatMap(c=>row(id).querySelectorAll('.' + c)).map(x=>deep(x).trim()).join('|'), last = () => deep(g.doc.getElementById('toasts').children.at(-1)).trim();
     g.sandbox.navigator.clipboard = {writeText:async text=>{ got = text; }};
     g.scenario('about'); await settle();
-    check(deep(g.root).includes('Save Garage reads the codes made here, and this editor reads its codes.') && !/Codes made here work in Save Garage/.test(deep(g.root)),'Share codes (About): no promise that every code made here works in Save Garage');
+    check(!deep(g.root).includes('Save Garage reads the codes made here') && !/Codes made here work in Save Garage/.test(deep(g.root)) && deep(g.root).includes('shared codes that were sent to us'),'Share codes (About): no promise that every code made here works in Save Garage');
     g.scenario('edit'); await settle(); await tabOf(g);
     check(deep(g.doc.getElementById('shc-own')).includes(EN.shcMakeIntro) && EN.shcMakeIntro.includes('not every code works for everyone') && deep(g.doc.getElementById('shc-own')).includes(EN.shcMakeNow),'Share codes: the tab says that not every code works for everyone, and that a code is made from the save without your changes');
     // (4) several codes in one text: the first that can be read, and how many others there are. 2026-12-16 Easy sharing
@@ -12184,6 +12185,42 @@ async function shareCodesChecks() {
 // 2026-12-11 the stand-in engine for the two new pages (Outfits, Community cars): the demo's answers for one scene, changed by
 // cat(catalog answer, body) and state(the save list); answer {route: fn(body)} says something else, an {error, detail} of it
 // is a refusal (409). sent: every request, {route, body}. live: the page as in a browser (text nodes and <template>)
+// 2.1.11 (the owner, 2026-12-19: "Don't mention anything in my tool from now on for Save Garage. Just to credit him in the
+// GitHub."): no word the page shows names Save Garage, NotHGM or LotteWS (nor savegarage.dev). Checked three ways: the word
+// files themselves (comments left out), every word table the page holds at run time (UI_COPY and each *_COPY, all 10
+// languages), and About & credits in every language, the users' and the owner's build: there exactly ONE section names them,
+// the licence block that NOTICE-SaveGarage terms 1 and 2 require (SG_LINE and its copyright and modified-version note), nothing
+// more. Credits stay on GitHub (README, NOTICE.md, NOTICE-SaveGarage).
+async function sgNameGoneChecks() {
+  const BAD = /save ?garage|savegarage|nothgm|lottews/i, LANGS = ['en','zh','zh-TW','ja','ko','es','pt-BR','de','fr','ru'];
+  const SG_COPY = 'Copyright (C) 2026 NotHGM. GPL-3.0 with the additional terms in NOTICE-SaveGarage. This is a modified version, not the official Save Garage; NotHGM does not make, check or support it.';
+  const read = f => fs.readFileSync(path.join(here, f), 'utf8'), bare = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
+  const flush = () => new Promise(resolve=>setImmediate(resolve)), settle = async (n = 8) => { for (let k = 0; k < n; k++) await flush(); };
+  const deep = el => el ? el.textContent + ' ' + el.children.map(deep).join(' ') : '', text = el => deep(el).replace(/\s+/g, ' ').trim();
+  // 1. the word files: no name in any word (their comments may still say where a part comes from); this covers the tables
+  // a page loads later too (the Car Editor's, the 3D stage's ...)
+  const files = fs.readdirSync(here).filter(f=>/(^|\.)locales\.js$|^i18n\.js$/.test(f));
+  const named = files.filter(f=>BAD.test(bare(read(f))));
+  check(files.length >= 20 && files.includes('locales.js') && files.includes('stage3d.locales.js') && !named.length, 'No Save Garage name: no word file names Save Garage, NotHGM or LotteWS (' + files.length + ' files) ' + named.join());
+  // 2. every word table of the running page, in every language
+  const h = createHarness(); h.scenario('connect'); await settle();
+  const tables = Object.keys(h.sandbox).filter(k=>/(^UI_COPY|_COPY)$/.test(k) && h.sandbox[k] && typeof h.sandbox[k] === 'object');
+  const hits = tables.flatMap(k=>Object.entries(h.sandbox[k]).flatMap(([lang, words])=>Object.entries(words || {}).filter(([, v])=>BAD.test(JSON.stringify(v))).map(([w])=>k + '.' + lang + '.' + w)));
+  check(tables.includes('UI_COPY') && tables.length >= 2 && LANGS.every(l=>h.sandbox.UI_COPY[l]) && !hits.length, 'No Save Garage name: none of the page\'s word tables (' + tables.join(', ') + ') names Save Garage, NotHGM or LotteWS in any language ' + hits.slice(0, 12).join());
+  check(LANGS.every(l=>!['bdCredit','chb_bCredit','lpCredit','mwCredit','pwCredit','cxCredit'].some(k=>Object.hasOwn(h.sandbox.UI_COPY[l], k))), 'No Save Garage name: the credit-only lines that named NotHGM are gone from every language');
+  // 3. About & credits: one licence block, exactly its two lines; every other section names none of them
+  const about = async (q, lang) => { q.language(lang); q.scenario('about'); await settle(); return q.root.querySelector('.main-card').querySelectorAll('.about-sec'); };
+  const off = [];
+  for (const [who, q] of [['users', h], ['owner', createHarness(true, new Map(), false, '&ch=1')]]) for (const lang of LANGS) {
+    const secs = await about(q, lang), sg = secs.filter(s=>BAD.test(deep(s)));
+    const lines = sg[0] ? sg[0].querySelectorAll('p').map(text) : [];
+    if (secs.length < 10 || sg.length !== 1 || lines.length !== 2 || lines[0] !== SG_LINE || lines[1] !== SG_COPY || BAD.test(text(sg[0].querySelector('h2')))) off.push(who + '/' + lang + ': ' + sg.map(s=>text(s).slice(0, 60)).join(' | '));
+    if (who === 'owner' && !secs.some(s=>text(s).includes('Character Swap (Trial)'))) off.push(who + '/' + lang + ': no Character Swap section to check');
+  }
+  check(!off.length, 'No Save Garage name: About & credits names Save Garage and NotHGM only in the one licence block (its exact line and the copyright / modified-version note), users\' and owner\'s build, 10 languages ' + off.slice(0, 6).join(' / '));
+  console.log('PASS: 2.1.11 no Save Garage name in the tool: word files, word tables in 10 languages, About & credits keeps only the licence block.');
+}
+
 // 2.1.2 (the owner, 2026-12-18: "remove the save garage made by NotHGM ... Remove it. We don't need it"): the Free key of 2.0.0
 // (Save Garage by NotHGM, ui/sgkey.js) is gone from every build. Its four files are gone and no page file loads or names them;
 // app.js has none of its hooks, actions or buttons; no window.SGKey; none of its words in any of the 10 languages, also where
@@ -12514,7 +12551,7 @@ async function maskWheelChecks() {
   h.click('[data-action="edCat"][data-cat="outfits"]'); for (let k = 0; k < 4; k++) await flush();
   check(box() && sent.filter(p=>p.url === '/api/maskwheel').length === 1 && sent.find(p=>p.url === '/api/maskwheel').body.slot === server.slots[0].file,
     'Mask wheel: the Outfits page reads /api/maskwheel once, for the open save, and shows the block', JSON.stringify(sent.filter(p=>p.url === '/api/maskwheel').map(p=>p.body)));
-  check(box().querySelector('.trial-chip') && txt().includes('Masks and mascot heads') && txt().includes('we have not tested it yet') && txt().includes('Changing clothes inside a safehouse can take it off') && txt().includes('Credit: NotHGM.'),
+  check(box().querySelector('.trial-chip') && txt().includes('Masks and mascot heads') && txt().includes('we have not tested it yet') && txt().includes('Changing clothes inside a safehouse can take it off') && !txt().includes('NotHGM'),
     'Mask wheel: Trial, one sentence of what it does and what is not proven, the tip, the credit');
   // Jason: a full list (the game's 3 masks), the heads offered but Put on is held back
   check(QA('.mw-row').length === 3 && names()[0].includes('Hoxxoh Ski Mask') && names()[0].includes('Worn now') && txt().includes('The list is full. Take one off first.')
@@ -14271,7 +14308,7 @@ async function npcWearChecks() {
     check(LANGS.every(l=>keys(l) === keys('en') && C[l].errors?.npcwear_refused && C[l].mnSay_npcclothes && C[l].nwTab && (C[l].nwTab !== C.en.nwTab) === (l !== 'en'))
       && keys('en').split(',').length >= 60, 'NPC clothes: its words in all 10 languages, the line under the menu and the refusal too');
     for (const l of LANGS) { r.language(l); await settle(); const x = text(page()), y = text(Q('#mn-say'));
-      check(x && y === C[l].mnSay_npcclothes && !/undefined|\{\w+\}|\bnw[A-Z]\w*/.test(x + y) && x.includes('Loomirr') && x.includes('NotHGM'), 'NPC clothes in ' + l + ': no missing word, its line under the menu, the credits stay', x.slice(0, 160)); }
+      check(x && y === C[l].mnSay_npcclothes && !/undefined|\{\w+\}|\bnw[A-Z]\w*/.test(x + y) && x.includes('Loomirr') && !x.includes('NotHGM'), 'NPC clothes in ' + l + ': no missing word, its line under the menu, Loomirr\'s credit stays (no NotHGM: the owner, 2.1.11)', x.slice(0, 160)); }
     r.language('en'); }
   console.log('PASS: 2026-12-16 Clothes of characters, 2.1.9 NPC clothes (Trial): its Wardrobe tab, Lucia and Jason, search, groups, Put it on, one per slot, Dook’s outfit, the room in one line, the code card, the review, npcWear, 10 languages.');
 }

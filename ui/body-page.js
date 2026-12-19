@@ -463,7 +463,7 @@
     for (const t of B.notes(n)) if (!(why(host, n) === 'own' && t === B.notes(n)[0])) notes.push(t);
     const noteList = `<ul class="bd-notes">${notes.map(t => `<li>${host.esc(t)}</li>`).join('')}</ul>`;
     return `<div class="bd-foot">${acts}<section class="bd-sec bd-ba-box" id="bd-ba" aria-labelledby="bd-ba-h" aria-live="polite"><h3 id="bd-ba-h">${x(host, 'bdBA')} <small class="muted">${host.esc(host.who[n])}</small></h3>${list}</section>`
-      + (ui.adv ? noteList : `<details class="bd-gtk" id="bd-gtk"${ui.gtk ? ' open' : ''}><summary>${x(host, 'bdGtk')} <small>${notes.length}</small></summary>${noteList}</details>`) + `<p class="bd-credits small">${x(host, 'bdCredit')} · ${x(host, 'bdFigCredit')}${trialTab() ? ` · <span class="trial">${host.esc(host.trialTag())}</span>` : ''}</p></div>`;
+      + (ui.adv ? noteList : `<details class="bd-gtk" id="bd-gtk"${ui.gtk ? ' open' : ''}><summary>${x(host, 'bdGtk')} <small>${notes.length}</small></summary>${noteList}</details>`) + `<p class="bd-credits small">${x(host, 'bdFigCredit')}${trialTab() ? ` · <span class="trial">${host.esc(host.trialTag())}</span>` : ''}</p></div>`;
   }
 
   // ---- changing: one step, remembered for Undo

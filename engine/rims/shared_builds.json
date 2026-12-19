@@ -29,7 +29,7 @@
    "pic": "noose_comet",
    "pic_sha256": "e1f3354879859b5af98f5c816c29e08aa72c333b6d1dd13ccc3749fdbdee4ed1",
    "trial": true,
-   "note": "An '88 Comet in N.O.O.S.E police colors with a roof light bar. Four of its parts are parts of another car, so Save Garage itself refuses this code and the car may not look like the picture. Not tested on a PS5 yet.",
+   "note": "An '88 Comet in N.O.O.S.E police colors with a roof light bar. Four of its parts are parts of another car, so some editors refuse this code and the car may not look like the picture. Not tested on a PS5 yet.",
    "source": {
     "given": "2026-12-10, the owner sent three Save Garage share codes with a picture each and said: \"add it\", then: \"we cant add code format codes like him? someone can share with others in our tool?\"",
     "picture": "sent by the owner together with the codes on 2026-12-10 (in-game screenshots); who took them is not known"
@@ -149,7 +149,7 @@
    "pic": "off_road_dubsta",
    "pic_sha256": "cc4de73ab8ab8dcc2e7fa2ed24edbf91dfb11f23c8e7bc48782bc4a5e15f8fff",
    "trial": true,
-   "note": "Some of its parts are parts of another car: Save Garage itself refuses this code, and the car may not look like its picture. Not tested on a PS5 yet.",
+   "note": "Some of its parts are parts of another car: some editors refuse this code, and the car may not look like its picture. Not tested on a PS5 yet.",
    "source": {
     "given": "2026-12-12, the owner sent it as a Save Garage share code; who made it is not known",
     "picture": "2026-12-12, sent by the owner; who took it is not known"

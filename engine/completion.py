@@ -540,8 +540,7 @@ def export(b, fmt, app_version=None):
         raise CompletionError('bad_request', 'export')
     parts = {k: v for k, v in read(b).items() if k != 'errors'}
     doc = progexport.build(b, parts, None, app_version=app_version)
-    doc['app'] = {'name': 'Astra XO', 'version': app_version,
-                  'basedOn': 'Save Garage by NotHGM (https://github.com/NotHGM/save-garage), Export progress'}
+    doc['app'] = {'name': 'Astra XO', 'version': app_version}
     stamp = re.sub(r'[^0-9T]', '', doc['exportedAt'])[:15]
     name = 'astra-xo-progress-%s.%s' % (stamp, fmt)
     text = progexport.to_csv(doc) if fmt == 'csv' else json.dumps(doc, ensure_ascii=False, indent=1)

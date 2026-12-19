@@ -4,7 +4,7 @@
 // {n} {m}: numbers; {who}: Lucia or Jason; {x} {y}: amounts with their $; {m} in w127ShopSteps / w127KentonNo: mission
 // names (the game's English titles). "Credit: NotHGM." stays as it is in every language (Save Garage's author).
 (() => {
-  const C = ' Credit: NotHGM.';
+  const C = '';
   const COPY = {
     en: {
       w127Extras: 'Optional repairs', w127ExtrasD: 'Not problems: use them if you see the glitch in the game.',

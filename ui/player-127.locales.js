@@ -8,7 +8,7 @@
   const COPY = {
     en: {
       pwTab: 'Player & World', pwHint: 'Levels, time, places', pwIntro: 'Levels and body, the time, where you load in, and things you missed.',
-      pwCredit: 'Credit: NotHGM.', pwTrialNote: 'Trial: most of this was not tested on a PS5 yet. Keep a backup of your save.',
+      pwTrialNote: 'Trial: most of this was not tested on a PS5 yet. Keep a backup of your save.',
       pwLoading: 'Reading the save…', pwLoadBad: 'This save could not be read here.', pwRetry: 'Try again', pwCant: 'This save can’t show this part.',
       pwNothing: 'Nothing to change here in this save.', pwNothingS: 'Nothing to change', pwCanN: '{n} to pick', pwPicked: 'Picked', pwUndo: 'Undo',
       pwBodyH: 'Body and levels', pwBodyS: 'Strength, cardio, focus, weight', pwStrength: 'Strength', pwCardio: 'Cardio', pwFocus: 'Focus', pwWeight: 'Weight',
@@ -37,7 +37,7 @@
     },
     zh: {
       pwTab: '玩家与世界', pwHint: '等级、时间、地点', pwIntro: '等级和身材、时间、读档位置，以及错过的东西。',
-      pwCredit: '致谢：NotHGM。', pwTrialNote: '试用：大部分还没在 PS5 上测试过。请备份你的存档。',
+      pwTrialNote: '试用：大部分还没在 PS5 上测试过。请备份你的存档。',
       pwLoading: '正在读取存档…', pwLoadBad: '这里无法读取这个存档。', pwRetry: '重试', pwCant: '这个存档无法显示这一部分。',
       pwNothing: '这个存档里这里没有可改的。', pwNothingS: '没有可改的', pwCanN: '可选 {n} 项', pwPicked: '已选', pwUndo: '撤销',
       pwBodyH: '身材与等级', pwBodyS: '力量、耐力、专注、体重', pwStrength: '力量', pwCardio: '耐力', pwFocus: '专注', pwWeight: '体重',
@@ -66,7 +66,7 @@
     },
     'zh-TW': {
       pwTab: '玩家與世界', pwHint: '等級、時間、地點', pwIntro: '等級和身材、時間、讀檔位置，以及錯過的東西。',
-      pwCredit: '致謝：NotHGM。', pwTrialNote: '試用：大部分還沒在 PS5 上測試過。請備份你的存檔。',
+      pwTrialNote: '試用：大部分還沒在 PS5 上測試過。請備份你的存檔。',
       pwLoading: '正在讀取存檔…', pwLoadBad: '這裡無法讀取這個存檔。', pwRetry: '重試', pwCant: '這個存檔無法顯示這一部分。',
       pwNothing: '這個存檔裡這裡沒有可改的。', pwNothingS: '沒有可改的', pwCanN: '可選 {n} 項', pwPicked: '已選', pwUndo: '復原',
       pwBodyH: '身材與等級', pwBodyS: '力量、耐力、專注、體重', pwStrength: '力量', pwCardio: '耐力', pwFocus: '專注', pwWeight: '體重',
@@ -95,7 +95,7 @@
     },
     ja: {
       pwTab: 'プレイヤーとワールド', pwHint: 'レベル・時間・場所', pwIntro: 'レベルと体、時間、ロード位置、取り逃したもの。',
-      pwCredit: 'クレジット：NotHGM。', pwTrialNote: '試用：ほとんどはまだ PS5 でテストされていません。セーブのバックアップを取ってください。',
+      pwTrialNote: '試用：ほとんどはまだ PS5 でテストされていません。セーブのバックアップを取ってください。',
       pwLoading: 'セーブを読み込み中…', pwLoadBad: 'ここではこのセーブを読み込めませんでした。', pwRetry: 'もう一度', pwCant: 'このセーブではこの項目を表示できません。',
       pwNothing: 'このセーブではここで変えられるものはありません。', pwNothingS: '変更なし', pwCanN: '{n} 件選べます', pwPicked: '選択済み', pwUndo: '元に戻す',
       pwBodyH: '体とレベル', pwBodyS: '筋力・スタミナ・集中・体重', pwStrength: '筋力', pwCardio: 'スタミナ', pwFocus: '集中', pwWeight: '体重',
@@ -124,7 +124,7 @@
     },
     ko: {
       pwTab: '플레이어와 월드', pwHint: '레벨, 시간, 장소', pwIntro: '레벨과 몸, 시간, 불러올 위치, 놓친 것들.',
-      pwCredit: '크레딧: NotHGM.', pwTrialNote: '체험판: 대부분 아직 PS5에서 테스트되지 않았어요. 저장 데이터를 백업해 두세요.',
+      pwTrialNote: '체험판: 대부분 아직 PS5에서 테스트되지 않았어요. 저장 데이터를 백업해 두세요.',
       pwLoading: '저장 데이터를 읽는 중…', pwLoadBad: '여기서는 이 저장 데이터를 읽을 수 없어요.', pwRetry: '다시 시도', pwCant: '이 저장 데이터는 이 부분을 보여줄 수 없어요.',
       pwNothing: '이 저장 데이터에서는 여기서 바꿀 것이 없어요.', pwNothingS: '바꿀 것 없음', pwCanN: '{n}개 선택 가능', pwPicked: '선택됨', pwUndo: '되돌리기',
       pwBodyH: '몸과 레벨', pwBodyS: '근력, 지구력, 집중, 체중', pwStrength: '근력', pwCardio: '지구력', pwFocus: '집중', pwWeight: '체중',
@@ -153,7 +153,7 @@
     },
     es: {
       pwTab: 'Jugador y mundo', pwHint: 'Niveles, hora, lugares', pwIntro: 'Niveles y cuerpo, la hora, dónde cargas y lo que te perdiste.',
-      pwCredit: 'Crédito: NotHGM.', pwTrialNote: 'Prueba: casi nada de esto se probó aún en una PS5. Guarda una copia de tu partida.',
+      pwTrialNote: 'Prueba: casi nada de esto se probó aún en una PS5. Guarda una copia de tu partida.',
       pwLoading: 'Leyendo la partida…', pwLoadBad: 'Esta partida no se pudo leer aquí.', pwRetry: 'Reintentar', pwCant: 'Esta partida no puede mostrar esta parte.',
       pwNothing: 'Nada que cambiar aquí en esta partida.', pwNothingS: 'Nada que cambiar', pwCanN: '{n} para elegir', pwPicked: 'Elegido', pwUndo: 'Deshacer',
       pwBodyH: 'Cuerpo y niveles', pwBodyS: 'Fuerza, resistencia, concentración, peso', pwStrength: 'Fuerza', pwCardio: 'Resistencia', pwFocus: 'Concentración', pwWeight: 'Peso',
@@ -182,7 +182,7 @@
     },
     'pt-BR': {
       pwTab: 'Jogador e mundo', pwHint: 'Níveis, hora, lugares', pwIntro: 'Níveis e corpo, a hora, onde você carrega e o que você perdeu.',
-      pwCredit: 'Crédito: NotHGM.', pwTrialNote: 'Teste: quase nada disso foi testado num PS5 ainda. Guarde um backup do seu save.',
+      pwTrialNote: 'Teste: quase nada disso foi testado num PS5 ainda. Guarde um backup do seu save.',
       pwLoading: 'Lendo o save…', pwLoadBad: 'Não deu para ler este save aqui.', pwRetry: 'Tentar de novo', pwCant: 'Este save não consegue mostrar esta parte.',
       pwNothing: 'Nada para mudar aqui neste save.', pwNothingS: 'Nada para mudar', pwCanN: '{n} para escolher', pwPicked: 'Escolhido', pwUndo: 'Desfazer',
       pwBodyH: 'Corpo e níveis', pwBodyS: 'Força, fôlego, foco, peso', pwStrength: 'Força', pwCardio: 'Fôlego', pwFocus: 'Foco', pwWeight: 'Peso',
@@ -211,7 +211,7 @@
     },
     de: {
       pwTab: 'Spieler & Welt', pwHint: 'Stufen, Uhrzeit, Orte', pwIntro: 'Stufen und Körper, die Uhrzeit, wo du lädst, und Verpasstes.',
-      pwCredit: 'Dank an: NotHGM.', pwTrialNote: 'Test: Das meiste wurde noch nicht auf einer PS5 getestet. Mach eine Sicherung deines Spielstands.',
+      pwTrialNote: 'Test: Das meiste wurde noch nicht auf einer PS5 getestet. Mach eine Sicherung deines Spielstands.',
       pwLoading: 'Spielstand wird gelesen…', pwLoadBad: 'Dieser Spielstand konnte hier nicht gelesen werden.', pwRetry: 'Nochmal', pwCant: 'Dieser Spielstand kann diesen Teil nicht zeigen.',
       pwNothing: 'Hier gibt es in diesem Spielstand nichts zu ändern.', pwNothingS: 'Nichts zu ändern', pwCanN: '{n} wählbar', pwPicked: 'Gewählt', pwUndo: 'Rückgängig',
       pwBodyH: 'Körper und Stufen', pwBodyS: 'Kraft, Ausdauer, Fokus, Gewicht', pwStrength: 'Kraft', pwCardio: 'Ausdauer', pwFocus: 'Fokus', pwWeight: 'Gewicht',
@@ -240,7 +240,7 @@
     },
     fr: {
       pwTab: 'Joueur et monde', pwHint: 'Niveaux, heure, lieux', pwIntro: 'Niveaux et corps, l’heure, l’endroit du chargement et ce que tu as raté.',
-      pwCredit: 'Crédit : NotHGM.', pwTrialNote: 'Essai : presque rien n’a encore été testé sur PS5. Garde une copie de ta sauvegarde.',
+      pwTrialNote: 'Essai : presque rien n’a encore été testé sur PS5. Garde une copie de ta sauvegarde.',
       pwLoading: 'Lecture de la sauvegarde…', pwLoadBad: 'Cette sauvegarde n’a pas pu être lue ici.', pwRetry: 'Réessayer', pwCant: 'Cette sauvegarde ne peut pas montrer cette partie.',
       pwNothing: 'Rien à changer ici dans cette sauvegarde.', pwNothingS: 'Rien à changer', pwCanN: '{n} à choisir', pwPicked: 'Choisi', pwUndo: 'Annuler',
       pwBodyH: 'Corps et niveaux', pwBodyS: 'Force, endurance, concentration, poids', pwStrength: 'Force', pwCardio: 'Endurance', pwFocus: 'Concentration', pwWeight: 'Poids',
@@ -269,7 +269,7 @@
     },
     ru: {
       pwTab: 'Игрок и мир', pwHint: 'Уровни, время, места', pwIntro: 'Уровни и тело, время, где загрузиться и что вы пропустили.',
-      pwCredit: 'Благодарность: NotHGM.', pwTrialNote: 'Пробная версия: почти всё это ещё не проверено на PS5. Сделайте копию сохранения.',
+      pwTrialNote: 'Пробная версия: почти всё это ещё не проверено на PS5. Сделайте копию сохранения.',
       pwLoading: 'Читаем сохранение…', pwLoadBad: 'Здесь не удалось прочитать это сохранение.', pwRetry: 'Ещё раз', pwCant: 'Это сохранение не может показать эту часть.',
       pwNothing: 'В этом сохранении здесь нечего менять.', pwNothingS: 'Нечего менять', pwCanN: 'Можно выбрать: {n}', pwPicked: 'Выбрано', pwUndo: 'Отменить',
       pwBodyH: 'Тело и уровни', pwBodyS: 'Сила, выносливость, концентрация, вес', pwStrength: 'Сила', pwCardio: 'Выносливость', pwFocus: 'Концентрация', pwWeight: 'Вес',

@@ -56,7 +56,7 @@
     faceRule:'A face brings its own hair: hair, beards, brows, lashes, tattoos and skin of others stay as that face has them.',
     nothingHere:'Nothing here for {who}.', noneQ:'Nothing found for “{q}”.', noneFav:'Tap the star on any part to keep it here.', loading:'Loading…', failed:'This list could not be read.', retry:'Try again',
     noHair:'The hair of this save can’t be changed here.',
-    show3d:'Show {who} in 3D', ask3d:'The 3D figure downloads its models from savegarage.dev.', failed3d:'The 3D figure could not be shown here.', figHelp:'{who}: drag to turn, wheel to zoom.',
+    show3d:'Show {who} in 3D', ask3d:'The 3D figure downloads its models from the internet.', failed3d:'The 3D figure could not be shown here.', figHelp:'{who}: drag to turn, wheel to zoom.',
     tatBare:'Clothes are off the figure while you pick tattoos. They stay in your look.', tatUnder:'Tattoos under clothes can’t be seen.',
     no3d:'Not on the figure: {list}', noModel:'No 3D model for this one yet. It still goes into your save.', no3dTag:'no 3D yet',
     noTone:'Colour not on the figure: {list}', sameColours:'Its colours look the same on the figure. In the game they differ.',

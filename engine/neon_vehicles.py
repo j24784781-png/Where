@@ -96,7 +96,7 @@ POLICE_MARKING = 0               # builds.rs police_marked: which markings; 0 = 
 POLICE_SUFFIX = '_police'        # the id of a model's police version on the phone list: '<model id>_police'
 UNIQUE_SEP = '_u_'               # a unique (one-off preset) version: '<model id>_u_<key>' (vehicles.json models[].unique)
 SO_SEP = '_so_'                  # 0.8.4 a Save Garage standout: '<model id>_so_<preset as 8 hex>' (neon/standouts.json)
-SO_CREDIT = 'DKSus17 via Save Garage'   # the label shown on every standout photo (engine/standouts/CREDITS.txt)
+SO_CREDIT = 'DKSus17'   # the label shown on every standout photo (engine/standouts/CREDITS.txt)
 PV_SEP = '_pv'                   # 0.6.5 a police / emergency configuration: '<model id>_pv<config>' (neon/police_variants.json)
 MARKER_PART = 0x41c9fac3         # Save Garage garage.py OMITTED_PARTS: the marker word no record it builds carries
 # 0.6.5 (the owner, 2026-12-06: "police cars not working as well they dont spawn ... use all save garage"): police cars are

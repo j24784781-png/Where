@@ -50,8 +50,8 @@ const el = (data, value, checked) => ({dataset:data, value:String(value ?? ''), 
     check(!/undefined|NaN|\{\w+\}|null/.test(h.replace(/data-[a-z]+="[^"]*"/g, '')), `${l}: the open page has no hole (undefined, NaN, a {placeholder})`, (h.match(/.{40}(undefined|NaN|\{\w+\}|null).{40}/) || [])[0]);
     check(new Set(ids).size === ids.length, `${l}: every id once`, ids.filter((x, i)=>ids.indexOf(x) !== i));
     const folds = h.split('<section class="cx-fold').slice(1);
-    check(folds.length >= 5 && folds.every(f=>f.includes('trial-chip')) && folds.every(f=>f.includes(esc(COPY[l].pwCredit)) === !f.includes('id="pw-f-miss"')),
-          `${l}: every group says Trial; the credit beside each part that runs Save Garage's code, not beside the missables (ours)`);
+    check(folds.length >= 5 && folds.every(f=>f.includes('trial-chip')) && COPY[l].pwCredit === undefined && folds.every(f=>!/NotHGM|Save Garage|pw-credit/.test(f)),
+          `${l}: every group says Trial; no credit line beside any part (the owner, 2.1.11: credits only on GitHub)`);
   }
   lang = 'en';
   const h = PW.pane(), L = D.levels;

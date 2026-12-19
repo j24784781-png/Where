@@ -5,7 +5,7 @@
 (() => {
   const COPY = {
     en: {
-      mwTitle: 'Masks and mascot heads', mwCredit: 'Credit: NotHGM.',
+      mwTitle: 'Masks and mascot heads', 
       mwWhat: 'Puts mascot heads and masks on the item wheel’s mask list, so they stay on. A player saw this work on a PS5; we have not tested it yet.',
       mwTipHead: 'Tip:', mwTip: 'Put your outfit on outside, then the head. Changing clothes inside a safehouse can take it off.',
       mwLoading: 'Reading the item wheel…', mwCantRead: 'This save’s item wheel cannot be read.',
@@ -19,7 +19,7 @@
       errors: {maskwheel_refused: 'The mask wheel change was refused. Nothing was changed.'},
     },
     zh: {
-      mwTitle: '面具和吉祥物头套', mwCredit: '致谢：NotHGM。',
+      mwTitle: '面具和吉祥物头套', 
       mwWhat: '把吉祥物头套和面具放到物品轮盘的面具列表里，这样它们会一直戴着。有玩家在 PS5 上看到有效；我们还没有测试。',
       mwTipHead: '提示：', mwTip: '先在室外穿好服装，再戴头套。在安全屋里换衣服可能会把它摘掉。',
       mwLoading: '正在读取物品轮盘…', mwCantRead: '无法读取这个存档的物品轮盘。',
@@ -33,7 +33,7 @@
       errors: {maskwheel_refused: '面具轮盘的更改被拒绝。没有做任何更改。'},
     },
     'zh-TW': {
-      mwTitle: '面具和吉祥物頭套', mwCredit: '致謝：NotHGM。',
+      mwTitle: '面具和吉祥物頭套', 
       mwWhat: '把吉祥物頭套和面具放到物品輪盤的面具清單裡，這樣它們會一直戴著。有玩家在 PS5 上看到有效；我們還沒有測試。',
       mwTipHead: '提示：', mwTip: '先在室外穿好服裝，再戴頭套。在安全屋裡換衣服可能會把它摘掉。',
       mwLoading: '正在讀取物品輪盤…', mwCantRead: '無法讀取這個存檔的物品輪盤。',
@@ -47,7 +47,7 @@
       errors: {maskwheel_refused: '面具輪盤的變更被拒絕。沒有做任何變更。'},
     },
     ja: {
-      mwTitle: 'マスクとマスコットの頭', mwCredit: 'クレジット：NotHGM。',
+      mwTitle: 'マスクとマスコットの頭', 
       mwWhat: 'マスコットの頭とマスクをアイテムホイールのマスク一覧に入れて、外れないようにします。あるプレイヤーが PS5 で動作を確認しました。私たちはまだ試していません。',
       mwTipHead: 'ヒント：', mwTip: '外で服を着てから頭をかぶってください。セーフハウスの中で着替えると外れることがあります。',
       mwLoading: 'アイテムホイールを読み込み中…', mwCantRead: 'このセーブのアイテムホイールは読み込めません。',
@@ -61,7 +61,7 @@
       errors: {maskwheel_refused: 'マスクホイールの変更は受け付けられませんでした。何も変更されていません。'},
     },
     ko: {
-      mwTitle: '마스크와 마스코트 머리', mwCredit: '크레딧: NotHGM.',
+      mwTitle: '마스크와 마스코트 머리', 
       mwWhat: '마스코트 머리와 마스크를 아이템 휠의 마스크 목록에 넣어서 계속 쓰고 있게 해요. 한 플레이어가 PS5에서 되는 걸 봤어요. 우리는 아직 테스트하지 않았어요.',
       mwTipHead: '팁:', mwTip: '밖에서 옷을 먼저 입고 머리를 쓰세요. 은신처 안에서 옷을 바꾸면 벗겨질 수 있어요.',
       mwLoading: '아이템 휠을 읽는 중…', mwCantRead: '이 세이브의 아이템 휠을 읽을 수 없어요.',
@@ -75,7 +75,7 @@
       errors: {maskwheel_refused: '마스크 휠 변경이 거부되었어요. 아무것도 바뀌지 않았어요.'},
     },
     es: {
-      mwTitle: 'Máscaras y cabezas de mascota', mwCredit: 'Crédito: NotHGM.',
+      mwTitle: 'Máscaras y cabezas de mascota', 
       mwWhat: 'Pone cabezas de mascota y máscaras en la lista de máscaras de la rueda de objetos, para que no se quiten. Un jugador lo vio funcionar en una PS5; nosotros aún no lo probamos.',
       mwTipHead: 'Consejo:', mwTip: 'Ponte la ropa afuera y después la cabeza. Cambiarte de ropa dentro de un refugio puede quitarla.',
       mwLoading: 'Leyendo la rueda de objetos…', mwCantRead: 'No se puede leer la rueda de objetos de esta partida.',
@@ -89,7 +89,7 @@
       errors: {maskwheel_refused: 'El cambio en la rueda de máscaras fue rechazado. No se cambió nada.'},
     },
     'pt-BR': {
-      mwTitle: 'Máscaras e cabeças de mascote', mwCredit: 'Crédito: NotHGM.',
+      mwTitle: 'Máscaras e cabeças de mascote', 
       mwWhat: 'Coloca cabeças de mascote e máscaras na lista de máscaras da roda de itens, para que fiquem no rosto. Um jogador viu funcionar num PS5; nós ainda não testamos.',
       mwTipHead: 'Dica:', mwTip: 'Vista a roupa do lado de fora e depois a cabeça. Trocar de roupa dentro de um esconderijo pode tirá-la.',
       mwLoading: 'Lendo a roda de itens…', mwCantRead: 'Não dá para ler a roda de itens deste save.',
@@ -103,7 +103,7 @@
       errors: {maskwheel_refused: 'A mudança na roda de máscaras foi recusada. Nada foi alterado.'},
     },
     de: {
-      mwTitle: 'Masken und Maskottchenköpfe', mwCredit: 'Credit: NotHGM.',
+      mwTitle: 'Masken und Maskottchenköpfe', 
       mwWhat: 'Legt Maskottchenköpfe und Masken auf die Maskenliste des Item-Rads, damit sie aufbleiben. Ein Spieler hat es auf einer PS5 gesehen; wir haben es noch nicht getestet.',
       mwTipHead: 'Tipp:', mwTip: 'Zieh dein Outfit draußen an, dann den Kopf. Umziehen in einem Unterschlupf kann ihn abnehmen.',
       mwLoading: 'Item-Rad wird gelesen…', mwCantRead: 'Das Item-Rad dieses Spielstands kann nicht gelesen werden.',
@@ -117,7 +117,7 @@
       errors: {maskwheel_refused: 'Die Änderung am Maskenrad wurde abgelehnt. Nichts wurde geändert.'},
     },
     fr: {
-      mwTitle: 'Masques et têtes de mascotte', mwCredit: 'Crédit : NotHGM.',
+      mwTitle: 'Masques et têtes de mascotte', 
       mwWhat: 'Met des têtes de mascotte et des masques dans la liste des masques de la roue d’objets, pour qu’ils restent portés. Un joueur l’a vu marcher sur PS5 ; nous ne l’avons pas encore testé.',
       mwTipHead: 'Astuce :', mwTip: 'Mets ta tenue dehors, puis la tête. Changer de vêtements dans une planque peut l’enlever.',
       mwLoading: 'Lecture de la roue d’objets…', mwCantRead: 'La roue d’objets de cette sauvegarde ne peut pas être lue.',
@@ -131,7 +131,7 @@
       errors: {maskwheel_refused: 'Le changement de la roue des masques a été refusé. Rien n’a été modifié.'},
     },
     ru: {
-      mwTitle: 'Маски и головы талисманов', mwCredit: 'Благодарность: NotHGM.',
+      mwTitle: 'Маски и головы талисманов', 
       mwWhat: 'Добавляет головы талисманов и маски в список масок колеса предметов, чтобы они не слетали. Игрок видел, что это работает на PS5; мы ещё не проверяли.',
       mwTipHead: 'Совет:', mwTip: 'Надень наряд на улице, потом голову. Переодевание в убежище может её снять.',
       mwLoading: 'Читаем колесо предметов…', mwCantRead: 'Колесо предметов этого сохранения не читается.',

@@ -75,7 +75,7 @@
       + (top.length > shown.length ? `<button type="button" class="row-btn" data-action="lpMore">${h.esc(h.tv('lpMoreN', {n:top.length - shown.length}))}</button>` : '');
   }
   function html(n, h) {
-    const head = `<summary class="pk-head">${h.icon('user')}<h3>${h.esc(h.t('lpTitle'))}</h3><em class="trial-chip">${h.esc(h.t('trialTag'))}</em><small class="muted">${h.esc(h.t('lpCredit'))}</small></summary>`;
+    const head = `<summary class="pk-head">${h.icon('user')}<h3>${h.esc(h.t('lpTitle'))}</h3><em class="trial-chip">${h.esc(h.t('trialTag'))}</em></summary>`;
     const wrap = inner => `<details class="group tt lp" id="look-parts" ${S.open ? 'open' : ''}>${head}${inner}</details>`;
     if (!h.slot) return '';
     if (S.for !== h.slot || (!S.data && !S.error)) { void load(h); return wrap(`<p class="muted small">${h.esc(h.t('lpLoading'))}</p>`); }

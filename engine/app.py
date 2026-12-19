@@ -101,7 +101,7 @@ if community is not None and not MAC:
     community.REMEMBER_FILE = DATA / 'community_login.bin'     # 0.7.7b: the free edition remembers its sign-in (DPAPI)
 # GarlicTransfer（Electron）的用户数据目录
 GT_DIR = Path.home() / 'Library' / 'Application Support' / 'garlic-transfer' if MAC else Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
-VERSION = '2.1.10'
+VERSION = '2.1.11'
 PORT = int(os.environ.get('GSE_PORT', '46606'))
 if LINUX:      # 2026-12-10: where GarlicTransfer (Electron) keeps its data on Linux; the GT_DIR line above is Windows and macOS
     _xdg = os.environ.get('XDG_CONFIG_HOME') or ''     # 2026-12-12: a relative one counts as unset (XDG: it is not valid)
@@ -302,6 +302,15 @@ RELAY = {'r': None}
 SESSION_FIELDS = ('session', 'slots', 'user', 'entryId', 'title', 'readyToUpload', 'exportDir')
 LOCAL_PREVIOUS = {}
 XBOX_CTRL = {'c': None}
+
+
+# 2.1.11 (the owner, 2026-12-19: "Don't mention anything in my tool from now on for Save Garage"): a few messages of the
+# vendored modules (engine/sgx164, pinned byte for byte by test_characters) still say "Save Garage can't ..."; every JSON
+# answer to the page says "the editor" there instead. Static files (the page, About's licence notice) are not touched.
+_SG_NAME = re.compile(r'(^|[.!?]\s+|")?Save Garage(\u2019s|\'s)?')
+def _no_sg_name(text):
+    if 'Save Garage' not in text: return text
+    return _SG_NAME.sub(lambda m: (m.group(1) + 'The editor' if m.group(1) is not None else 'the editor') + (m.group(2) or ''), text)
 
 
 def log(msg):
@@ -2897,7 +2906,7 @@ def _patch_one(slot, changes, pol=None, oe=None, pocket=None, completion=None, t
             for line in neon_outfits.named_say(x).split('\n'):   # 2026-12-12: a line per outfit let in with Add anyway
                 log(line)
         if isinstance(x, dict) and x.get('what') == 'look_kept':      # 2.1.8: Save Garage's guard put a look piece back (npc_dress.guard)
-            log('Look kept (Save Garage by NotHGM): %s' % x.get('label', ''))
+            log('Look kept: %s' % x.get('label', ''))
         if isinstance(x, dict) and x.get('what') == 'wardrobe' and (x.get('vestLeft') or x.get('wornLeft')):
             who, she = ('Lucia', 'she') if x.get('inv') == 0 else ('Jason', 'he')    # 2026-12-18: what the picks left out
             if x.get('vestLeft'):       # Save Garage 1.64.0 ONE VEST ROW
@@ -3040,7 +3049,7 @@ def _pocket_apply(data, pocket):
     except FE as e:
         raise Fail('pocket_refused', 'Pocket items: %s.' % POCKET_SAY.get(str(e), str(e)))
     for x in plog:
-        log('Pocket items (Trial, Save Garage by NotHGM): %s %s -> %s' % (x.get('label'), x.get('from'), x.get('to')))
+        log('Pocket items (Trial): %s %s -> %s' % (x.get('label'), x.get('from'), x.get('to')))
     return out, len(plog)
 
 
@@ -3254,7 +3263,7 @@ def _list_tattoos_wear(data, changes):
         out, on, _ = _tattoos_put(TT, data, add)
     except FE as e:
         raise _tattoo_fail(e)
-    log('Tattoos (Trial, Save Garage by NotHGM): %d of the tattoo set are worn too' % len(on))
+    log('Tattoos (Trial): %d of the tattoo set are worn too' % len(on))
     _tattoos_many(TT, data, out)
     return out
 
@@ -3274,7 +3283,7 @@ def _tattoos_apply(data, tattoos, pol=None):
     _tattoo_items_rule(data, out, pol)
     for verb, done in (('added', on), ('taken off', off)):
         for x in done:
-            log('Tattoos (Trial, Save Garage by NotHGM): %s %s for %s' % (verb, TT.label_of(int(x['item'], 16)), TT.NAME[x['character']]))
+            log('Tattoos (Trial): %s %s for %s' % (verb, TT.label_of(int(x['item'], 16)), TT.NAME[x['character']]))
     _tattoos_many(TT, data, out)
     return out, len(on) + len(off)
 
@@ -3522,7 +3531,7 @@ def _barber_apply(data, barber, raw=None, pol=None):
         return data, 0
     _barber_items_rule(data, out, pol)
     for x in done:
-        log('Hair (Trial, Save Garage by NotHGM): %s: %s -> %s%s' % (x['label'], x['from'] or '?', x['to'],
+        log('Hair (Trial): %s: %s -> %s%s' % (x['label'], x['from'] or '?', x['to'],
             '; left as it was: ' + ', '.join(x['skipped']) if x.get('skipped') else ''))
     if cut:
         log('Hair (Trial): Lucia\'s bought hairstyle (%s) taken out of her inventory, so the story hairstyle shows' % cut)
@@ -3628,7 +3637,7 @@ def _parts_apply(data, parts, raw, slot, barber=None):
     if not done:
         return data, 0, None
     for x in done:
-        log('Parts from other characters (Trial, Save Garage by NotHGM): %s %s of %s for %s (%s)' % (
+        log('Parts from other characters (Trial): %s %s of %s for %s (%s)' % (
             'put on' if x['did'] == 'on' else 'took off', x['kind'], x['name'], x['who'].capitalize(),
             x.get('how') or ('with its own colour' if x.get('colour') == 'its' else 'the own colour' if x.get('colour') else 'its drawing data')))
     gone = [(x['who'], x['id']) for x in done if x['did'] == 'off']
@@ -3675,7 +3684,7 @@ def _player_apply(data, player):
         raise Fail('player_refused', 'Player & World, %s: %s%s.' % (PLAYER_PART.get(e.part, 'a part'), PLAYER_SAY.get(code, code.replace('_', ' ')),
                    (' (%s)' % e.detail) if e.detail else ''))
     for x in done:
-        log('Player & World (Trial%s): %s: %s -> %s' % ('' if x.get('part') == 'missables' else ', Save Garage by NotHGM',
+        log('Player & World (Trial): %s: %s -> %s' % (
             x.get('label') or x.get('what'), x.get('from') if x.get('from') not in (None, '') else '-', x.get('to')))
     return out, len(done)
 
@@ -3780,7 +3789,7 @@ def _npcdress_apply(data, wants, pol=None):
         f.why, f.piece = e.code, (e.detail if re.fullmatch(r'[0-9a-f]{8}', e.detail or '') else None)
         raise f
     for x in done:
-        log('Wear now over a look (Trial, Save Garage by NotHGM): %s: %d piece(s) on, %d taken off, %d look piece(s) kept%s%s' % (
+        log('Wear now over a look (Trial): %s: %d piece(s) on, %d taken off, %d look piece(s) kept%s%s' % (
             x['who'].capitalize(), len(x['on']), len(x['off']), x['kept'], ', %d new in the wardrobe' % len(x['added']) if x['added'] else '',
             ', %d body armour piece(s) left out (not owned)' % x['left'] if x['left'] else ''))
     if shown:
@@ -3851,7 +3860,7 @@ def _look_keep(data, held):
     except npc_dress.DressError as e:
         raise Fail('npcdress_refused', 'Look kept (%s): %s.' % (e.code, _npcdress_words(e)))
     for x in klog:
-        log('Look kept (Save Garage by NotHGM): %s' % x.get('label', ''))
+        log('Look kept: %s' % x.get('label', ''))
     return out
 
 
@@ -3979,7 +3988,7 @@ def _completion_apply(data, pick):
     except money.SaveError as e:
         raise _completion_fail(e)
     if clog:
-        log('Completion (Trial, Save Garage by NotHGM): %s - %d thing(s) changed' % (
+        log('Completion (Trial): %s - %d thing(s) changed' % (
             ', '.join(completion_tab.PART_NAMES[k] for k in pick if pick[k]), len(clog)))
     return out, len(clog)
 
@@ -4061,7 +4070,7 @@ def _takeout_apply(data, want, others=False, keep=None):
         out, res = data, {'out': {}, 'stay': e.detail, 'gone': e.gone}
     stayed = [{'who': take_out.WHO[n], 'name': take_out.name_of(it), 'why': why} for n, x in sorted(res['stay'].items()) for it, why in x.items()]
     for n, hs in sorted(res['out'].items()):
-        log('Clothes taken out (Trial, Save Garage by NotHGM): %s, %d piece(s)%s' % (take_out.NAME[n], len(hs), ': ' + ', '.join(map(take_out.name_of, hs)) if len(hs) <= 12 else ''))
+        log('Clothes taken out (Trial): %s, %d piece(s)%s' % (take_out.NAME[n], len(hs), ': ' + ', '.join(map(take_out.name_of, hs)) if len(hs) <= 12 else ''))
     for x in stayed:
         log('Clothes (Trial): %s of %s stays in the wardrobe: %s' % (x['name'], x['who'].capitalize(), take_out.WHY_SAY[x['why']]))
     for n, hs in sorted(res['gone'].items()):
@@ -4096,7 +4105,7 @@ def _radio_apply(data, want):
     except radio_unlock.RadioError as e:
         raise Fail('radio_refused', 'Radio: %s.' % RADIO_SAY.get(str(e), str(e)))
     for x in rlog:
-        log('Radio (Trial%s): %s%s' % (', Save Garage by NotHGM' if x['what'] == 'vault' else '', RADIO_LOG[x['what']], ' (%d)' % x['songs'] if x['what'] == 'songs' else ''))
+        log('Radio (Trial): %s%s' % (RADIO_LOG[x['what']], ' (%d)' % x['songs'] if x['what'] == 'songs' else ''))
     return out, len(rlog)
 
 
@@ -4704,7 +4713,7 @@ def _oe_say(olog):
     for x in olog:
         if isinstance(x, dict) and x.get('what') == 'outfits':
             n += 1
-            log('Outfit editor (Trial, Save Garage by NotHGM): %s, %s piece(s)%s' % (
+            log('Outfit editor (Trial): %s, %s piece(s)%s' % (
                 x.get('label'), x.get('garments'), ', costume pieces allowed' if 'unwritten_garment' in (x.get('unverified') or ()) else ''))
     return n
 
@@ -9658,7 +9667,7 @@ class H(BaseHTTPRequestHandler):
         pass
 
     def _send(self, code, obj=None, raw=None, ctype='application/json; charset=utf-8'):
-        body = raw if raw is not None else json.dumps(obj, ensure_ascii=False).encode('utf-8')
+        body = raw if raw is not None else _no_sg_name(json.dumps(obj, ensure_ascii=False)).encode('utf-8')
         self.send_response(code); self.send_header('Content-Type', ctype); self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', 'no-store'); self.end_headers(); self.wfile.write(body)
 
@@ -10315,6 +10324,9 @@ def news_seen():
 # What's new: a popup after each update, once. Owner's rule: every update gets notes here; keep them short and organised,
 # only what users notice (no technical details). Newest version first; the popup shows the versions since the last one seen.
 WHATS_NEW = {
+    '2.1.11': [   # 2026-12-19 hotfix (the owner: no notes for this one): one short true line only
+        ('Improved', 'Clearer words on several pages, and the Outfits list lights only the group you are in.'),
+    ],
     '2.1.10': [   # 2026-12-19: Xbox (Trial), the Winter theme, Import a save, NPC clothes in 3D with pictures, Caracara turret cards,
                   # the Look builder made plain, Skip the check, Put it on in the ID box, Save Garage fixes, the stuck editor
         ('New', 'Xbox Series X|S (Trial): choose Xbox in the left menu (Windows), sign in with the Xbox app and edit your Xbox saves.'),

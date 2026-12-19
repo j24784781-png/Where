@@ -5,7 +5,7 @@
   const COPY = {
     en: {
       lpHairNote: 'While it is on, the Hair editor may not change this hair. Take it off first.',
-      lpTitle: 'From other characters', lpCredit: 'Credit: NotHGM.', lpLoading: 'Reading the parts…', lpCantRead: 'The parts of this save cannot be read.',
+      lpTitle: 'From other characters', lpLoading: 'Reading the parts…', lpCantRead: 'The parts of this save cannot be read.',
       lpAbout: 'One part of another character on {who}: hair, beard, brows, lashes or tattoos. Face and body stay {who}’s own. Not tried in the game yet, unless a card says so.',
       lpNow: 'On {who} now', lpAdd: 'Add to {who}', lpSearch: 'Search by character', lpNone: 'Nothing found.', lpMoreN: 'Show {n} more',
       lpKhair: 'Hair', lpKbeard: 'Beard', lpKbrows: 'Brows', lpKlashes: 'Lashes', lpKtattoos: 'Tattoos and skin marks', lpKskin: 'Skin details',
@@ -23,7 +23,7 @@
     },
     zh: {
       lpHairNote: '戴着它时，发型编辑器可能无法更改这个头发。请先取下。',
-      lpTitle: '来自其他角色', lpCredit: '鸣谢：NotHGM。', lpLoading: '正在读取部件…', lpCantRead: '无法读取这个存档的部件。',
+      lpTitle: '来自其他角色', lpLoading: '正在读取部件…', lpCantRead: '无法读取这个存档的部件。',
       lpAbout: '把其他角色的一个部件放到{who}身上：头发、胡子、眉毛、睫毛或纹身。脸和身体仍是{who}自己的。除非卡片另有说明，尚未在游戏里试过。',
       lpNow: '{who}现在的', lpAdd: '添加给{who}', lpSearch: '按角色搜索', lpNone: '没有找到。', lpMoreN: '再显示 {n} 个',
       lpKhair: '头发', lpKbeard: '胡子', lpKbrows: '眉毛', lpKlashes: '睫毛', lpKtattoos: '纹身和皮肤痕迹', lpKskin: '皮肤细节',
@@ -41,7 +41,7 @@
     },
     'zh-TW': {
       lpHairNote: '戴著它時，髮型編輯器可能無法變更這個頭髮。請先取下。',
-      lpTitle: '來自其他角色', lpCredit: '鳴謝：NotHGM。', lpLoading: '正在讀取部件…', lpCantRead: '無法讀取這個存檔的部件。',
+      lpTitle: '來自其他角色', lpLoading: '正在讀取部件…', lpCantRead: '無法讀取這個存檔的部件。',
       lpAbout: '把其他角色的一個部件放到{who}身上：頭髮、鬍子、眉毛、睫毛或刺青。臉和身體仍是{who}自己的。除非卡片另有說明，尚未在遊戲裡試過。',
       lpNow: '{who}現在的', lpAdd: '新增給{who}', lpSearch: '按角色搜尋', lpNone: '沒有找到。', lpMoreN: '再顯示 {n} 個',
       lpKhair: '頭髮', lpKbeard: '鬍子', lpKbrows: '眉毛', lpKlashes: '睫毛', lpKtattoos: '刺青和皮膚痕跡', lpKskin: '皮膚細節',
@@ -59,7 +59,7 @@
     },
     ja: {
       lpHairNote: 'これを着けている間、ヘアエディターではこの髪を変えられないことがあります。先に外してください。',
-      lpTitle: 'ほかのキャラクターから', lpCredit: 'クレジット：NotHGM。', lpLoading: 'パーツを読み込み中…', lpCantRead: 'このセーブのパーツを読み込めません。',
+      lpTitle: 'ほかのキャラクターから', lpLoading: 'パーツを読み込み中…', lpCantRead: 'このセーブのパーツを読み込めません。',
       lpAbout: 'ほかのキャラクターのパーツを1つ{who}に：髪、ひげ、眉、まつげ、タトゥー。顔と体は{who}のままです。カードに書かれていない限り、ゲームでは未確認です。',
       lpNow: '{who}の今', lpAdd: '{who}に追加', lpSearch: 'キャラクターで検索', lpNone: '見つかりません。', lpMoreN: 'さらに {n} 件表示',
       lpKhair: '髪', lpKbeard: 'ひげ', lpKbrows: '眉', lpKlashes: 'まつげ', lpKtattoos: 'タトゥーと肌の跡', lpKskin: '肌のディテール',
@@ -77,7 +77,7 @@
     },
     ko: {
       lpHairNote: '이걸 착용하는 동안 헤어 편집기로 이 머리를 바꾸지 못할 수 있어요. 먼저 벗기세요.',
-      lpTitle: '다른 캐릭터에게서', lpCredit: '크레딧: NotHGM.', lpLoading: '파츠를 읽는 중…', lpCantRead: '이 세이브의 파츠를 읽을 수 없어요.',
+      lpTitle: '다른 캐릭터에게서', lpLoading: '파츠를 읽는 중…', lpCantRead: '이 세이브의 파츠를 읽을 수 없어요.',
       lpAbout: '다른 캐릭터의 파츠 하나를 {who}에게: 머리, 수염, 눈썹, 속눈썹 또는 타투. 얼굴과 몸은 {who} 그대로예요. 카드에 적혀 있지 않으면 게임에서 아직 시험하지 않았어요.',
       lpNow: '지금 {who}', lpAdd: '{who}에게 추가', lpSearch: '캐릭터로 검색', lpNone: '찾지 못했어요.', lpMoreN: '{n}개 더 보기',
       lpKhair: '머리', lpKbeard: '수염', lpKbrows: '눈썹', lpKlashes: '속눈썹', lpKtattoos: '타투와 피부 자국', lpKskin: '피부 디테일',
@@ -95,7 +95,7 @@
     },
     es: {
       lpHairNote: 'Mientras esté puesto, el editor de pelo puede no cambiar este pelo. Quítalo primero.',
-      lpTitle: 'De otros personajes', lpCredit: 'Crédito: NotHGM.', lpLoading: 'Leyendo las partes…', lpCantRead: 'No se pueden leer las partes de esta partida.',
+      lpTitle: 'De otros personajes', lpLoading: 'Leyendo las partes…', lpCantRead: 'No se pueden leer las partes de esta partida.',
       lpAbout: 'Una parte de otro personaje en {who}: pelo, barba, cejas, pestañas o tatuajes. La cara y el cuerpo siguen siendo de {who}. Sin probar en el juego, salvo que la tarjeta lo diga.',
       lpNow: '{who} ahora', lpAdd: 'Añadir a {who}', lpSearch: 'Buscar por personaje', lpNone: 'No se encontró nada.', lpMoreN: 'Mostrar {n} más',
       lpKhair: 'Pelo', lpKbeard: 'Barba', lpKbrows: 'Cejas', lpKlashes: 'Pestañas', lpKtattoos: 'Tatuajes y marcas de piel', lpKskin: 'Detalles de piel',
@@ -113,7 +113,7 @@
     },
     'pt-BR': {
       lpHairNote: 'Enquanto estiver em uso, o editor de cabelo pode não mudar este cabelo. Tire primeiro.',
-      lpTitle: 'De outros personagens', lpCredit: 'Crédito: NotHGM.', lpLoading: 'Lendo as partes…', lpCantRead: 'Não dá para ler as partes deste save.',
+      lpTitle: 'De outros personagens', lpLoading: 'Lendo as partes…', lpCantRead: 'Não dá para ler as partes deste save.',
       lpAbout: 'Uma parte de outro personagem em {who}: cabelo, barba, sobrancelhas, cílios ou tatuagens. Rosto e corpo continuam de {who}. Não testado no jogo, a não ser que o cartão diga.',
       lpNow: '{who} agora', lpAdd: 'Adicionar a {who}', lpSearch: 'Buscar por personagem', lpNone: 'Nada encontrado.', lpMoreN: 'Mostrar mais {n}',
       lpKhair: 'Cabelo', lpKbeard: 'Barba', lpKbrows: 'Sobrancelhas', lpKlashes: 'Cílios', lpKtattoos: 'Tatuagens e marcas na pele', lpKskin: 'Detalhes da pele',
@@ -131,7 +131,7 @@
     },
     de: {
       lpHairNote: 'Solange es getragen wird, kann der Haar-Editor diese Haare evtl. nicht ändern. Erst abnehmen.',
-      lpTitle: 'Von anderen Figuren', lpCredit: 'Credit: NotHGM.', lpLoading: 'Teile werden gelesen…', lpCantRead: 'Die Teile dieses Spielstands können nicht gelesen werden.',
+      lpTitle: 'Von anderen Figuren', lpLoading: 'Teile werden gelesen…', lpCantRead: 'Die Teile dieses Spielstands können nicht gelesen werden.',
       lpAbout: 'Ein Teil einer anderen Figur an {who}: Haare, Bart, Brauen, Wimpern oder Tattoos. Gesicht und Körper bleiben {who}s eigene. Noch nicht im Spiel getestet, außer die Karte sagt es.',
       lpNow: '{who} jetzt', lpAdd: 'Zu {who} hinzufügen', lpSearch: 'Nach Figur suchen', lpNone: 'Nichts gefunden.', lpMoreN: '{n} weitere zeigen',
       lpKhair: 'Haare', lpKbeard: 'Bart', lpKbrows: 'Brauen', lpKlashes: 'Wimpern', lpKtattoos: 'Tattoos und Hautmale', lpKskin: 'Hautdetails',
@@ -149,7 +149,7 @@
     },
     fr: {
       lpHairNote: 'Tant qu’il est porté, l’éditeur de coiffure peut ne pas changer ces cheveux. Retirez-le d’abord.',
-      lpTitle: 'D’autres personnages', lpCredit: 'Crédit : NotHGM.', lpLoading: 'Lecture des parties…', lpCantRead: 'Les parties de cette sauvegarde ne peuvent pas être lues.',
+      lpTitle: 'D’autres personnages', lpLoading: 'Lecture des parties…', lpCantRead: 'Les parties de cette sauvegarde ne peuvent pas être lues.',
       lpAbout: 'Une partie d’un autre personnage sur {who} : cheveux, barbe, sourcils, cils ou tatouages. Le visage et le corps restent ceux de {who}. Pas encore testé en jeu, sauf si la carte le dit.',
       lpNow: '{who} maintenant', lpAdd: 'Ajouter à {who}', lpSearch: 'Chercher par personnage', lpNone: 'Rien trouvé.', lpMoreN: 'Afficher {n} de plus',
       lpKhair: 'Cheveux', lpKbeard: 'Barbe', lpKbrows: 'Sourcils', lpKlashes: 'Cils', lpKtattoos: 'Tatouages et marques de peau', lpKskin: 'Détails de peau',
@@ -167,7 +167,7 @@
     },
     ru: {
       lpHairNote: 'Пока это надето, редактор причёсок может не менять эти волосы. Сначала снимите.',
-      lpTitle: 'От других персонажей', lpCredit: 'Благодарность: NotHGM.', lpLoading: 'Чтение частей…', lpCantRead: 'Не удаётся прочитать части этого сохранения.',
+      lpTitle: 'От других персонажей', lpLoading: 'Чтение частей…', lpCantRead: 'Не удаётся прочитать части этого сохранения.',
       lpAbout: 'Одна часть другого персонажа на {who}: волосы, борода, брови, ресницы или татуировки. Лицо и тело остаются своими. Не проверено в игре, если на карточке не сказано иное.',
       lpNow: '{who} сейчас', lpAdd: 'Добавить: {who}', lpSearch: 'Поиск по персонажу', lpNone: 'Ничего не найдено.', lpMoreN: 'Показать ещё {n}',
       lpKhair: 'Волосы', lpKbeard: 'Борода', lpKbrows: 'Брови', lpKlashes: 'Ресницы', lpKtattoos: 'Татуировки и отметины', lpKskin: 'Детали кожи',

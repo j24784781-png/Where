@@ -109,7 +109,7 @@
     if (g) {
       const k = window.BodyCode.count(g.shape), parts = [k ? ['body', say(host, 'bcSliders', {n: k})] : null, own && g.hair ? ['hair', hairWord(host, g)] : null, own && g.tattoos.length ? ['ink', say(host, 'bcTattoos', {n: g.tattoos.length})] : null].filter(Boolean);
       const some = parts.some(([key]) => S.take[key]), name = g.name || say(host, g.who === null ? 'bcGot' : 'bcGotFor', {who: host.who[g.who ?? n]});
-      const sub = [g.kind === 'sg' ? 'Save Garage' : 'Astra XO', g.name && g.who !== null ? host.who[g.who] : ''].filter(Boolean).join(' · ');
+      const sub = [g.kind === 'sg' ? 'SGBODY1' : 'Astra XO', g.name && g.who !== null ? host.who[g.who] : ''].filter(Boolean).join(' · ');
       card = `<div class="bc-got" id="bc-got"><p class="bc-got-h"><b>${host.esc(name)}</b> <small>${host.esc(sub)}</small></p>`
         + (parts.length > 1 ? `<div class="bc-opts" role="group" aria-label="${x(host, 'bcTake')}">${parts.map(([key, word]) => sw(host, 'bd-take-' + key, S.take[key], word)).join('')}</div>` : `<p class="small">${host.esc(parts[0]?.[1] || '')}</p>`)
         + (own ? '' : `<p class="bd-note small">${x(host, 'bcOther', {who: host.who[g.who]})} <button type="button" class="bd-link" id="bc-other" data-action="bdWho" data-who="${g.who}">${x(host, 'bcGoTo', {who: host.who[g.who]})}</button></p>`)

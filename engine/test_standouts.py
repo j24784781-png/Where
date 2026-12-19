@@ -44,7 +44,7 @@ def main():
     check(len(S) == 53 and [x['name'] for x in meta['skipped']] == ['Bourbon Windsor'],
           'A 53 of Save Garage 1.55.0\'s 54 standouts (the Bourbon Windsor: no build of its model here)', len(S))
     check(meta['source']['version'] == '1.55.0' and re.fullmatch(r'[0-9a-f]{40}', meta['source']['commit'] or '')
-          and meta['source']['licence'] == 'GPL-3.0' and meta['credit'] == nv.SO_CREDIT == 'DKSus17 via Save Garage',
+          and meta['source']['licence'] == 'GPL-3.0' and meta['credit'] == nv.SO_CREDIT == 'DKSus17',
           'A source, commit, licence and the photo label recorded')
     check(all(x['spec'] == money.joaat(x['model_id'] + '_base_spec') & M32
               and x['item'] == money.joaat('vehiclespec_%s_base_spec_item' % x['model_id']) & M32

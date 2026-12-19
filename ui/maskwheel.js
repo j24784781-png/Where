@@ -76,7 +76,7 @@ window.MaskWheel = ctx => {
   function pane() {
     if (!file()) return '';
     void load();
-    const head = `<div class="pk-head"><h3>${esc(t('mwTitle'))}</h3>${trial()}<small class="muted">${esc(t('mwCredit'))}</small></div>`
+    const head = `<div class="pk-head"><h3>${esc(t('mwTitle'))}</h3>${trial()}</div>`
       + `<p class="small">${esc(t('mwWhat'))}</p><p class="small mw-tip"><b>${esc(t('mwTipHead'))}</b> ${esc(t('mwTip'))}</p>`;
     const wrap = x => `<section class="group mw" id="mask-wheel">${head}${x}</section>`;
     if (S.loading || (!S.data && !S.error)) return wrap(`<p class="muted small">${esc(t('mwLoading'))}</p>`);

@@ -839,7 +839,7 @@ def _range_cheats(b):
         if not _has_cheat_set(s):
             return b, []
         return b, [{'what': 'range_cheats', 'skipped': 'cheats_layout', 'confidence': 'experimental',
-                    'label': 'Range cheats not unlocked: the save’s cheat list isn’t in the layout Save Garage knows',
+                    'label': 'Range cheats not unlocked: the save’s cheat list isn’t in the layout this editor knows',
                     'cheats': [challenges.BY_UNLOCK[u][0] for u, _ in due]}]
     medal = {fl.hexid(u): m for u, m in due}
     return out, [dict(x, source='shootingranges', medal=medal.get(x.get('id')), at=RANGE_CHEAT_AT, confidence='experimental')

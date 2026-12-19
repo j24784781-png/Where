@@ -53,11 +53,11 @@
 .oz-pane{min-width:0}
 .oz-bx .bx-cat>span{min-width:0}
 /* the community's outfits: the first group, a little gold */
-.bx-cat.oz-ready{min-height:58px;margin:3px 0 7px;background:linear-gradient(100deg,rgba(255,190,90,.20),rgba(255,46,136,.16));box-shadow:inset 0 0 0 1px rgba(255,200,107,.46)}
+.bx-cat.oz-ready{min-height:58px;margin:3px 0 7px}   /* 2.1.11 (the owner): looks like the other rows until picked, so only the open group is lit */
 .bx-cat.oz-ready .ico{color:var(--gold)}
 .bx-cat.oz-ready em{display:block;margin-top:3px;font:650 12px/1.15 var(--font-ui);font-style:normal;color:var(--sun);opacity:.92}
 .bx-cat.oz-ready small{color:var(--sun)}
-.bx-cat.oz-ready:hover{background:linear-gradient(100deg,rgba(255,190,90,.30),rgba(255,46,136,.24))}
+.bx-cat.oz-ready:hover{background:rgba(255,190,90,.10)}
 .bx-cat.oz-ready.on{background:linear-gradient(100deg,#ff2e88,#ff7a45 62%,#ffb45e);color:var(--dark);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 12px 24px -12px rgba(255,110,80,.95)}
 .bx-cat.oz-ready.on :is(.ico,em,small){color:var(--dark);opacity:1}
 .oz-top .bx-chip:has(.ico){padding-left:13px}

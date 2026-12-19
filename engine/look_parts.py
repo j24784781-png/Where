@@ -114,7 +114,7 @@ SETS = ('tattoos', 'skin')
 FIT = {'lucia': 'fr1', 'jason': 'mr1'}
 W = '%08x' % CL.WORN
 PTR = {CL.K_ACTIVE: W, CL.K_LAST: W}
-CREDIT = 'Credit: NotHGM.'
+CREDIT = ''
 
 
 class PartsError(Exception):

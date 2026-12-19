@@ -345,7 +345,7 @@
         + `<div class="ch-bactions"><button type="button" class="ch-more" id="ch-breset-${n}" data-action="chBodyReset" data-who="${n}" title="${esc(resetText)}" ${canReset && !ctx.blocked() ? '' : 'disabled'}>${xb('bReset')}</button><button type="button" class="ch-more" id="ch-bundo-${n}" data-action="chBodyUndo" data-who="${n}" ${(b.reset || Object.keys(b.picks).length) && !ctx.blocked() ? '' : 'disabled'}>${xb('bUndoAll')}</button></div>`
         + (to ? `<p class="muted small" id="ch-breset-say-${n}">${resetText}</p>` : '')
         + `<div class="ch-bcode"><label for="ch-bcode-${n}">${xb('bCode')}</label><input type="text" class="ch-q" id="ch-bcode-${n}" maxlength="${8 + 64 * 9}" autocomplete="off" spellcheck="false" placeholder="SGBODY1-…" value="${esc(b.code || code(n))}" ${off ? 'disabled' : ''}><button type="button" class="ch-more" id="ch-bcode-use-${n}" data-action="chBodyCode" data-who="${n}" ${off ? 'disabled' : ''}>${xb('bCodeUse')}</button>${b.bad ? `<p class="ch-held small" role="alert">${xb('bCodeBad')}</p>` : ''}<p class="muted small">${xb('bCodeHint')}</p></div>`
-        + `<p class="ch-credit small" id="ch-bcredit-${n}">${xb('bCredit')}</p></div>`;
+        + `</div>`;
     }
     function bodyClick(action, el) {
       const n = Number(el?.dataset?.who), b = B[n];

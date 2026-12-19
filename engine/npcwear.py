@@ -132,7 +132,7 @@ GROUPS = (('tops', ('025dd593', 'f3c4b861', '1023711e')), ('jackets', ('106d71ba
           ('glasses', ('671df70d',)), ('jewellery', ('a94cdcc3', '5f8d7725', '01add2ee', '0c065c44', '259c49af')),
           ('gloves', ('f5da1b9e',)), ('under', ('3edc3c10', '75eb6957')), ('armour', ('9fd13851',)))
 GROUP_OF = {s: g for g, ss in GROUPS for s in ss}
-CREDIT = 'VIce Studio by Loomirr (GPL-3.0); wearers: Save Garage by NotHGM (GPL-3.0)'
+CREDIT = 'VIce Studio by Loomirr (GPL-3.0)'
 HEX = re.compile(r'[0-9a-f]{8}')
 KIT_FIRST = re.compile(rb'\{"\$0x65121749":\{"\$data":"0x[0-9a-f]{8}"\}')   # a cache entry starts with its kit (charlooks._kitid)
 _RECS = {}

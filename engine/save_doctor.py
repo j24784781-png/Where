@@ -1059,7 +1059,7 @@ def fix(b, ids, room=None):
         out, log = fix(b2, rest, room) if rest else (b2, [])
         return out, [{'what': 'doctor', 'kind': 'broken', 'id': p['id'], 'part': p['what'], 'inv': p['inv'], 'n': p['n'],
                       'trial': True, 'line': 'inventory %d repaired (%s: %d; rows written twice, Items listed twice or rows '
-                      'under a container that is gone; Save Garage invrepair)' % (p['inv'], p['what'], p['n'])}
+                      'under a container that is gone)' % (p['inv'], p['what'], p['n'])}
                      for p in inv_fix] + log
     ents, secs, gaps, head, tail = M._load(b)
     i_inv, i_veh = M._sec(ents, M.SEC_INV), M._sec(ents, M.SEC_VEH)

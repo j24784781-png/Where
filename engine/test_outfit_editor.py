@@ -151,7 +151,8 @@ if wrote:
     app.log = lambda m: logs.append(m)
     try:
         nb3, n3 = app._oe_apply(b, edit)
-        check(nb3 == nb and n3 == 1 and any('Outfit editor (Trial, Save Garage by NotHGM)' in m for m in logs), 'E. _oe_apply: same bytes, 1 slot, a log line crediting Save Garage')
+        check(nb3 == nb and n3 == 1 and any('Outfit editor (Trial): ' in m for m in logs)
+              and not any('Save Garage' in m or 'NotHGM' in m for m in logs), 'E. _oe_apply: same bytes, 1 slot, its log line (no Save Garage name in it)')
         check(app._oe_apply(b, None) == (b, 0), 'E. no outfit edit: nothing changes')
         try:
             app._oe_apply(b, {who: {'slots': {slot: {'kits': kits}}}})
