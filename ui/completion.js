@@ -62,7 +62,8 @@ window.CompletionTab = ctx => {
   const meExp = k => !(ME_TESTED.has(k) || S.C?.missedEvents?.events?.find(e=>e.key === k)?.status === 'tested');
   // 2026-12-11 his two undo repairs (sgx/collectibles2.py WYMAN'S SHELLS and HIDEOUT WATCHES), experiments: the
   // experiment name his apply wants with each, as his page sends it
-  const REPAIR = {wyman_shells:'wymanshells', hideout_watches:'hideoutwatches', cards_back:'cardsback'};   // 1.2.7: CARDS BACK (#121)
+  const REPAIR = {wyman_shells:'wymanshells', hideout_watches:'hideoutwatches', cards_back:'cardsback',   // 1.2.7: CARDS BACK (#121)
+    magazine_styles_unlock:'magstyleunlock', magazine_styles_back:'magstylesback'};   // 2026-12-18: his MAGAZINE STYLES (1.57.0)
   const STUNT_TICK = {jumps:'challenges', base:'basePar'};                        // 1.2.7: the tick each stunt type has on the map (#231)
   const FEAT_ALL = {discovery:{categories:'all'}, gyms:{gyms:'all'}, activities:{spots:'all', character:'lucia'},
     hoops:{hoops:'all', scored:true, county_counters:'update'}, vehicles:{count:'min'}, challenges:{categories:'all'}};
@@ -116,7 +117,7 @@ window.CompletionTab = ctx => {
   // 1.2.7 sets: his CARD SETS (one player per set left on the map, the cards given to a pocket: 'give' goes with it)
   const cardOpt = () => S.card ||= {give:false, sets:false, who:S.C?.collectibles?.categories?.find(c=>c.key === 'cards')?.activeCharacter === 'jason' ? 'jason' : 'lucia'};
   function setColl(cats, rep = S.P.collectibles?.repair || []) {
-    const o = cardOpt(), cur = [...new Set(cats)], R = [...new Set(rep)].filter(r=>REPAIR[r] && (r !== 'cards_back' || (S.cb.size && !cur.includes('cards'))));
+    const o = cardOpt(), cur = [...new Set(cats)], R = [...new Set(rep)].filter(r=>REPAIR[r] && (r !== 'cards_back' || (S.cb.size && !cur.includes('cards'))) && (r !== 'magazine_styles_back' || (!cur.includes('magazinestyles') && !rep.includes('magazine_styles_unlock'))));
     if (!cur.length && !R.length) { delete S.P.collectibles; return; }
     const sets = o.sets && cur.includes('cards'), exp = cur.filter(k=>EXP_COLL.includes(k)).concat(R.map(r=>REPAIR[r]), sets ? ['cardsets'] : []), give = (o.give || sets) && cur.includes('cards');
     S.P.collectibles = {categories:cur, card_items:o.give || sets ? 'give' : 'skip', watch_items:'skip', ...(give ? {card_character:o.who} : {}), ...(sets ? {cards:'sets_but_one'} : {}), ...(exp.length ? {experimental:exp} : {}), ...(R.length ? {repair:R} : {}),
@@ -137,6 +138,7 @@ window.CompletionTab = ctx => {
     if (!REPAIR[key]) return;
     const R = new Set(S.P.collectibles?.repair || []);
     if (on) R.add(key); else R.delete(key);
+    if (on && key.startsWith('magazine_styles_')) R.delete(key === 'magazine_styles_back' ? 'magazine_styles_unlock' : 'magazine_styles_back');   // 2026-12-18: one or the other (his rule)
     setColl(S.P.collectibles?.categories || [], [...R]);
   }
   function pickColl(key, on) {
@@ -265,7 +267,10 @@ window.CompletionTab = ctx => {
     // "whose pocket" out of the Review; it has its own line now)
     if (P.collectibles) add('collectibles', [...P.collectibles.categories.map(k=>t('cxK_' + k)), ...(P.collectibles.card_character ? [`${t('cxWho')}: ${P.collectibles.card_character === 'jason' ? 'Jason' : 'Lucia'}`] : []),
       ...(P.collectibles.cards ? [`${t('cxZSets')} (${t('cxExpTag')})`] : []),
-      ...(P.collectibles.repair || []).map(r=>r === 'cards_back' ? `${tv('cxZBackRv', {n:(P.collectibles.card_sets || []).length})} (${t('cxExpTag')})` : `${t(r === 'wyman_shells' ? 'cxRepRvW' : 'cxRepRvH')} (${t('cxExpTag')})`)]);
+      ...(P.collectibles.repair || []).map(r=>r === 'cards_back' ? `${tv('cxZBackRv', {n:(P.collectibles.card_sets || []).length})} (${t('cxExpTag')})`
+        : r === 'magazine_styles_unlock' ? `${tv('cxZMagURv', {n:C.collectibles?.repairs?.magazineStyles?.toUnlock || 0})} (${t('cxExpTag')})`   // 2026-12-18 MAGAZINE STYLES
+        : r === 'magazine_styles_back' ? `${tv('cxZMagBRv', {n:(C.collectibles?.repairs?.magazineStyles?.swept?.tattoo || []).length})} (${t('cxExpTag')})`
+        : `${t(r === 'wyman_shells' ? 'cxRepRvW' : 'cxRepRvH')} (${t('cxExpTag')})`)]);
     if (cheatsAll() || P.cheats?.story_flag) add('cheats', [...(cheatsAll() ? [tv('cxChAll', {n:C.cheats?.cheats?.length || 62})] : []), ...(P.cheats.story_flag ? [t('cxChFlag')] : [])]);
     if (P.missedEvents) add('missedEvents', Object.keys(P.missedEvents).map(k=>{ const s = C.missedEvents?.events?.find(e=>e.key === k)?.name || k; return meExp(k) ? expTag(s) : s; }));
     // 1.2.7: the extras, each by its name; the experiments say so
@@ -548,7 +553,16 @@ window.CompletionTab = ctx => {
       control({id:'rep-' + k, picked:on.has(k), will:'cxRepWill', undo:'cxRepairUndo', add:'cxRepair', data:{v:k}, label}), '', on.has(k));
     const n = R.wyman_shells.length;
     return one('wyman_shells', 'cxRepW', `${x('cxRepWD')} ${x(n === 1 ? 'cxRepW1' : 'cxRepWN', {n:money(n), of:15})} ${x('cxRepWRisk')}`, 'cxRepWDo')
-      + one('hideout_watches', 'cxRepH', `${x('cxRepHD')} ${esc(R.hideout_watches.map(h=>h.name || h.owner).join(', '))}. ${x('cxRepHWhy')} ${x('cxRepHRisk')}`, 'cxRepHDo') + cardsBack(C, on);
+      + one('hideout_watches', 'cxRepH', `${x('cxRepHD')} ${esc(R.hideout_watches.map(h=>h.name || h.owner).join(', '))}. ${x('cxRepHWhy')} ${x('cxRepHRisk')}`, 'cxRepHDo') + cardsBack(C, on) + magRows(C, on);
+  }
+  // 2026-12-18 his MAGAZINE STYLES repairs (1.57.0, f04a4d8): the salon styles of the groups an older edit marked found, or the tattoo
+  // magazines a bulk edit marked put back on the map (his default group). One at a time, never with the magazine styles marked
+  function magRows(C, on) {
+    const M = C.repairs?.magazineStyles || {}, n = Number(M.toUnlock) || 0, back = (M.swept?.tattoo || []).length, marking = (S.P.collectibles?.categories || []).includes('magazinestyles');
+    const ctl = (k, other, label, vars) => on.has(k) ? control({id:'rep-' + k, picked:true, will:'cxRepWill', undo:'cxRepairUndo', data:{v:k}})
+      : (on.has(other) || (k === 'magazine_styles_back' && marking)) ? `<span class="cx-why">${x('cxZMagNot')}</span>` : btn(x(label, vars), 'cxRepair', {v:k}, '', false, 'cx-b-rep-' + k);
+    return (n && !M.problem ? row(`${x('cxZMagU')} ${pill(x('cxExpTag'), 'exp')}`, `${x('cxZMagUD')} ${x('cxZMagRisk')}`, ctl('magazine_styles_unlock', 'magazine_styles_back', 'cxZMagUDo', {n:money(n)}), '', on.has('magazine_styles_unlock')) : '')
+      + (back ? row(`${x('cxZMagB')} ${pill(x('cxExpTag'), 'exp')}`, `${x('cxZMagBD', {n:money(back)})} ${x('cxZMagRisk')}`, ctl('magazine_styles_back', 'magazine_styles_unlock', 'cxZMagBDo'), '', on.has('magazine_styles_back')) : '');
   }
   // 1.2.7 his CARDS BACK (#121): for each set ticked, one player's bulk-marked cards back to never found
   function cardsBack(C, on) {

@@ -291,16 +291,18 @@
   // ---- clothes over clothes, the depth (Save Garage 1.63.1 layering(), changed): each piece shown is drawn INSET further
   // from the camera for every layer of clothing over it (a piece covers another when it gives a mask for that one's
   // layer), at most INSET_MAX; the body one step under the deepest piece that covers its layer. Answers Map(material ->
-  // metres); Save Garage moves the vertices in a shader, here the stage gives each material a depth offset
+  // metres); Save Garage moves the vertices in a shader, here the stage gives each material a depth offset.
+  // 2.1.11: opt.flat(key) true: a small piece that sits on the skin (glasses, earrings, rings, a chain, a watch) is never put
+  // deeper: 2 cm behind its place, a pair of glasses went behind the face and was not seen (a T-shirt's masks name their layer)
   const INSET = 0.006, INSET_MAX = 0.015;
   function layers(v, opt = {}) {
-    const step = opt.inset || INSET, most = opt.most || INSET_MAX, out = new Map();
+    const step = opt.inset || INSET, most = opt.most || INSET_MAX, out = new Map(), flat = typeof opt.flat === 'function' ? opt.flat : () => false;
     const list = [];
-    for (const s of v.slots.values()) if (!s.hidden && s.layer) list.push({s, layer: s.layer, hides: (s.hides || []).filter(realMask).map(h => h[0]), up: 0});
+    for (const [k, s] of v.slots) if (!s.hidden && s.layer) list.push({s, layer: s.layer, hides: (s.hides || []).filter(realMask).map(h => h[0]), up: 0, flat: !!flat(k)});
     const covers = (a, layer) => a.hides.includes(layer);
     for (let n = 0; n < list.length; n++) {
       let moved = false;
-      for (const a of list) for (const b of list) if (a !== b && covers(a, b.layer) && b.up < a.up + 1) { b.up = Math.min(a.up + 1, 3); moved = true; }
+      for (const a of list) for (const b of list) if (a !== b && !b.flat && covers(a, b.layer) && b.up < a.up + 1) { b.up = Math.min(a.up + 1, 3); moved = true; }
       if (!moved) break;
     }
     const set = (m, x) => { if (m && (!out.has(m) || out.get(m) < x)) out.set(m, x); };

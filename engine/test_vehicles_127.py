@@ -183,9 +183,12 @@ if b_t is not None:
     ok = True
     for p in tr:
         r = st0['row_keys'].index(int(p['id'].split(':')[1], 16))
+        _, had = nv._rows_under(st0, r)
         _, under = nv._rows_under(st1, r)
-        ok = ok and [x[:4] for x in under or []] == [(nv.TRUNK_ITEM[p['size']] & M32, TRUNK, 1, False)]
-    check(ok, 'after the fix each car has exactly its model\'s trunk row under it')
+        # 2026-12-18: a Garage copy with its donor's rows and no trunk (the Emerus, Save Garage #283) is found too: it keeps
+        # those rows, and the trunk row comes after them
+        ok = ok and [x[:4] for x in under or []] == [x[:4] for x in had or []] + [(nv.TRUNK_ITEM[p['size']] & M32, TRUNK, 1, False)]
+    check(ok, 'after the fix each car has exactly its model\'s trunk row under it (after the rows it had: a Garage copy\'s donor rows)')
     e0, s0 = money._load(b_t)[:2]
     e1, s1 = money._load(out)[:2]
     other = [i for i in range(len(s0)) if i != money._sec(e0, money.SEC_INV) and s0[i] != s1[i]]
@@ -316,9 +319,12 @@ if b5 is not None:
         _, u = nv._rows_under(st1, r)
         under[r] = u
     parents = set(money._data(st1['invs'][0][money.K_PARENTS]))
-    trunks = [x for u in under.values() for x in u or [] if x[1] == TRUNK]
-    check(len(trunks) == 2 and not any(x[4] in parents for x in trunks),
-          'the Elegy and the Montagne XL copies keep their trunk row, with no stash bag under it (1.2.6 copied 2 + 1 bags)')
+    per = [[x for x in under[r] or [] if x[1] == TRUNK] for r in sorted(under)]
+    # 2026-12-18 (Save Garage 281e81b, #283): the Emerus copy, whose donor has no trunk row, gets its model's (it had none)
+    check(len(per) == 3 and all(len(t) == 1 for t in per) and not any(x[4] in parents for t in per for x in t)
+          and per[0][0][0] == nv.TRUNK_ITEM[nv.trunk_size(newr[0]['model'])] & M32,
+          'the Elegy and the Montagne XL copies keep their trunk row, with no stash bag under it (1.2.6 copied 2 + 1 bags); '
+          'the Emerus copy gets its model\'s trunk row')
     money._verify_unlocks(inv_t, new_inv, veh_t, new_veh, cars=3)
     check(True, 'the copies pass the Garage copies\' own check')
 

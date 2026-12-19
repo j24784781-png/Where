@@ -36,6 +36,31 @@ two clocks. Newer: the page says so plainly with the PS5's time and makes the us
 Send anyway: consent for that very check). The engine refuses the upload otherwise (mysaves_check). A check counts
 CHECK_FOR seconds. The existing upload path is not changed: the same job_upload, its account and price checks.
 
+ONE RESTART? (2.1.10; a user: "I still have to restart the PS5", the owner asked for the check and the send in one PS5
+session.) PS5 Data Transfer cannot do that, so the check keeps its own restart and the page says it is normal (msCheck3,
+msCheckWhy). The PS5's save time is only in its own save list, and the PS5 gives that list only as the console that sends:
+after the power-button press (0x91 answers 33 until then; its data port opens only after it, dt_backend.open_data_channel)
+it is in Data Transfer mode, and it leaves that mode only by restarting (DisconnectPS5, dt_backend.disconnect_console). An
+upload is the other way round: the PS5 receives, asks this PC for its list and its files, and tells nothing of its own (in
+the 171 uploads logged on the owner's PC, 2026-11-25 to 12-19, it sent only 0x91 / 0x93 power requests, 0xA0, 0xA1, 0xB0
+(one same value in all), 0xB1, 0xB2 requests for this PC's list and files, 0x92 the speed test, 0xB5, 0xB3 and 0x94), and
+it restarts between the user's choice and the copying (0xB0, then 0x93 about 65 s later). dt_source only answers. The PS5
+never overwrites a save it has, so the user deletes it before the upload: a look from inside the upload would come after
+that delete, too late to keep newer progress. Before the power-button press the PS5 tells only its name, ID and firmware
+(discovery, pairing), and `skipPower` works only while an earlier press is still active.
+
+SKIP THE CHECK (2.1.10 Trial; the owner said yes, users complain about the two restarts): the check page also offers "Skip
+the check, I haven't played since <this copy's time>", with one line under it: progress after that is lost. Pressing it is
+the user's own word that the PS5 has nothing newer (skip): no PS5 read, and the Upload goes as after Send anyway, by the
+same _cleared rule and for CHECK_FOR (a check record of its own, verdict 'skipped', with Send anyway given for it). Offered
+only while no check answer is on the page, and never when this PC knows of newer progress on the PS5 (may_skip,
+_newer_known: a newer check of any copy of the kept save with no Upload of it since, also after Send again or Go back; a
+newer check of another kept save of the same PS5 user whose PS5 time is unknown or later than this copy's, with no Upload
+of that user since; or a download of this PS5 with this user's save time later than the copy's). Refused while a task
+runs, and when the page's copy or time is not the copy's now (a second window, an old phone page). It is said in the job
+log, kept in the copy's mysaves.json and written on the upload's History line (history_note). Nothing is deleted: every
+version stays on this PC, as for Send anyway.
+
 Read only on download folders, never written; every write is in a working copy, a new profile folder, a new ZIP or a
 Save Swap folder (job_swap_folder's own). The page's words are in ui/mysaves.locales.js; the page is ui/mysaves.js.
 """
@@ -666,6 +691,8 @@ def job_check(A):
     v = verdict(ps5, here, base)
     m = _json(sess / MARK)
     m['check'] = {'at': int(time.time()), 'verdict': v, 'ps5Saved': ps5, 'base': base, 'sent': sent}
+    if v == 'newer':            # 2.1.10: kept when Send again reopens this copy without its check (job_open): see _newer_known
+        m['newer'] = {'at': m['check']['at'], 'ps5Saved': ps5}
     m.pop('anyway', None)
     _write_json(sess / MARK, m)
     A.log({'none': 'My saves: your PS5 has no GTA VI save of this user now',
@@ -709,18 +736,136 @@ def anyway(A):
     return state_view(A)
 
 
+# ---- Skip the check (2.1.10 Trial; see SKIP THE CHECK at the top) ------------------------------------------------------------
+def skip_base(A, sess, m):
+    """(the time Skip the check is given for, the kept save's last Upload): this copy's base (_base: the download's PS5 save
+    time, or the last Upload of its kept save when later), else the time of the download it came from; None: no time known."""
+    base, sent = _base(A, sess, m)
+    if not base and DL_RE.fullmatch(str(m.get('root') or '')):
+        base = _name_time(m['root'])
+    return base, sent
+
+
+def _newer_known(A, sess, m, base, sent):
+    """What this PC already knows of newer progress on the PS5 than `base` for the kept save of the copy `sess` (review of
+    2.1.10): 'check' when a check of any copy of that kept save found the PS5 newer (with or without its time: its last check,
+    or the note job_check keeps, which survives Send again reopening the copy without its check, and Go back making a new
+    copy), and no Upload of that kept save came after it (`sent`); also 'check' when a copy of ANOTHER kept save of the same
+    PS5 user on this PS5 (another download of them) has such a check whose PS5 time is unknown or later than base + MARGIN,
+    and no Upload of that user (any of their kept saves) came after it (re-check of 002dcf8: two downloads at the same PS5
+    time); 'download' when a download of this PS5 (each one holds its save list) has this user's save time later than
+    base + MARGIN; '' when none."""
+    sess, root = Path(sess), str(m.get('root') or '')
+    owner, title = str(m.get('owner') or ''), str(m.get('title') or '')
+    rows, user_sent = [], 0                          # user_sent: the last Upload of this user on this PS5, any kept save
+    for s in sorted(sess.parent.iterdir()) if sess.parent.is_dir() else []:
+        work = WORK_RE.fullmatch(s.name) is not None
+        if not work and not DL_RE.fullmatch(s.name):
+            continue
+        k = (m if s == sess else _json(s / MARK)) if work else {}
+        who = k if work else _json(s / 'account.json')
+        mine = bool(owner) and str(who.get('owner') or '').lower() == owner.lower() and who.get('title') == title
+        if mine and (s / 'uploaded').exists():
+            user_sent = max(user_sent, _mtime(s / 'uploaded') or 0)
+        rows.append((s, work, k, mine))
+    for s, work, k, mine in rows:
+        if work:
+            same = k.get('root') == root
+            if not (same or mine):
+                continue
+            c, n = k.get('check'), k.get('newer')
+            for r in (c if isinstance(c, dict) and c.get('verdict') == 'newer' else None, n if isinstance(n, dict) else None):
+                at = (r or {}).get('at')
+                if not isinstance(at, (int, float)) or isinstance(at, bool):
+                    continue
+                if same and not (sent and sent >= at):
+                    return 'check'
+                p = _ok_time(A, r.get('ps5Saved'))
+                if not same and (p is None or not base or p > base + MARGIN) and not (user_sent and user_sent >= at):
+                    return 'check'
+        elif OWNER_RE.fullmatch(owner) and base:
+            t = _ps5_time(A, s / 'lib' / 'Transfer-Metadata' / 'metadata.db', owner, title)
+            if t and t > base + MARGIN:
+                return 'download'
+    return ''
+
+
+def may_skip(A, sess, m, base, sent, now=None):
+    """True when Skip the check may be offered and taken: a time to give it for, no check answered within CHECK_FOR (that
+    answer keeps its own page: nothing newer; newer or failed, each with its Send anyway), and nothing this PC knows says the
+    PS5 has progress newer than that time (_newer_known: a newer check of the kept save, a later download of this user)."""
+    now = time.time() if now is None else now
+    c = m.get('check') if isinstance(m.get('check'), dict) else None
+    if not base or (c and isinstance(c.get('at'), (int, float)) and 0 <= now - c['at'] < CHECK_FOR):
+        return False
+    return not _newer_known(A, sess, m, base, sent)
+
+
+STALE = 'This page was not up to date. Look at the save and its time again, then choose.'
+
+
+def skip(A, body=None):
+    """/api/mysaves_skip {copy, base}: Skip the check, for the working copy on the page (the user's own word that the PS5 has
+    nothing newer than skip_base). Noted as a check of its own (verdict 'skipped') with Send anyway given for it, so the Upload
+    goes by _cleared's one rule. Refused, with nothing written: while a task runs (busy); when the page's copy (state.mySaves
+    copy) or the time it showed (base) is not this copy's now (mysaves_stale: a second window, an old phone page); when
+    may_skip says no (mysaves_check)."""
+    body = body if isinstance(body, dict) else {}
+    sess, m = _cur(A)
+    if not m:
+        raise A.Fail('bad_request', 'Open a save from My saves first.')
+    if A.JOB.get('status') == 'running':
+        raise A.Fail('busy')
+    now = int(time.time())
+    base, sent = skip_base(A, sess, m)
+    shown = body.get('base')
+    if str(body.get('copy') or '') != '%s/%s' % (sess.parent.parent.name, sess.name) or isinstance(shown, bool) or shown != base:
+        raise A.Fail('mysaves_stale', STALE)
+    if not may_skip(A, sess, m, base, sent, now):
+        raise A.Fail('mysaves_check', CHECK_FIRST)
+    m['check'] = {'at': now, 'verdict': 'skipped', 'ps5Saved': None, 'base': base, 'sent': sent}
+    m['anyway'] = {'at': now, 'for': now, 'skip': True}
+    _write_json(sess / MARK, m)
+    A.log('My saves (Trial): Check my PS5 skipped by the user, who says nothing was played on the PS5 since %s. The PS5 was '
+          'not read; progress saved after that is replaced by this copy.' % time.strftime('%Y-%m-%d %H:%M', time.localtime(base)))
+    return state_view(A)
+
+
+def history_note(sess):
+    """For the History line of an upload (app.record_history): {'mySaves': 'checkSkipped'} when the working copy in `sess`
+    went up with its PS5 check skipped by the user, else {}. Never raises."""
+    try:
+        m = _json(Path(sess) / MARK)
+        c, a = m.get('check'), m.get('anyway')
+        if isinstance(c, dict) and isinstance(a, dict) and c.get('verdict') == 'skipped' and a.get('skip') is True and a.get('for') == c.get('at'):
+            return {'mySaves': 'checkSkipped'}
+    except Exception:                    # noqa: BLE001 - a History line, never a reason for it to fail
+        pass
+    return {}
+
+
 def state_view(A):
-    """state.mySaves (the public_state hook): the working copy on the page and its PS5 check, or None. Never raises."""
+    """state.mySaves (the public_state hook): the working copy on the page and its PS5 check, or None. Never raises.
+    2.1.10: 'skipped' (the check skipped by the user, cleared), 'copy' (this copy's id, which Skip the check sends back); while
+    the gate is closed also 'base' (the time Skip the check is given for, sent back too) and 'canSkip' (may_skip)."""
     try:
         sess, m = _cur(A)
         if not m:
             return None
         c = m.get('check') if isinstance(m.get('check'), dict) else None
         ok = _cleared(m)
-        return {'work': True, 'chain': '%s/%s' % (m.get('host'), m.get('root')), 'mode': m.get('mode'), 'made': m.get('made'),
-                'saved0': _ok_time(A, m.get('ps5Saved0')),
-                'check': {k: c.get(k) for k in ('at', 'verdict', 'ps5Saved', 'base')} if c else None, 'cleared': ok,
-                'anyway': ok and bool(c) and c.get('verdict') in ('newer', 'failed')}
+        v = {'work': True, 'chain': '%s/%s' % (m.get('host'), m.get('root')), 'mode': m.get('mode'), 'made': m.get('made'),
+             'saved0': _ok_time(A, m.get('ps5Saved0')),
+             'check': {k: c.get(k) for k in ('at', 'verdict', 'ps5Saved', 'base')} if c else None, 'cleared': ok,
+             'anyway': ok and bool(c) and c.get('verdict') in ('newer', 'failed'),
+             'skipped': ok and bool(c) and c.get('verdict') == 'skipped', 'copy': '%s/%s' % (sess.parent.parent.name, sess.name)}
+        if not ok:
+            try:
+                base, sent = skip_base(A, sess, m)
+                v.update(base=base, canSkip=may_skip(A, sess, m, base, sent))
+            except Exception:            # noqa: BLE001 - no Skip the check then; Check my PS5 as ever
+                v.update(base=None, canSkip=False)
+        return v
     except Exception:                    # noqa: BLE001
         return None
 
@@ -957,6 +1102,8 @@ def api(A, path, body, handler=None):
         return {'job': A.start_job('mysaves_check', lambda: job_check(A))}
     if path == '/api/mysaves_anyway':
         return anyway(A)
+    if path == '/api/mysaves_skip':                  # 2.1.10 Trial: Skip the check (the user's own word; skip)
+        return skip(A, body)
     if path in ('/api/mysaves_profile', '/api/mysaves_export'):
         if A.JOB['status'] == 'running':
             raise A.Fail('busy')

@@ -941,7 +941,7 @@ for item in re.findall(r"'([^';]+;[^';]+)'", block):
     a, b = item.split(';')
     win_data.add((a.replace('\\', '/'), b.replace('\\', '/')))
 win_data.discard(('astraxo_only.flag', '.'))            # the Astra XO flag: only the Windows build inside Astra XO has it
-win_hidden = set(re.findall(r"'--hidden-import',\s*'(\w+)'", ps))
+win_hidden = set(re.findall(r"'--hidden-import',\s*'([\w.]+)'", ps))     # 2.1.10: package modules too (xbox_cloud.controller ...)
 win_collect = set(re.findall(r"'--collect-all',\s*'(\w+)'", ps))
 win_exclude = set(re.findall(r"'--exclude-module',\s*'(\w+)'", ps))
 unix = text_of('tools/build_unix.sh')

@@ -47,8 +47,40 @@ def _ours(st, r, rec):
     return (rec['plate'] or '').startswith(nv.PLATE_PREFIX) or nv._ours(st, r, any_plate=True)
 
 
+_COPIES = {}
+
+
+def _copy_rows(st, r, rec, got):
+    """2026-12-18: the rows (item, slot, qty, flag) under a Garage copy money._add_cars wrote from an unlocks.json record
+    whose donor holds rows (the Emerus: 55 part rows, no trunk), or None for any other car. Such a copy keeps the donor's
+    plate, so _ours does not know it: its record is the donor's byte for byte but the record number (bytes 24-25, fresh
+    since 1.2.7), and the rows under it are exactly the donor's (tracker rows left out, as written), none at the trunk.
+    Review: the donor itself is a game car (the owner's Emerus 'FX7  50U' is in vehicles/save01 and save02, with that
+    very record and rows). A car whose record number and row cells are all the donor's (_add_cars writes bits 32 since
+    0.8.3 and a fresh number since 1.2.7) is that car, or a copy too old to tell from it: never listed."""
+    if not _COPIES:
+        cells = {k: (name, enc) for k, name, enc in nv.VEH_COLS}
+        for c in M.unlocks()['cars']:
+            if c.get('record') and c.get('children'):
+                blob = bytes.fromhex(c['record'])
+                rows = [(it & M32, sl & M32, q, f) for it, sl, q, f, _ in c['children'] if it & M32 not in M.TRACKER_ROWS]
+                row = [(cells[k][0], cells[k][1], nv._norm(v, cells[k][1])) for k, v in c['row'].items() if k in cells]
+                _COPIES.setdefault((blob[:24], blob[26:]), []).append((rows, row, blob[24:26]))
+        _COPIES.setdefault(None, [])
+    blob = rec['blob']
+    under = [x[:4] for x in got or ()]
+    for rows, row, number in _COPIES.get((blob[:24], blob[26:]), ()):
+        if rows != under or any(sl == nv.TRUNK_SLOT & M32 for _, sl, _, _ in rows):
+            continue
+        if blob[24:26] == number and all(nv._norm(st['cols'][name][r], enc) == v for name, enc, v in row):
+            continue                              # the donor car itself (the game's own), or a copy older than 0.8.3 and 1.2.7
+        return rows
+    return None
+
+
 def trunks(st):
-    """(findings, plans) for our cars with no trunk row (see 'trunk' above)."""
+    """(findings, plans) for our cars with no trunk row (see 'trunk' above). 2026-12-18: a Garage copy with its donor's rows
+    and no trunk (_copy_rows: the Emerus) too."""
     if not st or st.get('why') == 'layout' or not st.get('cols'):
         return [], {}
     parents = M._data(st['invs'][0].get(M.K_PARENTS))
@@ -58,10 +90,11 @@ def trunks(st):
         rec = st['by_key'].get(key) if key else None
         if rec is None or nv._mod_rows(rec['model']) is not None or not nv.trunk_size(rec['model']):
             continue
-        if not _ours(st, r, rec):
-            continue
         at, got = nv._rows_under(st, r)
-        if got is None or got:                    # something hangs under it already (a trunk, a part, another list)
+        under = _copy_rows(st, r, rec, got) if got else None
+        if not under and not _ours(st, r, rec):
+            continue
+        if got is None or got and not under:     # something hangs under it already (a trunk, a part, another list)
             continue
         if sum(1 for k in st['row_keys'] if k == key) != 1 or sum(1 for x in st['recs'] if x['key'] == key) != 1:
             continue
@@ -72,7 +105,7 @@ def trunks(st):
                     'carId': (m or {}).get('id') or nv._model_id(rec['model']),
                     'plate': rec['plate'] or nv._raw_plate(rec['blob']), 'size': size, 'fix': True, 'auto': False,
                     'trial': True})
-        plans[pid] = {'key': key, 'row': r, 'guid': st['cols']['guid'][r], 'parent': at, 'size': size}
+        plans[pid] = {'key': key, 'row': r, 'guid': st['cols']['guid'][r], 'parent': at, 'size': size, 'under': under or []}
     return out, plans
 
 
@@ -96,7 +129,8 @@ def give_trunks(inv_txt, veh_txt, plans):
         r = rows[0]
         at, got = nv._rows_under(st, r)
         size = nv.trunk_size(st['by_key'][p['key']]['model'])
-        if got != [] or not size or size != p['size']:
+        under = [tuple(x) for x in p.get('under') or ()]          # 2026-12-18: a Garage copy's own donor rows (Emerus)
+        if got is None or [x[:4] for x in got] != under or not size or size != p['size']:
             raise M.SaveError('stale_item')
         if at is None:
             new_par.append(p['guid'])
@@ -108,7 +142,7 @@ def give_trunks(inv_txt, veh_txt, plans):
         for c, v in zip(nv.MAIN_COLS, vals):
             mains[c].append(M._text(v))
         reg.append((row << 4) | 1)
-        done.append((r, vals))
+        done.append((r, vals, under))
     if not done:
         return inv_txt
     txt = M._append_rows(inv_txt, 0, M.K_MAIN, mains)
@@ -117,7 +151,7 @@ def give_trunks(inv_txt, veh_txt, plans):
         txt = M._append(txt, 0, M.K_PARENTS, b','.join(b'%d' % x for x in new_par))
     want = json.loads(inv_txt)
     inv = want[M.CODE]['$0xd3f59a5e']['$0x789bdd41'][0]
-    for _, vals in done:
+    for _, vals, _ in done:
         for c, v in zip(nv.MAIN_COLS, vals):
             nv._vals(inv, M.K_MAIN, c).append(v)
     nv._vals(inv, None, M.K_ITEMS).extend(reg)
@@ -125,9 +159,9 @@ def give_trunks(inv_txt, veh_txt, plans):
     if json.loads(txt) != want:
         raise M.SaveError('verify_failed')
     after = nv._state(txt, veh_txt)
-    for r, vals in done:
+    for r, vals, under in done:                   # the rows it had, then exactly the new trunk row
         _, got = nv._rows_under(after, r)
-        if got is None or [x[:4] for x in got] != [(vals[2], vals[3], 1, False)] or got[0][4] != vals[0]:
+        if got is None or [x[:4] for x in got] != under + [(vals[2], vals[3], 1, False)] or got[-1][4] != vals[0]:
             raise M.SaveError('verify_failed')
     return txt
 

@@ -58,6 +58,8 @@
 //                                    while the switch is on; drawn one at a time off screen, after an idle moment
 //   hasModel(who, piece)             true / false: the loaded index has a model for it; null: the index is not here yet
 //   look3d(who, piece)               2.1.3: {file, tint} (how it is drawn), null without a model, undefined before the index
+//   (2.1.11, NPC clothes) a piece only the game's other people wear, which Save Garage's index has no entry for, answers in
+//   setLook, thumb, hasModel, isSimilar and look3d with the item of his index that ui/npcwear-art.js names for it (npcWear)
 //   (2026-12-17, the Look builder) the looks of the game's other people the site has whole (Save Garage's npc/index.json):
 //   npcLooks(who)                    Promise<Map id -> {hash, kind}>, loaded once per character (an empty Map while the switch
 //                                    is off or when it can't be had); hasNpc(who, id) true / false, null while not loaded;
@@ -94,6 +96,9 @@
   // heels: Lucia's heels stand (stage3d-fit.js heels) is OFF: tried 2026-12-16 with the clip's leg bones only, the high-heel
   // sandal 7010c858 and the foot came apart (part E report); kept for a later try with the whole stance
   const DEPTH = {inset: 0.02, most: 0.04, outer: 0.035, heels: false};
+  // 2.1.11: the index's slots of small pieces that sit on the skin (glasses, earrings and rings are 'accessory'; a chain, a bracelet, a
+  // watch): never drawn deeper for a piece over them (stage3d-fit.js layers, opt.flat), or 2 cm put a pair of glasses behind the face
+  const ON_SKIN = new Set(['accessory', 'neck', 'bracelet', 'watch']);
   // the relaxed stand: the upper arm's direction (x outwards, y down, z forwards), the elbow's bend (inwards,
   // forwards), how far the shoulder drops and the share of the arm's turn the shoulder helpers take (share: the upper
   // arm's side, inner: the neck's side; with more there a T-shirt's collar stood up in two spikes, 2026-12-11 review); worked out on the
@@ -366,6 +371,28 @@ html:has(dialog.s3d-full[open]){overflow:hidden;scrollbar-gutter:auto}
     }
     return indexes.get(who);
   }
+  // 2.1.11 NPC clothes (Trial; the owner, 2026-12-19: "make the 3D like of the jeans on him ... Make him fit him"): a piece only
+  // the game's other people wear (Dook's jeans C3EEC7E4 ...) that Save Garage's index has no entry for is drawn with one of HIS
+  // items ui/npcwear-art.js names for it (window.NpcWearArt.d3[who][kit], tools/gen_npcwear_art.py): another colour of the same
+  // model, else the nearest model of its kind; the first of them this index has. Its own colour (tint) where that item takes a
+  // colour; same false: it counts as a similar model (the page says so). The file comes from his server like any other piece.
+  const hasKey = (o, k) => !!o && typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+  const rgbOk = t => Array.isArray(t) && t.length === 3 && t.every(v => Number.isInteger(v) && v >= 0 && v < 256);
+  function npcWear(j, who, id) {
+    const A = window.NpcWearArt, d = A && A.d3 && hasKey(A.d3, who) ? A.d3[who] : null, x = hasKey(d, id) ? d[id] : null;
+    if (!x || !Array.isArray(x.use)) return null;
+    for (const u of x.use.slice(0, 8)) {
+      const g = hasKey(j.items, u) ? j.items[u] : null;
+      if (!g || g.hair === true || g.similar === true) continue;
+      return Object.assign({}, g, {tint: Array.isArray(g.tint) && rgbOk(x.tint) ? x.tint.slice() : g.tint, similar: x.same !== true, wear: u});
+    }
+    return null;
+  }
+  // a piece of index j by its item id: the index's own entry, else an NPC clothes piece's (npcWear), else null
+  function itemOf(j, who, id) {
+    if (!j || !j.items || !id) return null;
+    return hasKey(j.items, id) ? j.items[id] : npcWear(j, who, id);
+  }
   // a body shape's numbers (Save Garage's "poses", through the editor's server), or null when it can't be had
   async function shapeOf(who, name, signal) {
     if (!name) return null;
@@ -617,6 +644,36 @@ html:has(dialog.s3d-full[open]){overflow:hidden;scrollbar-gutter:auto}
     }
     if (o) { o.updateWorldMatrix(true, false); M.premultiply(o.matrixWorld); }
     return M;
+  }
+  // 2.1.11 (the owner: "Make him fit him ... work on it properly"): a piece whose file has no skin at all (Save Garage exports some
+  // bracelets and rings as plain meshes, placed for the rest pose, arms out) stood in the air where the hand was before the arms
+  // came down (seen: Dook's gold chain bracelet). It goes onto the arm bone nearest to it in the rest pose (SKEL_*_UpperArm,
+  // Forearm, Hand, Finger..), keeping its place against that bone, so it follows the arm in every pose and body shape. A plain piece
+  // that is not at an arm (glasses, a hat: the head does not move) stays where its file puts it. Answers the bone's name or ''
+  const ARM_BONE = /^SKEL_[LR]_(?:UpperArm|Forearm|Hand|Finger\d\d)$/;
+  function holdRigid(THREE, v, obj) {
+    if (!v || !v.base || !obj || !obj.parent || obj.userData.s3dHeld) return '';
+    let skinned = false;
+    obj.traverse(o => { if (o.isSkinnedMesh) skinned = true; });
+    if (skinned) return '';
+    obj.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(obj, true);
+    if (box.isEmpty()) return '';
+    const c = box.getCenter(new THREE.Vector3()), reach = 0.12;   // its middle at most 12 cm from the joint: a wrist, a finger
+    let best = null, near = Infinity;
+    for (const [name, b] of v.base.bones) {
+      if (!ARM_BONE.test(name)) continue;
+      const d = new THREE.Vector3().setFromMatrixPosition(restWorld(THREE, v.base, b)).distanceTo(c);
+      if (d < near) { near = d; best = b; }
+    }
+    if (!best || near > reach) return '';
+    const local = restWorld(THREE, v.base, best).invert().multiply(obj.matrixWorld);
+    obj.parent.remove(obj);
+    best.add(obj);
+    local.decompose(obj.position, obj.quaternion, obj.scale);
+    obj.updateMatrixWorld(true);
+    obj.userData.s3dHeld = best.name;
+    return best.name;
   }
 
   // ---- 2.1.3 the hair and beard colour on the figure (the owner: "I'm changing colors. Nothing is working"). The game's hair
@@ -1202,7 +1259,7 @@ html:has(dialog.s3d-full[open]){overflow:hidden;scrollbar-gutter:auto}
     if (gen !== thumbGen) throw failure('gone');
     const signal = (thumbCtl ||= new AbortController()).signal, gone = () => gen !== thumbGen || !enabled();
     const goOn = () => { if (gone()) throw failure('gone'); };
-    const idx = await charIndex(who), g = idx.items[id];
+    const idx = await charIndex(who), g = itemOf(idx, who, id);   // 2.1.11: an NPC clothes piece too
     goOn();
     if (!g) throw failure('none');
     let buf;
@@ -1229,6 +1286,11 @@ html:has(dialog.s3d-full[open]){overflow:hidden;scrollbar-gutter:auto}
     v.camera.aspect = 1; v.camera.updateProjectionMatrix();
     const obj = await v.show(asSrc(buf));
     if (gone()) { try { v.clear(); } catch { /* gone */ } throw failure('gone'); }   // the piece goes too (a closed viewer kept it)
+    // 2.1.11: in its own colour, as the figure draws it (a file that leaves its colour to the preset: viewer3d's tint on every material)
+    if (rgbOk(g.tint)) {
+      const c = new THREE.Color().setRGB(g.tint[0] / 255, g.tint[1] / 255, g.tint[2] / 255, THREE.SRGBColorSpace);
+      obj.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material || [])) if (m && m.color) { m.color.copy(c); m.needsUpdate = true; } });
+    }
     const bones = new Map();
     obj.traverse(o => { if (o.isBone && !bones.has(o.name)) bones.set(o.name, o); });
     const r = relaxArms(THREE, bones, obj, POSES.relaxed);
@@ -1733,7 +1795,7 @@ html:has(dialog.s3d-full[open]){overflow:hidden;scrollbar-gutter:auto}
       const F = FIT(), idx = indexLoaded.get(this.who);
       if (!F || !idx || this.pose === 'rest' || !DEPTH.heels) { this.heel = ''; return null; }
       const files = [];
-      for (const [k, s] of this.v.slots) if (!s.hidden && idx.items[k] && idx.items[k].slot === 'feet') files.push(this.files.get(k) || '');
+      for (const [k, s] of this.v.slots) { const g = itemOf(idx, this.who, k); if (!s.hidden && g && g.slot === 'feet') files.push(this.files.get(k) || ''); }
       const h = F.heels(this.who, files);
       this.heel = h ? 'heels' : '';
       return h;
@@ -1757,7 +1819,7 @@ html:has(dialog.s3d-full[open]){overflow:hidden;scrollbar-gutter:auto}
         if (draw) v.render();
       };
     }
-    slotOf(k) { const idx = indexLoaded.get(this.who), g = idx && idx.items[k]; return g ? g.slot : ''; }
+    slotOf(k) { const g = itemOf(indexLoaded.get(this.who), this.who, k); return g ? g.slot : ''; }   // 2.1.11: an NPC clothes piece's too
     // a fit error is kept (fitError) and said once in the console, so it is never silent
     fitFail(e) { this.fitError = e; if (!this.fitSaid) { this.fitSaid = true; try { console.warn('3D fit:', e); } catch { /* no console */ } } }
     fitNow() {
@@ -1775,7 +1837,7 @@ html:has(dialog.s3d-full[open]){overflow:hidden;scrollbar-gutter:auto}
           hair: roots((k, s) => k === 'base-hair' || s.hair), centre: F.headCentre(THREE, v)});
         if (F.coverNow) F.coverNow(THREE, v);   // 2026-12-16 review: never the cover of pieces taken off or hidden
         v.cull(false);
-        this.layerDepth = F.layers(v, DEPTH);
+        this.layerDepth = F.layers(v, Object.assign({}, DEPTH, {flat: k => ON_SKIN.has(this.slotOf(k))}));   // 2.1.11: pieces on the skin stay in front
         this.depthAgain();
         // never bare: what nothing drawn covers gets the grey stand-in. By the slots, the masks and the cover pass (a teddy in
         // the slot 'accessory' covers the chest). Jason's chest is no matter: bare in his game looks (diving, swim shorts)
@@ -1845,7 +1907,7 @@ html:has(dialog.s3d-full[open]){overflow:hidden;scrollbar-gutter:auto}
     // (2026-12-11 review). The jacket is drawn a little nearer than it is (sink: 3.5 cm; with 2 cm a patch on the back was left)
     outer() {
       const idx = indexLoaded.get(this.who), mats = new Set();
-      for (const [k, s] of this.v.slots) if (!s.hidden && idx && idx.items[k] && idx.items[k].slot === 'outer') s.root.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material || [])) mats.add(m); });
+      for (const [k, s] of this.v.slots) { const g = itemOf(idx, this.who, k); if (!s.hidden && g && g.slot === 'outer') s.root.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material || [])) mats.add(m); }); }
       return mats.size ? mats : null;
     }
     // the shoulder helpers' rest is the pose setPose has just given them (a body shape moves them too)
@@ -2068,7 +2130,7 @@ html:has(dialog.s3d-full[open]){overflow:hidden;scrollbar-gutter:auto}
         void this.coverLater(this.seq);
       }
       // worn hair hidden: the body's own hair instead, and away again when the worn hair is back
-      const idx = indexLoaded.get(this.look.who), hair = p => { const g = p.id && idx && idx.items[p.id]; return !!g && g.hair === true && g.slot === 'hair'; };
+      const idx = indexLoaded.get(this.look.who), hair = p => { const g = itemOf(idx, this.look.who, p.id); return !!g && g.hair === true && g.slot === 'hair'; };
       if (this.look.pieces.some(p => hair(p) && now.has(p.id) !== was.has(p.id))) void this.setLook(this.look.who, this.look.pieces, {npc: this.look.npc, tones: this.look.tones});
     }
     applyHidden() { for (const k of this.v.slots.keys()) this.v.setHidden(k, this.hidden.has(k), false); this.over = DEPTH.outer ? this.outer() : null; this.depthAgain(); }
@@ -2164,7 +2226,7 @@ html:has(dialog.s3d-full[open]){overflow:hidden;scrollbar-gutter:auto}
         // and no body skin piece where its own whole skin stands for it
         const want = new Map();
         for (const p of list) {
-          const g = p.id && idx.items[p.id];
+          const g = itemOf(idx, who, p.id);         // 2.1.11: an NPC clothes piece with the item ui/npcwear-art.js names for it
           if (!g) { out.missing.push({item: p.item, code: p.code, slot: p.slot, reason: 'none'}); continue; }
           if (underSkin(C, g)) { out.underSkin.push(p.item); continue; }
           if (!want.has(p.id)) want.set(p.id, {g, p});
@@ -2247,13 +2309,14 @@ html:has(dialog.s3d-full[open]){overflow:hidden;scrollbar-gutter:auto}
             v.putSlot(k, obj, {layer: x.g.layer, hides: x.g.hides, tint: x.g.tint, defer: true});
             const s = v.slots.get(k);
             if (s) s.hair = x.g.hair === true && x.g.slot === 'hair';
+            if (s && !s.bound && k !== 'base-hair' && x.g.slot !== 'hair' && x.g.slot !== 'beard') { try { holdRigid(this.THREE, v, s.root); } catch (e) { this.fitFail(e); } }   // 2.1.11: a plain piece at an arm follows it
             this.files.set(k, fileOf(x));
           }
           if (coming.length) this.helpers();
           // 2.1.3: the hair colour on the hair (the barber's style or the character's own) and the beard colour on a beard;
           // another person's look keeps its own
           for (const [k, s] of v.slots) {
-            const g = idx.items[k], kind = k === 'base-hair' ? (out.npc ? '' : 'hair') : g && (g.slot === 'hair' || g.slot === 'beard') ? g.slot : '';
+            const g = itemOf(idx, who, k), kind = k === 'base-hair' ? (out.npc ? '' : 'hair') : g && (g.slot === 'hair' || g.slot === 'beard') ? g.slot : '';
             if (!kind) continue;
             const r = toneHair(this.THREE, s.root, tones[kind]);
             if (tones[kind] && k !== 'base-hair') (r.strands ? out.toned : r.mesh ? out.untoned : []).push(k);
@@ -2434,7 +2497,7 @@ html:has(dialog.s3d-full[open]){overflow:hidden;scrollbar-gutter:auto}
     // model. Answers at once and never asks the server (the studio marks its cards with it).
     isSimilar(who, piece) {
       const j = indexLoaded.get(who), id = hexItem(piece && typeof piece === 'object' ? piece.item : piece);
-      const g = j && id && Object.prototype.hasOwnProperty.call(j.items, id) ? j.items[id] : null;
+      const g = itemOf(j, who, id);           // 2.1.11: an NPC clothes piece drawn with another model counts as similar
       return g ? g.similar === true : undefined;
     },
     // 2026-12-16 (Outfit Studio 2): true when the loaded index has a model for this piece, false when it has none, null
@@ -2442,7 +2505,7 @@ html:has(dialog.s3d-full[open]){overflow:hidden;scrollbar-gutter:auto}
     hasModel(who, piece) {
       const j = indexLoaded.get(who), id = hexItem(piece && typeof piece === 'object' ? piece.item : piece);
       if (!j) return null;
-      return !!id && Object.prototype.hasOwnProperty.call(j.items, id);
+      return !!itemOf(j, who, id);              // 2.1.11: an NPC clothes piece has one when ui/npcwear-art.js names one
     },
     // 2.1.3: how a piece is drawn, for a page that must not show a change the figure does not make (two colours of one model
     // file and one colour look the same): {file, tint} (its model file; its colour [r, g, b], or null when the file has its own
@@ -2450,7 +2513,7 @@ html:has(dialog.s3d-full[open]){overflow:hidden;scrollbar-gutter:auto}
     look3d(who, piece) {
       const j = indexLoaded.get(who), id = hexItem(piece && typeof piece === 'object' ? piece.item : piece);
       if (!j) return undefined;
-      const g = id && Object.prototype.hasOwnProperty.call(j.items, id) ? j.items[id] : null, src = g && g.src && (g.src.web || g.src.hd);
+      const g = itemOf(j, who, id), src = g && g.src && (g.src.web || g.src.hd);
       return g ? {file: src && typeof src.file === 'string' ? src.file : '', tint: Array.isArray(g.tint) ? g.tint.slice(0, 3) : null} : null;
     },
     // 2026-12-17 (the Look builder): the looks of other people the site has whole models of, for setLook's opts.npc. A Map of
@@ -2464,7 +2527,8 @@ html:has(dialog.s3d-full[open]){overflow:hidden;scrollbar-gutter:auto}
     npcInfo(who, id) { const m = npcLoaded.get(who), x = m && typeof id === 'string' ? m.get(id) : null; return x ? {hash: x.hash, kind: x.kind} : null; },
     faceUrl, face,
     _npc: {read: readNpc, charFor, underSkin, FACE},   // the page test's view of the look rules and the face queue
-    _bones: {glbJson, skeletonFrom, rebind, npcBones, restWorld, toneHair, toneOf, TONE},   // 2.1.3: and of the skeleton and hair colour rules
+    _bones: {glbJson, skeletonFrom, rebind, npcBones, restWorld, toneHair, toneOf, TONE, holdRigid},   // 2.1.3: and of the skeleton and hair colour rules (2.1.11: a plain piece at an arm)
+    _npcWear: {npcWear, itemOf},              // 2.1.11: the page test's view of the NPC clothes rule
     MAX_PIECES,
     _depth: DEPTH,                            // the fit test tunes these
     _coverHides: coverHides,                  // the page test's view of the skin rule (COVER)

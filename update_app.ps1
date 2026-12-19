@@ -75,6 +75,10 @@ try {
     foreach ($d in $neonData) { $pyArgs += @('--add-data', "$root\$d") }
     $pyArgs += @('--hidden-import', 'neon_catalog', '--hidden-import', 'neon_vehicles', '--hidden-import', 'neon_weapons', '--hidden-import', 'neon_outfits', '--hidden-import', 'save_doctor', '--hidden-import', 'sgpics')
     $pyArgs += @('--exclude-module', 'PIL')     # Pillow: only neon_catalog.py's offline picture tools (--provenance, --small) use it
+    # Xbox (Trial): the ASAV codec, the Xbox cloud package, and the two scripts its broker runs inside the Xbox app; they sit
+    # beside the package in the exe (xbox_cloud\windows), where native_bridge.py looks (Path(__file__).parent / 'windows')
+    $pyArgs += @('--hidden-import', 'xboxsave', '--hidden-import', 'xbox_cloud.controller', '--hidden-import', 'xbox_cloud.native_bridge',
+        '--hidden-import', 'xbox_cloud.storage', '--hidden-import', 'xbox_cloud.transport', '--add-data', "$root\engine\xbox_cloud\windows;xbox_cloud\windows")
     if ($AstraXO) { $pyArgs += @('--add-data', "$root\astraxo_only.flag;.") }   # editor runs inside a signed-in Astra XO only
     $ErrorActionPreference = 'Continue'
     & python @pyArgs 2>&1 | Out-Null

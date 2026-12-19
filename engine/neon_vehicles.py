@@ -1375,6 +1375,33 @@ def _rows_under(st, r):
                     m[money.K_GUID][x], x) for _, x in rows]
 
 
+def _armed_look(m):
+    """2.1.10: the weapon mounts of an Armed version (garage_air.weapon_mounts) that pick m's look holds ({} for a pick that
+    is not a look, or holds none): an Armed version, or a turret build of another car (garage_air.EXTRA)."""
+    if not (m.get('custom') or {}).get('look'):
+        return frozenset()
+    try:
+        import garage_air
+    except ImportError:                           # never in a build (engine/garage_air.py ships with it)
+        return frozenset()
+    return frozenset(m['build']['parts']) & garage_air.weapon_mounts()
+
+
+def _dup_version(m, st, allow_trials):
+    """Whether the save already has pick m, as _add_phone_cars refuses it: that very version (or, Trials off, the model).
+    2.1.10 (Trial): an armed look is not the plain car it is built on, so a save with a plain Caracara 4x4 takes the turret
+    one as a second car of that model; refused only when a car of that model in the save already holds one of its weapon
+    mounts (never the same armed car twice). The owner, 2026-12-19: "just add both of them" (garage_air.EXTRA)."""
+    if _owned(m, st) and not allow_trials:
+        return True
+    if not _own_version(m, st):
+        return False
+    w = _armed_look(m) if allow_trials else frozenset()
+    if not w:
+        return True
+    return any(r.get('model') == m['hash'] and set(_parts_of(r['blob']) or ()) & w for r in st.get('recs') or [])
+
+
 def _parts_of(blob):
     """Section 1 of a record as build_record writes it (id 1, length 4 * (n + 1), flag 0, n, then n parts): the parts,
     or None when the record does not start that way."""
@@ -2248,6 +2275,29 @@ def _same_place(parts, place):
     return {p for p in parts if place and car_editor.place_of(p) == place}
 
 
+# BOOST CRASH (2026-12-18; Save Garage 1.64.0 by NotHGM, c85324a and 0173ad7, garage.py BOOST_CRASH_MODELS; rcg5 on its
+# Discord: "nitro on my firetruck crashed the game after calling scooterbros", "wheel chair with nitro crashes the app too
+# when calling it in"). The game gives the MTL Pumper (firetruk2) and the wheelchair a boost slot but no engine to tune, and
+# a boost fitted crashes the game when the vehicle is called or spawned. Nothing here puts a NEW one on them: the Car
+# Studio has no boost slot for them and refuses one (_studio_slots, _choices), the Car Editor refuses one (_edited), a
+# saved look or a share code comes without it (pick_entry 'x', _tuned_parts 'x', boost_free), a Garage copy drops its
+# donor's (money._add_cars) and Car upgrades offers no Nitrous (neon_upgrades). A car that holds one already keeps it (the
+# owner's own nitrous Pumper spawned on his PS5); taking it off stays allowed.
+BOOST_CRASH_IDS = frozenset(('firetruk2', 'wheelchair'))
+BOOST_CRASH_MODELS = frozenset(joaat(m) & 0xffffffff for m in BOOST_CRASH_IDS)
+BOOST_WORDS = frozenset((joaat('nitrous_boost_basic') & 0xffffffff, 0x1b6f6504))   # Nitrous Boost, KERS Boost
+
+
+def boost_free(model, parts, before=()):
+    """(parts without the boost words a BOOST_CRASH_MODELS vehicle (model: its hash) did not hold `before`, how many were
+    dropped). Any other model: parts as they are."""
+    if model & 0xffffffff not in BOOST_CRASH_MODELS:
+        return list(parts), 0
+    had = {p & 0xffffffff for p in before}
+    out = [p for p in parts if p & 0xffffffff not in BOOST_WORDS or p & 0xffffffff in had]
+    return out, len(parts) - len(out)
+
+
 def _choices(parts, mid, o, factory=None):
     """The Car Studio's rim, paint job and mod parts (options r, l, m) applied to a parts list of model mid: (new parts,
     what {'rim': rim model, 'paint': hash, 'mods': {slot: part or shown name}}, {slot: its words} chosen), or None when a
@@ -2277,6 +2327,8 @@ def _choices(parts, mid, o, factory=None):
             slot = next((s for s, opts in mine.items() if h in opts), None) if h is not None else None
             if slot is None or slot in slots:
                 return None
+            if mid in BOOST_CRASH_IDS and h in BOOST_WORDS and h not in {p & 0xffffffff for p in parts}:
+                return None                       # 2026-12-18 BOOST CRASH: no new nitrous or KERS on these two
             chosen = {_hex8(w) for w in o['m'].split(',')}
             place = car_editor.place_of(h)
             words = set(car_parts.members(cp, mine, slot)) | (_same_place(parts, place) - chosen)
@@ -2347,6 +2399,9 @@ def pick_entry(i):
         # review 2: the rule of every road car holds for a look too: the Stockade gets its known wheel, a list without one is
         # refused (no_wheels, with the car's name)
         parts, custom = _with_rim(m.get('base') or m['id'], look), {'look': True}
+        parts, dropped = boost_free(m['hash'], parts)        # 2026-12-18 BOOST CRASH: a look's boost never comes along
+        if dropped:
+            custom['boostLeft'] = True
         if 'b' in o:
             # 0 too: the shared build may have armour; a one-off shared under its model's id keeps its own factory armour
             parts, custom['armour'] = _armoured(m, parts, o['b'], own=True, factory=_closest_build(m, parts)), o['b']
@@ -2480,6 +2535,8 @@ def _edited(parts, model, kind, o, factory, mid):
         return None                               # 1.2.7: NOT_IN_GAME_WORDS (the PMP 700's rear tint "none")
     if not _police_kept(parts, got[0], model):
         return None                               # 1.2.7: a police car keeps its police kit (crash study 3b)
+    if boost_free(model, got[0], parts)[1]:
+        return None                               # 2026-12-18 BOOST CRASH: no new nitrous or KERS on the Pumper or the wheelchair
     return got
 
 
@@ -2702,6 +2759,8 @@ def _studio_slots(mid):
         slots = rims_data()['mods'].get(mid, {})
         for s in sorted(slots, key=lambda s: (car_parts.GROUPS.index(info(s)['group']), info(s)['label'], s)):
             opts = slots[s]
+            if mid in BOOST_CRASH_IDS and set(opts) & BOOST_WORDS:
+                continue                          # 2026-12-18 BOOST CRASH: no boost slot for the Pumper and the wheelchair
             out[s] = {'label': info(s)['label'], 'group': info(s)['group'], 'now': None,
                       'opts': [['%08x' % h, n[0], n[1]] for h, n in sorted(opts.items(), key=lambda x: (car_parts.natural(x[1][1]), x[0]))],
                       'ok': ['%08x' % h for h in sorted(opts) if h in proof.get(s, ())],
@@ -2834,7 +2893,7 @@ def _add_phone_cars(inv_txt, veh_txt, ids, used=None, rule='rows', allow_trials=
             same.update(x['id'] for x in picks + [m] if x['hash'] == m['hash'])
         versions.add(m['id'])
         basket.add(m['hash'])
-        if _own_version(m, st) or (_owned(m, st) and not allow_trials):   # 0.7.7: a second car of a model only as a Trial
+        if _dup_version(m, st, allow_trials):     # 0.7.7: a second car of a model only as a Trial (2.1.10: armed looks)
             if skip_owned:
                 skipped.append(i)
                 continue
@@ -3100,7 +3159,7 @@ def drop_duplicates(inv_txt, veh_txt, phone, garage, allow_trials=False):
             keep_p.append(j)
             continue
         why = 'twice' if m['id'] in seen or (m['hash'] in models and not allow_trials) else \
-            'owned' if _own_version(m, st) or (_owned(m, st) and not allow_trials) else None     # 0.8.9: as _add_phone_cars
+            'owned' if _dup_version(m, st, allow_trials) else None     # 0.8.9: as _add_phone_cars
         if why:
             skipped.append({'id': x.split(CUSTOM_SEP)[0], 'name': _name(m), 'why': why, 'list': 'phone'})
             continue
@@ -3913,7 +3972,11 @@ def _tuned_parts(parts, mid, o, factory=None):
     the slots chosen, with their words); None when a value does not check for this model."""
     if 'x' in o:                                  # 2026-12-07: a saved look replaces the whole parts list
         look = look_parts(o['x'])                 # (review 2: the Stockade's with its known wheel; _tune_cars checks one)
-        return (_with_rim(mid, look), {'look': True}) if look is not None else None
+        if look is None:
+            return None
+        if mid in BOOST_CRASH_IDS:                # 2026-12-18 BOOST CRASH: a boost the car did not hold stays off
+            look = boost_free(joaat(mid), look, parts)[0]
+        return _with_rim(mid, look), {'look': True}
     got = _choices(parts, mid, o, factory)
     if got is None:
         return None

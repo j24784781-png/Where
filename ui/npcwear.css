@@ -31,3 +31,16 @@
 .nwp-on .ico{width:16px;height:16px}
 .nwp-card.now{border-color:rgba(61,240,176,.55)}
 .nwp-credit{margin:16px 0 0}
+/* 2.1.10 (the owner: bold white with a glow, easy to read): "already wears it" and "Picked, press Prepare changes", in the
+   Clothes code card and in Create's item ID box */
+.nw-onsave,.nw-picked{display:flex;align-items:center;gap:8px;margin:8px 0 0;font-weight:700;font-size:14px;line-height:1.35;color:#fff;text-shadow:0 0 8px rgba(255,255,255,.5)}
+.nw-onsave .ico,.nw-picked .ico{flex:none;width:18px;height:18px;color:#3df0b0}
+.ost-idres-nw{margin-top:8px}
+.ost-idres-nw .code-row{display:flex;justify-content:flex-end}
+/* 2.1.11 (the owner: "put a picture of it"): a piece's picture (ui/npcwear-art.js: Save Garage's renders) on its card, on the light
+   ground of the Clothes cards, and in the code card of a typed code in place of the drawn icon */
+.nwp-card .bx-pic.nw-art{background:radial-gradient(80% 70% at 50% 36%,#f6f2ff,#cfc3e8 78%,#b5a6d6)}
+.nwp-card .bx-pic.nw-art :is(.pic-box,.pic-hit){background:none;border:0;border-radius:0}
+.code-i.nw-code-pic{width:64px;height:64px;padding:0;overflow:hidden;background:radial-gradient(80% 70% at 50% 36%,#f6f2ff,#cfc3e8 78%,#b5a6d6)}
+.code-i.nw-code-pic :is(.pic-box,.pic-hit,svg){display:block;width:100%;height:100%;aspect-ratio:auto;background:none}
+.code-i.nw-code-pic .pic-none{display:none}

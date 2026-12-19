@@ -95,7 +95,7 @@
     const rows = Number(lost.rows) > 0 ? Math.floor(Number(lost.rows)) : 0;
     // its own plate: by its text when the code carries one; a fixed plate (a plate part among the parts) has no text here
     const plate = String(r.plate || '').trim(), plates = Number(lost.plateWords) > 0 ? Math.floor(Number(lost.plateWords)) : 0;
-    const lines = [rows ? h.tv('shcLostRows', {n:rows}) : '', lost.plate ? (plate && !plates ? h.tv('shcLostPlate', {plate}) : h.t('shcLostPlateAny')) : '', lost.name ? h.t('shcLostName') : '', lost.preset ? h.t('shcLostPreset') : '', lost.spec ? h.t('shcLostSpec') : ''].filter(Boolean);
+    const lines = [rows ? h.tv('shcLostRows', {n:rows}) : '', lost.plate ? (plate && !plates ? h.tv('shcLostPlate', {plate}) : h.t('shcLostPlateAny')) : '', lost.name ? h.t('shcLostName') : '', lost.preset ? h.t('shcLostPreset') : '', lost.spec ? h.t('shcLostSpec') : '', lost.boost ? h.t('shcLostBoost') : ''].filter(Boolean);   // 2026-12-18 boost: engine sharecodes BOOST CRASH
     const n = Number.isFinite(Number(r.n)) ? Number(r.n) : 0;
     const sub = [r.class ? h.clsWord(String(r.class)) : '', h.tv('shcParts', {n}), r.plate && !lost.plate ? h.tv('shcPlate', {plate:String(r.plate).trim()}) : ''].filter(Boolean).join(' · ');
     const busy = S.busy === key, pick = typeof r.pick === 'string' && r.pick ? r.pick : '';

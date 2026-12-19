@@ -468,7 +468,11 @@ def _vehicle_info(car, code):
     if m is None or m['hash'] != mh:
         raise _err('share_unknown_model', 'this model is not in the editor\'s list')
     words = [int(w, 16) for w in car['words']]
-    parts = nv.look_hex(words)
+    # 2026-12-18 (Save Garage 1.64.0 by NotHGM, 0173ad7; neon_vehicles BOOST CRASH): a nitrous or KERS boost on the MTL
+    # Pumper or the wheelchair crashes the game when it is called. Save Garage refuses such a code; here the car comes
+    # without the boost, and notCarried.boost says so
+    kept, boost = nv.boost_free(mh, words)
+    parts = nv.look_hex(kept)
     pick = '%s|x=%s' % (mid, parts)
     # tracker words and Save Garage's non-spawnable marker word: never into a car (Save Garage's import refuses both,
     # share_tracker; since 2026-12-11 neon_vehicles.look_parts refuses the marker too, and this line gives the reason)
@@ -518,7 +522,8 @@ def _vehicle_info(car, code):
             'notCarried': {'rows': len(car['rows']), 'plate': not placeholder or bool(plate_words), 'plateWords': plate_words,
                            'name': bool(n1 or n2), 'preset': preset != build_preset,
                            # 1.2.7: a Save Garage 1.58+ code of a car on its police spec: the car comes on its normal spec
-                           **({'spec': True} if car.get('spec') == 'police' else {})}}
+                           **({'spec': True} if car.get('spec') == 'police' else {}),
+                           **({'boost': True} if boost else {})}}     # 2026-12-18: the boost left off (BOOST CRASH)
 
 
 def read(text):

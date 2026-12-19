@@ -8,6 +8,7 @@
     en: {
       ui: {stPlateBlankEnd:'The last place can’t be blank: the game would not show this plate. End it with a letter or a digit.',
         shcLostSpec:'Its police spec: it comes as the normal car with these parts. Credit: NotHGM.',
+        shcLostBoost:'The nitrous or KERS boost: it crashes the game on this vehicle. Credit: NotHGM.',
         vehRunflat:'Changing wheels in the game’s mod shop takes the run-flat tyres off. Then turn Bulletproof on here again.',
         vehPoliceBlip:'Police and emergency cars may not get the map marker your own car gets, so one left somewhere can be hard to find.',
         docTrunkT:'{car} has no trunk', docTrunkD:'This editor added it before 1.2.7 without a trunk, and the game never adds one. A bag put in it comes back out. Credit: NotHGM.',
@@ -28,6 +29,7 @@
     zh: {
       ui: {stPlateBlankEnd:'车牌最后一位不能是空格：游戏不会显示这个车牌。请以字母或数字结尾。',
         shcLostSpec:'它的警用规格：会以普通车加这些部件的样子出现。 Credit: NotHGM.',
+        shcLostBoost:'氮气或 KERS 加速：这辆载具装上它会让游戏崩溃。 Credit: NotHGM.',
         vehRunflat:'在游戏的改装店换轮子会去掉防爆轮胎。之后请在这里再打开一次防弹。',
         vehPoliceBlip:'警车和急救车可能没有你自己车辆的地图标记，停在别处时可能很难找到。',
         docTrunkT:'{car} 没有后备箱', docTrunkD:'本编辑器在 1.2.7 之前添加它时没有加后备箱，游戏也不会补上。放进去的包会退回来。 Credit: NotHGM.',
@@ -48,6 +50,7 @@
     'zh-TW': {
       ui: {stPlateBlankEnd:'車牌最後一位不能是空格：遊戲不會顯示這個車牌。請以字母或數字結尾。',
         shcLostSpec:'它的警用規格：會以普通車加這些零件的樣子出現。 Credit: NotHGM.',
+        shcLostBoost:'氮氣或 KERS 加速：這輛載具裝上它會讓遊戲當機。 Credit: NotHGM.',
         vehRunflat:'在遊戲的改裝店換輪子會拿掉防爆輪胎。之後請在這裡再開一次防彈。',
         vehPoliceBlip:'警車和救護車可能沒有你自己車輛的地圖標記，停在別處時可能很難找到。',
         docTrunkT:'{car} 沒有後車廂', docTrunkD:'本編輯器在 1.2.7 之前加入它時沒有後車廂，遊戲也不會補上。放進去的包會退回來。 Credit: NotHGM.',
@@ -68,6 +71,7 @@
     ja: {
       ui: {stPlateBlankEnd:'ナンバーの最後は空白にできません。ゲームが表示しません。文字か数字で終えてください。',
         shcLostSpec:'警察仕様：これらのパーツを付けた通常の車として届きます。 Credit: NotHGM.',
+        shcLostBoost:'ニトロまたは KERS ブースト：この乗り物に付けるとゲームがクラッシュします。 Credit: NotHGM.',
         vehRunflat:'ゲームの改造ショップでホイールを替えるとランフラットタイヤが外れます。そのあとここで防弾をもう一度オンにしてください。',
         vehPoliceBlip:'警察車両や緊急車両には自分の車のマップマーカーが付かないことがあり、どこかに置くと見つけにくくなります。',
         docTrunkT:'{car} にトランクがありません', docTrunkD:'このエディターが 1.2.7 より前にトランクなしで追加し、ゲームはあとから付けません。入れたバッグが戻ってきます。 Credit: NotHGM.',
@@ -88,6 +92,7 @@
     ko: {
       ui: {stPlateBlankEnd:'번호판의 마지막 칸은 비울 수 없어요. 게임이 보여 주지 않아요. 글자나 숫자로 끝내세요.',
         shcLostSpec:'경찰 사양: 이 부품을 단 일반 차로 들어와요. Credit: NotHGM.',
+        shcLostBoost:'니트로 또는 KERS 부스트: 이 탈것에 달면 게임이 멈춰요. Credit: NotHGM.',
         vehRunflat:'게임의 개조 상점에서 바퀴를 바꾸면 런플랫 타이어가 빠져요. 그다음 여기서 방탄을 다시 켜세요.',
         vehPoliceBlip:'경찰차와 긴급 차량에는 내 차의 지도 표시가 붙지 않을 수 있어서, 어딘가 두면 찾기 어려울 수 있어요.',
         docTrunkT:'{car}에 트렁크가 없어요', docTrunkD:'이 편집기가 1.2.7 전에 트렁크 없이 넣었고, 게임은 나중에 붙여 주지 않아요. 넣은 가방이 다시 나와요. Credit: NotHGM.',
@@ -108,6 +113,7 @@
     es: {
       ui: {stPlateBlankEnd:'La última posición no puede quedar en blanco: el juego no mostraría esta matrícula. Termínala con una letra o un número.',
         shcLostSpec:'Su versión policial: llega como el coche normal con estas piezas. Credit: NotHGM.',
+        shcLostBoost:'El impulso de nitro o KERS: con él el juego se cierra en este vehículo. Credit: NotHGM.',
         vehRunflat:'Cambiar las ruedas en el taller del juego quita los neumáticos antipinchazos. Después activa Blindado aquí otra vez.',
         vehPoliceBlip:'Los coches de policía y de emergencia pueden no tener el marcador de tu coche en el mapa, así que uno aparcado lejos puede costar encontrarlo.',
         docTrunkT:'{car} no tiene maletero', docTrunkD:'Este editor lo añadió antes de la 1.2.7 sin maletero, y el juego nunca lo añade. Una bolsa que metes vuelve a salir. Credit: NotHGM.',
@@ -128,6 +134,7 @@
     'pt-BR': {
       ui: {stPlateBlankEnd:'A última posição não pode ficar em branco: o jogo não mostraria esta placa. Termine com uma letra ou um número.',
         shcLostSpec:'A versão policial dele: chega como o carro normal com estas peças. Credit: NotHGM.',
+        shcLostBoost:'O impulso de nitro ou KERS: com ele o jogo trava neste veículo. Credit: NotHGM.',
         vehRunflat:'Trocar as rodas na oficina do jogo tira os pneus run-flat. Depois ligue Blindado aqui de novo.',
         vehPoliceBlip:'Carros de polícia e de emergência podem não ganhar o marcador do seu carro no mapa, então um deixado longe pode ser difícil de achar.',
         docTrunkT:'{car} não tem porta-malas', docTrunkD:'Este editor o adicionou antes da 1.2.7 sem porta-malas, e o jogo nunca adiciona um. Uma bolsa guardada nele volta para fora. Credit: NotHGM.',
@@ -148,6 +155,7 @@
     de: {
       ui: {stPlateBlankEnd:'Die letzte Stelle darf nicht leer sein: Das Spiel würde dieses Kennzeichen nicht zeigen. Ende mit einem Buchstaben oder einer Ziffer.',
         shcLostSpec:'Seine Polizei-Ausführung: Es kommt als normales Auto mit diesen Teilen. Credit: NotHGM.',
+        shcLostBoost:'Der Nitro- oder KERS-Boost: Damit stürzt das Spiel bei diesem Fahrzeug ab. Credit: NotHGM.',
         vehRunflat:'Ein Radwechsel in der Tuning-Werkstatt des Spiels nimmt die Notlaufreifen ab. Schalte danach hier Kugelsicher wieder ein.',
         vehPoliceBlip:'Polizei- und Rettungsfahrzeuge bekommen eventuell nicht die Kartenmarkierung deines eigenen Autos. Irgendwo abgestellt, sind sie schwer zu finden.',
         docTrunkT:'{car} hat keinen Kofferraum', docTrunkD:'Dieser Editor hat es vor 1.2.7 ohne Kofferraum hinzugefügt, und das Spiel fügt nie einen hinzu. Eine hineingelegte Tasche kommt wieder heraus. Credit: NotHGM.',
@@ -168,6 +176,7 @@
     fr: {
       ui: {stPlateBlankEnd:'La dernière place ne peut pas être vide : le jeu n’afficherait pas cette plaque. Terminez par une lettre ou un chiffre.',
         shcLostSpec:'Sa version police : elle arrive comme la voiture normale avec ces pièces. Credit: NotHGM.',
+        shcLostBoost:'Le boost nitro ou KERS : avec lui, le jeu plante sur ce véhicule. Credit: NotHGM.',
         vehRunflat:'Changer les roues au garage de tuning du jeu retire les pneus increvables. Ensuite, réactivez Blindé ici.',
         vehPoliceBlip:'Les voitures de police et d’urgence peuvent ne pas avoir le repère de votre voiture sur la carte : garée ailleurs, elle peut être difficile à retrouver.',
         docTrunkT:'{car} n’a pas de coffre', docTrunkD:'Cet éditeur l’a ajoutée avant la 1.2.7 sans coffre, et le jeu n’en ajoute jamais. Un sac rangé dedans ressort. Credit: NotHGM.',
@@ -188,6 +197,7 @@
     ru: {
       ui: {stPlateBlankEnd:'Последнее место не может быть пустым: игра не покажет такой номер. Закончите его буквой или цифрой.',
         shcLostSpec:'Её полицейская версия: приедет как обычная машина с этими деталями. Credit: NotHGM.',
+        shcLostBoost:'Нитро или ускорение KERS: с ним игра на этой машине вылетает. Credit: NotHGM.',
         vehRunflat:'Замена колёс в тюнинг-мастерской игры снимает шины run-flat. После этого снова включите здесь Бронированный.',
         vehPoliceBlip:'Полицейские и спецмашины могут не получить метку вашей машины на карте, поэтому оставленную где-то машину бывает трудно найти.',
         docTrunkT:'У {car} нет багажника', docTrunkD:'Редактор добавил её до 1.2.7 без багажника, а игра сама его не добавляет. Положенная туда сумка выпадает обратно. Credit: NotHGM.',

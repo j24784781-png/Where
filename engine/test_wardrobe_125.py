@@ -111,8 +111,8 @@ CLOTHING = money._sg_clothing()
 check(CLOTHING == frozenset(h for h, e in CAT.items() if e['k'] == 'clothing') and len(CLOTHING) > 4000,
       'W0 money._sg_clothing is the catalogue\'s clothing', len(CLOTHING))
 check(money._ward_want(0, set()) == money._ward_want(0, set(), frozenset()) and
-      (REL is None or money._ward_want(1, set()) == REL._ward_want(1, set())),
-      'W0 no outfit worn (or not read): the list is 1.2.4\'s')
+      (REL is None or money._ward_want(1, set()) == [x for x in REL._ward_want(1, set()) if not money._is_vest(*x)]),
+      'W0 no outfit worn (or not read): the list is 1.2.4\'s, less the vests not owned (2026-12-18, ONE VEST ROW)')
 if REL is None:
     SKIP.append('W1-W5: no 1.2.4 control money.py (%s)' % REL_CANDIDATES[0])
     print('SKIP', SKIP[-1])
@@ -140,11 +140,12 @@ for k, (h, p) in enumerate(saves()):
             continue
         have = money._wardrobe_owned(invs[nth], root)
         old, new = REL._ward_want(nth, have), money._ward_want(nth, have, worn[nth])
-        left = [(i, s) for i, s in old if i not in have and (i & M32) in worn[nth] and (i & M32) in CLOTHING]
+        # 2026-12-18 (Save Garage 1.64.0 ONE VEST ROW): and every body armour vest the character does not own
+        left = [(i, s) for i, s in old if i not in have and ((i & M32) in worn[nth] and (i & M32) in CLOTHING or money._is_vest(i, s))]
         if new != [x for x in old if x not in left]:
-            check(False, 'W1 the list is 1.2.4\'s less the worn pieces', (h[:8], nth))
-        if any((i & M32) not in CLOTHING or (i & M32) not in worn[nth] or i in have for i, _ in set(old) - set(new)):
-            check(False, 'W2 only unowned SG clothing of the worn outfit is left out', (h[:8], nth))
+            check(False, 'W1 the list is 1.2.4\'s less the worn pieces and the vests not owned', (h[:8], nth))
+        if any(not ((i & M32) in CLOTHING and (i & M32) in worn[nth] or money._is_vest(i, s)) or i in have for i, s in set(old) - set(new)):
+            check(False, 'W2 only unowned SG clothing of the worn outfit and unowned vests are left out', (h[:8], nth))
         if left:
             any_left = True
             aff_char[nth] += 1

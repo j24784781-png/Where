@@ -88,7 +88,11 @@ FIELDS = {
     'awards': {'awards'}, 'sidemissions': {'experimental', 'tasks'}, 'encounters': {'experimental', 'families'}}
 # his undo repairs offered here (2026-12-11, experimental), with the experiment name his apply wants for each
 # (1.2.7: 'cards_back', CARDS BACK, GitHub #121)
-REPAIRS = {'wyman_shells': 'wymanshells', 'hideout_watches': 'hideoutwatches', 'cards_back': 'cardsback'}
+# 2026-12-18: his MAGAZINE STYLES repairs (1.57.0, f04a4d8) for saves an older "All collectibles" marked: the salon styles
+# of the groups found ('magazine_styles_unlock', unlock lists only), and the tattoo magazines a bulk edit marked back on
+# the map ('magazine_styles_back', his default group, so WAiNK can scan them and the game unlocks their tattoos)
+REPAIRS = {'wyman_shells': 'wymanshells', 'hideout_watches': 'hideoutwatches', 'cards_back': 'cardsback',
+           'magazine_styles_unlock': 'magstyleunlock', 'magazine_styles_back': 'magstylesback'}
 # the experiments a pick may name beyond the collectibles' own kinds: 'cardsets' goes with cards 'sets_but_one'
 COLL_EXP = ('cardsets',)
 
@@ -423,6 +427,10 @@ def _coll_verify(old, new, pick):
         reset |= {k & 0xffffffff for k in c2.WYMAN_SHELLS_ALL if c2._swept(to, U, k, stamps)}
     hw = [h for h in c2._hideout_watches(to, so, stamps) if h['swept'] and not h['taken']] if 'hideout_watches' in rep else []
     reset |= {c2.WATCHES[h['watch']] & 0xffffffff for h in hw}
+    # 2026-12-18: his MAGAZINE STYLES back, his default group: the tattoo magazines a bulk edit marked; both counters with them
+    mags = [c2.MAGSTYLES[n] & 0xffffffff for g in c2.MAGSTYLE_BACK_DEFAULT for n in c2._magstyle_swept(to, stamps)[g]] \
+        if 'magazine_styles_back' in rep else []
+    reset |= set(mags)
     reset |= set(_murals_back(old, pick))        # its murals go back with the 1010 mission
     reset_at = {to[U]['pos'][k][0] for k in reset}
     cards_at, back_cards = _cards_back(old, to, so, pick, stamps)    # 1.2.7: CARDS BACK, one player per set
@@ -445,7 +453,7 @@ def _coll_verify(old, new, pick):
             if before != after:
                 raise _coll_fail(what)
             continue
-        low = max(0, before - len(hw) - (back_cards if what == 'collectibles' else 0))
+        low = max(0, before - len(hw) - len(mags) - (back_cards if what == 'collectibles' else 0))
         if after < low or (rep and not marked and after != low):
             raise _coll_fail('%s %s -> %s' % (what, before, after))
 

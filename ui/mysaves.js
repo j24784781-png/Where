@@ -7,8 +7,11 @@
 //                from which PS5. Edit again (one big button), Send to my PS5, Keep as profile, Save to a file, Versions (Go back)
 //   Profiles     saves kept under a name; Use in my save (Save Swap), Save to a file
 //   Opened files saves from a file (this PC, a friend's saved file); Use in my save, Keep as profile
-// Send to my PS5 always reads the PS5's save time first (Check my PS5); newer progress there is said plainly, and the user
-// chooses: Download the new one first, or Send anyway (upload(): the Upload page of a copy from My saves).
+// Send to my PS5 reads the PS5's save time first (Check my PS5); newer progress there is said plainly, and the user
+// chooses: Download the new one first, or Send anyway (upload(): the Upload page of a copy from My saves). The check restarts
+// the PS5 and the send does again: PS5 Data Transfer cannot do both in one session (engine/mysaves.py, ONE RESTART?), so the
+// check page says that this is normal (2.1.10), and offers Skip the check: the user's own word that nothing was played since
+// this copy's time, with one line saying progress after it is lost (engine skip; the Upload page then shows as ever).
 //
 // This file draws and decides; app.js hands in its window (mysavesHost): t, tv, esc, icon, heading, render, blocked, state,
 // job, view, when (a save's time, the PS5's clock), day (this PC's clock), request (an answer), perform (a task of the
@@ -92,12 +95,13 @@
   }
 
   // ---- the big card of the Download page: Edit a save you already downloaded. The engine says which one in its state
-  // (state.mySavesHome), so this page asks nothing of its own there; the demo takes its first kept save
+  // (state.mySavesHome), so this page asks nothing of its own there; the demo takes its first kept save.
+  // 2.1.10 (the owner): under the Download button and always there; with no kept save yet it only opens My saves
   function homeCard(h) {
     let k = null;
     if (h.mock) { later(h); const mine = kept().filter(x=>x.here), x = mine[0]; if (x) k = {chain:x.id, name:saveName(h, x.main), more:[who(h, x.main?.character), pct(x.main?.progress), x.account], downloaded:x.downloaded, n:mine.length}; }
     else { const v = h.state()?.mySavesHome; if (v && v.chain) k = {chain:v.chain, name:v.name || slotName(h, v.file), more:[v.account], downloaded:v.downloaded, n:Number(v.n) || 1}; }
-    if (!k) return '';
+    if (!k) return `<section class="ms-home none" id="ms-home" aria-labelledby="ms-home-t"><span class="ms-home-ic" aria-hidden="true">${h.icon('save')}</span><div class="ms-home-t"><h2 id="ms-home-t">${h.esc(h.t('msHomeT'))} ${chip(h)}</h2><p class="ms-home-d">${h.esc(h.t('msHomeNone'))}</p></div><div class="ms-home-do">${btn(h, 'openView', h.t('msName'), 'ghost small-btn', `id="ms-home-all" data-view="mysaves"`, 'save')}</div></section>`;
     const off = h.blocked();
     const line = [k.name, ...k.more, h.tv('msDownloadedOn', {when:h.day(k.downloaded)})].filter(Boolean).join(' · ');
     return `<section class="ms-home" id="ms-home" aria-labelledby="ms-home-t"><span class="ms-home-ic" aria-hidden="true">${h.icon('save')}</span><div class="ms-home-t"><h2 id="ms-home-t">${h.esc(h.t('msHomeT'))} ${chip(h)}</h2><p class="ms-home-save">${h.esc(line)}</p><p class="ms-home-d">${h.esc(h.t('msHomeD'))}</p></div><div class="ms-home-do">${btn(h, 'msEdit', h.t('msEdit'), 'primary ms-big', `id="ms-home-edit" data-id="${h.esc(k.chain)}" ${off ? 'disabled' : ''}`, 'edit')}${btn(h, 'openView', h.tv('msAll', {n:k.n}), 'ghost small-btn', `id="ms-home-all" data-view="mysaves"`)}</div></section>`;
@@ -121,14 +125,26 @@
     if (c && c.verdict === 'failed' && fresh(c)) return {page:failPage(h, w)};
     return {page:checkPage(h, w)};
   }
+  // the time this copy came from on the PS5's side: the engine's (state.mySaves.base, engine skip_base: the download's PS5
+  // save time, or the last send of its kept save), else the check's, else the download's PS5 save time
+  const baseOf = w => w.base || w.check?.base || w.saved0;
   function copyLine(h, w) {
-    const m = mainSlot(h), when = h.when(w.check?.base || w.saved0) || h.day(w.made);
+    const m = mainSlot(h), when = h.when(baseOf(w)) || h.day(w.made);
     return `<p class="ms-copy" id="ms-copy">${h.icon('save')}<span>${h.esc(h.tv('msThisCopy', {name:(m && (m.menuTitle || m.subtitle)) || slotName(h, m?.file), when}))}</span></p>`;
   }
   const backEdit = h => btn(h, 'msBackEdit', h.t('msBackEdit'), 'ghost back-btn', h.blocked() ? 'disabled' : '', 'back');
   function checkPage(h, w) {
     const steps = ['msCheck1','msCheck2','msCheck3'].map((k, i)=>`<li><span class="ms-num" aria-hidden="true">0${i + 1}</span><span>${h.esc(h.t(k))}</span></li>`).join('');
-    return h.heading(h.t('msCheckT'), h.t('msCheckD'), 3) + `<div class="card-body ms-gate" id="ms-gate" data-step="check">${copyLine(h, w)}<ol class="ms-steps">${steps}</ol><div class="actions">${backEdit(h)}${btn(h, 'msCheck', h.t('msCheckGo'), 'primary', `id="ms-check" ${h.blocked() ? 'disabled' : ''}`, 'console')}</div></div>`;
+    // 2.1.10 (a user: "I still have to restart the PS5"): the check's restart is normal, it downloads nothing, and the send
+    // restarts the PS5 again. One restart for both cannot be (engine/mysaves.py, ONE RESTART?)
+    const why = `<p class="ms-note" id="ms-why">${h.icon('info')}<span>${h.esc(h.t('msCheckWhy'))}</span></p>`;
+    // 2.1.10 (the owner said yes, users complain about the two restarts): Skip the check, the user's own word that nothing was
+    // played since this copy's time; Check my PS5 stays the big one. Not offered when the engine says no (canSkip: a check
+    // answer on the page, or the last check found the PS5 newer), nor with no time to give it for (engine/mysaves.py)
+    const when = h.when(baseOf(w)), skip = w.canSkip === true && !!when;      // review: only when the engine says yes
+    const skipBtn = skip ? btn(h, 'msSkip', h.tv('msSkip', {when}), 'ghost small-btn ms-skip', `id="ms-skip" aria-describedby="ms-skipnote" ${h.blocked() ? 'disabled' : ''}`) : '';
+    const skipNote = skip ? `<p class="ms-note warn" id="ms-skipnote">${h.icon('alert')}<span>${h.esc(h.t('msSkipWarn'))}</span></p>` : '';
+    return h.heading(h.t('msCheckT'), h.t('msCheckD'), 3) + `<div class="card-body ms-gate" id="ms-gate" data-step="check">${copyLine(h, w)}<ol class="ms-steps">${steps}</ol>${why}<div class="actions">${backEdit(h)}${skipBtn}${btn(h, 'msCheck', h.t('msCheckGo'), 'primary', `id="ms-check" ${h.blocked() ? 'disabled' : ''}`, 'console')}</div>${skipNote}</div>`;
   }
   function newerPage(h, w) {
     const c = w.check || {};
@@ -139,9 +155,9 @@
     return h.heading(h.t('msFailT'), h.tv('msFailD', {when:h.when(base) || h.day(w.made) || '?'}), 3) + `<div class="card-body ms-gate" id="ms-gate" data-step="failed">${copyLine(h, w)}<div class="actions">${backEdit(h)}${btn(h, 'msAnyway', h.t('msAnyway'), 'ghost danger', `id="ms-anyway" ${h.blocked() ? 'disabled' : ''}`)}${btn(h, 'msCheck', h.t('msRetry'), 'primary', `id="ms-check" ${h.blocked() ? 'disabled' : ''}`, 'refresh')}</div></div>`;
   }
   function okLine(h, w) {
-    const c = w.check || {};
-    const text = w.anyway ? h.t('msOkAnyway') : c.verdict === 'none' ? h.t('msOkNone') : h.tv('msOk', {when:h.when(c.ps5Saved) || '?'});
-    return `<div class="banner ${w.anyway ? 'warn' : 'info'} ms-ok" id="ms-ok" role="status">${h.icon(w.anyway ? 'alert' : 'check')}<span>${h.esc(text)}</span></div>`;
+    const c = w.check || {}, risky = w.anyway || w.skipped;     // 2.1.10: the check skipped by the user is said as plainly
+    const text = w.skipped ? h.tv('msOkSkip', {when:h.when(c.base) || '?'}) : w.anyway ? h.t('msOkAnyway') : c.verdict === 'none' ? h.t('msOkNone') : h.tv('msOk', {when:h.when(c.ps5Saved) || '?'});
+    return `<div class="banner ${risky ? 'warn' : 'info'} ms-ok" id="ms-ok" role="status">${h.icon(risky ? 'alert' : 'check')}<span>${h.esc(text)}</span></div>`;
   }
 
   // ---- the page ----------------------------------------------------------------------------------------------------------------
@@ -239,7 +255,8 @@
     if (h.mock) {
       const chain = back ? kept().find(k=>(k.versions || []).some(v=>v.id === id)) : chainOf(id);
       h.scenario(mode === 'send' ? 'upload' : 'edit');
-      S.demo.work = {work:true, chain:chain?.id || id, mode, made:now(), saved0:chain?.main?.saved || null, check:null, cleared:false, anyway:false, demo:chain?.demo || 'same'};
+      S.demo.work = {work:true, chain:chain?.id || id, mode, made:now(), saved0:chain?.main?.saved || null, check:null, cleared:false, anyway:false, demo:chain?.demo || 'same',
+        canSkip:true, base:chain?.main?.saved || null, copy:chain?.latest || id};   // 2.1.10: the demo may skip its check (no engine there)
       h.nav(mode === 'send' ? 'upload' : 'edit'); h.toast(h.t(back ? 'msBackDone' : mode === 'send' ? 'msReady' : 'msOpened')); h.render(); return;
     }
     void run(h, 'open', back ? {version:id, mode} : {chain:id, mode}, {mode, back});
@@ -302,6 +319,13 @@
     if (h.mock) { w.anyway = true; w.cleared = true; h.render(); return; }
     await h.perform('mysaves_anyway', {});
   }
+  // 2.1.10 Skip the check: the engine notes it (a check of its own, Send anyway given for it) and the Upload page shows as ever
+  async function skipCheck(h) {
+    const w = work(h);
+    if (!w || h.blocked() || w.canSkip !== true) return;
+    if (h.mock) { w.check = {at:now(), verdict:'skipped', ps5Saved:null, base:baseOf(w) || null}; w.skipped = true; w.anyway = false; w.cleared = true; h.render(); return; }
+    await h.perform('mysaves_skip', {copy:w.copy, base:w.base});     // the engine refuses when they are not this copy's now (mysaves_stale)
+  }
   function action(a, el, h) {
     if (a === 'msEdit') { openCopy(h, el, 'edit'); return true; }
     if (a === 'msSend') { openCopy(h, el, 'send'); return true; }
@@ -317,6 +341,7 @@
     if (a === 'msUse') { use(h, el); return true; }
     if (a === 'msCheck') { void check(h); return true; }
     if (a === 'msAnyway') { void anyway(h); return true; }
+    if (a === 'msSkip') { void skipCheck(h); return true; }
     if (a === 'msGetNew') { if (!h.blocked()) h.download(); return true; }
     if (a === 'msBackEdit') { h.nav('edit'); h.render(); return true; }
     if (a === 'msGetSaves') { if (!h.blocked()) h.download(); return true; }

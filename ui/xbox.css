@@ -1,0 +1,56 @@
+/* Xbox Series X|S cloud saves (ui/xbox.js, Trial): the console switch of the left menu and the Xbox pages. Built on the
+   page's own parts (card-body, instruction, checklist, banner, btn); its own colour is a green in the family of the editor's
+   neon. Nothing moves on its own (transitions only on hover, focus and press). */
+.xb-side,.xb-page,.xb-card,.xb-editline{--xb-a:#5BE37D;--xb-b:#13A538;--xb-ink:#EFFFF3;--xb-soft:rgba(91,227,125,.10);--xb-line:rgba(91,227,125,.32)}
+
+/* ---- the left menu: PS5 or Xbox ---- */
+.xb-switch{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border-radius:14px;border:1px solid var(--line,rgba(255,255,255,.12));background:rgba(10,6,24,.45)}
+.xb-plat{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 6px;min-height:40px;padding:6px 8px;border:1px solid transparent;border-radius:10px;
+  font:700 14px/1.1 var(--font-display,inherit);color:var(--ink-2,#d9d2ee);background:transparent;cursor:pointer;transition:background var(--dur-1,.15s),border-color var(--dur-1,.15s)}
+.xb-plat .ico{width:18px;height:18px}
+.xb-plat:hover:not(:disabled){border-color:var(--xb-line)}
+.xb-plat:focus-visible{outline:2px solid var(--xb-a);outline-offset:2px}
+.xb-plat.on{color:#05210D;background:linear-gradient(100deg,#9BF5B0,var(--xb-a));box-shadow:0 0 0 1px rgba(91,227,125,.55),0 8px 20px -12px rgba(19,165,56,.95)}
+.xb-plat:not(.on) .xb-chip{opacity:.8}
+.xb-plat:disabled{cursor:not-allowed;opacity:.6}
+.xb-chip{font-size:12px;padding:1px 5px}
+.xb-card .ico{color:var(--xb-a)}
+
+/* ---- the PS5's Connect page: the way to Xbox on top ---- */
+.xb-offer{--xb-a:#5BE37D;--xb-line:rgba(91,227,125,.32);display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px 14px;align-items:center;margin:0 28px 6px;padding:12px 16px;
+  border-radius:var(--r-lg,18px);border:1px solid var(--xb-line);background:radial-gradient(120% 160% at 0% 0%,rgba(91,227,125,.14),transparent 60%),rgba(10,24,16,.45)}
+.xb-offer-ic{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;color:#05210D;background:linear-gradient(135deg,#C8FAD3,var(--xb-a))}
+.xb-offer small{display:block;margin-top:2px;color:var(--muted,#a99fc4)}
+@media (max-width:620px){.xb-offer{grid-template-columns:auto minmax(0,1fr);margin:0 16px 6px}.xb-offer .btn{grid-column:1 / -1}}
+
+/* ---- the pages ---- */
+.xb-page .actions{flex-wrap:wrap}
+.xb-before ul{margin:8px 0 0;padding-left:20px;display:grid;gap:6px;color:var(--ink-2,#d9d2ee)}
+.xb-ack,.xb-ban{margin:16px 0 4px}
+.xb-line{display:flex;align-items:flex-start;gap:8px;margin:12px 0}
+.xb-line .ico{flex:none;width:18px;height:18px;margin-top:2px}
+.xb-warn{color:var(--warn,#FFC857)}
+.xb-who{color:var(--ink-2,#d9d2ee);font-weight:600}
+.xb-who .ico{color:var(--xb-a)}
+.xb-account{margin-top:18px;padding:16px 18px;border-radius:var(--r-lg,18px);border:1px solid var(--xb-line);background:radial-gradient(120% 160% at 0% 0%,rgba(91,227,125,.14),transparent 60%),rgba(10,24,16,.55)}
+.xb-acc-row{display:flex;align-items:center;gap:12px}
+.xb-acc-row small{display:block;color:var(--muted,#a99fc4)}
+.xb-acc-row strong{font:800 20px/1.2 var(--font-display,inherit);color:var(--xb-ink);word-break:break-word}
+.xb-acc-ic{display:grid;place-items:center;width:44px;height:44px;border-radius:14px;color:#05210D;background:linear-gradient(135deg,#C8FAD3,var(--xb-a))}
+.xb-saves{list-style:none;margin:16px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.xb-save{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--r-md,14px);border:1px solid var(--line,rgba(255,255,255,.12));background:var(--tile,rgba(255,255,255,.04))}
+.xb-save-ic{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:11px;color:var(--xb-a);background:var(--xb-soft)}
+.xb-save-t{display:grid;gap:2px;min-width:0}
+.xb-save-t b{overflow-wrap:anywhere}
+.xb-save-t small{color:var(--muted,#a99fc4)}
+.xb-up .xb-save{border-color:var(--xb-line)}
+.xb-more .btn{font-weight:600}
+.xb-done{display:flex;align-items:center;gap:12px;margin:8px 0 16px;padding:14px 16px;border-radius:var(--r-lg,18px);border:1px solid var(--xb-line);color:var(--xb-ink);background:var(--xb-soft)}
+.xb-done .ico{flex:none;width:30px;height:30px;padding:5px;border-radius:50%;color:#05210D;background:var(--xb-a)}
+.xb-close{margin:14px 0}
+.xb-editline{align-items:center}
+.xb-editline .ico{color:var(--xb-a)}
+.xb-swapnote{margin:8px 0}
+@media (max-width:620px){.xb-saves{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.xb-plat{transition:none}}
+@media (forced-colors:active){.xb-plat.on{border-color:Highlight}}

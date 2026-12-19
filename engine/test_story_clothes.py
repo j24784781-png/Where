@@ -102,6 +102,9 @@ if _sg.exists():
 
 from sgx import player as _sgp, itemcatalog as _sgcat  # noqa: E402
 _SG_KIND = {int(e['id'], 16): e['k'] for e in _sgcat.ITEMS}
+from sgx import items as _sgitems  # noqa: E402
+_SG_VESTS = {x & 0xffffffff for x in _sgitems.VEST_GARMENTS}             # 2026-12-18: ONE VEST ROW (Save Garage 1.64.0)
+_VEST_SLOT = _sgitems.VEST_WORN_SLOT & 0xffffffff
 
 
 def _sec_text(b, h):
@@ -132,8 +135,13 @@ for b in saves():
         _worn = {h & 0xffffffff for h in (_r[2] if _r else ()) if h is not None}
         not_owned_worn = sum(1 for i, _ in cat[str(r['inv'])] if i not in have and (i & 0xffffffff) not in HELD
                              and (i & 0xffffffff) in _worn and _SG_KIND.get(i & 0xffffffff) == 'clothing')
-        check(r['max'] == len(cat[str(r['inv'])]) - not_owned_held - not_owned_worn,
-              'save %d %s: the row counts every piece but the story ones, watches and pieces of the worn outfit not owned yet'
+        # 2026-12-18 (Save Garage 1.64.0 by NotHGM, ONE VEST ROW): and the body armour vests not owned, read here by Save
+        # Garage's own list (items.VEST_GARMENTS at slotid_wardrobe_armor_torso)
+        not_owned_vest = sum(1 for i, s in cat[str(r['inv'])] if i not in have and (i & 0xffffffff) not in HELD
+                             and not ((i & 0xffffffff) in _worn and _SG_KIND.get(i & 0xffffffff) == 'clothing')
+                             and (i & 0xffffffff) in _SG_VESTS and s & 0xffffffff == _VEST_SLOT)
+        check(r['max'] == len(cat[str(r['inv'])]) - not_owned_held - not_owned_worn - not_owned_vest,
+              'save %d %s: the row counts every piece but the story ones, watches, pieces of the worn outfit and vests not owned yet'
               % (tried, r['name']), (r['max'], len(cat[str(r['inv'])]), not_owned_held, not_owned_worn))
     # Max on both rows (what "All clothing" sends)
     ch = [{'src': 'wardrobe', 'inv': r['inv'], 'idx': 0, 'value': r['value'], 'newValue': r['max']} for r in lack]

@@ -15,7 +15,7 @@
 .ms-chip{vertical-align:middle;margin-left:6px}
 
 /* ---- the big card on the Download page ---- */
-.ms-home{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px 18px;align-items:center;margin:20px 28px 0;padding:18px 20px;border-radius:var(--r-xl,22px);
+.ms-home{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px 18px;align-items:center;margin:4px 28px 24px;padding:18px 20px;border-radius:var(--r-xl,22px);
   border:1px solid var(--ms-line);background:radial-gradient(120% 160% at 0% 0%,rgba(255,200,87,.20),transparent 55%),linear-gradient(135deg,rgba(54,28,20,.85),rgba(40,16,48,.85));
   box-shadow:0 18px 40px -22px rgba(255,122,69,.95),inset 0 1px 0 rgba(255,255,255,.06)}
 .ms-home-ic{display:grid;place-items:center;width:52px;height:52px;border-radius:16px;color:#2A1300;background:linear-gradient(135deg,#FFE29A,#FFB547 45%,#FF7A45);box-shadow:0 0 22px -6px rgba(255,180,80,.95)}
@@ -120,11 +120,16 @@
 .ms-warn strong{display:block;font-size:16px;line-height:1.35}
 .ms-warn small{display:block;margin-top:4px;font-size:14px;opacity:.9}
 .ms-gate .actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.ms-gate .ms-note{margin:0 0 14px}
+/* 2.1.10 Skip the check: its one warning line right under the buttons; on History, an upload sent with the check skipped
+   keeps its two tags together on the right */
+.ms-gate .actions+.ms-note{margin:10px 0 0}
+.hist-top:has(>.ms-histskip)>.hist-who{margin-right:auto}
 .ms-ok{display:flex;align-items:center;gap:8px}
 .ms-ok>.ico{flex:none;width:18px;height:18px}
 
 @media (max-width:640px){
-  .ms-home{grid-template-columns:minmax(0,1fr);margin:14px 14px 0}
+  .ms-home{grid-template-columns:minmax(0,1fr);margin:4px 14px 14px}
   .ms-home-ic{display:none}
   .ms-card-top{flex-wrap:wrap}
   .ms-do .btn,.ms-ask-do .btn{flex:1 1 auto}
@@ -137,3 +142,6 @@
   .ms-card,.ms-home,.ms-ask,.ms-warn,.ms-mini-row{border:1px solid CanvasText}
   .ms-tag,.ms-count,.ms-num{forced-color-adjust:none}
 }
+/* 2.1.10 (the owner: a big "Import a save" button): Save Swap's first button and its one line (bold white, a soft glow) */
+.swap-import{min-height:48px;padding:0 26px;font-size:16px;font-weight:800;letter-spacing:.02em}
+.swap-import-say{margin:8px 0 0;font-weight:700;font-size:14px;line-height:1.4;color:#fff;text-shadow:0 0 8px rgba(255,255,255,.5)}
