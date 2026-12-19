@@ -111,7 +111,7 @@
   function editLine(h) {
     const w = work(h);
     if (!w) return '';
-    if (h.state()?.uploaded) return `<div class="banner info ms-line sent" id="ms-line" role="status">${h.icon('check')}<span>${h.esc(h.t('msLineSent'))}</span>${btn(h, 'msEdit', h.t('msEdit'), 'small-btn', `data-id="${h.esc(w.chain)}" ${h.blocked() ? 'disabled' : ''}`, 'edit')}</div>`;
+    if (h.state()?.uploaded) return `<div class="banner info ms-line sent" id="ms-line" role="status">${h.icon('check')}<span>${h.esc(h.t('msLineSent'))}</span>${btn(h, 'msEdit', h.t('msEdit'), 'small-btn', `data-id="${h.esc(w.chain)}" ${w.copy ? `data-ver="${h.esc(w.copy)}"` : ''} ${h.blocked() ? 'disabled' : ''}`, 'edit')}</div>`;
     return `<div class="banner info ms-line" id="ms-line" role="status">${h.icon('save')}<span><strong>${h.esc(h.t('msName'))}</strong> ${chip(h)} ${h.esc(h.t('msLineOpen'))}</span>${btn(h, 'openView', h.t('msName'), 'ghost small-btn', 'data-view="mysaves"')}</div>`;
   }
 
@@ -144,7 +144,9 @@
     const when = h.when(baseOf(w)), skip = w.canSkip === true && !!when;      // review: only when the engine says yes
     const skipBtn = skip ? btn(h, 'msSkip', h.tv('msSkip', {when}), 'ghost small-btn ms-skip', `id="ms-skip" aria-describedby="ms-skipnote" ${h.blocked() ? 'disabled' : ''}`) : '';
     const skipNote = skip ? `<p class="ms-note warn" id="ms-skipnote">${h.icon('alert')}<span>${h.esc(h.t('msSkipWarn'))}</span></p>` : '';
-    return h.heading(h.t('msCheckT'), h.t('msCheckD'), 3) + `<div class="card-body ms-gate" id="ms-gate" data-step="check">${copyLine(h, w)}<ol class="ms-steps">${steps}</ol>${why}<div class="actions">${backEdit(h)}${skipBtn}${btn(h, 'msCheck', h.t('msCheckGo'), 'primary', `id="ms-check" ${h.blocked() ? 'disabled' : ''}`, 'console')}</div>${skipNote}</div>`;
+    // 2.1.11: a copy edited with no PS5 (or another one): checking and sending need the PS5 it came from (engine: here)
+    const away = w.here === false ? `<div class="banner warn ms-away" id="ms-away" role="status">${h.icon('console')}<span>${h.esc(h.t('msNeedHere'))}</span>${btn(h, 'needPs5Go', h.t('msConnect'), 'small-btn primary', '', 'console')}</div>` : '';
+    return h.heading(h.t('msCheckT'), h.t('msCheckD'), 3) + `<div class="card-body ms-gate" id="ms-gate" data-step="check">${away}${copyLine(h, w)}<ol class="ms-steps">${steps}</ol>${why}<div class="actions">${backEdit(h)}${skipBtn}${btn(h, 'msCheck', h.t('msCheckGo'), 'primary', `id="ms-check" ${h.blocked() || w.here === false ? 'disabled' : ''}`, 'console')}</div>${skipNote}</div>`;
   }
   function newerPage(h, w) {
     const c = w.check || {};
@@ -188,14 +190,16 @@
     const from = [k.ps5, k.account].filter(Boolean).join(' · ');
     const facts = `<dl class="ms-facts">${fact('msDownloaded', h.day(k.downloaded) || '—')}${fact('msEdited', k.edited ? h.day(k.edited) : h.t('msNotEdited'))}${from ? fact('msFrom', from) : ''}${k.sent ? fact('msSentAt', h.day(k.sent)) : ''}</dl>`;
     const why = !canPs5 ? `<p class="ms-note">${h.icon('info')}<span>${h.esc(h.t('msOtherPs5'))}</span></p>` : k.newer ? `<p class="ms-note warn">${h.icon('alert')}<span>${h.esc(h.tv('msNewerHere', {when:h.day(k.newer)}))}</span></p>` : '';
-    const dis = off || !canPs5 ? 'disabled' : '';
+    // 2.1.11 (the owner: "edit your save without needing to download it from the PlayStation"): Edit again needs no PS5;
+    // Send to my PS5 needs the PS5 the save came from (the engine refuses it otherwise: mysaves_ps5)
+    const dis = off || !canPs5 ? 'disabled' : '', edDis = off ? 'disabled' : '';
     const v = (k.versions || []).length;
-    const actions = `<div class="ms-do">${btn(h, 'msEdit', h.t('msEdit'), 'primary ms-big', `id="ms-edit-${i}" data-id="${h.esc(k.id)}" ${dis}`, 'edit')}${btn(h, 'msSend', h.t('msSend'), 'ms-send', `id="ms-send-${i}" data-id="${h.esc(k.id)}" ${dis}`, 'upload')}${btn(h, 'msKeep', h.t('msKeep'), 'ghost small-btn', `id="ms-keep-${i}" data-id="${h.esc(k.id)}" ${off ? 'disabled' : ''}`, 'star')}${btn(h, 'msToFile', h.t('msToFile'), 'ghost small-btn', `id="ms-file-${i}" data-id="${h.esc(k.id)}" ${off ? 'disabled' : ''}`, 'share')}${btn(h, 'msVersions', h.tv('msVersions', {n:v}), 'ghost small-btn', `id="ms-vers-${i}" data-id="${h.esc(k.id)}" aria-expanded="${open}" aria-controls="ms-vlist-${i}"`, 'clock')}</div>`;
+    const actions = `<div class="ms-do">${btn(h, 'msEdit', h.t('msEdit'), 'primary ms-big', `id="ms-edit-${i}" data-id="${h.esc(k.id)}" ${edDis}`, 'edit')}${btn(h, 'msSend', h.t('msSend'), 'ms-send', `id="ms-send-${i}" data-id="${h.esc(k.id)}" ${dis}`, 'upload')}${btn(h, 'msKeep', h.t('msKeep'), 'ghost small-btn', `id="ms-keep-${i}" data-id="${h.esc(k.id)}" ${off ? 'disabled' : ''}`, 'star')}${btn(h, 'msToFile', h.t('msToFile'), 'ghost small-btn', `id="ms-file-${i}" data-id="${h.esc(k.id)}" ${off ? 'disabled' : ''}`, 'share')}${btn(h, 'msVersions', h.tv('msVersions', {n:v}), 'ghost small-btn', `id="ms-vers-${i}" data-id="${h.esc(k.id)}" aria-expanded="${open}" aria-controls="ms-vlist-${i}"`, 'clock')}</div>`;
     const note = S.note && S.note.id === k.id ? noteBox(h) : '';
     return `<li class="ms-card${k.newest ? ' newest' : ''}${k.open ? ' open' : ''}${canPs5 ? '' : ' away'}" id="ms-c-${i}"><div class="ms-card-top"><span class="ms-face ${m.character || 'none'}" aria-hidden="true">${h.face(m.character === 'jason' ? 1 : m.character === 'lucia' ? 0 : -1) || h.icon('save')}</span><div class="ms-title"><b>${h.esc(saveName(h, m))}</b><small>${h.esc(sub)}</small></div><div class="ms-tags">${tags}</div></div>${facts}${why}${actions}${ask ? askBox(h, ask, k) : ''}${note}${open ? versions(h, k, i) : ''}</li>`;
   }
   function versions(h, k, i) {
-    const off = h.blocked() || !k.here, list = [...(k.versions || [])].reverse();
+    const off = h.blocked(), list = [...(k.versions || [])].reverse();      // 2.1.11: Go back needs no PS5 (it opens a copy to edit)
     const row = (v, n) => {
       const what = v.kind === 'download' ? h.t('msVerDl') : h.t('msVerEdit'), when = h.day(v.edited || v.made), latest = n === 0;
       const tags = `${v.sent ? `<span class="ms-tag sent">${h.esc(h.t('msVerSent'))} ${h.esc(h.day(v.sent))}</span>` : ''}${v.open ? `<span class="ms-tag open">${h.esc(h.t('msOpenNow'))}</span>` : ''}`;
@@ -210,7 +214,8 @@
     const second = kind === 'profile' ? btn(h, 'msToFile', h.t('msToFile'), 'ghost small-btn', `data-source="${h.esc(x.source)}" ${off ? 'disabled' : ''}`, 'share')
       : btn(h, 'msKeep', h.t('msKeep'), 'ghost small-btn', `data-source="${h.esc(x.source)}" ${off ? 'disabled' : ''}`, 'star');
     const note = S.note && S.note.id === x.source ? noteBox(h) : '';
-    return `<li class="ms-mini-row${S.glow === x.source ? ' glow' : ''}"><span class="ms-mini-ic" aria-hidden="true">${h.icon(kind === 'profile' ? 'star' : 'folder')}</span><div class="ms-title"><b>${h.esc(x.label || x.name)}</b><small>${h.esc(sub)}</small></div><div class="ms-do">${btn(h, 'msUse', h.t('msUse'), 'small-btn', `data-source="${h.esc(x.source)}" title="${h.esc(h.t('msUseHint'))}" ${off ? 'disabled' : ''}`, 'swap')}${second}</div>${ask ? askBox(h, ask, null) : ''}${note}</li>`;
+    const edit = btn(h, 'msEditFile', h.t('msEditFile'), 'small-btn primary', `data-source="${h.esc(x.source)}" ${off ? 'disabled' : ''}`, 'edit');   // 2.1.11: edit it, no PS5 needed
+    return `<li class="ms-mini-row${S.glow === x.source ? ' glow' : ''}"><span class="ms-mini-ic" aria-hidden="true">${h.icon(kind === 'profile' ? 'star' : 'folder')}</span><div class="ms-title"><b>${h.esc(x.label || x.name)}</b><small>${h.esc(sub)}</small></div><div class="ms-do">${edit}${btn(h, 'msUse', h.t('msUse'), 'small-btn', `data-source="${h.esc(x.source)}" title="${h.esc(h.t('msUseHint'))}" ${off ? 'disabled' : ''}`, 'swap')}${second}</div>${ask ? askBox(h, ask, null) : ''}${note}</li>`;
   }
   // Keep as profile / Save to a file: which save (a kept save has several), and for a profile its name
   function askBox(h, a, k) {
@@ -235,11 +240,12 @@
   // ---- a task of the editor that this page started: where the page goes when it is done ---------------------------------------
   function follow(h) {
     const w = S.wait, j = h.job();
-    if (!w || !j || Number(j.id) <= Number(w.before) || j.kind !== KINDS[w.kind] || j.status === 'running') return '';
+    if (!w || !j || Number(j.id) <= Number(w.before) || j.kind !== (w.job || KINDS[w.kind]) || j.status === 'running') return '';
     S.wait = null; S.at = 0; if (!h.mock) S.data = null;
     if (j.status !== 'done') return '';
     if (w.kind === 'open') { h.toast(h.t(w.back ? 'msBackDone' : w.mode === 'send' ? 'msReady' : 'msOpened')); return w.mode === 'send' ? 'upload' : 'edit'; }
     if (w.kind === 'check') return 'upload';
+    if (w.kind === 'edit') return 'libedit';                  // 2.1.11: a save file or profile open in the library editor
     S.glow = 'files'; S.focus = 'ms-sec-files'; return 'mysaves';
   }
   async function run(h, kind, body, extra = {}) {
@@ -250,16 +256,16 @@
 
   // ---- clicks -------------------------------------------------------------------------------------------------------------------
   function openCopy(h, el, mode, back = false) {
-    const id = el?.dataset?.id || '';
+    const id = el?.dataset?.id || '', ver = el?.dataset?.ver || '';   // 2.1.11 review: ver, exactly the version just sent
     if (!id || h.blocked() || !h.leaveOk()) return;
     if (h.mock) {
-      const chain = back ? kept().find(k=>(k.versions || []).some(v=>v.id === id)) : chainOf(id);
+      const chain = back || ver ? kept().find(k=>k.id === (ver || id) || (k.versions || []).some(v=>v.id === (ver || id))) : chainOf(id);
       h.scenario(mode === 'send' ? 'upload' : 'edit');
       S.demo.work = {work:true, chain:chain?.id || id, mode, made:now(), saved0:chain?.main?.saved || null, check:null, cleared:false, anyway:false, demo:chain?.demo || 'same',
         canSkip:true, base:chain?.main?.saved || null, copy:chain?.latest || id};   // 2.1.10: the demo may skip its check (no engine there)
       h.nav(mode === 'send' ? 'upload' : 'edit'); h.toast(h.t(back ? 'msBackDone' : mode === 'send' ? 'msReady' : 'msOpened')); h.render(); return;
     }
-    void run(h, 'open', back ? {version:id, mode} : {chain:id, mode}, {mode, back});
+    void run(h, 'open', back || ver ? {version:ver || id, mode} : {chain:id, mode}, {mode, back});
   }
   function askFor(h, el, kind) {
     const id = el?.dataset?.id || '', source = el?.dataset?.source || '';
@@ -313,6 +319,18 @@
     }
     void run(h, 'check', {});
   }
+  // 2.1.11: Edit on a save file or a profile: the library editor opens it (no PS5, no download); Prepare keeps a new copy
+  async function editFile(h, el) {
+    const id = el?.dataset?.source || '';
+    if (!id || h.blocked() || !h.leaveOk()) return;
+    if (h.mock) { h.toast(h.t('msDemoEdit')); return; }
+    const r = await h.perform('libedit_open', {source:id, from:'mysaves'});     // review: a new copy in every build (engine)
+    const job = Number(r?.job && typeof r.job === 'object' ? r.job.id : r?.job);
+    if (!Number.isInteger(job) || job < 1) return;      // review: refused, or nothing started: no wait left behind (a later Prepare is no Edit)
+    S.wait = {kind:'edit', job:'patch', before:job - 1};
+    const go = follow(h);                               // it may have ended already (the page read the state on the way)
+    if (go) { h.nav(go); h.render(); }
+  }
   async function anyway(h) {
     const w = work(h);
     if (!w || h.blocked()) return;
@@ -339,6 +357,7 @@
     if (a === 'msFolder') { if (!h.mock && !h.phone) void h.request('mysaves_folder', {which:el?.dataset?.which || ''}).catch(e=>{ S.error = asErr(e); h.render(); }); return true; }
     if (a === 'msOpenFile') { void openFile(h); return true; }
     if (a === 'msUse') { use(h, el); return true; }
+    if (a === 'msEditFile') { void editFile(h, el); return true; }
     if (a === 'msCheck') { void check(h); return true; }
     if (a === 'msAnyway') { void anyway(h); return true; }
     if (a === 'msSkip') { void skipCheck(h); return true; }

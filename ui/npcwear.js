@@ -18,7 +18,7 @@ window.NpcWearTab = ctx => {
   const {esc, icon, t, tv} = ctx;
   const WHO = ['Lucia', 'Jason'], KEY = ['lucia', 'jason'];
   const GROUP_ICON = {tops:'shirt', jackets:'jacket', bottoms:'trousers', shoes:'shoe', hats:'cap', glasses:'glasses', jewellery:'gem', gloves:'glove', under:'briefs', armour:'shield'};
-  const S = {for:'', loading:false, error:'', data:null, who:null, q:'', group:'all'};
+  const S = {for:'', loading:false, error:'', data:null, who:null, q:'', group:'all', legs:false};
   const pick = [new Map(), new Map()];                       // per character: kit -> state
   const x = (k, v) => esc(v ? tv(k, v) : t(k));
   const trial = () => `<em class="trial-chip">${esc(t('trialTag'))}</em>`;
@@ -39,7 +39,26 @@ window.NpcWearTab = ctx => {
   const places = () => S.data?.offers?.places || 10;
   // the empty places the picks still need (a piece already on keeps its own place)
   const needs = n => [...pick[n].keys()].filter(k=>!(save(n)?.on || []).some(o=>o.kit === k && o.record !== 'none')).length;
-  const room = n => (save(n)?.free || 0) - needs(n);
+  // 2.1.11 ROOM: a piece on now gives its place back when a pick of its slot goes on instead and nothing else uses its
+  // record (engine read()'s 'frees')
+  const swapped = n => (save(n)?.on || []).filter(o=>o.frees && [...pick[n].keys()].some(k=>k !== o.kit && piece(k)?.slot === piece(o.kit)?.slot)).length;
+  const room = n => (save(n)?.free || 0) - needs(n) + swapped(n);
+  // the room for picking p: one more when p goes on in place of a piece on now whose place is then free (ROOM)
+  const roomFor = (n, p) => room(n) + (p && ![...pick[n].keys()].some(k=>piece(k)?.slot === p.slot)
+    && (save(n)?.on || []).some(o=>o.frees && o.kit !== p.kit && piece(o.kit)?.slot === p.slot) ? 1 : 0);
+  // 2.1.11 THE LEGS (engine/npcwear.py; the owner's PS5, TEST 14C "perfect"): long pants for Jason ('slims') make his legs
+  // slightly slimmer, said in one bold line; with the slimmer legs on and no long NPC pants worn ('legsBack') one button gives
+  // his own legs back ({inv:1, legs:'own'})
+  const slimPick = n => n === 1 && [...pick[1].keys()].some(k=>piece(k)?.slims);
+  const slimOk = () => save(1)?.legsOk !== false;           // a look on (or his sliders differ): the legs stay, so no line
+  const legsOn = () => S.legs && !!save(1)?.legsBack && !slimPick(1);
+  const legsLine = () => `<p class="nw-legs" role="note">${trial()}<b>${x('nwLegsSlim', {who:WHO[1]})}</b></p>`;
+  function legsHtml(n) {
+    if (n !== 1) return '';
+    if (slimPick(1)) return slimOk() ? legsLine() : '';
+    if (!save(1)?.legsBack) return '';
+    return `<p class="nw-legsback"><button type="button" class="row-btn${legsOn() ? ' on' : ''}" data-action="nwLegs" aria-pressed="${legsOn()}" ${ctx.blocked() ? 'disabled' : ''}>${icon(legsOn() ? 'check' : 'user')}<span>${x('nwLegsBack', {who:WHO[1]})}</span></button></p>`;
+  }
   // 2026-12-19: a saved outfit worn now is taken over by the engine ('saved': the pieces go on a copy of it, the saved outfit
   // stays); only clothes the game gave for the moment ('not_worn') or a saved outfit another editor changed ('saved_differs')
   // stop the picks, each with its own words
@@ -68,7 +87,7 @@ window.NpcWearTab = ctx => {
     return !first ? t('nwOthers') : more ? tv('nwMore', {who:first, n:more}) : first;
   }
   // why a piece's "Put it on" cannot be pressed now ('' when it can)
-  const stopWhy = (n, on, now) => ctx.blocked() ? t('nwBusy') : why(n) || (!on && !now && room(n) < 1 ? tv('nwNoRoom', {who:WHO[n], m:places()}) : '');
+  const stopWhy = (n, on, now, p) => ctx.blocked() ? t('nwBusy') : why(n) || (!on && !now && roomFor(n, p) < 1 ? tv('nwNoRoom', {who:WHO[n], m:places()}) : '');
   // the search: every word in the name, the code, a wearer's name, the slot or the group
   const norm = s => String(s || '').toLowerCase();
   function hits(p, q) {
@@ -81,7 +100,7 @@ window.NpcWearTab = ctx => {
 
   // ---- the tab (2.1.9)
   function card(n, p) {
-    const on = pick[n].has(p.kit), now = onNow(n, p.kit), stop = stopWhy(n, on, now);
+    const on = pick[n].has(p.kit), now = onNow(n, p.kit), stop = stopWhy(n, on, now, p);
     const btn = now && !on ? `<span class="nwp-on">${icon('check')}<span>${x('nwOn')}</span></span>`
       : `<button type="button" class="nwp-btn${on ? ' on' : ''}" data-action="nwPick" data-kit="${esc(p.kit)}" data-who="${n}" aria-pressed="${on}" aria-label="${esc(tv(on ? 'nwUnpick' : 'nwPickOne', {name:p.name}))}"${stop && !on ? ` disabled title="${esc(stop)}"` : ''}>${icon(on ? 'undo' : 'plus')}<span>${x(on ? 'nwBack' : 'nwPut')}</span></button>`;
     const note = [t('nwS' + (p.slotName || 'Piece')), tv('nwWornBy', {who:wornBy(p)})].join(' · ');
@@ -126,7 +145,7 @@ window.NpcWearTab = ctx => {
     const n = whoNow();
     const who = [0, 1].map(w=>`<button type="button" class="cl-w${w === n ? ' on' : ''}" data-action="nwWho" data-who="${w}" aria-pressed="${w === n}">${ctx.face ? ctx.face(w) : ''}${esc(WHO[w])} <small>${pick[w].size ? '+' + pick[w].size : ''}</small></button>`).join('');
     const search = `<div class="bx-search">${icon('search')}<input id="nw-q" type="search" placeholder="${x('nwSearch')}" aria-label="${x('nwSearch')}" autocomplete="off" spellcheck="false" value="${esc(S.q)}">${S.q ? `<button type="button" class="cl-x" data-action="nwQClear" aria-label="${x('nwQClear')}">${icon('x')}</button>` : ''}</div>`;
-    return `<div class="nwp" id="nw-page"><div class="bx-top cl-top nwp-top"><div class="cl-who" role="group" aria-label="${esc(t('whoLabel'))}">${who}</div>${search}</div>${sayHtml(n)}${took(n)}`
+    return `<div class="nwp" id="nw-page"><div class="bx-top cl-top nwp-top"><div class="cl-who" role="group" aria-label="${esc(t('whoLabel'))}">${who}</div>${search}</div>${sayHtml(n)}${took(n)}${legsHtml(n)}`
       + `<div class="bx nwp-bx"><div class="bx-side nwp-side" id="nw-groups" role="group" aria-label="${x('nwGroups')}">${groupsHtml(n)}</div><div class="bx-main" id="nw-main">${mainHtml(n)}</div></div></div>`;
   }
   // its group among the Clothes page's groups (the page's own look: an icon, the name, how many pieces): it opens the tab
@@ -143,14 +162,14 @@ window.NpcWearTab = ctx => {
     if (!S.data) { if (ctx.shown()) load(); return ''; }
     const p = piece(kit);
     if (!p) return '';
-    const mine = offers(n).some(o=>o.kit === kit), on = pick[n].has(kit), now = onNow(n, kit), stop = ctx.blocked() || !!why(n) || (!on && !now && room(n) < 1);
+    const mine = offers(n).some(o=>o.kit === kit), on = pick[n].has(kit), now = onNow(n, kit), stop = ctx.blocked() || !!why(n) || (!on && !now && roomFor(n, p) < 1);
     // 2.1.8 (a user on Lucia searched Dook's jeans): one button switches to the character the piece is made for (the page's own wardWho)
     const act = !mine ? `<p class="muted small">${x('nwSwitch', {who:WHO[1 - n]})}</p><div class="code-row"><button type="button" class="row-btn primary" data-action="wardWho" data-who="${1 - n}">${icon('user')}<span>${x('nwToWho', {who:WHO[1 - n]})}</span></button></div>`
       : now && !on ? `<p class="nw-onsave">${icon('check')}<span>${x('nwOnSave', {who:WHO[n]})}</span></p>`   // 2.1.10 (the owner): said plainly
       : `<div class="code-row"><button type="button" class="row-btn${on ? '' : ' primary'}" data-action="nwPick" data-kit="${esc(kit)}" data-who="${n}" aria-pressed="${on}" ${stop && !on ? 'disabled' : ''}>${icon(on ? 'undo' : 'plus')}${x(on ? 'nwBack' : 'nwPut')}</button></div>${why(n) ? `<p class="inline-error">${esc(why(n))}</p>` : took(n)}`;
     const art = artOf(kit) && ctx.pic ? picOf(p.inv === 0 ? 0 : 1, p, GROUP_ICON[p.group] || 'shirt') : '';   // 2.1.11: its picture, where there is one
     return `<div class="code-card on nw-code"><span class="code-i${art ? ' nw-code-pic' : ''}" aria-hidden="true">${art || icon('shirt')}</span><div class="code-main"><b>${esc(p.name)} ${trial()}</b>`
-      + `<small>${x('nwCode', {code:kit.toUpperCase()})} · ${esc(tv('nwWornBy', {who:wornBy(p)}))} · ${x('nwTitle')}</small><p class="small nw-say">${x('nwSay')}</p>${act}<small class="muted">${x('nwCredit')}</small></div></div>`;
+      + `<small>${x('nwCode', {code:kit.toUpperCase()})} · ${esc(tv('nwWornBy', {who:wornBy(p)}))} · ${x('nwTitle')}</small><p class="small nw-say">${x('nwSay')}</p>${act}${mine && n === 1 && p.slims && !now && slimOk() ? legsLine() : ''}<small class="muted">${x('nwCredit')}</small></div></div>`;
   }
   // 2.1.10 (the owner: "why it's taking me to another section"): the Create page's item ID box puts the piece on right there,
   // with the same picks as this tab (Prepare changes sends them). The save's pieces are read now if they are not yet; null:
@@ -162,23 +181,24 @@ window.NpcWearTab = ctx => {
     if (!S.data) { load(); return S.error ? `<p class="inline-error">${esc(S.error)}</p>` : `<p class="muted small" aria-busy="true">${x('nwLoading')}</p>`; }
     const p = piece(kit);
     if (!p || !offers(n).some(o=>o.kit === kit)) return null;
-    const on = pick[n].has(kit), now = onNow(n, kit), stop = stopWhy(n, on, now);
+    const on = pick[n].has(kit), now = onNow(n, kit), stop = stopWhy(n, on, now, p);
     if (now && !on) return `<p class="nw-onsave">${icon('check')}<span>${x('nwOnSave', {who:WHO[n]})}</span></p>`;
     const say = on ? `<p class="nw-picked">${icon('check')}<span>${x('nwPickedSay')}</span></p>` : stop ? `<p class="inline-error">${esc(stop)}</p>` : took(n);
-    return `<div class="code-row nw-idrow"><button type="button" class="row-btn${on ? '' : ' primary'}" data-action="nwPick" data-kit="${esc(kit)}" data-who="${n}" aria-pressed="${on}" ${stop && !on ? 'disabled' : ''}>${icon(on ? 'undo' : 'plus')}${x(on ? 'nwBack' : 'nwPut')}</button></div>${say}`;
+    return `<div class="code-row nw-idrow"><button type="button" class="row-btn${on ? '' : ' primary'}" data-action="nwPick" data-kit="${esc(kit)}" data-who="${n}" aria-pressed="${on}" ${stop && !on ? 'disabled' : ''}>${icon(on ? 'undo' : 'plus')}${x(on ? 'nwBack' : 'nwPut')}</button></div>${say}${n === 1 && p.slims && slimOk() ? legsLine() : ''}`;
   }
   function click(action, el) {
     if (action === 'nwOpen') { ctx.go?.(); return true; }   // the Clothes page's group: the NPC clothes tab
     if (action === 'nwWho') { S.who = Number(el.dataset.who) === 0 ? 0 : 1; S.group = 'all'; ctx.render(); return true; }
     if (action === 'nwGroup') { S.group = el.dataset.group || 'all'; ctx.render(); return true; }
     if (action === 'nwQClear') { S.q = ''; S.group = 'all'; ctx.render(); ctx.focus?.('nw-q'); return true; }
+    if (action === 'nwLegs') { if (!ctx.blocked() && save(1)?.legsBack) S.legs = !legsOn(); ctx.render(); return true; }
     if (action !== 'nwPick' && action !== 'nwOutfit') return false;
     const n = Number(el.dataset.who) === 0 ? 0 : 1;
     if (ctx.blocked() || !S.data) return true;
     if (action === 'nwPick') {
       const kit = el.dataset.kit;
       if (pick[n].has(kit)) pick[n].delete(kit);
-      else if (!why(n) && (room(n) > 0 || onNow(n, kit))) put(n, kit, '44e21c90');
+      else if (!why(n) && (roomFor(n, piece(kit)) > 0 || onNow(n, kit))) put(n, kit, '44e21c90');
     } else {
       const o = (S.data.offers?.outfits || []).find(f=>f.id === el.dataset.id && f.inv === n);
       if (o && !why(n)) {
@@ -198,13 +218,14 @@ window.NpcWearTab = ctx => {
     if (ctx.part) { ctx.part('nw-groups', groupsHtml(n)); ctx.part('nw-main', mainHtml(n)); } else ctx.render();
     return true;
   }
-  const count = () => pick[0].size + pick[1].size;
-  const body = () => [0, 1].flatMap(n=>[...pick[n]].map(([kit, state])=>({inv:n, kit, state})));
+  const count = () => pick[0].size + pick[1].size + (legsOn() ? 1 : 0);
+  const body = () => [...[0, 1].flatMap(n=>[...pick[n]].map(([kit, state])=>({inv:n, kit, state}))), ...(legsOn() ? [{inv:1, legs:'own'}] : [])];
   function review() {
     return [0, 1].map(n=>pick[n].size ? `<li><span>${x('nwReview', {who:WHO[n]})} <small>· ${[...pick[n].keys()].map(k=>esc(piece(k)?.name || k.toUpperCase())).join(', ')} <span class="trial">${esc(t('reviewTrial'))}</span></small></span><span class="mono"><b>${pick[n].size}</b></span></li>`
-      + (room(n) < 0 ? `<li class="basket-items tt-warn"><span>${esc(WHO[n])}: ${x('nwFull')}</span></li>` : '') : '').join('');
+      + (room(n) < 0 ? `<li class="basket-items tt-warn"><span>${esc(WHO[n])}: ${x('nwFull')}</span></li>` : '') : '').join('')
+      + (legsOn() ? `<li><span>${x('nwLegsBack', {who:WHO[1]})} <small><span class="trial">${esc(t('reviewTrial'))}</span></small></span><span class="mono"><b>1</b></span></li>` : '');
   }
-  function clear() { pick[0].clear(); pick[1].clear(); }
+  function clear() { pick[0].clear(); pick[1].clear(); S.legs = false; }
   function reset() { clear(); S.for = ''; S.data = null; S.error = ''; S.loading = false; S.q = ''; S.group = 'all'; }
   // 2.1.11 (the owner: "make the 3D like of the jeans on him"): what the Create page's 3D figure needs. picks(n): the pieces
   // picked for that character, [{kit, state, slot, name, group}] (they go on over what is worn now, one per slot, as the engine

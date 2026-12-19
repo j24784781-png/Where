@@ -39,12 +39,32 @@
   }
 
   // ---- the left menu: PS5 or Xbox, and the Xbox account in place of the PS5 ----
+  // 2.1.13 (the owner: "more visible ... you can click right and left, and the button goes inside and outside, and it highlights the
+  // one you click"): near the top of the left menu (app.js consoleSwitch), one track; a glowing thumb slides to the console chosen
+  // (.xb-switch.is-ps5 / .is-xbox, xbox.css), that side lit in its colour (the start screen's PS5 blue, Xbox green), the other dim;
+  // a press sinks the side in, it pops out on release. Left / Right choose too (key). The same xbPlat as before, the same state
+  const PLAT_IC = {     // the start screen's own drawings (ui/consolepick.js), small
+    ps5:'<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M22 9c6-3.4 14-3.4 20 0v45c-6 3.4-14 3.4-20 0Z"/><path d="M32 11v41"/><path d="M25 59h14"/></svg>',
+    xbox:'<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="19" y="8" width="26" height="46" rx="4"/><circle cx="32" cy="17" r="5"/><path d="M25 47h4"/><path d="M25 59h14"/></svg>'};
   function switcher(h) {
     const st = h.state();
     if (!can(st, h.phone)) return '';
     const x = plat() === 'xbox', off = h.running() || h.pending();
-    const b = (id, label, more) => { const pick = (id === 'xbox') === x; return `<button type="button" class="xb-plat${pick ? ' on' : ''}" id="xb-plat-${id}" data-action="xbPlat" data-plat="${id}" aria-pressed="${pick}" ${off ? 'disabled' : ''}>${h.icon('console')}<span>${label}</span>${more}</button>`; };
-    return `<div class="side-group xb-side" role="group" aria-labelledby="xb-side-t"><div class="side-title" id="xb-side-t">${h.esc(h.t('xbConsole'))}</div><div class="xb-switch">${b('ps5', 'PS5', '')}${b('xbox', 'Xbox', chip(h))}</div></div>`;
+    const b = (id, label, more) => { const pick = (id === 'xbox') === x; return `<button type="button" class="xb-plat xb-plat-${id}${pick ? ' on' : ''}" id="xb-plat-${id}" data-action="xbPlat" data-plat="${id}" aria-pressed="${pick}" ${off ? 'disabled' : ''}><span class="xb-plat-ic" aria-hidden="true">${PLAT_IC[id]}</span><span class="xb-plat-n">${label}</span>${more}</button>`; };
+    return `<div class="side-group xb-side" role="group" aria-labelledby="xb-side-t"><div class="side-title" id="xb-side-t">${h.esc(h.t('xbConsole'))}</div>`
+      + `<div class="xb-switch is-${x ? 'xbox' : 'ps5'}${off ? ' is-off' : ''}"><span class="xb-thumb" aria-hidden="true"></span>${b('ps5', 'PS5', '')}${b('xbox', 'Xbox', chip(h))}</div></div>`;
+  }
+  // the switch's keys (app.js keydown): Left / Home choose PS5, Right / End Xbox, as a click on that side (so Astra XO's left part
+  // sends it to the main part as ever); the focus goes along. Enter and Space are the buttons' own click
+  function key(event) {
+    const k = String(event?.key || ''), b = event?.target?.closest?.('.xb-switch .xb-plat');
+    if (!b || !/^(ArrowLeft|ArrowRight|Home|End)$/.test(k)) return false;
+    event.preventDefault?.();
+    const to = b.closest('.xb-switch')?.querySelector(`#xb-plat-${k === 'ArrowLeft' || k === 'Home' ? 'ps5' : 'xbox'}`);
+    if (!to || to.disabled) return true;
+    to.focus?.({preventScroll:true});
+    if (to.getAttribute('aria-pressed') !== 'true') to.click?.();
+    return true;
   }
   // the PS5's Connect page: one clear way to Xbox on top (the same choice as the left menu's switch)
   function offer(h) {
@@ -199,5 +219,5 @@
     fixture.state.xboxCloud = JSON.parse(JSON.stringify(S.demo || window.SaveDemoXbox?.cloud() || {supported:true}));
   }
   const state = () => ({plat:plat(), ack:acked(), ban:banOk(), banTick:S.banTick, view:S.view, chain:S.chain});
-  window.XboxFlow = Object.freeze({on, can, switcher, offer, card, page, send, editLine, swapNote, logCopy, step, canGo, goStep, coach, recovery, action, input, follow, scene, state});
+  window.XboxFlow = Object.freeze({on, can, switcher, key, offer, card, page, send, editLine, swapNote, logCopy, step, canGo, goStep, coach, recovery, action, input, follow, scene, state});
 })();

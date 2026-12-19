@@ -1,0 +1,88 @@
+/* 2.1.11 Save Swap's and the library editor's list of sources (ui/app.js: srcFolds, srcTidy): the folders and the PS5 users fold out,
+   each section a framed card with its count and an arrow that turns (the open one glows softly); each source has its own x with its
+   question under it; Clean up lists the ones not used for 30 days. The library editor's save bar: the name box next to its button. */
+.src-fold{border-radius:12px;background:rgba(255,255,255,.025);box-shadow:inset 0 0 0 1px var(--line,rgba(255,255,255,.08));transition:box-shadow .22s,background-color .22s}
+.sd-group.src-fold+.sd-group.src-fold,.swap-drop .sd-group.src-fold+.sd-group.src-fold{margin-top:8px}
+.src-fold:hover{box-shadow:inset 0 0 0 1px rgba(120,200,255,.42)}
+.src-fold.open{background:linear-gradient(180deg,rgba(120,200,255,.08),rgba(255,255,255,.02));box-shadow:inset 0 0 0 1px rgba(120,200,255,.5),0 0 22px -10px rgba(120,200,255,.8)}
+.swap-drop h5.src-fold-hd,.src-fold-hd{margin:0;font:inherit;letter-spacing:normal;text-transform:none;color:inherit}
+.src-fold-h{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:9px;width:100%;min-height:40px;padding:8px 12px;border-radius:12px;cursor:pointer;
+  font:700 11.5px/1.2 var(--font-display,inherit);letter-spacing:.12em;text-transform:uppercase;color:var(--muted,#BBAEDB)}
+.src-fold-h:focus-visible{outline:2px solid var(--cyan,#2BE4F0);outline-offset:-2px}
+.src-fold-t{flex:1;min-width:0}
+.src-fold-n{min-width:24px;padding:2px 8px;border-radius:999px;text-align:center;font:700 11px/1.3 var(--font-num,inherit);letter-spacing:0;color:var(--ink-2,#E7DCF6);background:rgba(255,255,255,.07);transition:background-color .22s,color .22s}
+.swap-drop .src-fold-n{opacity:1}
+.src-fold.open .src-fold-h{color:var(--ink,#FFF5FA)}
+.src-fold.open .src-fold-n{color:#062A30;background:#8fd8ff}
+.src-fold-h .ico{width:16px;height:16px;flex:none;color:#8fd8ff;transition:transform .28s var(--ease-out,ease)}
+.src-fold.open .src-fold-h .ico{transform:rotate(180deg)}
+.src-fold-b{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .3s var(--ease-out,ease),visibility 0s linear .3s}
+.src-fold.open>.src-fold-b{grid-template-rows:1fr;visibility:visible;transition:grid-template-rows .3s var(--ease-out,ease),visibility 0s}
+.src-fold-in{min-height:0;overflow:hidden;padding:0 8px}
+.src-fold-in>.sd-list{margin-bottom:8px}
+
+/* a source and its x */
+.sd-item{position:relative;display:grid;min-width:0}
+.sd-item[hidden]{display:none}
+.sd-item>.sd-row,.sd-item>.lib-chip{padding-right:40px}
+.sd-x{all:unset;box-sizing:border-box;position:absolute;top:50%;right:6px;display:grid;place-items:center;width:28px;height:28px;margin-top:-14px;border-radius:8px;cursor:pointer;
+  color:var(--muted,#BBAEDB);opacity:.6;transition:opacity .15s,color .15s,background-color .15s}
+.sd-item:hover .sd-x,.sd-x:focus-visible,.sd-x[aria-expanded="true"]{opacity:1}
+.sd-x:hover:not(:disabled),.sd-x[aria-expanded="true"]{color:#fff;background:rgba(255,92,122,.24)}
+.sd-x:focus-visible{outline:2px solid var(--cyan,#2BE4F0);outline-offset:1px}
+.sd-x:disabled{opacity:.3;cursor:default}
+.sd-x .ico{width:14px;height:14px}
+.sd-row.on+.sd-x,.lib-chip.on+.sd-x{color:var(--dark,#1B0714);opacity:.7}   /* on the bright pill of the source in use */
+.sd-row.on+.sd-x:hover,.lib-chip.on+.sd-x:hover{color:var(--dark,#1B0714);background:rgba(27,7,20,.12)}
+.sd-item.asking>.sd-row,.sd-item.asking>.lib-chip{box-shadow:inset 0 0 0 1px rgba(255,92,122,.55)}
+/* its question, right under it: what happens, and the two buttons */
+.sd-ask{grid-column:1 / -1;padding:10px 12px;border-radius:12px;background:rgba(255,92,122,.08);box-shadow:inset 0 0 0 1px rgba(255,92,122,.42);animation:srcIn .18s ease}
+.sd-ask p{margin:0 0 8px;font-size:13px;line-height:1.45;color:var(--ink-2,#E7DCF6)}
+.sd-ask p b{color:var(--ink,#FFF5FA)}
+.sd-ask-btns{display:flex;flex-wrap:wrap;gap:8px}
+@keyframes srcIn{from{opacity:0;transform:translateY(-3px)}}
+
+/* Clean up: the ones not used for 30 days, ticked */
+.src-tidy-btn{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;margin-top:8px;padding:8px 12px;border-radius:12px;cursor:pointer;color:var(--ink-2,#E7DCF6);
+  background:rgba(255,200,87,.06);box-shadow:inset 0 0 0 1px rgba(255,200,87,.3);transition:box-shadow .15s}
+.src-tidy-btn:hover{box-shadow:inset 0 0 0 1px rgba(255,200,87,.65)}
+.src-tidy-btn:focus-visible{outline:2px solid var(--cyan,#2BE4F0);outline-offset:2px}
+.src-tidy-btn .ico{width:16px;height:16px;flex:none;color:var(--warn,#FFC857)}
+.src-tidy-btn span{display:flex;flex-direction:column;gap:2px}
+.src-tidy-btn small{color:var(--muted,#BBAEDB)}
+.src-tidy{margin-top:8px;padding:12px;border-radius:12px;background:rgba(255,200,87,.06);box-shadow:inset 0 0 0 1px rgba(255,200,87,.38);animation:srcIn .18s ease}
+.src-tidy p{margin:0 0 8px;font-size:13px;line-height:1.45;color:var(--ink-2,#E7DCF6)}
+.src-tidy-list{list-style:none;margin:0 0 10px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:4px;max-height:240px;overflow:auto}
+.src-tidy-list label{display:grid;grid-template-columns:auto auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:8px;align-items:center;padding:6px 8px;border-radius:10px;cursor:pointer;background:rgba(255,255,255,.03)}
+.src-tidy-list input{grid-row:1 / 3;accent-color:var(--warn,#FFC857)}
+.src-tidy-list .sd-ic{grid-row:1 / 3;display:grid;place-items:center;width:26px;height:26px;border-radius:8px;background:rgba(120,200,255,.12);color:#8fd8ff}
+.src-tidy-list .sd-ic.fold{background:rgba(255,200,40,.14);color:#ffd84a}
+.src-tidy-list .sd-ic .ico{width:15px;height:15px}
+.src-tidy-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.src-tidy-list small{grid-column:3;color:var(--muted,#BBAEDB)}
+
+/* the library editor's list: the source shown on top, the search, the sources in a grid */
+.lib-now{display:flex;align-items:center;gap:10px;margin:0;padding:10px 14px;border-radius:12px;background:linear-gradient(100deg,rgba(255,46,136,.12),rgba(43,228,240,.06));box-shadow:inset 0 0 0 1px rgba(255,46,136,.35)}
+.lib-now .ico{width:18px;height:18px;flex:none;color:var(--pink-hi,#FF78B5)}
+.lib-now span{display:flex;flex-direction:column;min-width:0;flex:1}
+.lib-now small{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted,#BBAEDB)}
+.lib-now b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lib-now em{flex:none;font-style:normal;font-size:13px;color:var(--ink-2,#E7DCF6)}
+.lib-users .lib-q{width:100%;box-sizing:border-box}
+.lib-users .sd-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px;max-height:330px;overflow:auto;padding:2px 2px 0}
+.lib-users .sd-item>.lib-chip{width:100%;justify-content:flex-start}
+.lib-users .lib-chip span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lib-users .lib-chip small{margin-left:auto}
+
+/* the library editor's save bar: the name box right next to Save as new copy, Save (over this one) its own button, one line under them */
+.lib-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:6px 16px}
+.lib-save{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}
+.lib-save-name{display:flex;flex-direction:column;gap:6px;flex:1 1 260px;min-width:0;font:600 12.5px/1.2 var(--font-ui,inherit);color:var(--ink-2,#E7DCF6)}
+.lib-save-name .text-input{width:100%;box-sizing:border-box}
+.lib-save .btn{flex:none}
+.lib-save-say{grid-column:1;margin:0;font-size:13px;line-height:1.4;color:var(--muted,#BBAEDB)}
+.lib-bar .lib-close{grid-column:2;grid-row:1;align-self:start}
+@media (max-width:720px){.lib-bar{grid-template-columns:1fr}.lib-bar .lib-close{grid-column:1;grid-row:auto;justify-self:start}}
+
+@media (prefers-reduced-motion:reduce){.src-fold,.src-fold-b,.src-fold.open>.src-fold-b,.src-fold-h .ico,.src-fold-n,.sd-x,.src-tidy-btn{transition:none}.sd-ask,.src-tidy{animation:none}}
+@media (forced-colors:active){.src-fold{outline:1px solid CanvasText}.src-fold.open{outline:2px solid Highlight}.sd-ask,.src-tidy,.src-tidy-btn{outline:1px solid CanvasText}}

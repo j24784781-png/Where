@@ -371,7 +371,7 @@
       npcRow:'NPC from IDs', npcTag:'{n} pieces · goes in your save', putNpc:'the NPC {name}', npcFig:'The figure shows {who} with the NPC’s clothes. Face, hair and body show only in the game.',
       npcWarn:'Nobody has tried this NPC in the game yet. Keep a backup of your save.', myNpcs:'My NPCs', npcSave:'Save in My NPCs', npcSaved:'Saved in My NPCs (on this PC only).',
       npcNone:'No NPCs yet. Build one from IDs.', npcCopy:'Copy code', npcCopied:'Code copied. Share it with friends.', npcAdd:'Add a code', npcCodePh:'Paste an NPC code (AXNPC1-…)',
-      npcCodeBad:'This is not an NPC code.', npcCodeTypo:'This code has a typo.', npcAdded:'Added to My NPCs.', npcFor:'For {who}', trial:'Trial',
+      kerNote:'Saved NPCs from Kerosene (PC) or an NPC dump (PS5 menus) work too: paste the whole file.', kerOne:'Saved NPC: {name}', kerMany:'{n} saved NPCs here. Pick one:', npcCodeBad:'This is not an NPC code.', npcCodeTypo:'This code has a typo.', npcAdded:'Added to My NPCs.', npcFor:'For {who}', trial:'Trial',
       r_head:'Head', r_eyes:'Eyes', r_eyecaps:'Eye caps', r_teeth:'Teeth', r_brows:'Brows', r_lashes:'Lashes', r_hair:'Hairstyle', r_haircolour:'Hair colour', r_hands:'Hands', r_feet:'Feet', r_build:'Build', r_shape:'Body shape', r_complexion:'Skin tone', r_overlay:'Skin detail', r_decal:'Make-up or mark', r_skinset:'Skin', r_bodydecal:'Body mark', r_tattoo:'Tattoo', r_garment:'Clothes'},
     zh:{ids:'用 ID 制作', idsNote:'粘贴一个角色的部件 ID，就像玩家分享的那样（整条消息也可以）。每个 ID 会放进它的部分：脸、头发、身体、皮肤、纹身或衣服。',
       idsFind:'去哪里找 ID：', byMic:'Mic 制作', idsPaste:'在这里粘贴 ID，例如 0x9E2DD625', idsRead:'读取 ID', idsReading:'正在读取…', idsNone:'没有找到 ID。ID 有 8 个字母和数字，例如 0x9E2DD625。',
@@ -385,7 +385,7 @@
       npcRow:'用 ID 制作的 NPC', npcTag:'{n} 个部件 · 放进你的存档', putNpc:'NPC {name}', npcFig:'人物显示 {who} 穿着 NPC 的衣服。脸、头发和身体只在游戏里显示。',
       npcWarn:'还没有人在游戏里试过这个 NPC。请保留存档备份。', myNpcs:'我的 NPC', npcSave:'保存到我的 NPC', npcSaved:'已保存到我的 NPC（只在这台电脑上）。',
       npcNone:'还没有 NPC。用 ID 制作一个。', npcCopy:'复制代码', npcCopied:'代码已复制。分享给朋友吧。', npcAdd:'添加代码', npcCodePh:'粘贴 NPC 代码（AXNPC1-…）',
-      npcCodeBad:'这不是 NPC 代码。', npcCodeTypo:'这个代码有错字。', npcAdded:'已添加到我的 NPC。', npcFor:'给 {who}', trial:'试用',
+      kerNote:'Kerosene（PC）保存的 NPC 或 NPC 导出文件（PS5 菜单）也可以：粘贴整个文件。', kerOne:'保存的 NPC：{name}', kerMany:'这里有 {n} 个保存的 NPC。选一个：', npcCodeBad:'这不是 NPC 代码。', npcCodeTypo:'这个代码有错字。', npcAdded:'已添加到我的 NPC。', npcFor:'给 {who}', trial:'试用',
       r_head:'头部', r_eyes:'眼睛', r_eyecaps:'眼部', r_teeth:'牙齿', r_brows:'眉毛', r_lashes:'睫毛', r_hair:'发型', r_haircolour:'发色', r_hands:'手', r_feet:'脚', r_build:'体格', r_shape:'身体形状', r_complexion:'肤色', r_overlay:'皮肤细节', r_decal:'妆容或痕迹', r_skinset:'皮肤', r_bodydecal:'身体痕迹', r_tattoo:'纹身', r_garment:'衣服'},
     'zh-TW':{ids:'用 ID 製作', idsNote:'貼上一個角色的部件 ID，就像玩家分享的那樣（整則訊息也可以）。每個 ID 會放進它的部分：臉、頭髮、身體、皮膚、刺青或衣服。',
       idsFind:'去哪裡找 ID：', byMic:'Mic 製作', idsPaste:'在這裡貼上 ID，例如 0x9E2DD625', idsRead:'讀取 ID', idsReading:'正在讀取…', idsNone:'沒有找到 ID。ID 有 8 個字母和數字，例如 0x9E2DD625。',
@@ -399,7 +399,7 @@
       npcRow:'用 ID 製作的 NPC', npcTag:'{n} 個部件 · 放進你的存檔', putNpc:'NPC {name}', npcFig:'人物顯示 {who} 穿著 NPC 的衣服。臉、頭髮和身體只在遊戲裡顯示。',
       npcWarn:'還沒有人在遊戲裡試過這個 NPC。請保留存檔備份。', myNpcs:'我的 NPC', npcSave:'儲存到我的 NPC', npcSaved:'已儲存到我的 NPC（只在這台電腦上）。',
       npcNone:'還沒有 NPC。用 ID 製作一個。', npcCopy:'複製代碼', npcCopied:'代碼已複製。分享給朋友吧。', npcAdd:'加入代碼', npcCodePh:'貼上 NPC 代碼（AXNPC1-…）',
-      npcCodeBad:'這不是 NPC 代碼。', npcCodeTypo:'這個代碼有錯字。', npcAdded:'已加入我的 NPC。', npcFor:'給 {who}', trial:'試用',
+      kerNote:'Kerosene（PC）儲存的 NPC 或 NPC 匯出檔（PS5 選單）也可以：貼上整個檔案。', kerOne:'儲存的 NPC：{name}', kerMany:'這裡有 {n} 個儲存的 NPC。選一個：', npcCodeBad:'這不是 NPC 代碼。', npcCodeTypo:'這個代碼有錯字。', npcAdded:'已加入我的 NPC。', npcFor:'給 {who}', trial:'試用',
       r_head:'頭部', r_eyes:'眼睛', r_eyecaps:'眼部', r_teeth:'牙齒', r_brows:'眉毛', r_lashes:'睫毛', r_hair:'髮型', r_haircolour:'髮色', r_hands:'手', r_feet:'腳', r_build:'體格', r_shape:'身體形狀', r_complexion:'膚色', r_overlay:'皮膚細節', r_decal:'妝容或痕跡', r_skinset:'皮膚', r_bodydecal:'身體痕跡', r_tattoo:'刺青', r_garment:'衣服'},
     ja:{ids:'ID から作る', idsNote:'キャラクターのパーツ ID を貼り付けます。プレイヤーが共有する形のままで大丈夫です（メッセージ全体も OK）。各 ID は顔、髪、体、肌、タトゥー、服に分けられます。',
       idsFind:'ID の探し方：', byMic:'Mic 作', idsPaste:'ここに ID を貼り付け（例：0x9E2DD625）', idsRead:'ID を読む', idsReading:'読み込み中…', idsNone:'ID が見つかりません。ID は 0x9E2DD625 のような 8 文字の英数字です。',
@@ -413,7 +413,7 @@
       npcRow:'ID から作った NPC', npcTag:'パーツ {n} 個 · セーブに入ります', putNpc:'NPC {name}', npcFig:'人形は NPC の服を着た {who} を表示します。顔、髪、体はゲームの中でだけ表示されます。',
       npcWarn:'この NPC はまだ誰もゲームで試していません。セーブのバックアップを残してください。', myNpcs:'自分の NPC', npcSave:'自分の NPC に保存', npcSaved:'自分の NPC に保存しました（この PC だけ）。',
       npcNone:'NPC はまだありません。ID から作ってください。', npcCopy:'コードをコピー', npcCopied:'コードをコピーしました。友だちと共有できます。', npcAdd:'コードを追加', npcCodePh:'NPC コードを貼り付け（AXNPC1-…）',
-      npcCodeBad:'NPC コードではありません。', npcCodeTypo:'このコードには打ち間違いがあります。', npcAdded:'自分の NPC に追加しました。', npcFor:'{who} 用', trial:'お試し',
+      kerNote:'Kerosene（PC）の保存 NPC や NPC ダンプ（PS5 メニュー）も使えます：ファイルごと貼り付けてください。', kerOne:'保存された NPC：{name}', kerMany:'保存された NPC が {n} 人います。1 人選んでください：', npcCodeBad:'NPC コードではありません。', npcCodeTypo:'このコードには打ち間違いがあります。', npcAdded:'自分の NPC に追加しました。', npcFor:'{who} 用', trial:'お試し',
       r_head:'頭', r_eyes:'目', r_eyecaps:'目のパーツ', r_teeth:'歯', r_brows:'眉', r_lashes:'まつげ', r_hair:'髪型', r_haircolour:'髪の色', r_hands:'手', r_feet:'足', r_build:'体格', r_shape:'体の形', r_complexion:'肌の色', r_overlay:'肌の細部', r_decal:'メイクや跡', r_skinset:'肌', r_bodydecal:'体の跡', r_tattoo:'タトゥー', r_garment:'服'},
     ko:{ids:'ID로 만들기', idsNote:'캐릭터의 부품 ID를 붙여 넣으세요. 플레이어가 공유한 그대로 괜찮아요(메시지 전체도 돼요). 각 ID는 얼굴, 머리, 몸, 피부, 문신, 옷으로 나뉘어요.',
       idsFind:'ID 찾는 곳:', byMic:'Mic 제작', idsPaste:'여기에 ID를 붙여 넣으세요 (예: 0x9E2DD625)', idsRead:'ID 읽기', idsReading:'읽는 중…', idsNone:'ID를 찾지 못했어요. ID는 0x9E2DD625처럼 글자와 숫자 8개예요.',
@@ -427,7 +427,7 @@
       npcRow:'ID로 만든 NPC', npcTag:'부품 {n}개 · 세이브에 들어가요', putNpc:'NPC {name}', npcFig:'인형은 NPC의 옷을 입은 {who}를 보여 줘요. 얼굴, 머리, 몸은 게임에서만 보여요.',
       npcWarn:'아직 아무도 이 NPC를 게임에서 해 보지 않았어요. 세이브 백업을 남겨 두세요.', myNpcs:'내 NPC', npcSave:'내 NPC에 저장', npcSaved:'내 NPC에 저장했어요 (이 PC에만).',
       npcNone:'아직 NPC가 없어요. ID로 하나 만들어 보세요.', npcCopy:'코드 복사', npcCopied:'코드를 복사했어요. 친구와 공유하세요.', npcAdd:'코드 추가', npcCodePh:'NPC 코드를 붙여 넣으세요 (AXNPC1-…)',
-      npcCodeBad:'NPC 코드가 아니에요.', npcCodeTypo:'이 코드에 오타가 있어요.', npcAdded:'내 NPC에 추가했어요.', npcFor:'{who}용', trial:'시험판',
+      kerNote:'Kerosene(PC)의 저장된 NPC나 NPC 덤프(PS5 메뉴)도 돼요: 파일 전체를 붙여 넣으세요.', kerOne:'저장된 NPC: {name}', kerMany:'저장된 NPC가 {n}명 있어요. 한 명을 고르세요:', npcCodeBad:'NPC 코드가 아니에요.', npcCodeTypo:'이 코드에 오타가 있어요.', npcAdded:'내 NPC에 추가했어요.', npcFor:'{who}용', trial:'시험판',
       r_head:'머리', r_eyes:'눈', r_eyecaps:'눈 부품', r_teeth:'치아', r_brows:'눈썹', r_lashes:'속눈썹', r_hair:'헤어스타일', r_haircolour:'머리 색', r_hands:'손', r_feet:'발', r_build:'체격', r_shape:'몸 모양', r_complexion:'피부색', r_overlay:'피부 디테일', r_decal:'메이크업이나 자국', r_skinset:'피부', r_bodydecal:'몸 자국', r_tattoo:'문신', r_garment:'옷'},
     es:{ids:'Crear con IDs', idsNote:'Pega los IDs de las piezas de un personaje, tal como los comparten los jugadores (un mensaje entero vale). Cada ID va a su parte: Cara, Pelo, Cuerpo, Piel, Tatuajes o Ropa.',
       idsFind:'Dónde encontrar IDs:', byMic:'de Mic', idsPaste:'Pega aquí los IDs, como 0x9E2DD625', idsRead:'Leer los IDs', idsReading:'Leyendo…', idsNone:'No hay ningún ID. Un ID tiene 8 letras y números, como 0x9E2DD625.',
@@ -441,7 +441,7 @@
       npcRow:'NPC hecho con IDs', npcTag:'{n} piezas · va en tu partida', putNpc:'el NPC {name}', npcFig:'La figura muestra a {who} con la ropa del NPC. La cara, el pelo y el cuerpo solo se ven en el juego.',
       npcWarn:'Nadie ha probado aún este NPC en el juego. Guarda una copia de tu partida.', myNpcs:'Mis NPC', npcSave:'Guardar en Mis NPC', npcSaved:'Guardado en Mis NPC (solo en este PC).',
       npcNone:'Aún no hay NPC. Crea uno con IDs.', npcCopy:'Copiar código', npcCopied:'Código copiado. Compártelo con tus amigos.', npcAdd:'Añadir un código', npcCodePh:'Pega un código de NPC (AXNPC1-…)',
-      npcCodeBad:'No es un código de NPC.', npcCodeTypo:'Este código tiene un error.', npcAdded:'Añadido a Mis NPC.', npcFor:'Para {who}', trial:'Prueba',
+      kerNote:'También sirven los NPC guardados de Kerosene (PC) o un volcado de NPC (menús de PS5): pega el archivo entero.', kerOne:'NPC guardado: {name}', kerMany:'Hay {n} NPC guardados. Elige uno:', npcCodeBad:'No es un código de NPC.', npcCodeTypo:'Este código tiene un error.', npcAdded:'Añadido a Mis NPC.', npcFor:'Para {who}', trial:'Prueba',
       r_head:'Cabeza', r_eyes:'Ojos', r_eyecaps:'Párpados', r_teeth:'Dientes', r_brows:'Cejas', r_lashes:'Pestañas', r_hair:'Peinado', r_haircolour:'Color de pelo', r_hands:'Manos', r_feet:'Pies', r_build:'Complexión', r_shape:'Forma del cuerpo', r_complexion:'Tono de piel', r_overlay:'Detalle de piel', r_decal:'Maquillaje o marca', r_skinset:'Piel', r_bodydecal:'Marca del cuerpo', r_tattoo:'Tatuaje', r_garment:'Ropa'},
     'pt-BR':{ids:'Criar com IDs', idsNote:'Cole os IDs das peças de um personagem, do jeito que os jogadores compartilham (uma mensagem inteira serve). Cada ID vai para a sua parte: Rosto, Cabelo, Corpo, Pele, Tatuagens ou Roupas.',
       idsFind:'Onde achar IDs:', byMic:'do Mic', idsPaste:'Cole os IDs aqui, como 0x9E2DD625', idsRead:'Ler os IDs', idsReading:'Lendo…', idsNone:'Nenhum ID encontrado. Um ID tem 8 letras e números, como 0x9E2DD625.',
@@ -455,7 +455,7 @@
       npcRow:'NPC feito com IDs', npcTag:'{n} peças · vai no seu save', putNpc:'o NPC {name}', npcFig:'A figura mostra {who} com as roupas do NPC. Rosto, cabelo e corpo só aparecem no jogo.',
       npcWarn:'Ninguém testou este NPC no jogo ainda. Guarde um backup do seu save.', myNpcs:'Meus NPCs', npcSave:'Salvar em Meus NPCs', npcSaved:'Salvo em Meus NPCs (só neste PC).',
       npcNone:'Ainda não há NPCs. Crie um com IDs.', npcCopy:'Copiar código', npcCopied:'Código copiado. Compartilhe com os amigos.', npcAdd:'Adicionar um código', npcCodePh:'Cole um código de NPC (AXNPC1-…)',
-      npcCodeBad:'Isto não é um código de NPC.', npcCodeTypo:'Este código tem um erro de digitação.', npcAdded:'Adicionado a Meus NPCs.', npcFor:'Para {who}', trial:'Teste',
+      kerNote:'NPCs salvos do Kerosene (PC) ou um dump de NPC (menus de PS5) também servem: cole o arquivo inteiro.', kerOne:'NPC salvo: {name}', kerMany:'Há {n} NPCs salvos aqui. Escolha um:', npcCodeBad:'Isto não é um código de NPC.', npcCodeTypo:'Este código tem um erro de digitação.', npcAdded:'Adicionado a Meus NPCs.', npcFor:'Para {who}', trial:'Teste',
       r_head:'Cabeça', r_eyes:'Olhos', r_eyecaps:'Pálpebras', r_teeth:'Dentes', r_brows:'Sobrancelhas', r_lashes:'Cílios', r_hair:'Penteado', r_haircolour:'Cor do cabelo', r_hands:'Mãos', r_feet:'Pés', r_build:'Porte', r_shape:'Forma do corpo', r_complexion:'Tom de pele', r_overlay:'Detalhe da pele', r_decal:'Maquiagem ou marca', r_skinset:'Pele', r_bodydecal:'Marca no corpo', r_tattoo:'Tatuagem', r_garment:'Roupas'},
     de:{ids:'Aus IDs bauen', idsNote:'Füge die Teile-IDs eines Charakters ein, so wie Spieler sie teilen (eine ganze Nachricht geht auch). Jede ID kommt in ihren Teil: Gesicht, Haare, Körper, Haut, Tattoos oder Kleidung.',
       idsFind:'Wo es IDs gibt:', byMic:'von Mic', idsPaste:'IDs hier einfügen, z. B. 0x9E2DD625', idsRead:'IDs lesen', idsReading:'Wird gelesen…', idsNone:'Keine ID gefunden. Eine ID hat 8 Buchstaben und Ziffern, z. B. 0x9E2DD625.',
@@ -469,7 +469,7 @@
       npcRow:'NPC aus IDs', npcTag:'{n} Teile · kommt in deinen Spielstand', putNpc:'den NPC {name}', npcFig:'Die Figur zeigt {who} mit der Kleidung des NPC. Gesicht, Haare und Körper zeigen sich nur im Spiel.',
       npcWarn:'Diesen NPC hat noch niemand im Spiel probiert. Behalte eine Sicherung deines Spielstands.', myNpcs:'Meine NPCs', npcSave:'In Meine NPCs speichern', npcSaved:'In Meine NPCs gespeichert (nur auf diesem PC).',
       npcNone:'Noch keine NPCs. Bau einen aus IDs.', npcCopy:'Code kopieren', npcCopied:'Code kopiert. Teile ihn mit Freunden.', npcAdd:'Code hinzufügen', npcCodePh:'NPC-Code einfügen (AXNPC1-…)',
-      npcCodeBad:'Das ist kein NPC-Code.', npcCodeTypo:'Dieser Code hat einen Tippfehler.', npcAdded:'Zu Meine NPCs hinzugefügt.', npcFor:'Für {who}', trial:'Test',
+      kerNote:'Gespeicherte NPCs aus Kerosene (PC) oder ein NPC-Dump (PS5-Menüs) gehen auch: füge die ganze Datei ein.', kerOne:'Gespeicherter NPC: {name}', kerMany:'Hier sind {n} gespeicherte NPCs. Wähle einen:', npcCodeBad:'Das ist kein NPC-Code.', npcCodeTypo:'Dieser Code hat einen Tippfehler.', npcAdded:'Zu Meine NPCs hinzugefügt.', npcFor:'Für {who}', trial:'Test',
       r_head:'Kopf', r_eyes:'Augen', r_eyecaps:'Augenlider', r_teeth:'Zähne', r_brows:'Augenbrauen', r_lashes:'Wimpern', r_hair:'Frisur', r_haircolour:'Haarfarbe', r_hands:'Hände', r_feet:'Füße', r_build:'Statur', r_shape:'Körperform', r_complexion:'Hautton', r_overlay:'Hautdetail', r_decal:'Make-up oder Mal', r_skinset:'Haut', r_bodydecal:'Körpermal', r_tattoo:'Tätowierung', r_garment:'Kleidung'},
     fr:{ids:'Créer avec des ID', idsNote:'Collez les ID des pièces d’un personnage, tels que les joueurs les partagent (un message entier convient). Chaque ID va dans sa partie : Visage, Cheveux, Corps, Peau, Tatouages ou Vêtements.',
       idsFind:'Où trouver des ID :', byMic:'par Mic', idsPaste:'Collez les ID ici, comme 0x9E2DD625', idsRead:'Lire les ID', idsReading:'Lecture…', idsNone:'Aucun ID trouvé. Un ID a 8 lettres et chiffres, comme 0x9E2DD625.',
@@ -483,7 +483,7 @@
       npcRow:'PNJ fait d’ID', npcTag:'{n} pièces · va dans votre sauvegarde', putNpc:'le PNJ {name}', npcFig:'La figurine montre {who} avec les vêtements du PNJ. Le visage, les cheveux et le corps ne se voient qu’en jeu.',
       npcWarn:'Personne n’a encore essayé ce PNJ en jeu. Gardez une copie de votre sauvegarde.', myNpcs:'Mes PNJ', npcSave:'Enregistrer dans Mes PNJ', npcSaved:'Enregistré dans Mes PNJ (sur ce PC seulement).',
       npcNone:'Pas encore de PNJ. Créez-en un avec des ID.', npcCopy:'Copier le code', npcCopied:'Code copié. Partagez-le avec vos amis.', npcAdd:'Ajouter un code', npcCodePh:'Collez un code de PNJ (AXNPC1-…)',
-      npcCodeBad:'Ce n’est pas un code de PNJ.', npcCodeTypo:'Ce code contient une faute.', npcAdded:'Ajouté à Mes PNJ.', npcFor:'Pour {who}', trial:'Essai',
+      kerNote:'Les PNJ enregistrés de Kerosene (PC) ou un dump de PNJ (menus PS5) marchent aussi : collez le fichier entier.', kerOne:'PNJ enregistré : {name}', kerMany:'{n} PNJ enregistrés ici. Choisissez-en un :', npcCodeBad:'Ce n’est pas un code de PNJ.', npcCodeTypo:'Ce code contient une faute.', npcAdded:'Ajouté à Mes PNJ.', npcFor:'Pour {who}', trial:'Essai',
       r_head:'Tête', r_eyes:'Yeux', r_eyecaps:'Paupières', r_teeth:'Dents', r_brows:'Sourcils', r_lashes:'Cils', r_hair:'Coiffure', r_haircolour:'Couleur des cheveux', r_hands:'Mains', r_feet:'Pieds', r_build:'Carrure', r_shape:'Forme du corps', r_complexion:'Teint', r_overlay:'Détail de peau', r_decal:'Maquillage ou marque', r_skinset:'Peau', r_bodydecal:'Marque du corps', r_tattoo:'Tatouage', r_garment:'Vêtements'},
     ru:{ids:'Собрать из ID', idsNote:'Вставьте ID деталей персонажа так, как ими делятся игроки (можно целое сообщение). Каждый ID попадёт в свою часть: лицо, волосы, тело, кожа, тату или одежда.',
       idsFind:'Где найти ID:', byMic:'от Mic', idsPaste:'Вставьте ID сюда, например 0x9E2DD625', idsRead:'Прочитать ID', idsReading:'Читаем…', idsNone:'ID не найдено. ID — это 8 букв и цифр, например 0x9E2DD625.',
@@ -497,7 +497,7 @@
       npcRow:'NPC из ID', npcTag:'Деталей: {n} · попадёт в сохранение', putNpc:'NPC {name}', npcFig:'Фигура показывает {who} в одежде NPC. Лицо, волосы и тело видны только в игре.',
       npcWarn:'Этот NPC ещё никто не пробовал в игре. Сохраните копию своего сохранения.', myNpcs:'Мои NPC', npcSave:'Сохранить в «Мои NPC»', npcSaved:'Сохранено в «Мои NPC» (только на этом ПК).',
       npcNone:'Пока нет NPC. Соберите его из ID.', npcCopy:'Копировать код', npcCopied:'Код скопирован. Поделитесь им с друзьями.', npcAdd:'Добавить код', npcCodePh:'Вставьте код NPC (AXNPC1-…)',
-      npcCodeBad:'Это не код NPC.', npcCodeTypo:'В этом коде опечатка.', npcAdded:'Добавлено в «Мои NPC».', npcFor:'Для {who}', trial:'Проба',
+      kerNote:'Подойдут и сохранённые NPC из Kerosene (ПК) или дамп NPC (меню PS5): вставьте весь файл.', kerOne:'Сохранённый NPC: {name}', kerMany:'Здесь {n} сохранённых NPC. Выберите одного:', npcCodeBad:'Это не код NPC.', npcCodeTypo:'В этом коде опечатка.', npcAdded:'Добавлено в «Мои NPC».', npcFor:'Для {who}', trial:'Проба',
       r_head:'Голова', r_eyes:'Глаза', r_eyecaps:'Веки', r_teeth:'Зубы', r_brows:'Брови', r_lashes:'Ресницы', r_hair:'Причёска', r_haircolour:'Цвет волос', r_hands:'Руки', r_feet:'Ступни', r_build:'Телосложение', r_shape:'Форма тела', r_complexion:'Тон кожи', r_overlay:'Деталь кожи', r_decal:'Макияж или отметина', r_skinset:'Кожа', r_bodydecal:'Отметина на теле', r_tattoo:'Тату', r_garment:'Одежда'}};
   // 2.1.4 Use anyway (Trial; the owner: "say like never seen, but use anyways ... you can confirm"): an ID no table here places can
   // still go in as the part the user picks; the engine checks the pick again (engine/npc_ids.py USE ANYWAY)
@@ -655,12 +655,19 @@
   function idsPop(h, n, head) {
     const e = h.esc, X = S.ids, R = X.res && X.n === n ? X.res : null, off = h.blocked(), who = w(WHO_KEY[n]), other = w(WHO_KEY[1 - n]);
     let out = head(nw(h, 'ids')) + `<p class="lkb-popnote"><em class="trial-chip">${e(nw(h, 'trial'))}</em> ${e(nw(h, 'idsNote'))}</p>`
+      + `<p class="lkb-popnote" id="lkb-ids-ker">${e(nw(h, 'kerNote'))}</p>`   // 2.1.10 Saved NPCs (engine/npc_ids.py people)
       + `<p class="lkb-popnote lkb-idsfind">${e(nw(h, 'idsFind'))} <button type="button" class="lkb-link" id="lkb-ids-site" data-action="openCredit" data-kind="i" data-id="mics">six.mics.dev</button> (${e(nw(h, 'byMic'))})</p>`
-      + `<p class="lkb-popnote">${e(nw(h, 'npcFor', {who}))}</p><textarea id="lkb-ids-text" class="lkb-idstext" rows="5" maxlength="20000" spellcheck="false" placeholder="${e(nw(h, 'idsPaste'))}" aria-label="${e(nw(h, 'idsPaste'))}">${e(X.text)}</textarea>`
+      + `<p class="lkb-popnote">${e(nw(h, 'npcFor', {who}))}</p><textarea id="lkb-ids-text" class="lkb-idstext" rows="5" maxlength="64000" spellcheck="false" placeholder="${e(nw(h, 'idsPaste'))}" aria-label="${e(nw(h, 'idsPaste'))}">${e(X.text)}</textarea>`
       + `<div class="lkb-cardrow"><button type="button" class="btn primary" id="lkb-ids-read" data-action="lkbIdsRead"${X.busy || !X.text.trim() ? ' disabled' : ''}>${h.icon(X.busy ? 'refresh' : 'check')}<span>${e(X.busy ? nw(h, 'idsReading') : nw(h, 'idsRead'))}</span></button></div>`;
     if (X.error && X.n === n) out += `<p class="lkb-msg bad" id="lkb-ids-msg" role="alert">${e(X.error)}</p>`;
     if (!R) return out;
     const P = R.pieces || [], ok = P.filter(x=>x.ok), m = R.match, probs = R.problems || [];
+    if (Array.isArray(R.people) && R.people.length) {   // 2.1.10 Saved NPCs: a Kerosene file (or an NPC dump) holds one or more people
+      const pk = R.pick | 0;
+      out += R.people.length === 1 ? `<p class="lkb-popnote" id="lkb-ids-who">${e(nw(h, 'kerOne', {name:npcLabel(R.people[0])}))}</p>`
+        : `<p class="lkb-popnote" id="lkb-ids-who">${e(nw(h, 'kerMany', {n:R.people.length}))}</p><div class="lkb-cardrow lkb-ids-people" id="lkb-ids-people">`
+          + R.people.map((x, i)=>`<button type="button" class="lkb-btn small${i === pk ? ' on' : ''}" data-action="lkbIdsPick" data-i="${i}" aria-pressed="${i === pk}"${X.busy ? ' disabled' : ''}>${e(npcLabel(x))}</button>`).join('') + `</div>`;
+    }
     out += `<p class="lkb-ids-sum" id="lkb-ids-sum" role="status">${e(nw(h, 'idsSum', {ok:ok.length, all:P.length, who}))}</p>`;
     if (m && (m.same || m.share >= 0.5)) {
       const l = lookOf(h, n, m.id);
@@ -698,15 +705,19 @@
       + `<button type="button" class="lkb-btn" id="lkb-npc-add" data-action="lkbNpcAdd">${e(nw(h, 'npcAdd'))}</button></div>`
       + (S.npcMsg && S.npcMsg.n === n ? `<p class="lkb-msg ${S.npcMsg.kind}" id="lkb-npc-msg" role="${S.npcMsg.kind === 'bad' ? 'alert' : 'status'}">${e(S.npcMsg.text)}</p>` : '');
   }
+  // 2.1.10 Saved NPCs: a person's name as the paste or our Characters page has it, else the model, else the place in the file
+  const npcLabel = x => String(x?.name || x?.label || x?.model || ('#' + (x?.n ?? ''))).slice(0, 40);
   async function idsRead(h) {
-    const n = S.n, X = S.ids, text = X.text, sel = h.selected();
+    const n = S.n, X = S.ids, text = X.text, sel = h.selected(), pick = Number.isInteger(X.pick) ? X.pick : null;
     X.busy = true; X.error = ''; X.res = null; X.n = n; paint(h);
     try {
       const any = Object.fromEntries(Object.entries(X.anyway || {}).filter(([k])=>text.toLowerCase().includes(k)).slice(0, 8));   // 2.1.4 Use anyway
-      const r = h.MOCK ? window.SaveDemoNpcIds?.(WHO_KEY[n], text, any) : await h.request('npc_ids', {who:WHO_KEY[n], text, ...(Object.keys(any).length ? {anyway:any} : {})});
+      const r = h.MOCK ? window.SaveDemoNpcIds?.(WHO_KEY[n], text, any, pick) : await h.request('npc_ids', {who:WHO_KEY[n], text, ...(Object.keys(any).length ? {anyway:any} : {}), ...(pick !== null ? {pick} : {})});
       if (S.n !== n || h.selected() !== sel) { X.busy = false; return; }
       if (!r || !Array.isArray(r.pieces)) throw new Error('no answer');
       X.res = r.pieces.length ? r : null; X.error = r.pieces.length ? '' : nw(h, 'idsNone');
+      const who = Array.isArray(r.people) ? r.people[r.pick | 0] : null;   // 2.1.10: the saved person's name for the NPC, unless one was typed
+      if (who && (!X.name || X.autoName)) { X.name = npcLabel(who); X.autoName = true; }
     } catch { X.error = nw(h, 'idsFailed'); }
     X.busy = false; if (onPage(h)) paint(h);
   }
@@ -1228,6 +1239,7 @@
       case 'lkbMine': S.pop = 'mine'; S.npcMsg = null; redraw(); return true;
       case 'lkbIds': S.pop = 'ids'; redraw(); return true;   // 2.1.3 Build from IDs
       case 'lkbIdsRead': if (!S.ids.busy && S.ids.text.trim()) void idsRead(h); return true;
+      case 'lkbIdsPick': if (!S.ids.busy && S.ids.text.trim()) { S.ids.pick = Math.max(0, parseInt(el.dataset.i, 10) || 0); void idsRead(h); } return true;   // 2.1.10 Saved NPCs
       case 'lkbIdsAnyway': {   // 2.1.4 Use anyway (Trial): the part picked for a never-seen ID, after the warning; the engine reads it again
         const id = String(d.id || ''), x = (S.ids.res?.pieces || []).find(y=>y.id === id), part = h.find('#lkb-any-' + id)?.value || '';
         if (!x || S.ids.busy || h.blocked() || S.ids.n !== n || !(x.anyway || []).includes(part)) { if (x && !part) { S.ids.error = nw(h, 'anyFirst'); S.ids.n = n; paint(h); } return true; }
@@ -1318,8 +1330,8 @@
   function input(el, h) {
     if (el?.id === 'lkb-q') { S.q = String(el.value || '').slice(0, 60); S.more = 0; paint(h); return true; }
     if (el?.id === 'lkb-lookno') { S.lookNo = String(el.value || '').replace(/\D/g, '').slice(0, 5); return true; }
-    if (el?.id === 'lkb-ids-text') { const had = !!S.ids.text.trim(); S.ids.text = String(el.value || '').slice(0, 20000); if (had !== !!S.ids.text.trim()) paint(h); return true; }   // 2.1.3
-    if (el?.id === 'lkb-ids-name') { S.ids.name = String(el.value || '').slice(0, 40); return true; }
+    if (el?.id === 'lkb-ids-text') { const had = !!S.ids.text.trim(); S.ids.text = String(el.value || '').slice(0, 64000); S.ids.pick = null; S.ids.autoName = true; if (had !== !!S.ids.text.trim()) paint(h); return true; }   // 2.1.10: a whole Kerosene file; a new paste: the name follows its person   // 2.1.3
+    if (el?.id === 'lkb-ids-name') { S.ids.name = String(el.value || '').slice(0, 40); S.ids.autoName = false; return true; }
     if (el?.id === 'lkb-npc-code') { S.npcCode = String(el.value || '').slice(0, 4000); return true; }
     return false;
   }

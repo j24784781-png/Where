@@ -2550,7 +2550,7 @@ def npc_look_items(b):
     may carry 'shape' ({layer: kit or ''} or 'reset') with 'shapeNow' as the row had it, and then 'look' may be None: the
     sliders alone, which keep the look, and which saved outfits and "wear it now" may go with (they touch other records). 1.2.7:
     'build' (characters._build_of: the build kit of the base look record and the save's own body value, read only, for the Body
-    Editor).
+    Editor). 2.1.9 'hairRows' (characters._hair_rows): the barber's rows a look's barber hair changes in this save, for the card's line.
     While 'now' is another look, patch refuses saved outfits and "wear it now" for that character, as with playas_items. Only
     in a scan whose policy has 'characters' on; no rows without the module (a build that does not have it)."""
     try:
@@ -2558,7 +2558,8 @@ def npc_look_items(b):
         return [{'src': 'characters', 'inv': r['inv'], 'idx': 0, 'kind': 'characters', 'name': 'Look of %s' % characters.NAME[r['inv']],
                  'value': 0, 'max': 1, 'now': r['now'], 'clothes': r['clothes'], 'problem': r['problem'], 'game': r['game'],
                  'own': r['own'], 'again': r['again'], 'fell': r.get('fell'), 'shape': r.get('shape', {}), 'shapeSame': r.get('shapeSame', True),
-                 'wornShape': r.get('wornShape', {}), 'lookShape': r.get('lookShape'), 'build': r.get('build')} for r in characters.read(b)]
+                 'wornShape': r.get('wornShape', {}), 'lookShape': r.get('lookShape'), 'build': r.get('build'),
+                 'hairRows': r.get('hairRows', [])} for r in characters.read(b)]
     except Exception:                            # a missing module: no rows, the scan goes on
         return []
 

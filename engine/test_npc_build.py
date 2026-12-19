@@ -5,7 +5,9 @@ config.json are never opened), READ ONLY: every edit is made in memory, nothing 
 
   A  Bella's card, put in the editor's own way (Prepare's money.patch with the Characters row, the own look kept first as app.py
      keeps it): it reads as Bella, her clothes as asked, nothing to put on again; every record with a face holds her face, hair
-     and body as the data names them; the outfit worn holds her clothes; the other character and the other sections are as the
+     and body as the data names them (2.1.9 BARBER HAIR, characters.py: the owner's PS5, 2026-12-19, drew her own hair kit as a
+     bald head with a bandana, so her hair is the barber's now: its hairstyle in every record with a face and in the row, its
+     colour in the colour row the save has, none of her own hair kits; 2.1.8 wanted her own hair and the colour row out); the outfit worn holds her clothes; the other character and the other sections are as the
      look writer allows (characters._check ran); the save still reads everywhere (money.scan, the outfits, the wardrobe) and
      Save Doctor finds the same as before; the same again changes nothing; "back" with the kept copy gives the save back byte
      for byte, "back" without one gives the own look and no piece of hers in a record with a face.
@@ -32,6 +34,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import characters as C  # noqa: E402
+import look_hair as LH  # noqa: E402
 import money  # noqa: E402
 import new_looks_data as D  # noqa: E402
 import npc_ids as N  # noqa: E402
@@ -172,6 +175,9 @@ def per_save(path, k):
     if own is None:
         return
     groups, outfit = card_kits(0, 'bella')
+    bh = C._barber_of(0, 'bella')                            # 2.1.9 BARBER HAIR (module text, A): the barber's hair, not her own
+    hers = {x for x, _ in groups['hair']} - set(C.CD.OWN['lucia']) - LH.kits(0, 'bella') if bh else set()
+    had = C.CR.rows(C._text_of(b, C.INV) or b'', 'lucia')
     # A. Bella, the editor's own way: Prepare's money.patch, the kept copy beside the change (own_looks.with_copies)
     for dressed in ((True, False) if k < 6 else (True,)):
         try:
@@ -182,14 +188,21 @@ def per_save(path, k):
         r = C.read(out)[0]
         check((r['now'], r['clothes'], r['again'], r['fell']) == ('bella', dressed, False, None),
               '%s: reads as Bella, %s her clothes' % (name, 'with' if dressed else 'without'), r)
-        ok, bad = holds(out, 0, groups, outfit, dressed)
+        ok, bad = holds(out, 0, dict(groups, hair=[]) if bh else groups, outfit, dressed)          # (2.1.9: her hair below)
         check(ok, '%s: every record with a face holds Bella’s pieces%s' % (name, ', the outfit worn her clothes' if dressed else ''), bad)
+        if bh:
+            s1 = state(out, 0)
+            check(all([x for x, _ in s1['kits'][f] if CL.is_style_kit('lucia', x)] == [bh['style']] for f in s1['faces'])
+                  and not {x for f in tuple(s1['faces']) + (PA.MAIN,) for x, _ in s1['kits'].get(f, [])} & hers and (C._style(C._text_of(out, C.INV), 'lucia') or {}).get('item') == bh['style'],
+                  '%s: her hair is the barber’s %s in every record with a face and in the row, none of her own hair kits (2.1.9)' % (name, bh['style']), sorted(hers))
         check(any(x.get('what') == 'characters' and x.get('look') == 'bella' for x in log), '%s: the log names Bella' % name, log)
         check(C.apply(out, [{'inv': 0, 'look': 'bella', 'clothes': dressed, 'own': own}]) == (out, []), '%s: the same again changes nothing' % name)
         if dressed:
             readers(b, out, 0, name + ' Bella')
             rows = {kk: v['item'] for kk, v in C.CR.rows(C._text_of(out, C.INV), 'lucia').items()}
-            check(rows.get('colour') is None, '%s: the barber’s hair colour row is out with her hair (2.1.8: her own colour 45225f28 by name, no barber colour)' % name, rows)
+            want = (bh['colour'] if 'colour' in had else None) if bh else None
+            check(rows.get('colour') == want, '%s: the barber’s hair colour row holds the barber’s colour of her hair where the save has that row (2.1.9 BARBER HAIR; '
+                  '2.1.8 took it out with her own colour 45225f28)' % name, rows)
         back, blog = C.apply(out, [{'inv': 0, 'look': 'own', 'own': own}])
         check(same_file(back, b) and blog and blog[0].get('back') == 'copy', '%s: back with the kept copy: the save byte for byte' % name)
         if k < 6:

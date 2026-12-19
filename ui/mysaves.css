@@ -145,3 +145,19 @@
 /* 2.1.10 (the owner: a big "Import a save" button): Save Swap's first button and its one line (bold white, a soft glow) */
 .swap-import{min-height:48px;padding:0 26px;font-size:16px;font-weight:800;letter-spacing:.02em}
 .swap-import-say{margin:8px 0 0;font-weight:700;font-size:14px;line-height:1.4;color:#fff;text-shadow:0 0 8px rgba(255,255,255,.5)}
+/* 2.1.11 Edit a save (no save open; app.js editPickView): one bold white line, three big choices of one line each. And the
+   line of a page that sends with no PS5 in use (needPs5Line, the check page's ms-away) */
+.ep-line{margin:8px 0 0;font-weight:800;font-size:17px;line-height:1.45;color:#fff}
+.ep-choices{display:grid;gap:12px;max-width:660px}
+.ep-choice{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:14px 18px;border-radius:16px;border:1px solid rgba(255,170,90,.30);background:rgba(255,255,255,.04);color:#FFF5E6;font:inherit;font-size:17px;font-weight:750;line-height:1.3;text-align:left;cursor:pointer}
+.ep-choice:hover,.ep-choice:focus-visible{border-color:#FFC857;background:rgba(255,200,87,.10)}
+.ep-choice:disabled{opacity:.5;cursor:default}
+.ep-ic{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:12px;background:rgba(255,200,87,.14);color:#FFC857}
+.ep-ic .ico{width:22px;height:22px}
+.ep-t{flex:1}
+.ep-go{flex:none;font-size:18px;opacity:.7}
+.ep-need,.ms-away{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 14px}
+.ep-need>.ico,.ms-away>.ico{flex:none;width:18px;height:18px}
+@media (forced-colors:active){.ep-choice{border:1px solid CanvasText}}
+/* 2.1.11 the Done page: one plain line under Edit again, then the small way to download again */
+.done-again{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 12px;margin:10px 0 0;font-size:14px;line-height:1.4;color:#E9E4FF}

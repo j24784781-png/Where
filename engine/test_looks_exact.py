@@ -8,24 +8,31 @@ PART A, the data: Bella is exactly Mic Scripts' list (hair 9e2dd625 with its col
   6fc9c623 with 72c83830, skin f9b17643 and e77a427d, lip colour 39ea9a83, three tattoos, make-up), nothing in the place of one;
   no look of the page has a barber colour its source does not have (Save Garage's table as he ships it, read in a fresh process,
   with new_looks_data FIXED; or the generated row); the colour kinds of the data name Lucia's 776b20b8 (brows) and 72c83830 (lashes).
+  2.1.9: every look with hair of its own gets the barber's hair, each item the barber's with a row (A5); Bella's is long, straight
+  and blonde (A6).
 PART B, every look of the page on one of the saves (in turn), and the first 33, the 27 new ones and every 25th other one on all of
   them, without and (where it has some) with its clothes: it reads as that look and the same again changes nothing; every record
   with a face holds the look's head and no other, one eyes, at most one hairstyle and that one the look's, of every colour kind the
   look brings only its own kits (no colour of the player's or of another look beside them), every piece of the look in the base
   record with its state, no piece of another look; the outfit worn holds the look's drawn pieces with both pointers on it and the
-  render cache has the entry of every one of them that has one (the head first of all: the face is drawn from there); the barber's
-  hairstyle and hair colour rows are out where the look brings hair; "Back" with the kept copy gives the whole save back byte for
-  byte; Save Doctor finds what it found before, nothing new.
+  render cache has the entry of every one of them that has one (the head first of all: the face is drawn from there); "Back" with
+  the kept copy gives the whole save back byte for byte; Save Doctor finds what it found before, nothing new.
+  2.1.9 BARBER HAIR (characters.py; the owner's PS5, 2026-12-19: a look's own hair kit drew as a bald head with a bandana, the barber's
+  rows drew): a look with the barber's hair (look_hair.of) has the barber's hairstyle row and, where the save has the row, its colour
+  row (Jason: beard and beard colour too), the barber's hairstyle in every record with a face, one hair colour of the barber's, and its
+  own hair kits (and Jason's own beard) in no look record and not in the outfit worn. 2.1.8 wanted the look's own hair kits there and
+  both barber rows out: that rule stays for the looks without the barber's hair (the hidden ones).
 PART C, one look after another: A, then B, then C, then the own look, with the copy kept before A, on 6 saves and both characters:
   each step reads as its look with no piece of the one before, and the end is the save, byte for byte.
 PART D, the owner's Bella save (scratchpad bella-check/mod.sav, written by 2.1.3's Bella, with his copy of the own look of that
-  slot from C:/Users/<you>/GTA6SaveEditor/own_looks, read only): Bella again gives exactly her pieces, one of each colour, both
-  barber rows out; "Back" gives his own look of the copy; Save Doctor finds nothing new.
+  slot from C:/Users/<you>/GTA6SaveEditor/own_looks, read only): Bella again gives exactly her face and body with the barber's hair
+  (2.1.9: Straight Classic, Bleach Blonde; rows and kits), one of each colour; "Back" gives his own look of the copy; Save Doctor
+  finds nothing new.
 PART E (with --sg <Save Garage 1.64.0 checkout>): our write against Save Garage's own apply() (his charlooks, run in a process of
   its own) on 3 saves for the first 33 looks and every 20th other one of his: the character's PlayerAppearance entry differs only in
   what is ours on purpose: the pieces new_looks_data FIXED adds or takes out (each named), the player's own colours of a kind the
   look brings (ONE OF EACH), the clothes of the outfit worn (_wear: she keeps what she wore), and the order of Jason's beard
-  (_tidy, Save Garage's issue 202); every other difference is a failure.
+  (_tidy, Save Garage's issue 202), and (2.1.9) the barber's hair in the place of the look's own; every other difference is a failure.
 
 Run: python -B engine/test_looks_exact.py [--sg <checkout>] [--bella <mod.sav>] [--quick]"""
 import collections
@@ -44,12 +51,13 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import characters as C  # noqa: E402
 import colour_rows as CR  # noqa: E402
+import look_hair as LH  # noqa: E402
 import money  # noqa: E402
 import new_looks as N  # noqa: E402
 import play_as as PA  # noqa: E402
 import save_doctor as SD  # noqa: E402
 from sgx import charlooksdata as CD  # noqa: E402
-from sgx164 import charlooks as CL  # noqa: E402
+from sgx164 import barber as BB, charlooks as CL  # noqa: E402
 
 PASS, FAIL = [], []
 T0 = time.time()
@@ -114,6 +122,16 @@ def look_kits(inv, look):
     return {k for q in (p, p.get('was', {})) for part in (*CL.GROUPS, 'outfit', 'worn', 'pieces') for k, _ in q.get(part) or ()}
 
 
+def own_hair(inv, look):
+    """2.1.9 BARBER HAIR: the look's own hair kits (its hair group, and on Jason its own beard where the barber gives one) that are
+    never written now, less what the barber writes itself."""
+    who, p, bh = C.WHO[inv], C._preset(inv, look), LH.of(inv, look)
+    if not bh:
+        return set()
+    out = {k for k, _ in p['hair']} | ({k for k, _ in p['face'] if LH.is_beard(who, k)} if bh.get('beard') else set())
+    return out - LH.kits(inv, look) - set(CD.OWN[who])        # (the character's own strand colours stay: they are no look's)
+
+
 def pieces(out, inv, look, clothes=False, prev=(), had=frozenset()):
     """What is wrong with the look on the save `out` (module text, PART B): [] when nothing. had: the kits of the own look's
     records of the save before (the player's own pieces that some looks have too stay where they were)."""
@@ -122,8 +140,12 @@ def pieces(out, inv, look, clothes=False, prev=(), had=frozenset()):
     mine, cw = look_kits(inv, look), bool(p.get('cw'))
     if p.get('whole'):                                       # Niko Bellic's recipe: its lists as the recipe holds them
         mine |= {k for ks in CL.NK.RECORDS.values() for k in ks}
+    bh, gone = LH.of(inv, look), own_hair(inv, look) - set(had)     # 2.1.9 BARBER HAIR (module text, PART B; a kit the player's own
+    #                                                                 look records had, a barber colour she bought, is hers)
     heads = {k for k, _ in p['face'] if C._role(who, k) == 'head'}
-    styles = {k for g in CL.GROUPS for k, _ in p[g] if CL.is_style_kit(who, k)}
+    styles = {bh['style']} if bh else {k for g in CL.GROUPS for k, _ in p[g] if CL.is_style_kit(who, k)}
+    barber = LH.kits(inv, look) if bh else set()            # (2.1.9: what the barber writes, and the look as its writer gets it)
+    written = LH.with_barber_beard(p, bh['beard']) if bh and bh.get('beard') else p
     kinds = N._brings_kinds(who, p)
     own_kits = C._LOOK_KITS[inv]                           # (kits that only a look puts on)
     for k in s['faces']:
@@ -135,7 +157,19 @@ def pieces(out, inv, look, clothes=False, prev=(), had=frozenset()):
         st = [x for x in ids if CL.is_style_kit(who, x)]
         if len(st) > 1 or styles and st and not set(st) <= styles:
             bad.append(('hairstyles', '%08x' % k, st))
-        if not cw:
+        if bh:                                               # its own hair is not written: one hair colour (the barber's), one beard
+            for kind in ('colour', 'beardColour'):           # colour (the barber's), and of every colour kind the look brings: only its
+                got = [x for x in ids if BB._kind(who, int(x, 16)) == kind]     # own kits where it writes that kind (face, body), else
+                if len(got) > 1:                                                 # at most one (the player's own, as Lucia's brows colour
+                    bad.append(('two of the barber\'s', kind, '%08x' % k, got))  # where the look's was in its hair)
+            for kind in kinds if not cw else ():
+                got = {x for x in ids if N.colour_kind(x) == kind} - barber
+                theirs = {x for g in ('face', 'body') for x, _ in written[g] if N.colour_kind(x) == kind}
+                if theirs and not got <= theirs or not theirs and len(got) > 1:
+                    bad.append(('colour', kind, '%08x' % k, sorted(got - theirs)))
+            if gone & set(ids):
+                bad.append(('its own hair is in a look record', '%08x' % k, sorted(gone & set(ids))))
+        elif not cw:
             for kind in kinds:
                 got = {x for x in ids if N.colour_kind(x) == kind}
                 theirs = {x for g in CL.GROUPS for x, _ in p[g] if N.colour_kind(x) == kind}
@@ -145,14 +179,21 @@ def pieces(out, inv, look, clothes=False, prev=(), had=frozenset()):
         if left:
             bad.append(('a piece of another look', '%08x' % k, left[:6], prev))
     base = set(s['kits'][PA.BASE])
-    want = {(x, y) for g in CL.GROUPS for x, y in p[g]}
+    want = {(x, y) for g in CL.GROUPS if not (bh and g == 'hair') for x, y in p[g] if x not in gone}
     if p.get('ownSkin'):
         want = set()
     if not want <= base:
         bad.append(('missing in the base record', sorted(x for x, _ in want - base)[:8]))
+    if bh:                                                   # the barber's hairstyle, and Jason's barber beard, in its place (the barber
+        need = {x for kind in ('style', 'beard') if bh.get(kind)     # keeps the state of the kit it swaps)
+                for x in BB.BY_ID[who][kind][bh[kind]].get('pieces') or [BB.BY_ID[who][kind][bh[kind]]['wears']]}
+        if not need <= {x for x, _ in base}:
+            bad.append(('the barber\'s hair is missing in the base record', sorted(need - {x for x, _ in base})))
     worn = {x for x, _ in s['kits'][PA.MAIN]}
-    drawn = {x for x, _ in p.get('worn') or ()} - (set() if clothes else {x for x, _ in p.get('outfit') or ()})   # (a working save's look
+    drawn = {x for x, _ in p.get('worn') or ()} - (set() if clothes else {x for x, _ in p.get('outfit') or ()}) - gone   # (a working save's look
     #                                                         wears its clothes there too: only with them)
+    if gone & worn:
+        bad.append(('its own hair is worn', sorted(gone & worn)))
     if drawn and not drawn <= worn:
         bad.append(('not worn', sorted(drawn - worn)))
     if drawn and {PA._hash(s['ent'][PA.K_ACTIVE]), PA._hash(s['ent'][PA.K_PREF])} != {PA.MAIN}:
@@ -176,7 +217,10 @@ def one(path, inv, look, clothes):
     if not own:
         return ['no copy of the own look']
     p, bad = C._preset(inv, look), []
-    out, log = C.apply(b, [{'inv': inv, 'look': look, 'clothes': clothes, 'own': own}])
+    try:
+        out, log = C.apply(b, [{'inv': inv, 'look': look, 'clothes': clothes, 'own': own}])
+    except PA.PlayAsError as e:                              # (2.1.9: a refusal is a failure of its job, the other jobs still run)
+        return [('refused', str(e))]
     r = C.read(out)[inv]
     if (r['now'], r['again'], r['fell']) != (look, False, None):
         bad.append(('reads', r['now'], r['again'], r['fell']))
@@ -186,7 +230,17 @@ def one(path, inv, look, clothes):
     had = {x for k in s0['faces'] for x, _ in s0['kits'][k]}
     bad += pieces(out, inv, look, clothes, had=had)
     hair = bool(CL.cuts_style(who, p, list(CL.GROUPS)) or inv == 1 and p['hair'])
-    if hair:
+    bh = LH.of(inv, look)
+    if bh:                                                   # 2.1.9 BARBER HAIR: the barber's rows in (where the save had the row)
+        if (C._row(out, who) or {}).get('item') != bh['style']:
+            bad.append(('the barber\'s hairstyle row', (C._row(out, who) or {}).get('item'), bh['style']))
+        for kind, item in LH.rows(inv, look).items():
+            if kind in rows_of(b, who) and rows_of(out, who).get(kind) != item:
+                bad.append(('the barber\'s row', kind, rows_of(out, who).get(kind), item))
+        t0, t1 = C._text_of(b, C.INV), C._text_of(out, C.INV)
+        if bh.get('beard') and C._beard_row(t0) and (C._beard_row(t1) or {}).get('item') != bh['beard']:
+            bad.append(('the barber\'s beard row', C._beard_row(t1), bh['beard']))
+    elif hair:
         if C._row(out, who) is not None:
             bad.append('the hairstyle row is still there')
         if own.get('more', {}).get('colourRow') and 'colour' in rows_of(out, who):
@@ -210,7 +264,10 @@ def chain(path, inv, seq):
     for look in seq:
         if look == C.HOSTESS:                                # 2.1.8: as own_looks.py adds her tattoo rows to the kept copy first
             own = C.with_tattoos(own, cur, inv) or own
-        cur, _ = C.apply(cur, [{'inv': inv, 'look': look, 'clothes': False, 'own': own}])
+        try:
+            cur, _ = C.apply(cur, [{'inv': inv, 'look': look, 'clothes': False, 'own': own}])
+        except PA.PlayAsError as e:                          # (2.1.9: a refusal is a failure of this chain)
+            return bad + [('refused', look, str(e))]
         r = C.read(cur)[inv]
         if (r['now'], r['again']) != (look, False):
             bad.append(('reads', look, r['now'], r['again']))
@@ -258,6 +315,28 @@ def part_a():
             bad.append((key, extra))
     check(not bad and checked > 1200, 'A4 no look of the page (%d read) has a barber colour its source (his table with FIXED, or the '
           'generated row) does not have' % checked, bad[:8])
+    # 2.1.9 BARBER HAIR: the barber's hair of every look with hair of its own (engine/look_hair_data.py)
+    miss, wrong = [], []
+    for inv, i, *_ in C._TABLE:
+        who, q = C.WHO[inv], C._preset(inv, i)
+        styled = any(CL.is_style_kit(who, k) for k, _ in q['hair'])
+        bh, why = LH.of(inv, i), LH.D.LEFT.get('%s/%s' % (who, i))
+        if bh is None:                                       # left out only with why (look_hair_data LEFT): its hair is not drawn,
+            if styled and not (why == 'hidden' and q.get('hidden') or why == 'recipe' and q.get('whole') or why == 'writer'):
+                miss.append('%s/%s' % (who, i))              # Niko Bellic's recipe, or the writer could not leave the hair out
+            continue
+        for kind, item in bh.items():
+            o = BB.BY_ID[who][kind].get(item) or {}
+            if o.get('source') != 'barber' or not o.get('row') or kind == 'beard' and len(o.get('pieces') or [o['wears']]) != 1:
+                wrong.append(('%s/%s' % (who, i), kind, item))
+    check(not miss and not wrong and sorted(set(LH.D.LEFT.values())) == ['hidden', 'recipe', 'writer'] and list(LH.D.LEFT.values()).count('writer') == 1,
+          'A5 every look with hair of its own gets the barber\'s hair, each a barber item with a row (beards: of one piece); left out only the '
+          'hidden ones, Niko Bellic, and Donnie 2 (the writer)', (miss[:6], wrong[:6], LH.D.LEFT))
+    bella = LH.of(0, 'bella')
+    st = LH.D.STYLES.get(bella['style'], ('', ''))[1]
+    check(st.startswith('hairlob_fr1_') and '_straight_l0' in st and int(st[-2:]) >= 8 and 'blonde' in BB.name(bella['colour']).lower()
+          and LH.line(0, 'bella') == {'hair': 'Straight Classic, Bleach Blonde', 'parts': {'style': 'Straight Classic', 'colour': 'Bleach Blonde'}},
+          'A6 the dancer Bella: a long straight barber style (hairlob_fr1_041_straight_l09 is hers) and a blonde colour', (st, LH.line(0, 'bella')))
 
 
 # ---- PART D ----
@@ -283,14 +362,19 @@ def part_d(path):
     check(log and (r['now'], r['again']) == ('bella', False), 'D4 Bella again: it reads as Bella, nothing more to write', r)
     s = C._state(C._section(out), 0)
     ok = True
+    # 2.1.9 BARBER HAIR (the owner's PS5, 2026-12-19: her own hair kit drew as a bald head with a bandana; the barber's rows drew): her
+    # hair is the barber's "Straight Classic" e5b081a3 with "Bleach Blonde" f9eb6d74 (rows and kits), not her own 9e2dd625 with 45225f28
+    # and 103632d5 (2.1.8's D5 and D6 wanted those and both rows out); Lucia's own brows and lashes colours stay, one of each
     for k in s['faces']:
         ids = [x for x, _ in s['kits'][k]]
-        kinds = {kind: sorted(x for x in ids if N.colour_kind(x) == kind) for kind in ('hair', 'brows', 'lashes')}
-        ok &= kinds == {'hair': ['45225f28'], 'brows': ['103632d5'], 'lashes': ['72c83830']} and \
-            [x for x in ids if CL.is_style_kit('lucia', x)] == ['9e2dd625'] and 'f9eb6d74' not in ids and '776b20b8' not in ids
-    check(ok and not pieces(out, 0, 'bella'), 'D5 every record with her face: hair 9e2dd625, one hair colour 45225f28, one brows colour '
-          '103632d5, one lashes colour 72c83830, nothing of 2.1.3 (f9eb6d74) or of Lucia (776b20b8) beside them', pieces(out, 0, 'bella'))
-    check(C._row(out, 'lucia') is None and 'colour' not in rows_of(out, 'lucia'), 'D6 the barber\'s hairstyle and hair colour rows are out')
+        kinds = {kind: sorted(x for x in ids if N.colour_kind(x) == kind) for kind in ('brows', 'lashes')}
+        ok &= all(len(v) <= 1 for v in kinds.values()) and [x for x in ids if CL.is_style_kit('lucia', x)] == ['e5b081a3'] \
+            and [x for x in ids if BB._kind('lucia', int(x, 16)) == 'colour'] == ['f9eb6d74'] and not {'9e2dd625', '45225f28', '103632d5'} & set(ids)
+    check(ok and not pieces(out, 0, 'bella'), 'D5 every record with her face: the barber\'s Straight Classic e5b081a3 and Bleach Blonde '
+          'f9eb6d74, at most one brows and one lashes colour (Lucia\'s own), none of her own hair kits (9e2dd625, 45225f28, 103632d5)',
+          pieces(out, 0, 'bella'))
+    check((C._row(out, 'lucia') or {}).get('item') == 'e5b081a3' and rows_of(out, 'lucia').get('colour') == 'f9eb6d74',
+          'D6 the barber\'s hairstyle and hair colour rows: Straight Classic, Bleach Blonde', (C._row(out, 'lucia'), rows_of(out, 'lucia')))
     check(doctor(out) == doctor(b), 'D7 Save Doctor finds nothing new')
     back, blog = C.apply(out, [{'inv': 0, 'look': 'own', 'own': own}])
     rb = C.read(back)[0]
@@ -352,6 +436,9 @@ def explain(b, sgb, inv, look):
     clothes = {x for x, _ in s0['kits'].get(pref, [])} | {x for x, _ in s0['kits'].get(PA.MAIN, [])}
     if C._SG[(inv, look)] in N.D.STORY.split():               # people of the story with their body (new_looks STORY): his 'people'
         own_cols |= {x for k in s0['faces'] for x, _ in s0['kits'][k] if CL.group_of(who, x) == 'body'}   # look keeps the player's
+    if LH.of(inv, look):                                      # 2.1.9 BARBER HAIR: his write has the look's own hair (and Jason's beard),
+        gone |= own_hair(inv, look)                           # ours the barber's in the place of the player's own hair
+        added |= LH.kits(inv, look) | {x for k in s0['faces'] for x, _ in s0['kits'][k] if CL.group_of(who, x) == 'hair'}
     bad = []
     for k in sorted(set(s1['kits']) | set(s2['kits'])):
         a, z = s1['kits'].get(k, []), s2['kits'].get(k, [])

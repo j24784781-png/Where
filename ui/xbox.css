@@ -3,16 +3,50 @@
    neon. Nothing moves on its own (transitions only on hover, focus and press). */
 .xb-side,.xb-page,.xb-card,.xb-editline{--xb-a:#5BE37D;--xb-b:#13A538;--xb-ink:#EFFFF3;--xb-soft:rgba(91,227,125,.10);--xb-line:rgba(91,227,125,.32)}
 
-/* ---- the left menu: PS5 or Xbox ---- */
-.xb-switch{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border-radius:14px;border:1px solid var(--line,rgba(255,255,255,.12));background:rgba(10,6,24,.45)}
-.xb-plat{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 6px;min-height:40px;padding:6px 8px;border:1px solid transparent;border-radius:10px;
-  font:700 14px/1.1 var(--font-display,inherit);color:var(--ink-2,#d9d2ee);background:transparent;cursor:pointer;transition:background var(--dur-1,.15s),border-color var(--dur-1,.15s)}
-.xb-plat .ico{width:18px;height:18px}
-.xb-plat:hover:not(:disabled){border-color:var(--xb-line)}
-.xb-plat:focus-visible{outline:2px solid var(--xb-a);outline-offset:2px}
-.xb-plat.on{color:#05210D;background:linear-gradient(100deg,#9BF5B0,var(--xb-a));box-shadow:0 0 0 1px rgba(91,227,125,.55),0 8px 20px -12px rgba(19,165,56,.95)}
-.xb-plat:not(.on) .xb-chip{opacity:.8}
-.xb-plat:disabled{cursor:not-allowed;opacity:.6}
+/* ---- the left menu: PS5 or Xbox (2.1.13, the owner: "more visible ... the button goes inside and outside, and it highlights the
+   one you click"). Near the top of the menu: one sunken track; a glowing thumb slides (springy, 260 ms) to the console chosen
+   (.is-ps5 / .is-xbox), that side lit in the start screen's colours (PS5 blue, Xbox green), the other dim. Hover lifts a side a
+   little, a press sinks it in (smaller, a shadow inside) and it pops out on release. Less movement: no slide, at once ---- */
+.xb-side{--sw-ps5:#5B9BFF;--sw-ps5-rgb:91,155,255;--sw-xb-rgb:91,227,125}
+.xb-switch{position:relative;display:grid;grid-template-columns:1fr 1fr;margin-top:4px;padding:4px;border-radius:16px;border:1px solid rgba(var(--sw-ps5-rgb),.45);
+  background:linear-gradient(180deg,rgba(3,1,12,.82),rgba(14,8,34,.7));
+  box-shadow:inset 0 2px 8px rgba(0,0,0,.7),inset 0 0 0 1px rgba(255,255,255,.04),0 0 24px -10px rgba(var(--sw-ps5-rgb),.85);transition:border-color .25s ease,box-shadow .25s ease,opacity .2s ease}
+.xb-switch.is-xbox{border-color:rgba(var(--sw-xb-rgb),.45);box-shadow:inset 0 2px 8px rgba(0,0,0,.7),inset 0 0 0 1px rgba(255,255,255,.04),0 0 24px -10px rgba(var(--sw-xb-rgb),.85)}
+.xb-switch.is-off{opacity:.6}
+.xb-thumb{position:absolute;z-index:0;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:12px;pointer-events:none;
+  transform:translateX(0);transition:transform 260ms cubic-bezier(.3,1.45,.5,1),translate .15s ease,scale .12s ease}
+.xb-switch.is-xbox .xb-thumb{transform:translateX(100%)}
+.xb-thumb::before,.xb-thumb::after{content:"";position:absolute;inset:0;border-radius:inherit;transition:opacity .25s ease}
+.xb-thumb::before{border:1px solid rgba(var(--sw-ps5-rgb),.95);background:linear-gradient(180deg,rgba(var(--sw-ps5-rgb),.46),rgba(var(--sw-ps5-rgb),.14) 72%);
+  box-shadow:0 0 20px -2px rgba(var(--sw-ps5-rgb),.8),0 8px 16px -10px #000,inset 0 1px 0 rgba(255,255,255,.4)}
+.xb-thumb::after{opacity:0;border:1px solid rgba(var(--sw-xb-rgb),.95);background:linear-gradient(180deg,rgba(var(--sw-xb-rgb),.42),rgba(var(--sw-xb-rgb),.13) 72%);
+  box-shadow:0 0 20px -2px rgba(var(--sw-xb-rgb),.8),0 8px 16px -10px #000,inset 0 1px 0 rgba(255,255,255,.4)}
+.xb-switch.is-xbox .xb-thumb::before{opacity:0}
+.xb-switch.is-xbox .xb-thumb::after{opacity:1}
+.xb-plat{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:7px;min-height:46px;padding:6px 8px;border:0;border-radius:12px;
+  font:800 15px/1 var(--font-display,inherit);letter-spacing:.05em;color:var(--faint,#A08FCB);background:transparent;cursor:pointer;
+  transition:color .2s ease,text-shadow .2s ease,background-color .15s ease,box-shadow .15s ease,transform .16s cubic-bezier(.3,1.6,.5,1)}
+.xb-plat-ic{display:grid;place-items:center;flex:none;width:20px;height:20px;opacity:.65;transition:opacity .2s ease,color .2s ease,filter .2s ease}
+.xb-plat-ic svg{display:block;width:100%;height:100%}
+.xb-plat.on{color:#fff}
+.xb-plat.on .xb-plat-ic{opacity:1}
+.xb-plat-ps5.on{text-shadow:0 0 12px rgba(var(--sw-ps5-rgb),.95)}
+.xb-plat-xbox.on{text-shadow:0 0 12px rgba(var(--sw-xb-rgb),.95)}
+.xb-plat-ps5.on .xb-plat-ic{color:#BFD7FF;filter:drop-shadow(0 0 6px rgba(var(--sw-ps5-rgb),.95))}
+.xb-plat-xbox.on .xb-plat-ic{color:#C8FAD3;filter:drop-shadow(0 0 6px rgba(var(--sw-xb-rgb),.95))}
+.xb-plat:hover:not(:disabled){transform:translateY(-1px)}
+.xb-plat:not(.on):hover:not(:disabled){color:var(--ink-2,#E7DCF6);background-color:rgba(255,255,255,.05)}
+.xb-plat-ps5:not(.on):hover:not(:disabled) .xb-plat-ic{opacity:1;color:var(--sw-ps5)}
+.xb-plat-xbox:not(.on):hover:not(:disabled) .xb-plat-ic{opacity:1;color:var(--xb-a)}
+.xb-plat:active:not(:disabled){transform:translateY(1px) scale(.94);transition-duration:.2s,.2s,.15s,.15s,.06s}
+.xb-plat:not(.on):active:not(:disabled){background-color:rgba(0,0,0,.28);box-shadow:inset 0 2px 7px rgba(0,0,0,.75)}
+.xb-switch:has(.xb-plat.on:hover:not(:disabled)) .xb-thumb{translate:0 -1px}
+.xb-switch:has(.xb-plat.on:active:not(:disabled)) .xb-thumb{translate:0 1px;scale:.96}
+.xb-plat:focus-visible{outline:2px solid #fff;outline-offset:-4px}
+.xb-plat:disabled{cursor:not-allowed}
+/* the Trial chip: a small tag on the Xbox side's top edge, the name stays in the middle */
+.xb-plat .xb-chip{position:absolute;top:-9px;right:6px;margin:0;padding:2px 5px;font-size:12px;letter-spacing:.06em;border-radius:5px;box-shadow:0 0 0 2px rgba(6,3,16,.92)}
+.xb-plat:not(.on) .xb-chip{opacity:.85}
 .xb-chip{font-size:12px;padding:1px 5px}
 .xb-card .ico{color:var(--xb-a)}
 
@@ -53,5 +87,5 @@
 .xb-swapnote{margin:8px 0}
 .logs>.xb-copylog{margin-top:10px}                  /* 2.1.12 View logs on the Xbox pages: Copy log under the lines */
 @media (max-width:620px){.xb-saves{grid-template-columns:1fr}}
-@media (prefers-reduced-motion:reduce){.xb-plat{transition:none}}
-@media (forced-colors:active){.xb-plat.on{border-color:Highlight}}
+@media (prefers-reduced-motion:reduce){.xb-switch,.xb-thumb,.xb-thumb::before,.xb-thumb::after,.xb-plat,.xb-plat-ic{transition:none}.xb-plat:hover:not(:disabled),.xb-plat:active:not(:disabled){transform:none}}
+@media (forced-colors:active){.xb-plat.on{outline:2px solid Highlight;outline-offset:-3px}.xb-thumb::before,.xb-thumb::after{border-color:Highlight}}

@@ -240,9 +240,12 @@ def main():
                   'T11 leave (2.1.12): its task log says the Xbox saves were closed (View logs, Copy log)', job.get('log'))
             c.dispatch('leave', {})
             job = wait_job()
-            check(job['status'] == 'done' and job['log'] == [], 'T11 leave again with nothing open: done, nothing in its log', job.get('log'))
-            code, body = post('/api/swap', {'source': 'none', 'slot': 'no-such-slot'})     # no PS5 chosen here: no_console, no job
-            check(code == 409 and body['error'] == 'no_console', 'T11 after leave Save Swap is the PS5\'s again (here: no PS5 chosen)', (code, body))
+            # no PS5 chosen here. 2.1.11 (the owner: edit a save without the PS5): Save Swap needs no PS5 any more, so the PS5's
+            # own Save Swap job runs and refuses the slot itself (bad_slot); never the Xbox's
+            code, body = post('/api/swap', {'source': 'none', 'slot': 'no-such-slot'})
+            job = wait_job() if code == 200 else {}
+            check(code == 200 and job.get('kind') == 'patch' and (job.get('error') or {}).get('code') == 'bad_slot' and not app.xbox_open(),
+                  'T11 after leave Save Swap is the PS5\'s again: its own job refuses the slot (here: no PS5 chosen)', (code, body, job.get('error')))
     finally:
         app.STATE.clear(); app.STATE.update(old_state)
         app.JOB.clear(); app.JOB.update(old_job)

@@ -1484,6 +1484,26 @@ html:has(#power-dialog){overflow:hidden;scrollbar-gutter:auto}   /* a modal: the
 .health-text strong{display:block;font-size:15px;line-height:1.35}
 .health-text small{display:block;margin-top:2px;font-size:13px;line-height:1.5;color:var(--muted)}
 .health-fix{margin-top:6px;font-size:13.5px;color:#F6E2B0}
+/* 2.1.11 Allow local network access (Windows): on the pairing error, in Health check and in Help & errors (app.js lanBox) */
+.lan-box{display:flex;align-items:flex-start;gap:12px;margin:12px 0;padding:12px 14px;border-radius:var(--r-md);background:var(--info-soft);border:1px solid rgba(111,208,255,.35);color:var(--ink);text-align:left}
+.lan-box>.ico{flex:none;width:20px;height:20px;margin-top:2px;color:var(--info)}
+.lan-box.on{background:var(--good-soft);border-color:rgba(77,240,174,.4)}
+.lan-box.on>.ico{color:var(--good)}
+.lan-box.warn{background:var(--warn-soft);border-color:rgba(255,200,87,.45)}
+.lan-box.warn>.ico{color:var(--warn)}
+.lan-text{min-width:0}
+.lan-text strong{display:block;font-size:15px;line-height:1.35}
+.lan-text p{margin:3px 0 0;font-size:13.5px;line-height:1.5;color:var(--ink-2)}
+.lan-go{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:10px}
+.lan-said{font-size:13px;color:var(--muted)}
+.lan-pc{margin:8px 0 0;font-size:13px;color:var(--muted)}
+/* 2.1.11 review: a Public network (L7), a source run (L2), and the notice of rules left from before (M2) */
+.lan-text p.lan-net{color:#FFE6B0}
+.lan-text p.lan-src{font-size:13px;color:var(--muted)}
+.banner.lan-note{flex-wrap:nowrap;align-items:center}
+.banner.lan-note>.ico{flex:none;width:20px;height:20px;color:var(--warn)}
+.banner.lan-note .lan-said{display:block;margin-top:2px;font-size:13px;color:var(--muted)}
+@container content (max-width:559px){.banner.lan-note{flex-wrap:wrap}}
 
 /* ============================== 13. motion (only transform and opacity loop; every length divides 12 s) ============================== */
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -2349,6 +2369,12 @@ html.phone .swap-folder-row [type=submit]{grid-column:1/-1}
 .ch-mark{display:flex;align-items:flex-start;gap:5px;padding:0 4px;font-size:12px;line-height:1.35;color:var(--faint)}
 .ch-mark .ico{flex:none;width:13px;height:13px;margin-top:1px;stroke-width:3}
 .ch-mark.ch-ps5{color:var(--good)}.ch-mark.ch-saves,.ch-mark.ch-players,.ch-mark.ch-one{color:var(--cyan-hi)}.ch-mark.ch-bare,.ch-mark.ch-fault{color:var(--warn)}
+/* 2.1.9: the barber's hair a look gets (ui/characters.js hairLine): one line, bold and white with a soft glow (the owner's rule) */
+.ch-hair{display:block;padding:0 4px;font:700 12.5px/1.3 var(--font-ui);letter-spacing:0;color:#fff;text-shadow:0 0 6px rgba(255,255,255,.45),0 0 1px rgba(255,255,255,.6);overflow-wrap:anywhere}
+.ch-beard{display:block}
+.ch-cline{display:block;margin-top:2px;font-size:12px;font-weight:400;line-height:1.35;opacity:.85}   /* 2.1.9: what the clothes switch means, one line */
+.ch-switch:has(.ch-cline){border-radius:16px;max-width:340px}
+@media (forced-colors:active){.ch-hair{color:CanvasText;text-shadow:none}}
 /* 2026-12-14 the long list: search, filters, "Show more", and the small switch for clothes nobody has tried */
 .ch-try{display:inline-flex;align-items:center;gap:8px;min-height:40px;font-size:13px;color:var(--ink-2);cursor:pointer}
 .ch-try input{width:18px;height:18px;margin:0;accent-color:var(--amber)}

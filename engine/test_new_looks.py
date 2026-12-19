@@ -194,8 +194,10 @@ def one(path, inv, look, clothes, full):
         bad.append('the same again changes something')
     want, had, got = C._rows_of(inv, look, log[0]['clothes']), rows(b, who), rows(out, who)
     # 2.1.8 (characters.py WHAT ELSE IN THE SAVE): a look with hair of its own takes the hair colour's row out with the hairstyle's,
-    # where the kept copy can put that very row back (a copy kept now has it); every other row stays as it was
-    hair = bool(CL.cuts_style(who, p, list(CL.GROUPS)) or inv == 1 and p['hair'])
+    # where the kept copy can put that very row back (a copy kept now has it); every other row stays as it was. 2.1.9 BARBER HAIR (the
+    # owner's PS5, 2026-12-19: the look's own hair kit drew as a bald head with a bandana, the barber's rows drew): a look with the
+    # barber's hair gives the rows the save has its barber colours instead (want), none goes out
+    hair = bool(CL.cuts_style(who, p, list(CL.GROUPS)) or inv == 1 and p['hair']) and not C._barber_of(inv, look)
     exp = {k: want.get(k, v) for k, v in had.items() if not (k == 'colour' and hair and own.get('more', {}).get('colourRow'))}
     if got != exp:
         bad.append(('rows', had, got, exp))
@@ -212,7 +214,7 @@ def one(path, inv, look, clothes, full):
         bd = [n for n, x in enumerate(ks) if who == 'jason' and (x in N.BEARDS or CL._bkind(who, x) in ('beard', 'beardColour', 'shade'))]
         if sl and bd and not p.get('cw') and min(bd) < max(sl):
             bad.append(('beard before a slider', '%08x' % k))
-        if 'colour' in want and not p.get('cw') and k == PA.BASE and (want['colour'] not in ks or sum(CL._bkind(who, x) == 'colour' for x in ks) != 1):
+        if 'colour' in want and 'colour' in had and not p.get('cw') and k == PA.BASE and (want['colour'] not in ks or sum(CL._bkind(who, x) == 'colour' for x in ks) != 1):
             bad.append(('the colour kit', want['colour']))
     if p.get('hidden'):
         hair = {(x, s) for k in (*faces(inv, recs), PA.MAIN) for x, s in recs[k] if CL.is_style_kit(who, x)}

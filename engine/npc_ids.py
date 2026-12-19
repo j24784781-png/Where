@@ -44,6 +44,7 @@ THE LOOK FOR THE WRITER (custom(who, npc))
   in it also goes into the barber's row (characters.py, WHAT ELSE IN THE SAVE), so the game shows it.
 """
 import hashlib
+import json
 import re
 
 import characters as CH
@@ -115,6 +116,115 @@ def parse(text):
         if kit not in seen:                                  # (a state is never read as a piece of its own)
             seen.add(kit)
             out.append((kit, state, deco))
+    return out
+
+
+# ---------------------------------------------------------------- 2.1.10 saved NPCs: Kerosene lines and NPC dumps
+# The owner, 2026-12-19 ("can't we build something that we start catching the specific character IDs ... we're gonna be the first";
+# then "Yes, add it"): a street person is in no save (jankam's SARC0003 and six more, every section: only the story characters), but
+# Kerosene (ACDevkit, MIT; a story-mode menu for the game's Xbox build on PC) keeps the person the player faces in saved_npcs.ini,
+# one line each,
+#     npc.<N>=<MODEL>|look:<K>,=<KIT>:<CATEGORY>,=<KIT>:<CATEGORY>,...
+# and a PS5 menu's character dump (SixNG / Vice Outfit JSON) holds {"model_hash64", "name", "items": [{"item", "var"}],
+# "hair_color_primary", "hair_color_secondary"}. Save Garage 1.65.0 (charlooksadd.py, kerosene-165) found what the fields are: a
+# line's 2nd field is the kit's CATEGORY, never a state, so each kit of a line is at the base state; a dump's "var" is the kit's
+# state. This is our own reader of the two formats (no code of his): it only hands the kits to read() as a pasted list of ids is
+# handed, so every piece is placed by OUR tables and checked as any other (a category is never read as a piece). Untrusted text:
+# capped (MAX_PASTE, MAX_PEOPLE, MAX_IDS a person), each kit and state exactly 8 hex digits, the model a name or a hash in shape;
+# anything else is dropped, never fixed or guessed. A text that is neither is read as before (parse).
+MAX_PASTE = 64000                                            # a whole saved_npcs.ini (20 people) fits
+MAX_PEOPLE = 32
+_KER = re.compile(r'^[ \t]*npc[ \t]*\.[ \t]*(\d{1,4})[ \t]*=[ \t]*([^|\r\n]{0,80}?)[ \t]*\|([^\r\n]*)$', re.I | re.M)
+_KER_LOOK = re.compile(r'\s*look\s*:\s*(\d{1,6})\s*,?', re.I)
+_KER_PAIR = re.compile(r'(?<![0-9A-Za-z])(?:0[xX])?([0-9a-fA-F]{8})\s*:\s*(?:0[xX])?([0-9a-fA-F]{8})(?![0-9A-Za-z])')
+_MODEL_NAME = re.compile(r'[a-z][a-z0-9_]{2,63}')
+_MODEL_HASH = re.compile(r'0x[0-9a-f]{1,16}')
+_LABELS = {}
+
+
+def _hex8(v):
+    """An 8-hex-digit kit or state as text ('0x' or not, lower case), or None; 0 is none."""
+    if isinstance(v, int) and not isinstance(v, bool):
+        v = '%08x' % (v & 0xffffffff) if -0x80000000 <= v <= 0xffffffff else ''
+    t = v.strip().lower() if isinstance(v, str) else ''
+    t = t[2:] if t.startswith('0x') else t
+    return t if re.fullmatch(r'[0-9a-f]{8}', t) and t != '00000000' else None
+
+
+def _model(v):
+    """A model as written in a paste: a model name (cs_vicki, a_f_y_...) or a 0x hash, lower case; '' for anything else."""
+    t = v.strip().lower() if isinstance(v, str) else ''
+    if _MODEL_HASH.fullmatch(t):
+        return t if int(t, 16) else ''
+    return t if _MODEL_NAME.fullmatch(t) else ''
+
+
+def label(model):
+    """Our name for a model (the Characters page's names, by its model key: cs_vicki -> Vicki), or ''."""
+    if not _LABELS:
+        for (_inv, key), name in sorted(CH._NAMES.items()):
+            _LABELS.setdefault(key.lower(), name)
+    m = model or ''
+    keys = [m, re.sub(r'^(?:csb|cs|ig|hc)_', '', m)]
+    if re.fullmatch(r'0x[0-9a-f]{8}', m):
+        keys.append('ped_' + m[2:])
+    return next((_LABELS[k] for k in keys if k in _LABELS), '')
+
+
+def _dump(t):
+    """The one person of an NPC dump (JSON), or None when the text is no such dump."""
+    try:
+        d = json.loads(t)
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(d, dict) or not isinstance(d.get('items'), list):
+        return None
+    kits, seen = [], set()
+    for it in d['items'][:MAX_IDS * 4]:
+        if not isinstance(it, dict):
+            continue
+        kit = _hex8(it.get('item', it.get('kit')))
+        if kit and kit not in seen and len(kits) < MAX_IDS:
+            seen.add(kit)
+            kits.append((kit, _hex8(it.get('var', it.get('state'))) or BASE))
+    for key in ('hair_color_primary', 'hair_color_secondary', 'hair_colour_primary', 'hair_colour_secondary'):
+        kit = _hex8(d.get(key))
+        if kit and kit not in seen and len(kits) < MAX_IDS:
+            seen.add(kit)
+            kits.append((kit, BASE))
+    if not kits:
+        return None
+    model = _model(d.get('model_hash64') if d.get('model_hash64') is not None else d.get('model'))
+    return {'n': 1, 'model': model, 'label': label(model), 'look': None, 'name': _clean_name(d.get('name')), 'kits': kits, 'src': 'dump'}
+
+
+def people(text):
+    """The people of a pasted Kerosene file (or some of its lines), or of an NPC dump: [{'n', 'model', 'label', 'look', 'name',
+    'kits': [(kit, state)], 'src': 'kerosene' | 'dump'}], [] when the text is neither (it is then read as a list of ids)."""
+    if not isinstance(text, str):
+        raise NpcError('bad_request')
+    t = text[:MAX_PASTE].strip()
+    if t[:1] == '{':
+        d = _dump(t)
+        return [d] if d else []
+    out = []
+    for m in _KER.finditer(t):
+        if len(out) >= MAX_PEOPLE:
+            break
+        model, rest = _model(m.group(2)), m.group(3)
+        lk = _KER_LOOK.match(rest)
+        look = int(lk.group(1)) if lk else None
+        kits, seen = [], set()
+        for p in _KER_PAIR.finditer(rest[lk.end():] if lk else rest):
+            kit = p.group(1).lower()                         # (p.group(2), the category, is never a piece)
+            if kit != '00000000' and kit not in seen:
+                seen.add(kit)
+                kits.append((kit, BASE))
+                if len(kits) >= MAX_IDS:
+                    break
+        if kits:
+            out.append({'n': int(m.group(1)), 'model': model, 'label': label(model), 'look': look, 'name': '', 'kits': kits,
+                        'src': 'kerosene'})
     return out
 
 
@@ -370,15 +480,25 @@ def _picks(anyway):
     return dict(anyway)
 
 
-def read(who, text, anyway=None):
+def read(who, text, anyway=None, pick=None):
     """The pasted text read for character who (module text, READING): {'who', 'pieces', 'counts' {cat: n}, 'npc', 'problems',
     'match', 'left' (how many ids were past MAX_IDS: 0)}. anyway (2.1.4 USE ANYWAY): {id: part} the user picked for never-seen
     pieces: such a piece goes in as that part ('used', 'never' True) when it may ('anyway' of piece()) and is at the base state;
-    'npc' then has 'anyway' {id: part}, as custom() takes it."""
+    'npc' then has 'anyway' {id: part}, as custom() takes it.
+    2.1.10 SAVED NPCS: a Kerosene file or line, or an NPC dump (people()), is read as the list of the kits of ONE person: the one at
+    place pick (0 when none is given; NpcError bad_request past the last), and the answer also has 'people' [{'n', 'model', 'label',
+    'look', 'name', 'count'}] (all of them, for the page to offer), 'pick' and 'src' ('kerosene' or 'dump')."""
     if who not in WHO:
         raise NpcError('bad_request')
     picks = _picks(anyway)
-    got = parse(text)
+    folks = people(text)
+    if folks:
+        pick = 0 if pick is None else pick
+        if not isinstance(pick, int) or isinstance(pick, bool) or not 0 <= pick < len(folks):
+            raise NpcError('bad_request')
+        got = [(k, s, None) for k, s in folks[pick]['kits']]
+    else:
+        got = parse(text)
     pieces, n, used = [], 0, {}
     for kit, state, deco in got:
         x = piece(who, kit, state, deco)
@@ -395,7 +515,11 @@ def read(who, text, anyway=None):
     look = _groups(who, pieces)
     counts = {c: sum(1 for x in pieces if x['cat'] == c) for c in CATS}
     npc = dict(look, anyway=used) if used else look
-    return {'who': who, 'pieces': pieces, 'counts': counts, 'npc': npc, 'problems': _problems(who, look, used), 'match': match(who, look)}
+    out = {'who': who, 'pieces': pieces, 'counts': counts, 'npc': npc, 'problems': _problems(who, look, used), 'match': match(who, look)}
+    if folks:                                                # 2.1.10 SAVED NPCS
+        out.update(people=[{'n': f['n'], 'model': f['model'], 'label': f['label'], 'look': f['look'], 'name': f['name'],
+                            'count': len(f['kits'])} for f in folks], pick=pick, src=folks[pick]['src'])
+    return out
 
 
 def _clean_name(name):

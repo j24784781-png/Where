@@ -1991,6 +1991,19 @@ async function charactersChecks() {
   const mark = c => deep(c.querySelector('.ch-mark')).replace(/\s+/g,' ').trim(), by = (n, m) => cards(n).filter(c=>mark(c).startsWith(m)).map(c=>c.attrs['data-look']).join();
   check(by(0, C.ps5) === 'mandy' && by(0, C.saves) === 'vicki,sexyy_red,valentina' && by(0, C.never).split(',').length === 8 && by(1, C.never).split(',').length === 21,'The marks: Mandy works on his PS5, three were seen working in players’ saves, the other 29 were never tried');
   check(['story_face_36','story_face_35'].every((id, n)=>mark(el(g, `ch-${n}-${id}`)) === `${C.never} · ${C.face}`) && g.root.querySelectorAll('.ch-mark').filter(m=>deep(m).includes(C.face)).length === 2,'The two story faces say that they are only a face and hair');
+  // 2.1.9 BARBER HAIR (engine/characters.py): the barber's hair a look gets, one line on its card, bold and white with a soft glow
+  { const hl = c => c.querySelector('.ch-hair'), css = fs.readFileSync(path.join(here,'styles.css'),'utf8');
+    const cal = hl(el(g, 'ch-1-cal')), beard = cal && cal.querySelector('.ch-beard');
+    check(deep(hl(el(g, 'ch-0-mandy'))).trim() === 'Hair: Beachy Waves, Light Blonde' && !hl(el(g, 'ch-0-mandy')).querySelector('.ch-beard')
+      && cal.textContent.trim() === 'Hair: Mullet Faux Hawk, Dark Brown' && beard && deep(beard).trim() === 'Beard: Heavy Stubble, Dark Chestnut Brown'
+      && !hl(el(g, 'ch-0-vicki')) && g.root.querySelectorAll('.ch-hair').length === 2 && /\.ch-hair\{[^}]*font:700 [^}]*;color:#fff;text-shadow:/.test(css) && /\.ch-beard\{display:block\}/.test(css)
+      && Object.values(CT).every(L=>/\{v\}/.test(L.hairLine) && /\{v\}/.test(L.beardLine)),'2.1.9: a card says the barber’s hair its look gets in one line (Jason’s beard on a line of its own under it), bold and white with a soft glow; the words in every language');
+    // ... and only what goes into that save: the demo's second save has no hair colour row of Lucia's (the engine's 'hairRows')
+    slot(g, B); await settle();
+    const m2 = hl(el(g, 'ch-0-mandy')), c2 = hl(el(g, 'ch-1-cal'));
+    check(m2 && deep(m2).trim() === 'Hair: Beachy Waves' && c2 && c2.textContent.trim() === 'Hair: Mullet Faux Hawk, Dark Brown' && deep(c2.querySelector('.ch-beard')).trim() === 'Beard: Heavy Stubble, Dark Chestnut Brown',
+          '2.1.9: a card names only the barber’s hair that goes into the save (no colour row there: no colour)', [m2 && deep(m2), c2 && deep(c2)]);
+    slot(g, A); await settle(); }
   // the pictures: Mandy's is a file of this build; every card has its letters under it, and no file is asked for that is not there
   { const c = el(g, 'ch-0-mandy'), box = c.querySelector('.feature-pic'), im = box.querySelector('image'), css = fs.readFileSync(path.join(here,'styles.css'),'utf8');
     check(box.attrs['aria-hidden'] === 'true' && im.attrs.href === 'playas-mandy.webp' && c.querySelectorAll('image').length === 1 && deep(box.querySelector('.ch-letter')).trim() === 'M' && pane().querySelectorAll('.ch-card').filter(x=>x.querySelector('image')).length === 1,'Mandy’s card shows her picture, with her letter under it; no other card asks for a picture');
@@ -2212,11 +2225,16 @@ async function charactersChecks() {
     kind(1, 'fPeople'); check(count(1) === '300 looks' && ids(1).every(i=>i.startsWith('g_x_')),'Filter: the people of the streets'); kind(1, 'fStory'); check(count(1) === `${all(1).length - 300} looks` && !ids(1).some(i=>i.startsWith('g_x_')),'Filter: the people of the story'); kind(1, 'fAll');
     // what is known of each, and only that
     const mk = (n, id) => deep(el(q, `ch-${n}-${id}`).querySelector('.ch-mark')).replace(/\s+/g,' ').trim();
-    check(mk(0, 'andrea') === C.players && mk(1, 'cal') === C.part && mk(1, 'hitman') === `${C.players} · ${C.whole}` && mk(0, 'g_x_0_7') === `${C.one} · ${C.face}` && mk(0, 'andy') === C.never,'The marks: players, one player, with small faults, comes with clothes, never tried', [mk(0, 'andrea'), mk(1, 'cal'), mk(1, 'hitman'), mk(0, 'g_x_0_7')].join(' | '));
-    // clothes nobody has tried stay off until the second switch; Niko always has his
-    q.click('#ch-1-cal'); check(!el(q, 'ch-try-1').checked && /Jason → Cal\s+· without their clothes/.test(rl(q).replace(/\s+/g,' ')),'Clothes nobody has tried: off at first, and the Review says so');
+    check(mk(0, 'andrea') === `${C.players} · ${C.tryMark}` && mk(1, 'cal') === `${C.part} · ${C.tryMark}` && mk(1, 'hitman') === `${C.players} · ${C.whole}` && mk(0, 'g_x_0_7') === `${C.one} · ${C.face}` && mk(0, 'andy') === C.never,
+      'The marks: players, one player, with small faults, comes with clothes, never tried (2.1.9: a look with a body of its own comes with its clothes, so clothes nobody has tried say so)', [mk(0, 'andrea'), mk(1, 'cal'), mk(1, 'hitman'), mk(0, 'g_x_0_7')].join(' | '));
+    // clothes nobody has tried: 2.1.9 (the owner: Farm Monster Man without its clothes, Jason's shirt through his body) a look with a
+    // body of its own comes with them until the switches are used; the second switch takes them off and puts them on; Niko always has his
+    q.click('#ch-1-cal'); check(el(q, 'ch-try-1').checked && /Jason → Cal\s+· with their clothes/.test(rl(q).replace(/\s+/g,' ')) && mk(1, 'cal') === `${C.part} · ${C.tryMark}`,'2.1.9: clothes nobody has tried, on a look with a body of its own: on at first, the Review says so, and the card says they were never tried');
+    { const t2 = el(q, 'ch-try-1'); t2.checked = false; q.dispatch('change', t2); }
+    check(on(q, 'cal', 1) && !el(q, 'ch-try-1').checked && !el(q, 'ch-clothes-1').checked && deep(el(q, 'ch-cline-1')).trim() === C.clothesYours && /Jason → Cal\s+· without their clothes/.test(rl(q).replace(/\s+/g,' ')),
+      'The second switch takes them off: the switch named with Cal and its line say so, and the Review too');
     { const t2 = el(q, 'ch-try-1'); t2.checked = true; q.dispatch('change', t2); }
-    check(on(q, 'cal', 1) && /Jason → Cal\s+· with their clothes/.test(rl(q).replace(/\s+/g,' ')) && mk(1, 'cal') === `${C.part} · ${C.tryMark}`,'The second switch puts them on, and the card says they were never tried');
+    check(on(q, 'cal', 1) && /Jason → Cal\s+· with their clothes/.test(rl(q).replace(/\s+/g,' ')) && mk(1, 'cal') === `${C.part} · ${C.tryMark}`,'... and puts them on again, and the card says they were never tried');
     type(1, 'golfer'); check(ids(1)[0] === 'cal' && on(q, 'cal', 1) && ids(1).length > 1,'The picked look stays in view whatever is searched'); type(1, '');
     for (const id of ['ch-clothes-1', 'ch-try-1']) { const t2 = el(q, id); t2.checked = false; q.dispatch('change', t2); }
     q.click('#ch-1-hitman'); check(on(q, 'hitman', 1) && !on(q, 'cal', 1) && /Jason → Niko Bellic\s+· with their clothes/.test(rl(q).replace(/\s+/g,' ')),'Niko Bellic comes with his clothes, both switches off too');
@@ -2235,11 +2253,14 @@ async function charactersChecks() {
     check(mk(1, 'alien') === `${C.never} · ${C.ownBody}` && mk(1, 'npc_hulk') === `${C.players} · ${C.inClothes.replace('{who}', 'Jason')}` && mk(1, 'merman') === C.never,'The marks: a body of its own, and what players saw was in Jason’s clothes', [mk(1, 'alien'), mk(1, 'npc_hulk')]);
     q.click('#ch-1-alien');
     const box = deep(el(q, 'ch-own-1')), steps = el(q, 'ch-steps-1');
-    check(on(q, 'alien', 1) && box.includes('Alien has a body of its own and keeps the clothes Jason wears now.') && box.includes(C.bodyWarn) && !el(q, 'ch-bare-1').checked,'The alien picked: it keeps Jason’s clothes, and the switch for its own body is off at first, with what may happen');
+    check(on(q, 'alien', 1) && box.includes('Show Alien’s own body') && deep(el(q, 'ch-bline-1')).trim() === C.bodyWarn && el(q, 'ch-bare-1').checked,'2.1.9: the alien picked: its own body at first (a body of its own: the app decides), the switch named with it, and what may happen');
     check(steps && steps.querySelectorAll('li').length === 3 && norm(deep(steps)).includes('Open Load Game and pick this save by hand.') && norm(deep(steps)).includes('Do you still see Jason? Do not save. Load the same save once more.') && norm(deep(steps)).includes('Do you see Alien? Then save the game by hand.') && !el(q, 'ch-steps-0'),'... and the three steps in the game, for Jason only');
-    check(/Jason → Alien\s+· in Jason’s clothes/.test(norm(rl(q))),'The Review: in Jason’s clothes', rl(q).slice(0, 200));
+    check(/Jason → Alien\s+· its own body/.test(norm(rl(q))),'The Review: its own body', rl(q).slice(0, 200));
+    { const b = el(q, 'ch-bare-1'); b.checked = false; q.dispatch('change', b); }
+    check(on(q, 'alien', 1) && !el(q, 'ch-bare-1').checked && /Jason → Alien\s+· in Jason’s clothes/.test(norm(rl(q))) && deep(el(q, 'ch-bline-1')).trim() === C.clothesYours && el(q, 'ch-clothes-1').checked === true,
+      'Its own switch off: Jason’s clothes, the line says they may not fit, and the switch for other looks’ clothes stays as it was');
     { const b = el(q, 'ch-bare-1'); b.checked = true; q.dispatch('change', b); }
-    check(on(q, 'alien', 1) && el(q, 'ch-bare-1').checked && /Jason → Alien\s+· its own body/.test(norm(rl(q))) && el(q, 'ch-clothes-1').checked === true,'Its own switch on: its own body, and the switch for other looks’ clothes stays as it was');
+    check(on(q, 'alien', 1) && el(q, 'ch-bare-1').checked && /Jason → Alien\s+· its own body/.test(norm(rl(q))),'... and on again: its own body');
     q.click('#ch-1-alien'); check(!on(q, 'alien', 1) && !el(q, 'ch-steps-1') && !el(q, 'ch-own-1'),'Pressed again: off, and the steps go with it');
     kind(1, 'fAll'); q.click('#ch-1-kent_paul'); check(el(q, 'ch-steps-1') && !el(q, 'ch-own-1') && norm(deep(el(q, 'ch-steps-1'))).includes('Do you see Kent Paul?'),'Another look: the steps, no box for a body of its own'); q.click('#ch-1-kent_paul');
     // the second save: the game took the alien off Jason again; the copy of his own look is kept
@@ -2252,16 +2273,46 @@ async function charactersChecks() {
     check(!asked.length,'No question for any of it', asked.join(' | ')); }
   // ... what Prepare sends for a body of its own: 'clothes' is its own switch, not the other one
   { const alien = s=>{ s.characters.looks.push({id:'alien',inv:1,name:'Alien',seen:'',clothes:true,try:true,body:true,kind:'monster',ownBody:true,pic:null}); };
-    const bare = await sendAfter([r=>card(r, 'alien', 1), r=>{ go(r, 'characters'); const x = el(r, 'ch-bare-1'); if (x) { x.checked = true; r.dispatch('change', x); } }], alien);
+    const dressedOff = await sendAfter([r=>card(r, 'alien', 1), r=>{ go(r, 'characters'); const x = el(r, 'ch-bare-1'); if (x) { x.checked = false; r.dispatch('change', x); } }], alien);
     const kept = await sendAfter([r=>card(r, 'alien', 1)], alien), off = await sendAfter([r=>sw(r, 1, false), r=>card(r, 'alien', 1)], alien);
-    check(JSON.stringify(kept) === JSON.stringify([{src:'characters',inv:1,idx:0,value:0,newValue:1,now:'own',look:'alien',clothes:false}]) && JSON.stringify(off) === JSON.stringify(kept),'The alien: sent without its own body (Jason’s clothes stay), whatever the other switch says', JSON.stringify([kept, off]));
-    check(JSON.stringify(bare) === JSON.stringify([{src:'characters',inv:1,idx:0,value:0,newValue:1,now:'own',look:'alien',clothes:true}]),'... with its own switch on: sent with clothes, which is its own body', JSON.stringify(bare)); }
+    check(JSON.stringify(kept) === JSON.stringify([{src:'characters',inv:1,idx:0,value:0,newValue:1,now:'own',look:'alien',clothes:true}]) && JSON.stringify(off) === JSON.stringify(kept),'2.1.9 the alien: sent with its own body (a body of its own: the app decides), whatever the other switch says', JSON.stringify([kept, off]));
+    check(JSON.stringify(dressedOff) === JSON.stringify([{src:'characters',inv:1,idx:0,value:0,newValue:1,now:'own',look:'alien',clothes:false}]),'... with its own switch off: sent without it, Jason’s clothes stay', JSON.stringify(dressedOff)); }
+  // 2.1.9 (the owner, 2026-12-19: Farm Monster Man on Jason without its clothes, his denim shirt through the big body; "Name him Hulk",
+  // his own photo): the app decides the clothes until the switches are used: a look with a body of its own comes with its own clothes, a
+  // look of face and hair as before. The switch is named with the look picked, and one line says what the choice means
+  { const two = s=>{ s.characters.looks.push({id:'kyle_monster',inv:1,name:'Hulk',seen:'',clothes:true,try:true,body:true,kind:'monster',pic:'characters/hulk.webp',aka:'Farm Monster Man monster'},
+      {id:'ghost',inv:1,name:'Ghost',seen:'',clothes:true,try:true,body:false,kind:'story',pic:null}); };
+    const hulk = await sendAfter([r=>card(r, 'kyle_monster', 1)], two), ghost = await sendAfter([r=>card(r, 'ghost', 1)], two), off = await sendAfter([r=>card(r, 'kyle_monster', 1), r=>sw(r, 1, false)], two);
+    check(hulk?.[0]?.look === 'kyle_monster' && hulk[0].clothes === true && ghost?.[0]?.look === 'ghost' && ghost[0].clothes === false && off?.[0]?.clothes === false,
+      '2.1.9: Hulk (a body of its own) is sent with his own clothes at first, a look of face and hair as before (without clothes nobody has tried), and the switch still takes them off', JSON.stringify([hulk, ghost, off]));
+    const q = await withLook('edit', '', {}, x=>{ const D = x.sandbox.SaveDemo; x.sandbox.SaveDemo = {...D, create:id=>{ const f = D.create(id); if (f.state.characters) two(f.state); return f; }}; });
+    go(q, 'characters'); const swl = n => deep(q.root.querySelectorAll('.ch-switch')[n]).replace(/\s+/g, ' ').trim(), cline = n => deep(el(q, `ch-cline-${n}`)).trim();
+    check(swl(1) === C.clothes && !el(q, 'ch-cline-1'), 'Nothing picked: the switch has its plain words and no line');
+    const hc = el(q, 'ch-1-kyle_monster');
+    check(hc && deep(hc.querySelector('.ch-name')).trim() === 'Hulk' && hc.querySelector('image')?.attrs.href === 'characters/hulk.webp', 'Hulk: his card has his name and the owner’s photo', hc && deep(hc));
+    q.click('#ch-1-kyle_monster');
+    check(on(q, 'kyle_monster', 1) && swl(1).startsWith('With Hulk’s clothes') && cline(1) === C.clothesHis && el(q, 'ch-clothes-1').checked && /Jason → Hulk\s+· with their clothes/.test(rl(q).replace(/\s+/g, ' ')),
+      'Hulk picked: “With Hulk’s clothes”, on, and the line says his own clothes are made for his body', swl(1));
+    { const x = el(q, 'ch-clothes-1'); x.checked = false; q.dispatch('change', x); }
+    check(on(q, 'kyle_monster', 1) && cline(1) === C.clothesYours && !el(q, 'ch-clothes-1').checked && /Jason → Hulk\s+· without their clothes/.test(rl(q).replace(/\s+/g, ' ')),
+      '... off: the line says Jason’s clothes stay and may not fit this body', cline(1));
+    q.click('#ch-0-vicki'); check(on(q, 'vicki') && swl(0).startsWith('With Vicki’s clothes') && cline(0) === C.clothesHer, 'Lucia: “With Vicki’s clothes”, her own clothes, made for her body');
+    q.click('#ch-1-kyle_monster'); q.click('#ch-1-ghost'); check(on(q, 'ghost', 1) && swl(1).startsWith('With Ghost’s clothes') && !el(q, 'ch-clothes-1').checked && cline(1) === C.clothesYours, 'A look of face and hair keeps the switch as it was (off here)');
+    // the search (a long list has one: ?ch=2): his new name, his old one and "monster" find him
+    const r2 = await withLook('edit', '', {}, x=>{ const D = x.sandbox.SaveDemo; x.sandbox.SaveDemo = {...D, create:id=>{ const f = D.create(id); if (f.state.characters) two(f.state); return f; }}; }, 2);
+    go(r2, 'characters');
+    const find = v => { const b = el(r2, 'ch-q-1'); if (!b) return []; b.value = v; r2.dispatch('input', b); return r2.root.querySelectorAll('.ch-part')[1].querySelectorAll('.ch-card').map(c=>c.attrs['data-look']); };
+    check(['hulk', 'farm', 'monster', 'Farm Monster Man'].every(v=>find(v).includes('kyle_monster')) && !find('hulk').includes('alien'), 'Hulk is found by “hulk”, “farm”, “monster” and his old name', find('hulk')); find(''); }
   // a look an older version wrote: the part says so, and the same look can be picked again (else it is "now" and shut)
-  { const look = again => withLook('edit', '', {}, r=>{ const D = r.sandbox.SaveDemo; r.sandbox.SaveDemo = {...D, create:id=>{ const f = D.create(id); Object.assign(f.state.slots[0].items.find(i=>i.kind === 'characters' && i.inv === 0), {now:'celine',clothes:false,again}); return f; }}; }, 2);
-    const a = await look(true), b = await look(false); go(a, 'characters'); go(b, 'characters');
+  { const look = (again, clothes = false) => withLook('edit', '', {}, r=>{ const D = r.sandbox.SaveDemo; r.sandbox.SaveDemo = {...D, create:id=>{ const f = D.create(id); Object.assign(f.state.slots[0].items.find(i=>i.kind === 'characters' && i.inv === 0), {now:'celine',clothes,again}); return f; }}; }, 2);
+    const a = await look(true), b = await look(false, true), c = await look(false); go(a, 'characters'); go(b, 'characters'); go(c, 'characters');
     check(deep(el(a, 'ch-again-0')).includes('Celine') && !el(a, 'ch-0-celine').disabled && deep(el(a, 'ch-0-celine')).includes(C.again) && deep(el(a, 'ch-now-0')).includes('Now: Celine'),'A look an older version wrote: the part says what to do, and its card says "Put it on again"');
     a.click('#ch-0-celine'); check(on(a, 'celine') && rl(a).includes('Lucia → Celine'),'... and it is picked');
-    check(!el(b, 'ch-again-0') && el(b, 'ch-0-celine').disabled && deep(el(b, 'ch-0-celine')).includes(C.onNow),'The same look written by this version: on now, nothing to pick'); }
+    check(!el(b, 'ch-again-0') && el(b, 'ch-0-celine').disabled && deep(el(b, 'ch-0-celine')).includes(C.onNow),'The same look written by this version: on now, nothing to pick');
+    // 2.1.9: on without its clothes, a look with a body of its own offers them (the app's default), until the switch says otherwise
+    check(!el(c, 'ch-again-0') && !el(c, 'ch-0-celine').disabled && deep(el(c, 'ch-0-celine')).includes(C.dress),'2.1.9: the same look on without its clothes: its card offers to add them (a body of its own comes with its clothes)');
+    { const x = el(c, 'ch-clothes-0'); x.checked = false; c.dispatch('change', x); }
+    check(el(c, 'ch-0-celine').disabled && deep(el(c, 'ch-0-celine')).includes(C.onNow),'... with the switch off: on now, nothing to pick'); }
   // ... such a look is repaired as it is: with its clothes when they are on, without them when they are not, whatever the switch
   // says (the engine cannot take an older version's clothes off without the own copy)
   { const was = clothes => s=>{ Object.assign(s.slots[0].items.find(i=>i.kind === 'characters' && i.inv === 0), {now:'celine', clothes, again:true}); };
@@ -2895,6 +2946,146 @@ async function catsChecks() {
   check(!/\.jump\b|\.edit-jump/.test(styles + cat + css) && !/class="(jump|edit-jump)\b/.test(read('app.js')), 'The old strip of categories has left no styles and no markup');
   check(/html:not\(\.keys\)[^{}]*:focus-visible[^{}]*\{outline:0!important\}/.test(styles) && /--content-max:17\d\dpx/.test(styles), 'styles.css: no ring after a mouse click; the page is up to about 1760 px wide');
   console.log('PASS: 2.0.0 the menu (six main tabs, each with its row of sub tabs: same builds, still photos, the keyboard), the category rail, no strip in the bottom bar, focus rings only after a key, the wide page.');
+}
+// 2.1.11 the list of sources made tidy (the owner: "these things need to be minimized ... if I want to delete some users ... I have control
+// and the other users have control of this. What is this mess?"): in Save Swap's Change source the PS5 accounts and the folders fold out
+// (closed but the one holding the source in use, which stays on top; a search opens those with hits), newest first, each with its count;
+// every source has its own x that asks first and says what happens (a folder: its saves go to Deleted, the files stay; a PS5 account:
+// hidden, Show hidden brings it back); Clean up lists those not used for 30 days, to untick and take off at once. The owner build's library
+// list the same (hidden in its own list only); its save bar (the owner: "what is this as well? ... not clear"): the name box right next to
+// Save as new copy, Save (over this one) its own button, one plain line under them, Close this save small at the side
+async function swapTidyChecks() {
+  const flush = () => new Promise(resolve=>setImmediate(resolve)), settle = async ()=>{ for (let k = 0; k < 16; k++) await flush(); };
+  const deep = x => x ? x.textContent + ' ' + x.children.map(deep).join(' ') : '', words = x => deep(x).replace(/\s+/g, ' ').trim(), read = f => fs.readFileSync(path.join(here,f),'utf8');
+  const cls = x => (x?.attrs.class || '').split(/\s+/), t = i => i.menuSaved || i.gameSaved || i.saved, J = x => JSON.stringify(x);
+  // 1. Save Swap (every user): many folders and PS5 accounts on this PC (?swaplots=1), five of the accounts marked mine
+  const mine = ['Player', 'Gamer_001', 'Gamer_002', 'Gamer_003', 'Gamer_031', 'Gamer_032'];
+  const storage = new Map([['axo.swapMine', J(mine)]]), h = createHarness(true, storage, false, '&swaplots=1');
+  h.scenario('edit'); await settle(); h.click('[data-action="swapLoad"]'); await settle();
+  const Q = s => h.root.querySelector(s), QA = s => h.root.querySelectorAll(s), all = h.sandbox.SaveDemo.swapSources().items;
+  const fold = k => Q('#sd-g-' + k), head = k => Q('#sd-gh-' + k), body = k => Q('#sd-gb-' + k), open = k => cls(fold(k)).includes('open');
+  const rowsIn = k => body(k)?.querySelectorAll('.sd-row') || [], usersIn = k => rowsIn(k).map(r=>r.attrs['data-user']), n = k => Number(words(head(k)?.querySelector('.src-fold-n')));
+  const newest = list => [...new Set(list.map(i=>i.user))].sort((a, b)=>Math.max(...list.filter(i=>i.user === b).map(t)) - Math.max(...list.filter(i=>i.user === a).map(t)));
+  h.click('[data-action="swapShowAll"]'); await settle();
+  const cur = Q('.swx-cur')?.attrs['data-user'] || '', curK = /^Folder: /.test(cur) ? 'fold' : 'ps5', other = curK === 'fold' ? 'ps5' : 'fold';
+  check(['ps5', 'fold'].every(k=>{ const b = head(k); return b?.tagName === 'BUTTON' && b.attrs['data-action'] === 'swapFold' && b.attrs['aria-controls'] === 'sd-gb-' + k && b.querySelector('.ico') && rowsIn(k).length > 0 && n(k) === rowsIn(k).length; }),
+    'Save Swap 2.1.11: Change source has two fold-out sections (My PS5 accounts, Folders), each a button with its count and an arrow', [n('ps5'), n('fold')].join());
+  check(cur && open(curK) && !open(other) && head(curK).attrs['aria-expanded'] === 'true' && head(other).attrs['aria-expanded'] === 'false' && 'inert' in body(other).attrs && !('inert' in body(curK).attrs)
+    && rowsIn(curK).some(r=>r.attrs['data-user'] === cur && cls(r).includes('on')) && !Q('.swx-cur').closest('#swap-drop'),
+    'Save Swap 2.1.11: closed at first but the section of the source in use; the source in use always on top (its chip above the list)', cur);
+  const folders = newest(all.filter(i=>/^Folder: /.test(i.user))), ps5 = newest(all.filter(i=>mine.includes(i.user)));
+  check(usersIn('fold').join('|') === folders.join('|') && usersIn('ps5').join('|') === ps5.join('|'), 'Save Swap 2.1.11: newest first in each section', usersIn('ps5').join());
+  check(QA('.swap-drop .sd-item').length === QA('.swap-drop .sd-row').length && QA('.swap-drop .sd-item').every(it=>it.querySelector('.sd-row')?.attrs['data-user'] === it.querySelector('.sd-x')?.attrs['data-user'] && it.querySelector('.sd-x').attrs['aria-label']),
+    'Save Swap 2.1.11: every source has its own x, named for it');
+  // a click opens and closes a section; the search opens the sections with hits, the counts are its hits
+  h.click('#sd-gh-' + other); await settle();
+  check(open(other) && head(other).attrs['aria-expanded'] === 'true' && !('inert' in body(other).attrs), 'Save Swap 2.1.11: a click opens the other section');
+  h.click('#sd-gh-' + other); await settle(); check(!open(other) && 'inert' in body(other).attrs, 'Save Swap 2.1.11: and a second click closes it again');
+  const qb = Q('#swap-q'); qb.value = 'test 16c'; h.dispatch('input', qb); await settle();
+  const shown = k => (body(k)?.querySelectorAll('.sd-item') || []).filter(it=>!it.hidden).map(it=>it.attrs['data-q']);
+  check(open('fold') && !open('ps5') && shown('fold').length === 3 && shown('fold').every(x=>x.includes('test 16c')) && n('fold') === 3 && n('ps5') === 0 && head('fold').attrs['aria-expanded'] === 'true',
+    'Save Swap 2.1.11: a search opens the sections with hits (here Folders: 3) and closes the others', shown('fold').join());
+  qb.value = ''; h.dispatch('input', qb); await settle();
+  check(open(curK) && !open(other) && n('fold') === rowsIn('fold').length && !QA('.swap-drop .sd-item').some(it=>it.hidden), 'Save Swap 2.1.11: the search cleared, the sections are as before');
+  // a folder's x asks first and says what happens; Cancel changes nothing; Take it off sends its saves to Deleted (the files stay)
+  const F = 'Folder: TEST 16C CHAIN STYLE 15 2', fIds = all.filter(i=>i.user === F).map(i=>i.id);
+  h.click(`.sd-x[data-user="${F}"]`); await settle();
+  const ask = () => Q('#sd-ask'), saysF = words(ask());
+  check(ask() && saysF.includes('Take the folder “TEST 16C CHAIN STYLE 15 2” off the list?') && saysF.includes(`Its ${fIds.length} saves go to Deleted`) && saysF.includes('The files on your PC stay.')
+    && ask().querySelector('[data-action="swapSrcXYes"]') && ask().querySelector('[data-action="swapSrcXNo"]') && Q(`.sd-row[data-user="${F}"]`) && !Q('[data-action="swapTab"][data-tab="del"]'),
+    'Save Swap 2.1.11: a folder’s x first asks, saying its saves go to Deleted and the files on the PC stay; nothing is taken off yet', saysF);
+  h.click('[data-action="swapSrcXNo"]'); await settle();
+  check(!ask() && Q(`.sd-row[data-user="${F}"]`), 'Save Swap 2.1.11: Cancel: the question goes, the folder stays');
+  h.click(`.sd-x[data-user="${F}"]`); await settle(); h.click('[data-action="swapSrcXYes"]'); await settle();
+  const delN = () => Number(words(Q('[data-action="swapTab"][data-tab="del"]')?.querySelector('small')) || 0);
+  check(!Q(`.sd-row[data-user="${F}"]`) && delN() === fIds.length && QA('.toast').some(x=>words(x).includes('The files on your PC stay')), 'Save Swap 2.1.11: Take it off: the folder leaves the list, its saves are in Deleted (Restore puts them back)', delN());
+  // a PS5 account's x: hidden (no save deleted), Show hidden brings it back
+  h.click('.sd-x[data-user="Gamer_002"]'); await settle();
+  const saysU = words(ask());
+  check(saysU.includes('Hide PS5 user “Gamer_002”?') && saysU.includes('Show hidden') && saysU.includes('No save is deleted.') && words(ask().querySelector('[data-action="swapSrcXYes"]')) === 'Hide',
+    'Save Swap 2.1.11: a PS5 account’s x asks to hide it, Show hidden brings it back, no save is deleted', saysU);
+  h.click('[data-action="swapSrcXYes"]'); await settle();
+  check(!Q('.swap-drop .sd-row[data-user="Gamer_002"]') && !JSON.parse(storage.get('axo.swapMine')).includes('Gamer_002') && delN() === fIds.length, 'Save Swap 2.1.11: Hide: the account leaves the list (kept on this PC), nothing goes to Deleted');
+  h.click('[data-action="swapHidden"]'); await settle();
+  check(words(Q('.sd-hidden')).includes('Show hidden') && words(Q('.sd-mine [data-action="swapMine"][data-user="Gamer_002"]')) === 'This is mine', 'Save Swap 2.1.11: Show hidden lists it with This is mine');
+  h.click('.sd-mine [data-action="swapMine"][data-user="Gamer_002"]'); await settle();
+  check(Q('.swap-drop .sd-row[data-user="Gamer_002"]'), 'Save Swap 2.1.11: and This is mine brings it back to the list');
+  h.click('[data-action="swapHidden"]'); await settle();
+  // Clean up: the ones not used for 30 days, ticked; untick one, Take them off at once
+  const old = [...folders.filter(u=>u !== F), ...ps5].filter(u=>u !== cur && u !== 'Player' && Math.max(...all.filter(i=>i.user === u).map(i=>i.saved)) < 1795400000 - 30 * 86400);
+  const tidyBtn = Q('[data-action="swapTidy"]');
+  check(old.length >= 5 && tidyBtn && words(tidyBtn).includes(`${old.length} not used for 30 days`), 'Save Swap 2.1.11: Clean up says how many sources were not used for 30 days', [old.length, words(tidyBtn)].join(' | '));
+  h.click('[data-action="swapTidy"]'); await settle();
+  const ticks = () => QA('#sd-tidy input[data-swtidy]'), go = () => Q('#sd-tidy [data-action="swapTidyGo"]');
+  check(ticks().map(x=>x.attrs['data-swtidy']).sort().join('|') === [...old].sort().join('|') && ticks().every(x=>'checked' in x.attrs) && words(Q('#sd-tidy')).includes('No file on your PC is deleted.') && words(go()) === `Take ${old.length} off the list`,
+    'Save Swap 2.1.11: Clean up lists them, ticked, and says what happens', words(Q('#sd-tidy')).slice(0, 200));
+  const keep = old.find(u=>/^Folder: /.test(u)), box = ticks().find(x=>x.attrs['data-swtidy'] === keep); box.checked = false; h.dispatch('change', box); await settle();
+  check(words(go()) === `Take ${old.length - 1} off the list`, 'Save Swap 2.1.11: an unticked one is kept');
+  h.click('#sd-tidy [data-action="swapTidyGo"]'); await settle();
+  const gone = old.filter(u=>u !== keep), still = u => Q(`.swap-drop .sd-row[data-user="${u}"]`);
+  check(gone.every(u=>!still(u)) && still(keep) && gone.filter(u=>!/^Folder: /.test(u)).every(u=>!JSON.parse(storage.get('axo.swapMine')).includes(u)) && delN() === fIds.length + all.filter(i=>gone.includes(i.user) && /^Folder: /.test(i.user)).length,
+    'Save Swap 2.1.11: Take them off: the folders’ saves go to Deleted, the accounts are hidden, the unticked one stays', gone.join());
+  check(/\.src-fold-b\{[^}]*grid-template-rows:0fr[^}]*transition:grid-template-rows/.test(read('swap-sources.css')) && /prefers-reduced-motion:reduce\)\{[^}]*\.src-fold-b/.test(read('swap-sources.css')) && read('index.html').includes('<link rel="stylesheet" href="swap-sources.css">'),
+    'Save Swap 2.1.11: its own CSS file (index.html), the sections open and close smoothly, no motion when the system asks for less');
+  // 2. the owner build's library editor: the same list (hidden in its own list only: libedit_hide)
+  const lib = async({edit = false} = {}) => {
+    const r = createHarness(false, new Map(), false, '&swaplots=1'), k = {r, sent:[]}; await flush();
+    const D = r.sandbox.SaveDemo, st = JSON.parse(JSON.stringify(D.create('edit').state));
+    Object.assign(st, {libeditAvailable:true, libeditHidden:[]}); st.policy.owner = true;
+    if (edit) { const s = JSON.parse(JSON.stringify(st.slots.find(x=>x.file === 'sdimg_SAVEDATASARC0001'))); Object.assign(s, {file:'LIBRARY', modified:false, changes:[], library:{user:'Demo', subtitle:'copy'}}); delete s.editedAt; st.libedit = s; }
+    k.st = st;
+    r.sandbox.fetch = async(url, options = {}) => {
+      if (options.method !== 'POST') return {ok:true, json:async()=>JSON.parse(JSON.stringify(k.st))};
+      const a = url.replace('/api/', ''), b = JSON.parse(options.body || '{}'); k.sent.push({a, body:b});
+      if (a === 'libedit_hide') { const s = new Set(k.st.libeditHidden); for (const id of b.ids) { if (b.hide === false) s.delete(id); else s.add(id); } k.st = {...k.st, libeditHidden:[...s]}; }
+      return {ok:true, json:async()=>JSON.parse(JSON.stringify(a === 'swap_sources' ? D.swapSources() : {job:k.st.job.id}))}; };
+    await r.timeouts.pop().fn(); await settle();
+    r.dispatch('click', r.root.querySelector('#nav-libedit')); await settle();
+    return Object.assign(k, {Q:s=>r.root.querySelector(s), QA:s=>r.root.querySelectorAll(s)});
+  };
+  { const k = await lib(), {Q:L, QA:LA} = k, lf = x => L('#lib-g-' + x), lb = x => L('#lib-gb-' + x), lh = x => L('#lib-gh-' + x), lo = x => cls(lf(x)).includes('open');
+    const libUsers = x => (lb(x)?.querySelectorAll('.lib-chip') || []).map(c=>c.attrs['data-user']), ln = x => Number(words(lh(x)?.querySelector('.src-fold-n')));
+    const now = L('.lib-chip.on')?.attrs['data-user'] || '', nk = /^Folder: /.test(now) ? 'fold' : 'ps5', ok = nk === 'fold' ? 'ps5' : 'fold', added = u => Math.max(...all.filter(i=>i.user === u).map(i=>i.saved));
+    const byAdded = list => [...list].sort((a, b)=>added(b) - added(a) || a.replace(/^Folder: /, '').localeCompare(b.replace(/^Folder: /, '')));
+    check(L('.lib-users .lib-now') && words(L('.lib-now')).includes(now.replace(/^Folder: /, '')) && L('#lib-q') && lf('fold') && lf('ps5') && lo(nk) && !lo(ok) && 'inert' in lb(ok).attrs && ln('fold') === libUsers('fold').length && ln('ps5') === libUsers('ps5').length && !LA('.class-chips').length,
+      'Library 2.1.11: the source shown on top, a search, Folders and PS5 users as fold-outs with their counts (closed but the one shown); no wall of chips', [now, ln('fold'), ln('ps5')].join());
+    check(libUsers('fold').join('|') === byAdded([...new Set(all.filter(i=>/^Folder: /.test(i.user)).map(i=>i.user))]).join('|') && libUsers('ps5').join('|') === byAdded([...new Set(all.filter(i=>!/^Folder: /.test(i.user)).map(i=>i.user))]).join('|'),
+      'Library 2.1.11: newest first (the newest save on this PC)');
+    const qb2 = L('#lib-q'); qb2.value = 'gamer_03'; k.r.dispatch('input', qb2); await settle();
+    const vis = x => (lb(x)?.querySelectorAll('.sd-item') || []).filter(it=>!it.hidden).length;
+    check(lo('ps5') && !lo('fold') && vis('ps5') === 10 && ln('ps5') === 10 && ln('fold') === 0, 'Library 2.1.11: the search opens the section with hits', [vis('ps5'), ln('ps5')].join());
+    qb2.value = ''; k.r.dispatch('input', qb2); await settle();
+    k.r.dispatch('click', L('.sd-x[data-user="Gamer_007"]')); await settle();
+    const says = words(L('#lib-ask'));
+    check(says.includes('Hide PS5 user “Gamer_007” here?') && says.includes('Show hidden') && says.includes('Save Swap still lists it') && !k.sent.some(p=>p.a === 'libedit_hide'), 'Library 2.1.11: a source’s x asks first and says what happens', says);
+    k.r.dispatch('click', L('#lib-ask [data-action="libSrcXYes"]')); await settle(); await settle();
+    const hid = k.sent.filter(p=>p.a === 'libedit_hide');
+    check(hid.length === 1 && J(hid[0].body) === J({ids:['demo-lot-u7'], hide:true}) && !L('.lib-chip[data-user="Gamer_007"]') && words(L('.lib-tools')).includes('Show hidden (1)'),
+      'Library 2.1.11: Hide: its saves are hidden in this list only (libedit_hide), Show hidden counts them', J(hid.map(p=>p.body)));
+    k.r.dispatch('click', L('.sd-x[data-user="Folder: Hulk save"]')); await settle();
+    check(words(L('#lib-ask')).includes('Take the folder “Hulk save” off this list?') && words(L('#lib-ask')).includes('The files on your PC stay.'), 'Library 2.1.11: a folder’s question says the files stay');
+    k.r.dispatch('click', L('#lib-ask [data-action="libSrcXNo"]')); await settle();
+    const olds = [...new Set(all.map(i=>i.user))].filter(u=>u !== now && u !== 'Gamer_007' && added(u) < 1795400000 - 30 * 86400);
+    check(words(L('[data-action="libTidy"]')).includes(`${olds.length} not used for 30 days`), 'Library 2.1.11: Clean up counts the sources not used for 30 days', olds.length);
+    k.r.dispatch('click', L('[data-action="libTidy"]')); await settle();
+    const lt = () => LA('#lib-tidy input[data-libtidy]'), off = lt().find(x=>x.attrs['data-libtidy'] === 'Gamer_040'); off.checked = false; k.r.dispatch('change', off); await settle();
+    k.r.dispatch('click', L('#lib-tidy [data-action="libTidyGo"]')); await settle(); await settle();
+    const ids2 = k.sent.filter(p=>p.a === 'libedit_hide').at(-1)?.body.ids || [], want = all.filter(i=>olds.includes(i.user) && i.user !== 'Gamer_040').map(i=>i.id);
+    check(lt().length === 0 && ids2.length === want.length && want.every(id=>ids2.includes(id)) && !ids2.includes('demo-lot-u40'), 'Library 2.1.11: Clean up hides the ticked ones in one go; the unticked one stays', ids2.length); }
+  // 3. the library editor's save bar: the name box right next to Save as new copy, Save (over this one) its own button, one line under them
+  { const k = await lib({edit:true}), {Q:L} = k, bar = L('.lib-bar'), save = L('.lib-save'), kids = save ? save.children : [];
+    const EN = k.r.sandbox.UI_COPY.en, nameAt = kids.findIndex(c=>c.querySelector?.('#lib-name') || c.attrs.id === 'lib-name');
+    check(bar && save && nameAt >= 0 && kids[nameAt + 1]?.attrs['data-action'] === 'patchNew' && cls(kids[nameAt + 1]).includes('primary') && words(kids[nameAt + 1]) === EN.barSaveNew
+      && kids[nameAt + 2]?.attrs['data-action'] === 'patch' && words(kids[nameAt + 2]) === 'Save (over this one)' && EN.barSaveOver === 'Save (over this one)',
+      'Library 2.1.11: the name box, right next to it Save as new copy, then Save (over this one) as its own button', kids.map(c=>c.attrs['data-action'] || c.tagName).join());
+    check(words(L('#lib-save-say')) === `${EN.barSaveNew} keeps this save and adds the edited one. ${EN.barSaveOver} writes over it; the old version is backed up.` && L('#lib-save-say').parent === bar
+      && L('.lib-bar [data-action="libClose"]') && cls(L('.lib-bar [data-action="libClose"]')).includes('small-btn') && !L('.lib-save [data-action="libClose"]') && L('.action-bar [data-action="patchNew"]') && L('.action-bar [data-action="patch"]'),
+      'Library 2.1.11: one plain line under them; Close this save small at the side; the bar at the bottom keeps its buttons');
+    k.r.dispatch('click', new Element('button', {'data-action':'rowMax', 'data-key':'inv:0:329'}, k.r.doc)); await settle();
+    const nm = L('#lib-name'); nm.value = 'My test copy'; k.r.dispatch('click', L('.lib-save [data-action="patchNew"]')); await settle(); await settle();
+    const p = k.sent.filter(x=>x.a === 'patch').at(-1);
+    check(p && p.body.slot === 'LIBRARY' && p.body.libMode === 'new' && p.body.libName === 'My test copy', 'Library 2.1.11: Save as new copy beside the name box saves a new copy with that name', J(p?.body && {libMode:p.body.libMode, libName:p.body.libName})); }
+  console.log('PASS: 2.1.11 the list of sources made tidy: Save Swap (fold-outs, newest first, the source in use on top, search, an x that asks first: Deleted or hidden, Show hidden, Clean up 30 days) and the library editor (the same, its own hiding; its save bar: the name box beside Save as new copy, Save (over this one), one line)');
 }
 // 0.8.8 (2026-12-10, the owner: "they have option to backup save and they can restore later", "better do 2 saves of ur
 // progression so u swap it with one of them so u dont loose ur main save"): the spare save is picked by itself, the only
@@ -3758,7 +3949,8 @@ async function main() {
   { const w0 = h.doc.getElementById('garlic-wait').textContent; h.advance(10000); const w1 = h.doc.getElementById('garlic-wait').textContent;
     check(/^\d+:\d\d$/.test(w0) && /^\d+:\d\d$/.test(w1) && w1 < w0,`GarlicSaves wait counts down (${w0} -> ${w1})`); }
   h.scenario('uploaded'); h.click('[data-action="restore"]'); check(h.doc.getElementById('scenario').value === 'restore','Restore leads to upload checklist');
-  h.scenario('uploaded'); h.click('[data-action="download"]'); check(h.doc.getElementById('scenario').value === 'connecting','Edit again starts download');
+  h.scenario('uploaded'); h.click('[data-action="doneEdit"]'); check(h.doc.getElementById('scenario').value === 'edit' && !!h.root.querySelector('#ms-line'),'Edit again opens the save just sent on this PC, no download (2.1.11)');
+  h.scenario('uploaded'); h.click('[data-action="download"]'); check(h.doc.getElementById('scenario').value === 'connecting','Download from the PS5 again starts download (2.1.11: the small way under Edit again)');
   h.scenario('empty'); h.doc.getElementById('ip').value = '999.0.0.1'; h.dispatch('submit',h.doc.getElementById('ip-form'));
   check(h.doc.getElementById('ip-error').textContent.length > 0,'Invalid IP rejected');
   h.doc.getElementById('ip').value = '192.168.1.20'; h.dispatch('submit',h.doc.getElementById('ip-form'));
@@ -3866,6 +4058,7 @@ async function main() {
   await doctorChecks();
   await communityChecks();
   await safeSwapChecks();
+  await swapTidyChecks();   // 2.1.11 the list of sources made tidy: Save Swap and the library editor (fold-outs, an x that asks, Clean up); the library's save bar
   await freshAfterUploadChecks();
   await friendsChecks();
   console.log('PASS: Share with Friends (its row under Community saves, in the left menu’s Community, in 10 languages, three options, Your codes and Take back, a send with the two people and the flying save, the code as tiles, Receive: XXXX-XXXX, the save it replaces, Import to PS5 and its steps; no request in the demo; real transport and the job: steps, a wrong code on this page, then the Upload screen with whose save it is).');
@@ -3899,6 +4092,8 @@ async function main() {
   await sgNameGoneChecks();   // 2.1.11 no Save Garage, NotHGM or LotteWS word in the tool; About keeps only the licence block
   await velocityCardChecks();   // 2.1.2 the big Velocity card (Trial) on Connect, Pair and Download
   await helpChecks();   // 2.1.5 Help & errors (ui/help.js), the key tip and the key chip
+  await lanAccessChecks();   // 2.1.11 Allow local network access (Windows): the pairing error, Health check, Help & errors
+  await lanAccessReviewChecks();   // 2.1.11 review: the notice of rules left from before, Health check's summary, a Public network, a source run
   await undoLimitChecks();
   await communityCarsChecks();
   await garagePageChecks();
@@ -3914,7 +4109,12 @@ async function main() {
   await outfitGuideChecks();   // 2026-12-12 (audit): how to wear a new outfit, Wear now with a look, save numbers, no In the game box
   await testingChecks();   // 2026-12-16 Testing (ui/testing.js)
   await mySavesChecks();   // 2.1.8 My saves (Trial, ui/mysaves.js)
+  await editAlwaysChecks();   // 2.1.11 Edit save always there: the rail, Edit a save, a save edited with no PS5
+  await doneAgainChecks();   // 2.1.11 the Done page: Edit again opens the save just sent (no download), Download from the PS5 again
+  await editAlwaysReviewChecks();   // 2.1.11 review: an error card stays until a save opens, no stale wait, My saves' library editor keeps a new copy, the exact version
   await xboxChecks();   // Xbox Series X|S cloud saves (Trial, ui/xbox.js)
+  await consolePickChecks();   // 2.1.12 Choose your console: the start screen (ui/consolepick.js)
+  await consoleSwitchChecks();   // 2.1.13 the left menu's PS5 / Xbox switch: near the top, a sliding thumb, the arrows
   await saveTimeChecks();   // 2026-12-12 (the owner: "the game save and in tool should show the same timing!"): times and order as the game lists them
   await takeOutChecks();   // 1.2.7 (a user: "Option to get rid of some items in wardrobe"): Take out on the Clothes page
   await radioChecks();   // 1.2.7 (a user: "Be able to inject radio stations"): the Radio page
@@ -3969,7 +4169,7 @@ async function mySavesChecks() {
       const page = Q('#ms-page'), cards = A('.ms-card');
       if (!(page && say(Q('#screen-title')) === T.msName && Q('.ms-head .trial-chip') && cards.length === 3 && A('.ms-sec').length === 3 && say(cards[0]).includes('The End of the Road') && cards[0].querySelector('.ms-tag.new')
         && say(cards[0]).includes(T.msDownloaded) && say(cards[0]).includes(T.msEdited) && say(cards[0]).includes('PS5 Living room · VicePlayer') && !Q('#ms-edit-0').disabled && cls(Q('#ms-edit-0')).includes('primary')
-        && Q('#ms-edit-2').disabled && Q('#ms-send-2').disabled && say(cards[2]).includes(T.msOtherPs5) && A('.ms-mini-row').length === 3 && cls(Q('#nav-mysaves')).includes('active') && !bad(say(page)))) off.push(l + ':page');
+        && !Q('#ms-edit-2').disabled && Q('#ms-send-2').disabled && say(cards[2]).includes(T.msOtherPs5) && A('.ms-mini-row').length === 3 && cls(Q('#nav-mysaves')).includes('active') && !bad(say(page)))) off.push(l + ':page');
       h.click('#ms-vers-0');
       const vl = Q('#ms-vlist-0'), vs = vl ? vl.querySelectorAll('.ms-ver') : [];
       if (!(vl && vs.length === 3 && cls(vs[0]).includes('latest') && !vs[0].querySelector('[data-action="msBack"]') && vs[1].querySelector('[data-action="msBack"]') && vs[2].querySelector('[data-action="msBack"]')
@@ -3977,7 +4177,7 @@ async function mySavesChecks() {
       h.click('#ms-vers-0'); h.click('[data-action="closeView"]');
     }
     h.language('en');
-    check(!off.length && h.fetches.length === 0,'My saves (demo, 10 languages): its own group in the left menu, right above Community, with the Trial chip; the big card on the Download page, under the Download button (not on Edit); the page: 3 kept saves (newest, facts, one big Edit again; another PS5 greyed with why), profiles and files, Versions newest first with Go back; no request: ' + off.slice(0, 8)); }
+    check(!off.length && h.fetches.length === 0,'My saves (demo, 10 languages): its own group in the left menu, right above Community, with the Trial chip; the big card on the Download page, under the Download button (not on Edit); the page: 3 kept saves (newest, facts, one big Edit again; another PS5: Edit again on, Send greyed, with why (2.1.11)), profiles and files, Versions newest first with Go back; no request: ' + off.slice(0, 8)); }
   // ---- 4. the demo: Edit again, Keep as profile, Save to a file, Use in my save, Send to my PS5 behind Check my PS5
   { const h = createHarness(), Q = s=>h.root.querySelector(s), A = s=>h.root.querySelectorAll(s), M = h.sandbox.MySaves;
     h.scenario('edit'); h.click('#nav-mysaves'); await flush();
@@ -4158,6 +4358,211 @@ async function mySavesChecks() {
       && say(r.root).includes(EN.errors.mysaves_stale) && !sent.some(x=>x.route === 'upload'),
       'Skip the check (review): an out-of-date page refused (mysaves_stale) is said on the page, in 10 languages; nothing else sent', sent.slice(n0).map(x=>x.route)); }
   console.log('PASS: 2.1.8 My saves (Trial): its files and words in 10 languages, its group in the left menu, the big card of the Download page, the page (kept saves, versions, profiles, opened files), Edit again, Keep as profile, Save to a file, Use in my save, Send to my PS5 behind Check my PS5 (newer on the PS5: said, Download the new one first or Send anyway), the real transport.');
+}
+// 2.1.11 Edit save always there (the owner: "the save editor have to always be there ... when you pair your PS5 and then you
+// cancel, it will fail ... you can't go back to edit save ... It doesn't have to be from the PlayStation"): the Steps rail's
+// Edit save is always clickable (no PS5, not paired, no save, after a failed pairing); with no save open it opens Edit a
+// save (one bold line, three big choices of one line each); each choice goes where it says; a save open with no PS5 keeps its
+// pages and its Upload says the PS5 is needed; My saves' Edit on a save file opens it in the library editor (a new copy only)
+async function editAlwaysChecks() {
+  const flush = () => new Promise(resolve=>setImmediate(resolve));
+  const deep = el => !el ? '' : (el.textContent || '') + ' ' + el.children.map(deep).join(' '), say = el => deep(el).replace(/\s+/g,' ').trim();
+  const cls = el => (el?.attrs.class || '').split(/\s+/);
+  const UI = createHarness().sandbox.UI_COPY, EN = UI.en, LANGS = ['en','zh','zh-TW','ja','ko','es','pt-BR','de','fr','ru'];
+  const bad = s => /undefined|\bnull\b|\{\w+\}|NaN/.test(s);
+  // ---- 1. the rail: Edit save is always clickable; with no save open it opens Edit a save (every language)
+  { const h = createHarness(), Q = s=>h.root.querySelector(s), A = s=>h.root.querySelectorAll(s), off = [];
+    for (const l of LANGS) {
+      h.language(l); const T = UI[l];
+      for (const sc of ['connect', 'pair', 'download', 'error:pair_failed']) {
+        h.scenario(sc);
+        if (!Q('.steps [data-step="2"][data-action="goStep"]')) { off.push(l + ':' + sc + ':rail'); continue; }
+        h.click('.steps [data-step="2"]'); await flush();
+        const ch = A('#ep-page .ep-choice');
+        if (!(Q('#ep-page') && say(Q('#screen-title')) === T.msEpT && say(Q('#ep-line')) === T.msEpLine && ch.length === 3
+          && ch.map(x=>x.attrs['data-action']).join() === 'epKept,epFile,epPs5' && say(ch[0]).includes(T.msEpKept) && say(ch[1]).includes(T.msEpFile) && say(ch[2]).includes(T.msEpPs5)
+          && say(Q('.steps .step.active .step-name')) === T.steps[2] && !Q('.steps [data-step="2"][data-action="goStep"]') && !bad(say(Q('#ep-page'))))) off.push(l + ':' + sc + ':page');
+      }
+    }
+    h.language('en');
+    check(!off.length && h.fetches.length === 0, 'Edit save always there (demo, 10 languages): the rail\'s Edit save can be pressed with no PS5, not paired, no save and after a failed pairing; it opens Edit a save: the bold line, three choices in order, the rail on Edit save: ' + off.join(' ')); }
+  // ---- 2. each choice goes where it says (demo)
+  { const h = createHarness(), Q = s=>h.root.querySelector(s), off = [];
+    const tap = sel => { if (Q(sel)) h.click(sel); };
+    const open = async sc => { h.scenario(sc); tap('.steps [data-step="2"]'); await flush(); };
+    await open('connect'); tap('[data-action="epKept"]'); await flush();
+    if (!(Q('#ms-page') && say(Q('#screen-title')) === EN.msName)) off.push('kept');
+    await open('pair'); tap('[data-action="epFile"]'); await flush();
+    if (!(Q('#ms-page') && say(Q('.toasts')).includes(EN.msDemoFile))) off.push('file');
+    for (const [sc, act] of [['connect', 'discover'], ['pair', 'pair'], ['download', 'download']]) {
+      await open(sc); tap('[data-action="epPs5"]'); await flush();
+      if (!(Q(`[data-action="${act}"]`) && !Q('#ep-page'))) off.push('ps5:' + sc);
+    }
+    check(!off.length && h.fetches.length === 0, 'Edit a save (demo): A save you downloaded before opens My saves; A save file or folder opens My saves\' file window; Download from my PS5 goes to the PS5\'s own step where it stands (Connect, Pair, Download): ' + off.join(' ')); }
+  // ---- 3. a save open with no PS5 chosen (real transport): Edit save shows its pages; Upload says the PS5 is needed, and leads there
+  { let S = null;
+    const t = await ozServer('edit', {state:x=>{ S = x; x.console = null; x.paired = false; x.readyToUpload = false; }});
+    const {r, sent, settle} = t, Q = s=>r.root.querySelector(s);
+    await settle();
+    const before = !!Q('[data-action="discover"]') && !Q('[data-action="patch"]');
+    const rtap = sel => { if (Q(sel)) r.click(sel); };
+    rtap('.steps [data-step="2"]'); await settle();
+    const editing = !!Q('[data-action="patch"]') && !Q('[data-action="discover"]') && !Q('#ep-page');
+    S.readyToUpload = true; await r.timeouts.pop().fn(); await settle();      // a Prepare done: Upload comes next, as ever
+    const up = Q('[data-action="upload"]'), need = Q('#ep-need');
+    const upPage = !!up && up.disabled && !!need && say(need).includes(EN.msNeedPs5) && !!Q('#ep-need [data-action="needPs5Go"]');
+    rtap('#ep-need [data-action="needPs5Go"]'); await settle();
+    check(before && editing && upPage && !!Q('[data-action="discover"]') && !sent.some(x=>x.route === 'upload'),
+      'A save open with no PS5 (real transport): Connect as before until Edit save is pressed; then the edit page; its Upload says the PS5 is needed (button off) and Connect my PS5 leads to Connect; nothing sent', {before, editing, upPage}); }
+  // ---- 4. My saves' Edit on a save file (real transport): /api/libedit_open {source}; then the library editor of a users' build
+  { const T0 = 1795400000;
+    const list = {here:null, open:null, kept:[], profiles:[], files:[{id:'f1', source:'d0000000000000f1', user:'Folder: x', label:'Rico 100%', name:'Big Heist', file:'SARC0001', who:'Rico', progress:71.4, kind:'folder', added:T0, saved:T0}]};
+    let S = null, job = 50;
+    const t = await ozServer('connect', {state:x=>{ S = x; }, answer:{mysaves:()=>list, libedit_open:()=>({job:++job}), pick_folder:()=>({path:''})}});
+    const {r, sent, settle} = t, Q = s=>r.root.querySelector(s);
+    await settle();
+    const rtap = sel => { if (Q(sel)) r.click(sel); };
+    rtap('.steps [data-step="2"]'); await settle();
+    rtap('[data-action="epFile"]'); await settle();
+    const picked = sent.some(x=>x.route === 'pick_folder');
+    const edit = Q('#ms-sec-files [data-action="msEditFile"]');
+    if (edit) r.click('#ms-sec-files [data-action="msEditFile"]');
+    await settle();
+    const asked = JSON.stringify(sent.find(x=>x.route === 'libedit_open')?.body || null) === JSON.stringify({source:'d0000000000000f1', from:'mysaves'});   // review: from My saves (a new copy in every build)
+    const s = JSON.parse(JSON.stringify(r.sandbox.SaveDemo.create('edit').state.slots.find(x=>/SARC0001/.test(x.file))));
+    Object.assign(s, {file:'LIBRARY', modified:false, changes:[], library:{user:'Folder: x', subtitle:'Big Heist', file:'SARC0001'}});
+    Object.assign(S, {libedit:s, libeditAvailable:false, job:{...S.job, id:job, kind:'patch', status:'done', stage:'ready', error:null}});
+    await r.timeouts.pop().fn(); await settle();
+    const head = say(Q('.card-head'));
+    check(picked && !!edit && asked && say(Q('#screen-title')) === EN.msLeT && head.includes(EN.msLeD.replace('{name}', 'Big Heist')) && !!Q('.card-head .trial-chip')
+      && !!Q('[data-action="patchNew"]') && cls(Q('[data-action="patchNew"]')).includes('primary') && !Q('[data-action="patch"]') && !!Q('[data-action="libClose"]') && !sent.some(x=>x.route === 'upload'),
+      'Edit a save file (real transport): A save file or folder opens the PC\'s file window (pick_folder); Edit on an opened file sends /api/libedit_open {source, from: mysaves}; the library editor says it keeps a new copy (Trial), one Save as new copy button, no Save over it', {picked, edit:!!edit, asked, head}); }
+  console.log('PASS: 2.1.11 Edit save always there: the rail\'s Edit save always clickable, Edit a save (3 choices, 10 languages) and each route, a save edited with no PS5, Edit on a save file.');
+}
+// 2.1.11 the Done page (the owner: "I just edit it, like to add on it. Maybe I forgot something"; a full download only when
+// chosen): Edit again opens the save just sent on this PC (My saves, no download), one plain line, a small Download from the
+// PS5 again (the old way), Restore original as it was; with no kept save to open (state.mySavesOpen none): the old Edit again
+async function doneAgainChecks() {
+  const flush = () => new Promise(resolve=>setImmediate(resolve));
+  const deep = el => !el ? '' : (el.textContent || '') + ' ' + el.children.map(deep).join(' '), say = el => deep(el).replace(/\s+/g,' ').trim();
+  const cls = el => (el?.attrs.class || '').split(/\s+/);
+  const UI = createHarness().sandbox.UI_COPY, EN = UI.en, LANGS = ['en','zh','zh-TW','ja','ko','es','pt-BR','de','fr','ru'];
+  const bad = s => /undefined|\bnull\b|\{\w+\}|NaN/.test(s);
+  // ---- 1. demo, every language: both ways, the line, Restore original
+  { const h = createHarness(), Q = s=>h.root.querySelector(s), off = [];
+    for (const l of LANGS) {
+      h.language(l); const T = UI[l];
+      h.scenario('uploaded');
+      const ed = Q('[data-action="doneEdit"]'), dl = Q('#done-dl'), line = Q('#done-again'), rs = Q('.main-card [data-action="restore"]');
+      if (!(ed && cls(ed).includes('primary') && say(ed) === T.again && ed.attrs['data-id'] === 'DEMO00000001/20261218-101300' && dl && dl.attrs['data-action'] === 'download'
+        && cls(dl).includes('small-btn') && !cls(dl).includes('primary') && say(dl) === T.msDoneDl && line && say(line).includes(T.msDoneLine) && typeof T.msDoneLine === 'string' && rs && say(rs) === T.restore
+        && h.root.querySelectorAll('.main-card [data-action="download"]').length === 1 && say(Q('#screen-title')) === T.completeTitle && !bad(say(Q('.main-card'))))) off.push(l);
+    }
+    h.language('en');
+    const words = LANGS.map(l=>[UI[l].msDoneLine, UI[l].msDoneDl]);
+    check(!off.length && words.every(([a, b])=>typeof a === 'string' && a && typeof b === 'string' && b) && new Set(words.map(w=>w[0])).size === 10 && new Set(words.map(w=>w[1])).size === 10,
+      'Done page (demo, 10 languages): Edit again (the big button) opens the save just sent, one plain line, a small Download from the PS5 again, Restore original as it was: ' + off.join(', ')); }
+  // ---- 2. demo: each way does what it says
+  { const h = createHarness(), Q = s=>h.root.querySelector(s), sc = () => h.doc.getElementById('scenario').value, tap = sel => { if (Q(sel)) h.click(sel); };
+    h.scenario('uploaded'); tap('[data-action="doneEdit"]'); await flush();
+    const edited = sc() === 'edit' && !!Q('#ms-line') && say(Q('.toasts')).includes(EN.msOpened);
+    h.scenario('uploaded'); tap('#done-dl'); await flush();
+    check(edited && sc() === 'connecting' && h.fetches.length === 0, 'Done page (demo): Edit again opens the kept copy (no download); Download from the PS5 again starts a download'); }
+  // ---- 3. real transport: the routes; with no kept save to open (an older engine, no My saves for it): the old Edit again
+  { let S = null, job = 70;
+    const t = await ozServer('edit', {state:x=>{ S = x; Object.assign(x, {readyToUpload:false, uploaded:true, mySavesOpen:'aabbccddeeff/20261118-090000', job:{...x.job, id:job, kind:'upload', status:'done', stage:'uploaded', error:null}}); },
+      answer:{mysaves_open:()=>({job:++job}), download:()=>({job:++job})}});
+    const {r, sent, settle} = t, Q = s=>r.root.querySelector(s), tap = sel => { if (Q(sel)) r.click(sel); };
+    await settle();
+    const two = !!Q('#done-edit') && !!Q('#done-dl') && say(Q('#screen-title')) === EN.completeTitle;
+    tap('#done-edit'); await settle();
+    const opened = JSON.stringify(sent.find(x=>x.route === 'mysaves_open')?.body || null) === JSON.stringify({version:'aabbccddeeff/20261118-090000', mode:'edit'}) && !sent.some(x=>x.route === 'download');   // review: exactly the version just sent
+    tap('#done-dl'); await settle();
+    const down = sent.filter(x=>x.route === 'download').length === 1;
+    S.mySavesOpen = null; await r.timeouts.pop().fn(); await settle();
+    const old = Q('.main-card .actions [data-action="download"]');
+    check(two && opened && down && !!old && cls(old).includes('primary') && say(old) === EN.again && !Q('#done-edit') && !Q('#done-again'),
+      'Done page (real transport): Edit again sends /api/mysaves_open {version: the one just sent, mode: edit} and no download; Download from the PS5 again sends /api/download; with no kept save to open: the old Edit again (a download)', {two, opened, down, old:!!old}); }
+  console.log('PASS: 2.1.11 the Done page: Edit again opens the save just sent (no download), a small Download from the PS5 again, 10 languages, the old button where no kept save opens.');
+}
+// 2.1.11 review of Edit save always there (ui/app.js, ui/mysaves.js): an error card the rail's Edit save steps past with no
+// save open stays until a save opens (Edit a save's pages show over it; with no save opened it is back as it was); My saves
+// waits for the library editor only when its task started (a refused one leaves no wait, so a later Prepare is never taken
+// for it); a save file opened from My saves keeps a new copy in the owner build too (the users' head, one Save as new copy,
+// Close back to My saves); Edit again after a send (the Done page, the edit page's line) opens exactly the version just sent
+async function editAlwaysReviewChecks() {
+  const deep = el => !el ? '' : (el.textContent || '') + ' ' + el.children.map(deep).join(' '), say = el => deep(el).replace(/\s+/g,' ').trim();
+  const cls = el => (el?.attrs.class || '').split(/\s+/);
+  const flush = () => new Promise(resolve=>setImmediate(resolve));
+  const EN = createHarness().sandbox.UI_COPY.en, T0 = 1795400000;
+  const files = {here:null, open:null, kept:[], profiles:[], files:[{id:'f1', source:'d0000000000000f1', user:'Folder: x', label:'Rico 100%', name:'Big Heist', file:'SARC0001', who:'Rico', progress:71.4, kind:'folder', added:T0, saved:T0}]};
+  // ---- 1. (LOW-2) demo: an error card, then the rail's Edit save with no save open
+  { const h = createHarness(), Q = s=>h.root.querySelector(s), tap = sel => { if (Q(sel)) h.click(sel); }, off = [];
+    for (const sc of ['error:pair_failed', 'error:download_failed', 'error:power_timeout', 'error:not_paired']) {
+      h.scenario(sc);
+      const first = say(Q('#screen-title')) === EN.errorTitle, head = say(Q('.card-head'));
+      tap('.steps [data-step="2"]'); await flush();
+      const pick = !!Q('#ep-page') && say(Q('#screen-title')) === EN.msEpT;
+      tap('[data-action="epPs5"]'); await flush();
+      if (!(first && pick && say(Q('#screen-title')) === EN.errorTitle && say(Q('.card-head')) === head && !Q('#ep-page'))) off.push(sc);
+    }
+    h.scenario('error:upload_failed');      // a save is open: Edit save is its edit page (as Back to editor)
+    tap('.steps [data-step="2"]'); await flush();
+    const open = !!Q('[data-action="patch"]') && say(Q('#screen-title')) !== EN.errorTitle;
+    check(!off.length && open && h.fetches.length === 0,
+      'Edit save always there, review: an error card the rail\'s Edit save steps past with no save open is not dismissed: Edit a save shows over it, and with no save opened (Download from my PS5) the card is back as it was; with a save open: its edit page: ' + off.join(' '), {open}); }
+  // ---- 2. (LOW-3) real transport: Edit on a save file that the engine refuses (busy): no wait is left behind
+  { let S = null;
+    const t = await ozServer('connect', {state:x=>{ S = x; }, answer:{mysaves:()=>files, libedit_open:()=>{ throw {code:'busy', detail:'another task is running'}; }}});
+    const {r, sent, settle} = t, Q = s=>r.root.querySelector(s), rtap = sel => { if (Q(sel)) r.click(sel); };
+    await settle();
+    rtap('.steps [data-step="2"]'); await settle();
+    rtap('[data-action="epKept"]'); await settle();
+    rtap('#ms-sec-files [data-action="msEditFile"]'); await settle();
+    const asked = sent.some(x=>x.route === 'libedit_open'), w0 = r.sandbox.MySaves.state().wait, card = say(Q('#screen-title')) === EN.errorTitle;
+    rtap('[data-action="recover"][data-recovery="refresh"]'); await settle();     // the error card's own way on
+    S.job = {...S.job, id:(Number(S.job?.id) || 0) + 9, kind:'patch', status:'done', stage:'ready', error:null};   // a Prepare, later
+    await r.timeouts.pop().fn(); await settle();
+    check(asked && card && w0 === null && !!Q('#ms-page') && say(Q('#screen-title')) === EN.msName && r.sandbox.MySaves.state().wait === null,
+      'Edit save always there, review: Edit on a save file the engine refuses leaves no wait behind; a later Prepare never opens the library editor', {asked, card, w0, title:say(Q('#screen-title'))}); }
+  // ---- 3. (LOW-7) real transport, the owner build: a save file opened from My saves keeps a new copy
+  { let S = null, job = 50;
+    const t = await ozServer('connect', {state:x=>{ S = x; x.libeditAvailable = true; }, answer:{mysaves:()=>files, libedit_open:()=>({job:++job}), libedit_close:()=>{ S.libedit = null; return {}; }}});
+    const {r, sent, settle} = t, Q = s=>r.root.querySelector(s), rtap = sel => { if (Q(sel)) r.click(sel); };
+    await settle();
+    rtap('.steps [data-step="2"]'); await settle();
+    rtap('[data-action="epKept"]'); await settle();
+    rtap('#ms-sec-files [data-action="msEditFile"]'); await settle();
+    const asked = JSON.stringify(sent.find(x=>x.route === 'libedit_open')?.body || null) === JSON.stringify({source:'d0000000000000f1', from:'mysaves'});
+    const s = JSON.parse(JSON.stringify(r.sandbox.SaveDemo.create('edit').state.slots.find(x=>/SARC0001/.test(x.file))));
+    Object.assign(s, {file:'LIBRARY', modified:false, changes:[], library:{user:'Folder: x', subtitle:'Big Heist', file:'SARC0001', mysaves:true}});
+    Object.assign(S, {libedit:s, job:{...S.job, id:job, kind:'patch', status:'done', stage:'ready', error:null}});
+    await r.timeouts.pop().fn(); await settle();
+    const head = say(Q('.card-head')), saveNew = r.root.querySelectorAll('[data-action="patchNew"]');
+    const users = say(Q('#screen-title')) === EN.msLeT && head.includes(EN.msLeD.replace('{name}', 'Big Heist')) && !!Q('.card-head .trial-chip');
+    const one = saveNew.length === 1 && cls(saveNew[0]).includes('primary') && !Q('[data-action="patch"]');
+    rtap('[data-action="libClose"]'); await settle();
+    check(asked && users && one && sent.some(x=>x.route === 'libedit_close') && !!Q('#ms-page'),
+      'Edit save always there, review (owner build): a save file opened from My saves says so (/api/libedit_open {source, from: mysaves}), shows the My saves head, one Save as new copy (no Save over it), and Close goes back to My saves', {asked, users, one}); }
+  // ---- 4. (LOW-1) real transport: Edit again after a send opens exactly the version just sent (the Done page, the edit page's line)
+  { let S = null, job = 80;
+    const ver = 'aabbccddeeff/20261118-093000-my1';
+    const t = await ozServer('edit', {state:x=>{ S = x; Object.assign(x, {readyToUpload:false, uploaded:true, mySavesOpen:ver, job:{...x.job, id:job, kind:'upload', status:'done', stage:'uploaded', error:null}}); },
+      answer:{mysaves_open:()=>({job:++job})}});
+    const {r, sent, settle} = t, Q = s=>r.root.querySelector(s), rtap = sel => { if (Q(sel)) r.click(sel); };
+    await settle();
+    const attr = Q('#done-edit')?.attrs['data-ver'];
+    rtap('#done-edit'); await settle();
+    const done = JSON.stringify(sent.filter(x=>x.route === 'mysaves_open').at(-1)?.body || null) === JSON.stringify({version:ver, mode:'edit'});
+    Object.assign(S, {mySaves:{work:true, chain:'aabbccddeeff/20261118-090000', copy:ver, mode:'send', made:T0, saved0:T0, check:null, cleared:true, anyway:false, skipped:false, here:true},
+      job:{...S.job, id:++job, kind:'patch', status:'done', stage:'ready', error:null}});
+    await r.timeouts.pop().fn(); await settle();
+    const n = sent.length, lineBtn = !!Q('#ms-line [data-action="msEdit"]');
+    rtap('#ms-line [data-action="msEdit"]'); await settle();
+    const line = JSON.stringify(sent.slice(n).find(x=>x.route === 'mysaves_open')?.body || null) === JSON.stringify({version:ver, mode:'edit'});
+    check(attr === ver && done && lineBtn && line && !sent.some(x=>x.route === 'download'),
+      'Edit save always there, review: Edit again after a send (the Done page, the edit page\'s line) sends /api/mysaves_open {version: exactly the one sent, mode: edit}', {attr, done, lineBtn, line}); }
+  console.log('PASS: 2.1.11 review: the error card waits until a save opens, no stale wait, a new copy from My saves in the owner build, Edit again opens the exact version.');
 }
 // 2026-12-16 Testing (ui/testing.js; the owner: "you can build it for everyone, but just do a tab or like a section ... very
 // organized, very nice, very clean"): its files, its words in 10 languages, the side card under Share with Friends, every
@@ -10459,6 +10864,16 @@ async function lookBuilderChecks() {
   check(deep(el(g, 'lkb-msg')).includes('No ready-made look 99999'), 'Look builder: Look # with an unknown number says so');
   no.value = '614'; g.dispatch('input', no); g.click('#lkb-lookgo'); await settle();
   check(g.sandbox.LookBuilder._state.look[0].face === 'andy' && deep(rows(g)[0]).includes('Andy') && deep(el(g, 'lkb-msg')).includes('Look 614'), 'Look builder: Look # 614 is Andy for Lucia: a face, with its own hair');
+  // 2.1.9, Look # (the number, not a card): a look with a body of its own comes with its own clothes at first; the box is named with
+  // the look and its one line says what the choice means, in the Look builder's own words (2.1.10's box: lookBuilderCardChecks)
+  { const NW = g.sandbox.LookBuilder.npcWords().en, fill = (s, o) => s.replace(/\{(\w+)\}/g, (m, k)=>o[k] ?? m), txt = x => deep(x).replace(/\s+/g, ' ').trim();
+    const lab = () => txt(app().querySelector('.lkb-dress')), say = () => txt(el(g, 'lkb-dress-say')), on = () => g.sandbox.LookBuilder._state.look[0].dressed;
+    check(on() === true && el(g, 'lkb-dress')?.checked && lab() === fill(NW.dressWith, {name:'Andy'}) && say() === NW.dressBodyShe,
+      'Look builder: Look # 614, Andy (a body of its own): with her clothes at first, the box named with her and its line', lab() + ' | ' + say());
+    const c = el(g, 'lkb-dress'); c.checked = false; g.dispatch('click', c); await settle();
+    check(on() === false && say() === NW.dressKeepBody, 'Look builder: ... off: the line says your clothes stay and may not fit this body', say());
+    const c2 = el(g, 'lkb-dress'); c2.checked = true; g.dispatch('click', c2); await settle();
+    check(on() === true && say() === NW.dressBodyShe, 'Look builder: ... on again: her own clothes, made for her body', say()); }
   // a face: hair, beards, brows and lashes wait (the face brings its own); put in, it is Characters' own pick
   check(slotEl('hair').attrs.class.includes('locked') && !rows(g).some(r=>deep(r).includes('High Bun')), 'Look builder: with a face, the hair slots wait and the hair is no longer picked');
   open('hair'); await settle(); check(deep(app().querySelector('.lkb-shelf')).includes(W.faceRule) && grid().every(c=>c.disabled), 'Look builder: the hair cards say why they wait');
@@ -12381,6 +12796,178 @@ async function helpChecks() {
   { const ph = createHarness(true, new Map(), false, '&phone=1'); ph.scenario('edit'); check(!ph.root.querySelector('#key-chip'), 'Key chip: not on the phone page (its menu shows the key)'); }
   check(h.fetches.length === 0, 'Help & errors: no request in the demo');
   console.log('PASS: 2.1.5 Help & errors: the page from the menu and from every error page, every error code in 10 languages, search and code lookup, no Save Garage word; the key tip and buttons on key errors; the key chip on top; a key error brings the key card into view.');
+}
+// 2.1.11 Allow local network access (Windows; engine/lan_access.py, engine/test_lan_access.py; a user's pairing timed out until
+// GarlicTransfer's own button let the PS5 in): one box with one button and one line on the pairing error, in Health check and
+// in Help & errors (the pairing answer, Windows Firewall, "Can't find your other console"); its words in all 10 languages;
+// what each state of state.lan shows; nothing without it or off Windows; the phone says to press it on the PC; a press posts
+// once and the pairing error stays on the page while Windows asks
+async function lanAccessChecks() {
+  const flush = () => new Promise(resolve=>setImmediate(resolve)), copyOf = x => JSON.parse(JSON.stringify(x));
+  const raw = e => e ? e.textContent + ' ' + e.children.map(raw).join(' ') : '', say = e => raw(e).replace(/\s+/g,' ').trim();
+  const h = createHarness(), Q = s=>h.root.querySelector(s), A = s=>h.root.querySelectorAll(s), UI = h.sandbox.UI_COPY, EN = UI.en, D = h.sandbox.SaveDemo;
+  const LANGS = Object.keys(h.sandbox.UI_LANGUAGES), KEYS = ['lanTitle','lanBtn','lanLine','lanAsking','lanOn','lanRefused','lanFailed','lanStale','lanRemove','lanPc'];
+  { const bad = LANGS.flatMap(l=>KEYS.filter(k=>typeof UI[l][k] !== 'string' || !UI[l][k].trim() || /\{\w+\}|undefined/.test(UI[l][k]) || (l !== 'en' && UI[l][k] === EN[k])).map(k=>l + ':' + k));
+    check(LANGS.length === 10 && !bad.length && EN.lanBtn === 'Allow local network access' && EN.lanLine === 'Windows may block the PS5 from reaching this PC. This lets it in until you close the editor.',
+      'Local network access: its words in all 10 languages, each its own; the button and the line in the owner\'s words: ' + bad); }
+  const box = () => Q('.lan-box'), go = () => Q('[data-action="lan_allow"]');
+  const shows = (C, line) => box() && say(box().querySelector('strong')) === C.lanTitle && say(box().querySelector('p')) === C[line];
+  // the pairing error: the box under the tip, above Retry: one button, one line
+  h.scenario('error:pair_failed');
+  { const html = h.root.innerHTML, at = x => html.indexOf(x);
+    check(shows(EN, 'lanLine') && box().dataset.lan === 'err' && go() && say(go()) === EN.lanBtn && !go().disabled && A('[data-action="lan_allow"]').length === 1 && A('.lan-box').length === 1
+      && at('class="lan-box') > at('id="faq-errtip"') && at('class="lan-box') < at('data-action="recover"') && !Q('[data-action="lan_remove"]'),
+      'Local network access: the pairing error shows the box under the tip and above Retry: its title, the line, one button'); }
+  { const bad = [];
+    for (const code of ['upload_failed','key_rejected','no_key','power_timeout','console_not_found','console_rejected','not_paired']) { h.scenario('error:' + code); if (box()) bad.push(code); }
+    check(!bad.length, 'Local network access: not on other errors: ' + bad); }
+  h.scenario('error:pair_failed'); h.click('[data-action="lan_allow"]');
+  check(Q('.lan-box.on') && shows(EN, 'lanOn') && !go() && Q('[data-action="recover"]') && Q('#faq-why') && h.fetches.length === 0,
+    'Local network access (demo): pressed, it says it is on until the editor closes; no button; the pairing error stays; no request');
+  // Health check: the box under the checks; the checks stay as they were
+  h.scenario('edit'); h.click('#nav-health'); await flush();
+  check(box()?.dataset.lan === 'health' && shows(EN, 'lanLine') && go() && A('.health-item').length === 8 && A('.health-fix').length === 1 && h.root.innerHTML.indexOf('class="lan-box') > h.root.innerHTML.indexOf('class="health-list'),
+    'Local network access: Health check shows the box under the checks, with the button; the checks are as before');
+  h.click('[data-action="lan_allow"]');
+  check(Q('.lan-box.on') && shows(EN, 'lanOn') && !go() && Q('#screen-title') && say(Q('#screen-title')) === 'Health check', 'Local network access (demo): pressed in Health check: on, the page stays');
+  // Help & errors: the pairing answer, Windows Firewall and "Can't find your other console"; no other answer
+  h.scenario('error:pair_failed'); h.click('#faq-why');
+  { const where = A('.lan-box').map(b=>(b.closest('details') || {attrs:{}}).attrs.id || '');
+    check(Q('#faq-y-c-pair_failed .lan-box') && Q('#faq-y-c-pair_failed [data-action="lan_allow"]') && Q('#faq-l-t-net_fw .lan-box') && Q('#faq-l-t-ce112025 .lan-box') && !Q('#faq-l-t-pair_how .lan-box')
+      && where.length >= 3 && where.every(id=>/^faq-[a-z]+-(c-pair_failed|t-net_fw|t-ce112025)$/.test(id)) && A('[id]').length === new Set(A('[id]').map(e=>e.id)).size,
+      'Local network access: Help & errors has the box in the pairing answer, in Windows Firewall and in “Can’t find your other console”, nowhere else; ids stay unique', where); }
+  // all 10 languages: the error, Health check and Help
+  { const bad = [];
+    for (const l of LANGS) { h.language(l); const C = UI[l];
+      h.scenario('error:pair_failed'); if (!shows(C, 'lanLine') || say(go()) !== C.lanBtn) bad.push(l + ':error');
+      h.click('#faq-why'); if (say(Q('#faq-l-t-net_fw .lan-box [data-action="lan_allow"]')) !== C.lanBtn) bad.push(l + ':help');
+      h.scenario('edit'); h.click('#nav-health'); await flush(); if (!shows(C, 'lanLine') || say(go()) !== C.lanBtn) bad.push(l + ':health'); }
+    h.language('en');
+    check(!bad.length, 'Local network access: the box in all 10 languages on the pairing error, in Help & errors and in Health check: ' + bad); }
+  // the phone: no button (Windows asks on the PC); it says to press it there
+  { const ph = createHarness(true, new Map(), false, '&phone=1'); ph.scenario('error:pair_failed');
+    const b = ph.root.querySelector('.lan-box');
+    check(b && !ph.root.querySelector('[data-action="lan_allow"]') && say(b.querySelector('.lan-pc')) === EN.lanPc, 'Local network access: on the phone page the box says to press it on the PC, with no button'); }
+  check(h.fetches.length === 0, 'Local network access: no request in the demo');
+  // the engine's state.lan through the real transport adapter (memory only)
+  const real = createHarness(false); await flush();
+  const RQ = s=>real.root.querySelector(s), posts = [];
+  let server = copyOf(D.create('error:pair_failed').state);
+  server.lan = {state:'off',said:'',detail:''};
+  real.sandbox.fetch = async(url,options = {})=>{
+    if (options.method === 'POST') { posts.push(url); if (url === '/api/lan_allow') server.lan = {state:'asking',said:'',detail:''}; return {ok:true,json:async()=>copyOf(server)}; }
+    return {ok:true,json:async()=>copyOf(server)};
+  };
+  const poll = async () => { await real.timeouts.pop().fn(); await flush(); }, rbox = () => RQ('.lan-box'), rgo = () => RQ('[data-action="lan_allow"]');
+  const rsays = (key, said = '') => rbox() && say(rbox().querySelector('p')) === EN[key] && say(rbox().querySelector('.lan-said')) === said;
+  const lan = async v => { server.lan = {state:'off',said:'',detail:'',...v}; await poll(); };
+  await poll();
+  check(rbox() && rsays('lanLine') && rgo() && !rgo().disabled && RQ('[data-action="recover"]'), 'Local network access (engine): the pairing error with state.lan off: the box and its button');
+  real.click('[data-action="lan_allow"]'); await flush(); await flush();
+  check(posts.length === 1 && posts[0] === '/api/lan_allow' && RQ('[data-action="recover"]') && rsays('lanLine', EN.lanAsking) && rgo().disabled,
+    'Local network access (engine): a press posts /api/lan_allow once; the pairing error stays; while Windows asks: choose Yes, the button waits', posts);
+  await lan({state:'on'}); check(rsays('lanOn') && !rgo() && RQ('.lan-box.on'), 'Local network access (engine): on: until you close the editor, no button');
+  await lan({said:'refused'}); check(rsays('lanLine', EN.lanRefused) && rgo() && !rgo().disabled, 'Local network access (engine): No in the Windows window: said plainly, and the button can be pressed again');
+  await lan({said:'failed',detail:'Windows could not add the rules (2).'}); check(rsays('lanLine', EN.lanFailed) && rgo() && !rgo().disabled, 'Local network access (engine): Windows could not do it: said, the button again');
+  await lan({state:'stale'}); check(rsays('lanLine') && rgo() && !RQ('[data-action="lan_remove"]'), 'Local network access (engine): rules from last time: the pairing error still offers Allow (it removes them too)');
+  server.lan = {state:'unsupported',said:'',detail:''}; await poll(); check(!rbox() && RQ('[data-action="recover"]'), 'Local network access (engine): Mac and Linux (unsupported): no box');
+  delete server.lan; await poll(); check(!rbox(), 'Local network access (engine): an engine without state.lan: no box');
+  // Health check: rules an earlier session left: Remove it (one press, one post)
+  server = copyOf(D.create('edit').state); server.lan = {state:'stale',said:'',detail:'1 rule(s) of an earlier session'}; await poll();
+  real.click('#nav-health'); await flush(); await flush();
+  { const rm = RQ('[data-action="lan_remove"]');
+    check(rbox()?.dataset.lan === 'health' && RQ('.lan-box.warn') && say(rbox().querySelector('p')) === EN.lanStale && rm && say(rm) === EN.lanRemove && !rgo(),
+      'Local network access (engine): Health check: rules from last time are still on in Windows, with Remove it'); }
+  const n = posts.length; real.click('[data-action="lan_remove"]'); await flush(); await flush();
+  check(posts.length === n + 1 && posts.at(-1) === '/api/lan_remove', 'Local network access (engine): Remove it posts /api/lan_remove once', posts.slice(n));
+  await lan({state:'off'}); check(rsays('lanLine') && rgo(), 'Local network access (engine): removed: the box offers Allow again');
+  console.log('PASS: 2.1.11 Allow local network access (Windows): one button and one line on the pairing error, in Health check and in Help & errors, in 10 languages; asking, on, refused, failed, rules from last time (Remove it); nothing on Mac and Linux or without state.lan; the phone says to press it on the PC; a press posts once and the error stays');
+}
+// 2.1.11 review (engine/test_lan_access.py F): M2 rules left from before (state.lan stale) get one notice on the page, with
+// Remove it (Windows asks only when it is pressed; no question at the start) or close, and make Health check's summary yellow;
+// L7 a Public network (state.lan.network): the box says how to make it Private and never says it works there, the button
+// still works; L2 a source run (state.lan.source): one plain line. Their words in all 10 languages
+async function lanAccessReviewChecks() {
+  const flush = () => new Promise(resolve=>setImmediate(resolve)), copyOf = x => JSON.parse(JSON.stringify(x));
+  const raw = e => e ? e.textContent + ' ' + e.children.map(raw).join(' ') : '', say = e => raw(e).replace(/\s+/g,' ').trim();
+  const h0 = createHarness(), UI = h0.sandbox.UI_COPY, EN = UI.en, D = h0.sandbox.SaveDemo, LANGS = Object.keys(h0.sandbox.UI_LANGUAGES), KEYS = ['lanPublic','lanOnPublic','lanSource'];
+  { const bad = LANGS.flatMap(l=>KEYS.filter(k=>typeof UI[l][k] !== 'string' || !UI[l][k].trim() || /\{\w+\}|undefined|save garage|nothgm|lottews/i.test(UI[l][k]) || (l !== 'en' && UI[l][k] === EN[k])).map(k=>l + ':' + k));
+    check(LANGS.length === 10 && !bad.length && EN.lanPublic === 'Your network is set to Public. Windows lets the PS5 in only on a Private network: Settings > Network & internet > your network > Private.'
+      && EN.lanSource === 'Run from source: this lets in any Python program on these ports until you close the editor.',
+      'Local network access (review): the Public line, the on-but-Public line and the source-run line in all 10 languages, each its own, no other app named: ' + bad); }
+  // the engine's state.lan through the real transport adapter (memory only)
+  const r = createHarness(false); await flush();
+  const Q = s=>r.root.querySelector(s), posts = [];
+  const okChecks = [{id:'internet',title:'Internet and GarlicSaves',status:'ok',detail:'garlicsaves.com answers'},{id:'disk',title:'Free disk space',status:'ok',detail:'90 GB free'}];
+  let server = copyOf(D.create('edit').state);
+  server.lan = {state:'stale',said:'',detail:'1 rule(s) of an earlier session'};
+  r.sandbox.fetch = async(url,options = {})=>{
+    if (options.method === 'POST') { posts.push(url);
+      if (url === '/api/diagnose') return {ok:true,json:async()=>({checks:copyOf(okChecks),t:1795400000})};
+      if (url === '/api/lan_remove') server.lan = {state:'asking',said:'',detail:''};
+      return {ok:true,json:async()=>copyOf(server)}; }
+    return {ok:true,json:async()=>copyOf(server)};
+  };
+  const poll = async () => { await r.timeouts.pop().fn(); await flush(); }, note = () => Q('#lan-note'), rm = () => note()?.querySelector('[data-action="lan_remove"]');
+  const lan = async v => { server.lan = {state:'off',said:'',detail:'',...v}; await poll(); };
+  await poll();
+  check(note() && say(note().querySelector('strong')) === EN.lanTitle && say(note()).includes(EN.lanStale) && rm() && say(rm()) === EN.lanRemove && !rm().disabled
+    && note().querySelector('[data-action="lanNoteClose"]') && !posts.includes('/api/lan_remove') && !posts.includes('/api/lan_allow') && r.root.querySelectorAll('#lan-note').length === 1,
+    'Local network access (review M2): rules left from before: one notice on the page with Remove it; nothing asked of Windows at the start');
+  // Health check: the summary turns yellow (one thing to look at); the notice stays out of the way there (the box says it)
+  r.click('#nav-health'); await flush(); await flush();
+  { const sum = Q('.health-summary');
+    check(sum && /\bwarn\b/.test(sum.attrs.class) && say(sum).includes('1 thing to look at') && Q('.lan-box.warn') && !note(),
+      'Local network access (review M2): Health check: every check ok, but rules left from before make the summary yellow', sum && sum.attrs.class); }
+  r.click('[data-action="closeView"]'); await flush();
+  check(note(), 'Local network access (review M2): back from Health check, the notice is there again until it is answered');
+  // Remove it: one post; while Windows asks the notice stays and says so; rules gone: the notice goes for good
+  r.click('#lan-note [data-action="lan_remove"]'); await flush(); await flush();
+  check(posts.filter(u=>u === '/api/lan_remove').length === 1 && note() && say(note()).includes(EN.lanAsking) && rm().disabled,
+    'Local network access (review M2): Remove it in the notice posts /api/lan_remove once; while Windows asks: choose Yes', posts);
+  await lan({state:'stale',said:'refused'});
+  check(note() && say(note()).includes(EN.lanRefused) && !rm().disabled, 'Local network access (review M2): No in the Windows window: the notice says so, Remove it again');
+  await lan({state:'off'});
+  check(!note(), 'Local network access (review M2): removed: the notice goes');
+  await lan({state:'stale'});
+  check(!note(), 'Local network access (review M2): one notice: it does not come back on this page');
+  { const r2 = createHarness(false); await flush();
+    r2.sandbox.fetch = async()=>({ok:true,json:async()=>copyOf({...server,lan:{state:'stale',said:'',detail:''}})}); await r2.timeouts.pop().fn(); await flush();
+    const x = r2.root.querySelector('#lan-note [data-action="lanNoteClose"]');
+    check(x && x.attrs['aria-label'] === EN.cmClose, 'Local network access (review M2): the notice has a close button');
+    r2.click('#lan-note [data-action="lanNoteClose"]'); await flush(); await r2.timeouts.pop().fn(); await flush();
+    check(!r2.root.querySelector('#lan-note') && !r2.root.querySelector('.lan-box'), 'Local network access (review M2): closed: it stays closed'); }
+  { const ph = createHarness(false,new Map(),false,'&phone=1'); await flush();
+    ph.sandbox.fetch = async()=>({ok:true,json:async()=>copyOf({...server,lan:{state:'stale',said:'',detail:''}})}); await ph.timeouts.pop().fn(); await flush();
+    check(!ph.root.querySelector('#lan-note'), 'Local network access (review M2): no notice on the phone page (Windows asks on the PC)'); }
+  { const r3 = createHarness(false); await flush();
+    r3.sandbox.fetch = async()=>({ok:true,json:async()=>copyOf({...D.create('error:pair_failed').state,lan:{state:'stale',said:'',detail:''}})}); await r3.timeouts.pop().fn(); await flush();
+    check(!r3.root.querySelector('#lan-note') && r3.root.querySelector('.lan-box [data-action="lan_allow"]') && !r3.root.querySelector('[data-action="lan_remove"]'),
+      'Local network access (review M2): not on the pairing error: its box offers Allow, which removes them too'); }
+  { await lan({state:'off'}); r.click('#nav-health'); await flush(); await flush();
+    const sum = Q('.health-summary');
+    check(sum && /\bok\b/.test(sum.attrs.class) && say(sum).includes('Everything looks good'), 'Local network access (review M2): nothing left: Health check is green again');
+    r.click('[data-action="closeView"]'); await flush(); }
+  // L7 a Public network; L2 a source run: on the pairing error, in the engine's words
+  server = copyOf(D.create('error:pair_failed').state);
+  const box = () => Q('.lan-box'), go = () => Q('.lan-box [data-action="lan_allow"]'), main = () => say(box()?.querySelector('p'));
+  await lan({network:'public'});
+  check(box() && /\bwarn\b/.test(box().attrs.class) && main() === EN.lanLine && say(Q('.lan-box .lan-net')) === EN.lanPublic && go() && !go().disabled,
+    'Local network access (review L7): a Public network: the box says how to make it Private, and the button still works');
+  await lan({state:'on',network:'public'});
+  check(box() && !Q('.lan-box.on') && main() === EN.lanOnPublic && main() !== EN.lanOn && say(Q('.lan-box .lan-net')) === EN.lanPublic && !go(),
+    'Local network access (review L7): on, but the network is Public: never "on until you close the editor", the way to Private instead');
+  await lan({state:'on'});
+  check(Q('.lan-box.on') && main() === EN.lanOn && !Q('.lan-box .lan-net') && !Q('.lan-box .lan-src'), 'Local network access (review L7): on, on a Private network: as before');
+  await lan({source:true});
+  check(say(Q('.lan-box .lan-src')) === EN.lanSource && main() === EN.lanLine && go(), 'Local network access (review L2): a source run: one plain line says any Python program gets in');
+  { const bad = [];
+    for (const l of LANGS) { r.language(l); const C = UI[l];
+      await lan({state:'on',network:'public',source:true});
+      if (say(box()?.querySelector('p')) !== C.lanOnPublic || say(Q('.lan-box .lan-net')) !== C.lanPublic || say(Q('.lan-box .lan-src')) !== C.lanSource) bad.push(l); }
+    r.language('en');
+    check(!bad.length, 'Local network access (review): the Public and source-run lines in all 10 languages: ' + bad); }
+  console.log('PASS: 2.1.11 review: rules left from before: one notice (Remove it, close) and a yellow Health check; a Public network: how to make it Private, never "on" there; a source run: one line; 10 languages');
 }
 async function velocityCardChecks() {
   const read = f => fs.readFileSync(path.join(here,f),'utf8'), LANGS = ['en','zh','zh-TW','ja','ko','es','pt-BR','de','fr','ru'];
@@ -14453,6 +15040,28 @@ async function npcBuildChecks() {
   g.click('#lkb-who-1'); await settle(); g.click('#lkb-ids'); await settle(); ta().value = BELLA_TEXT; g.dispatch('input', ta()); g.click('#lkb-ids-read'); await settle();
   check(deep(el(g, 'lkb-ids-probs')).includes(EN.p_no_head) && !el(g, 'lkb-ids-npc') && !el(g, 'lkb-ids-card'), 'Build from IDs: Lucia’s list for Jason: no face for him, no NPC', deep(el(g, 'lkb-pop')).slice(0, 200));
   g.click('#lkb-close'); await settle(); g.click('#lkb-who-0'); await settle();
+  // 2.1.10 Saved NPCs: a Kerosene file (saved_npcs.ini) with two people; the categories after each kit are never pieces
+  const KITS = 'a392aad2 9489247f 9a20772d adb206b7 9e2dd625 59ba7f9e 6fc9c623 45225f28 103632d5 72c83830 6675a3a8 06bed6f8 3fb179c9 62edb869 0a4780c5 bc186131 55bc168d 53f9a174 8418f394 4f49ac80 01f83d44 78dbdd55 e2cf81e3 3c70ef3c a5ae809c e98904df f9b17643 e77a427d 7ed2fc44 1b02918e d6744d94 57a36742 fd95910d 59ccbec6'.split(' ');
+  const KER = '[Saved NPCs]\nnpc.1=cs_vicki|look:2,=7ed2fc44:e42fa6f7,=9e2dd625:d7c6badd\nnpc.2=a_f_y_joh_dancer_00|look:10,' + KITS.map(k=>'=' + k + ':e42fa6f7').join(',') + '\n';
+  g.click('#lkb-ids'); await settle();
+  check(deep(pop()).includes(EN.kerNote), 'Saved NPCs: the panel says Kerosene files and NPC dumps work too', deep(pop()).slice(0, 300));
+  ta().value = KER; g.dispatch('input', ta()); await settle(); g.click('#lkb-ids-read'); await settle();
+  const chips = () => el(g, 'lkb-ids-people') ? el(g, 'lkb-ids-people').querySelectorAll('[data-action="lkbIdsPick"]') : [];
+  check(chips().length === 2 && deep(el(g, 'lkb-ids-who')).includes(EN.kerMany.replace('{n}', '2')) && deep(chips()[0]).includes('Vicki') && deep(chips()[1]).includes('a_f_y_joh_dancer_00')
+    && chips()[0].attrs['aria-pressed'] === 'true' && LB._state.ids.name === 'Vicki',
+    'Saved NPCs: a file with two people offers both (the first read, its name kept for the NPC name)', [deep(el(g, 'lkb-ids-who')), LB._state.ids.name]);
+  g.click('#lkb-ids-people [data-i="1"]'); await settle();
+  const rowsAll = () => g.root.querySelectorAll('#lkb-pop .lkb-idrow');
+  check(chips()[1]?.attrs['aria-pressed'] === 'true' && rowsAll().length === KITS.length && !rowsAll().some(r=>deep(r).includes('e42fa6f7')) && LB._state.ids.name === 'a_f_y_joh_dancer_00'
+    && /Closest look: Bella|This is Bella/.test(deep(el(g, 'lkb-ids-match'))),
+    'Saved NPCs: picking the second reads her kits only (no category is a piece), named by her model, and finds Bella', [rowsAll().length, LB._state.ids.name, deep(el(g, 'lkb-ids-match'))]);
+  const nm4 = el(g, 'lkb-ids-name');
+  if (nm4) { nm4.value = 'Dancer'; g.dispatch('input', nm4); }
+  g.click('#lkb-ids-people [data-i="0"]'); await settle();
+  check(nm4 && LB._state.ids.name === 'Dancer', 'Saved NPCs: a name the user typed stays when another person is picked', LB._state.ids.name);
+  ta().value = 'npc.7=cs_vicki|look:1,=7ed2fc44:e42fa6f7'; g.dispatch('input', ta()); await settle(); g.click('#lkb-ids-read'); await settle();
+  check(!el(g, 'lkb-ids-people') && deep(el(g, 'lkb-ids-who')).includes(EN.kerOne.replace('{name}', 'Vicki')), 'Saved NPCs: one person: named, nothing to pick', deep(el(g, 'lkb-ids-who')));
+  g.click('#lkb-close'); await settle();
   // every language: the panel and Characters' NPC card in its own words
   const P0 = LB._state.look[0];
   for (const lang of langs) {
@@ -14470,7 +15079,7 @@ async function npcBuildChecks() {
     r.sandbox.fetch = async (url, options = {}) => {
       if (options.method !== 'POST') return {ok:true, json:async()=>JSON.parse(JSON.stringify(srv))};
       const body = JSON.parse(options.body || '{}'); sent.push({url, body});
-      if (url === '/api/npc_ids') return {ok:true, json:async()=>JSON.parse(JSON.stringify(r.sandbox.SaveDemoNpcIds(body.who, body.text, body.anyway)))};
+      if (url === '/api/npc_ids') return {ok:true, json:async()=>JSON.parse(JSON.stringify(r.sandbox.SaveDemoNpcIds(body.who, body.text, body.anyway, body.pick)))};
       return {ok:true, json:async()=>url === '/api/patch' ? {job:srv.job?.id || 'j-x'} : {}}; };
     await r.timeouts.pop().fn(); await settle();
     r.click('[data-action="edCat"][data-cat="lookbuilder"]'); await settle(); r.click('#lkb-ids'); await settle();
@@ -14483,8 +15092,14 @@ async function npcBuildChecks() {
     const ch = (sent.find(x=>x.url === '/api/patch')?.body.changes || []).find(c=>c.src === 'characters' && c.inv === 0);
     check(ch && ch.look === 'npc' && ch.clothes === true && ch.now === 'own' && ch.npc?.name === 'Neon Bella' && ch.npc.face.length === 6 && ch.npc.hair.length === 4 && ch.npc.body.length === 17 && ch.npc.outfit.length === 8
       && Object.keys(ch.npc).sort().join() === 'body,face,hair,name,outfit' && ch.npc.outfit.some(k=>k[0] === '932b8c0a' && k[1] === 'ed8cf9c6') && !('shape' in ch),
-      'Build from IDs: Prepare sends the NPC as the Characters row’s change: look "npc", its pieces by group, its name and its clothes (no sliders)', JSON.stringify(ch).slice(0, 300)); }
-  console.log('PASS: 2.1.3 Bella (a card of Characters and the Look builder) and Build from IDs (Trial): the panel, a list that is a card, an NPC of its own, Characters’ pick, My NPCs and their codes, 10 languages.');
+      'Build from IDs: Prepare sends the NPC as the Characters row’s change: look "npc", its pieces by group, its name and its clothes (no sliders)', JSON.stringify(ch).slice(0, 300));
+    // 2.1.10 Saved NPCs: the person picked goes to the engine as 'pick' (the text as typed)
+    r.click('[data-action="edCat"][data-cat="lookbuilder"]'); await settle(); r.click('#lkb-ids'); await settle();
+    const t3 = el(r, 'lkb-ids-text'); t3.value = 'npc.1=cs_vicki|look:2,=7ed2fc44:e42fa6f7\nnpc.2=cs_vicki|look:3,=9e2dd625:e42fa6f7'; r.dispatch('input', t3); r.click('#lkb-ids-read'); await settle();
+    r.click('#lkb-ids-people [data-i="1"]'); await settle();
+    const asks = sent.filter(x=>x.url === '/api/npc_ids'), last = asks[asks.length - 1];
+    check(last && last.body.pick === 1 && last.body.text === t3.value && !('pick' in asks[asks.length - 2].body), 'Saved NPCs: the first read sends no pick, the person picked goes to the engine as pick 1', last && last.body); }
+  console.log('PASS: 2.1.3 Bella (a card of Characters and the Look builder) and Build from IDs (Trial): the panel, a list that is a card, an NPC of its own, Characters’ pick, My NPCs and their codes, 10 languages; 2.1.10 saved NPCs (Kerosene files, picking a person).');
 }
 // Xbox Series X|S cloud saves (Trial, ui/xbox.js; ported from Save Garage by NotHGM, with LotteWS's Xbox flow): the PS5 / Xbox
 // switch of the left menu, the Xbox Connect and Download pages, the editor with the Xbox saves, Send to Xbox and Restore backup,
@@ -14658,4 +15273,240 @@ async function xboxChecks() {
     h.click('#xb-copylog'); await settle();
     check(say(h.root.querySelectorAll('.toast').at(-1)).includes(EN.xbLogNoCopy), 'Xbox 2.1.12: Copy log that the PC refuses says how to copy the lines by hand'); }
   console.log('PASS: Xbox 2.1.12: Astra XO’s two parts keep the Xbox saves open (the side part only shows), View logs and Copy log on the Xbox pages.');
+}
+// 2.1.13 the left menu's PS5 / Xbox switch (the owner, 2026-12-19: "this one have to be more visible, and like you can click right
+// and left, and the button goes inside and outside, and it highlights the one you click ... it's very hidden down there"): one of the
+// first things of the left menu, above the steps, "Show the start screen" right under it, on the page and in Astra XO's left part,
+// in the same place for both consoles (so the redraw keeps it and its thumb slides); the thumb's class follows the choice, the side
+// chosen lit; Left / Right (Home / End) choose as a click on that side does, the focus goes along, Enter and Space stay the buttons'
+// own; hover lifts, a press sinks in; less movement: no slide; never on Mac / Linux (no Xbox part) or the phone.
+async function consoleSwitchChecks() {
+  const read = f => fs.readFileSync(path.join(here,f),'utf8'), flush = () => new Promise(resolve=>setImmediate(resolve)), settle = async (n = 4) => { for (let i = 0; i < n; i++) await flush(); };
+  const deep = el => !el ? '' : (el.textContent || '') + ' ' + el.children.map(deep).join(' '), say = el => deep(el).replace(/\s+/g,' ').trim();
+  const cls = el => (el?.attrs.class || '').split(/\s+/), FILES = ['xbox.locales.js','xbox.js','consolepick.locales.js','consolepick.js'];
+  const sh = (query = '&xbox=1', storage = new Map([['axo.platform','ps5'],['axo.consolepick.remember','1']])) => createHarness(true, storage, false, query, false, [], FILES);
+  const EN = sh('').sandbox.UI_COPY.en, start = h => { if (h.doc.getElementById('scenario')) h.scenario('connect'); };   // Astra XO's left part has no demo panel
+  // ---- 1. its looks: a sunken track; the thumb slides springy to the side chosen, in that side's colour; hover lifts, a press sinks in; a focus ring; less movement: at once
+  { const css = read('xbox.css'), rule = s => (css.match(new RegExp('(?:^|\\})' + s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&') + '\\{([^}]*)\\}', 'm')) || [])[1] || '';
+    const thumb = rule('.xb-thumb'), spring = /transition:transform (\d+)ms cubic-bezier\([\d.]+,(1\.\d+|[2-9][\d.]*),[\d.]+,[\d.]+\)/.exec(thumb);
+    const calm = (css.match(/^@media \(prefers-reduced-motion:reduce\)\{(.*)\}\s*$/m) || [])[1] || '';
+    check(/position:absolute/.test(thumb) && /transform:translateX\(0\)/.test(thumb) && spring && +spring[1] >= 200 && +spring[1] <= 320 && /transform:translateX\(100%\)/.test(rule('.xb-switch.is-xbox .xb-thumb'))
+      && /inset 0 2px/.test(rule('.xb-switch')) && /--sw-ps5-rgb:91,155,255;--sw-xb-rgb:91,227,125/.test(rule('.xb-side')) && /rgba\(var\(--sw-ps5-rgb\)/.test(rule('.xb-thumb::before'))
+      && /rgba\(var\(--sw-xb-rgb\)/.test(rule('.xb-thumb::after')) && /opacity:1/.test(rule('.xb-switch.is-xbox .xb-thumb::after')) && /color:#fff/.test(rule('.xb-plat.on')) && /color:var\(--faint/.test(rule('.xb-plat'))
+      && /translateY\(-1px\)/.test(rule('.xb-plat:hover:not(:disabled)')) && /scale\(\.9\d\)/.test(rule('.xb-plat:active:not(:disabled)')) && /inset 0 2px/.test(rule('.xb-plat:not(.on):active:not(:disabled)'))
+      && /outline:2px solid/.test(rule('.xb-plat:focus-visible')) && /\.xb-thumb[,{]/.test(calm) && /transition:none/.test(calm) && /transform:none/.test(calm) && /position:absolute/.test(rule('.xb-plat .xb-chip')),
+      'Console switch: a sunken track; the thumb slides springy (about 250 ms) to the side chosen in its colour (the start screen\'s PS5 blue / Xbox green), the other side dim; hover lifts a side, a press sinks it in; a focus ring; the Trial chip a small tag; with less movement no slide, at once'); }
+  // ---- 2. the place: one of the first things of the left menu (only the brand, Discord and the owner's new members before it), above
+  // the steps, "Show the start screen" right under it; in the same place for PS5 and Xbox, on the page and in Astra XO's left part
+  { const where = h => { const kids = h.root.querySelector('.sidebar')?.children || [], sw = kids.findIndex(k=>cls(k).includes('xb-side'));
+      return {sw, steps:kids.findIndex(k=>!!k.querySelector('.steps')), link:kids[sw + 1]?.id || '', before:kids.slice(0, Math.max(sw, 0)).map(k=>cls(k)[0]).join()}; };
+    const ok = w => w.sw >= 0 && w.sw < w.steps && w.link === 'cp-again' && w.before.split(',').filter(Boolean).every(c=>['brand','discord-card','mb-card'].includes(c));
+    const page = sh(), side = sh('&xbox=1&part=side'), seen = [];
+    for (const h of [page, side]) { start(h); await settle(); seen.push(where(h)); h.click('#xb-plat-xbox'); await settle(); seen.push(where(h)); }
+    check(seen.every(ok) && seen[0].sw === seen[1].sw && seen[2].sw === seen[3].sw && seen[0].before === seen[1].before && seen[2].sw === 0 && say(page.root.querySelector('#xb-side-t')) === EN.xbConsole,
+      'Console switch: one of the first things of the left menu, above the steps, "Show the start screen" right under it; in the same place whichever console is chosen; first in Astra XO\'s left part: ' + JSON.stringify(seen)); }
+  // ---- 3. the thumb's class follows the choice, the side chosen lit (on, aria-pressed), the other dim; the same choice and page as before
+  { const h = sh(), Q = s=>h.root.querySelector(s);
+    const look = () => [cls(Q('.xb-switch')).filter(c=>/^is-/.test(c)).join(), Q('#xb-plat-ps5').attrs['aria-pressed'], Q('#xb-plat-xbox').attrs['aria-pressed'], Q('.xb-plat.on')?.id, h.root.querySelectorAll('.xb-plat.on').length, h.storage.get('axo.platform'), h.sandbox.XboxFlow.state().plat].join();
+    h.scenario('connect'); await settle();
+    const a = look(), sw = Q('.xb-switch'), thumb = sw.children[0], parts = Q('.xb-side').attrs.role === 'group' && Q('.xb-side').attrs['aria-labelledby'] === 'xb-side-t'
+      && cls(thumb).includes('xb-thumb') && thumb.attrs['aria-hidden'] === 'true' && !!Q('#xb-plat-xbox .trial-chip') && !Q('#xb-plat-ps5 .trial-chip') && say(Q('#xb-plat-ps5')) === 'PS5' && say(Q('#xb-plat-xbox')).startsWith('Xbox')
+      && h.root.querySelectorAll('.xb-plat-ic svg').length === 2 && h.root.querySelectorAll('.xb-plat-ic[aria-hidden="true"]').length === 2 && !!Q('[data-action="discover"]');
+    h.click('#xb-plat-xbox'); await settle(); const b = look(), page = say(Q('#screen-title')) === EN.xbConnectTitle;
+    h.click('#xb-plat-ps5'); await settle(); const c = look(), back = !!Q('[data-action="discover"]');
+    check(parts && a === 'is-ps5,true,false,xb-plat-ps5,1,ps5,ps5' && b === 'is-xbox,false,true,xb-plat-xbox,1,xbox,xbox' && c === a && page && back,
+      'Console switch: its thumb (is-ps5 / is-xbox), the side lit (on, aria-pressed) and the saved choice follow each click; the Trial chip on the Xbox side; the same pages as before: ' + JSON.stringify([parts, a, b, c, page, back])); }
+  // ---- 4. the keyboard: Right / End choose Xbox, Left / Home PS5, as a click on that side (Astra XO's left part sends a click on), the
+  // focus goes along; on the side already chosen nothing more; Enter and Space are the buttons' own; other arrows of the page untouched
+  for (const query of ['&xbox=1', '&xbox=1&part=side']) {
+    const h = sh(query), Q = s=>h.root.querySelector(s), X = h.sandbox.XboxFlow, clicks = [];
+    start(h); await settle();
+    const press = async (sel, key) => { for (const b of h.root.querySelectorAll('.xb-plat')) b.click = () => { clicks.push(b.id); h.dispatch('click', b); };
+      let stopped = false; h.dispatch('keydown', Q(sel), {key, preventDefault() { stopped = true; }}); await settle();
+      return [stopped, h.storage.get('axo.platform'), h.doc.activeElement?.id, cls(Q('.xb-switch')).filter(c=>/^is-/.test(c)).join(), Q('.xb-plat.on')?.id].join(); };
+    const steps = [await press('#xb-plat-ps5', 'ArrowRight'), await press('#xb-plat-xbox', 'ArrowRight'), await press('#xb-plat-xbox', 'ArrowLeft'), await press('#xb-plat-ps5', 'End'), await press('#xb-plat-xbox', 'Home')];
+    const want = ['true,xbox,xb-plat-xbox,is-xbox,xb-plat-xbox', 'true,xbox,xb-plat-xbox,is-xbox,xb-plat-xbox', 'true,ps5,xb-plat-ps5,is-ps5,xb-plat-ps5', 'true,xbox,xb-plat-xbox,is-xbox,xb-plat-xbox', 'true,ps5,xb-plat-ps5,is-ps5,xb-plat-ps5'];
+    const n = clicks.length, native = ['Enter', ' '].every(key=>X.key({key, target:Q('#xb-plat-ps5'), preventDefault() { throw new Error('Enter and Space are the button\'s own'); }}) === false)
+      && Q('#xb-plat-ps5').tagName === 'BUTTON' && Q('#xb-plat-ps5').attrs.type === 'button' && Q('#xb-plat-xbox').attrs['data-action'] === 'xbPlat';
+    const elsewhere = ['ArrowRight', 'ArrowLeft'].every(key=>X.key({key, target:Q('.steps') || Q('.sidebar'), preventDefault() { throw new Error('not the switch'); }}) === false);
+    let blockedClick = false; const shut = {disabled:true, getAttribute:()=>'false', focus() {}, click() { blockedClick = true; }}, sw = {querySelector:()=>shut};
+    const tgt = {closest:s=>s === '.xb-switch' ? sw : tgt}, held = X.key({key:'ArrowRight', target:tgt, preventDefault() {}}) === true && !blockedClick;
+    check(JSON.stringify(steps) === JSON.stringify(want) && n === 4 && clicks.join() === 'xb-plat-xbox,xb-plat-ps5,xb-plat-xbox,xb-plat-ps5' && native && elsewhere && held,
+      `Console switch (${query.includes('side') ? 'Astra XO\'s left part' : 'the page'}): Right / End choose Xbox and Left / Home PS5 as a click on that side, the focus goes along; the side already chosen: nothing more; Enter and Space stay the buttons' own; arrows elsewhere untouched; a switch shut while a task runs: nothing: ` + JSON.stringify({steps, clicks, native, elsewhere, held})); }
+  // ---- 5. never where Xbox cannot work: Mac and Linux (the engine has no Xbox part), the phone: the PS5 menu as before
+  { const none = [sh(''), sh('&xbox=1&phone=1')].map(h=>{ h.scenario('connect'); return !h.root.querySelector('.xb-switch') && !h.root.querySelector('.xb-thumb') && !h.root.querySelector('.xb-side') && !h.root.querySelector('#cp-again') && !!h.root.querySelector('[data-action="discover"]'); });
+    const mac = sh(''); mac.scenario('connect'); const stay = mac.sandbox.XboxFlow.key({key:'ArrowRight', target:mac.root.querySelector('[data-action="discover"]'), preventDefault() {}}) === false;
+    check(none.every(Boolean) && stay, 'Console switch: none on Mac and Linux (no Xbox part) or the phone; the PS5 menu as before, the arrows there untouched', none); }
+  console.log('PASS: 2.1.13 the console switch: near the top of the left menu (above the steps, Show the start screen under it, the same place for both consoles), a sliding thumb that follows the choice, Left / Right / Home / End, Enter and Space, pressed and hover looks, less movement, none on Mac/Linux/phone.');
+}
+// 2.1.12 Choose your console (ui/consolepick.js; the owner, 2026-12-19: "when my tool opens, to open very nice, very like Galaxy
+// style, PS5, Xbox. Choose your console like this"): the full-window start screen where Xbox can work (here the demo with its
+// Xbox, ?mock=1&xbox=1). Its files; when it opens by itself (Windows, the PC page, Remember off); a click or Enter chooses the
+// console the same way as the left menu's PS5 / Xbox switch; Remember my choice skips it next time and the switch still
+// switches (the saved choice follows); "Show the start screen" under the switch brings it back and turns Remember off; never on
+// Mac or Linux (no Xbox part), the phone or Astra XO's left part; less movement; a missing file or an error gives the page back;
+// its words in the 10 languages.
+async function consolePickChecks() {
+  const read = f => fs.readFileSync(path.join(here,f),'utf8'), bare = s => s.replace(/\/\*[\s\S]*?\*\//g,'').replace(/^\s*\/\/.*$/gm,'');
+  const deep = el => !el ? '' : (el.textContent || '') + ' ' + el.children.map(deep).join(' '), say = el => deep(el).replace(/\s+/g,' ').trim();
+  const cls = el => (el?.attrs.class || '').split(/\s+/), FILES = ['xbox.locales.js','xbox.js','consolepick.locales.js','consolepick.js'], LANGS = ['en','zh','zh-TW','ja','ko','es','pt-BR','de','fr','ru'];
+  const cph = (query = '&xbox=1', storage = new Map(), files = FILES) => createHarness(true, storage, false, query, false, [], files);
+  const scr = h => h.doc.body.querySelector('#cp');
+  const fire = (h, type, target, more = {}) => { const ev = {type, target, prevented:false, preventDefault() { ev.prevented = true; }, ...more}; for (const fn of scr(h)?.listeners[type] || []) fn(ev); return ev; };
+  // the page opened on Windows: consolepick.js runs again with a Windows browser, as before app.js's first state
+  const WIN = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0';
+  const onWindows = (h, search, more = {}) => { Object.assign(h.sandbox, more); h.sandbox.navigator.userAgent = WIN; h.sandbox.location.search = search;
+    new vm.Script(read('consolepick.js'),{filename:'consolepick.js'}).runInContext(h.sandbox); return h; };
+  const EN = cph('').sandbox.UI_COPY.en;
+  // ---- 1. the files: loaded after xbox.js and before app.js; no network, picture, handler or eval; calm; nothing of others' names
+  { const html = read('index.html'), js = bare(read('consolepick.js')), css = read('consolepick.css'), loc = read('consolepick.locales.js'), app = read('app.js'), at = f => html.indexOf(`<script defer src="${f}"></script>`);
+    check(at('consolepick.locales.js') > at('xbox.js') && at('consolepick.locales.js') < at('consolepick.js') && at('consolepick.js') < at('app.js') && html.includes('<link rel="stylesheet" href="consolepick.css">'),
+      'Choose your console: index.html loads its words and its script after xbox.js and before app.js, and its looks');
+    check(!/fetch\(|XMLHttpRequest|setInterval|<img|<image |https?:|\son[a-z]+="|eval\(|new Function|import\(/.test(js) && !/url\(|@import|https?:/i.test(css) && !/http/i.test(css + html),
+      'Choose your console: no network, picture, inline handler or eval of its own; its looks load nothing (stars and nebula are drawn)');
+    check(/^\.cp\{[^}]*position:fixed/m.test(css) && /requestAnimationFrame/.test(js) && /visibilitychange/.test(js) && /prefers-reduced-motion:reduce/.test(css) && /forced-colors:active/.test(css)
+      && !/font(-size)?:[^;}]*(?<![\d.])(\d|1[01])(\.\d+)?px/.test(css.replace(/\/\d+(\.\d+)?/g,'')),
+      'Choose your console: one fixed full-window screen; the stars on requestAnimationFrame, paused while the window is hidden; calm with less movement, forced colours, no text under 12 px');
+    check(![read('consolepick.js'), css, loc].some(s=>/Save Garage|NotHGM|LotteWS|customer/i.test(s)), 'Choose your console: none of Save Garage, NotHGM or LotteWS in its files, and never "customer"');
+    check((app.match(/\bsetTimeout\s*\(/g) || []).length === 1 && /window\.ConsolePick\?\.follow\(cpHost\(\)\)/.test(app) && /window\.ConsolePick\?\.action\(action, el, cpHost\(\)\)/.test(app) && /window\.ConsolePick\?\.link\(cpHost\(\)\)/.test(app)
+      && /pick:p=>\{ window\.XboxFlow\?\.action\('xbPlat', \{dataset:\{plat:p\}\}, xboxHost\(\)\); \}/.test(app),
+      'Choose your console: app.js hands it the page after each drawing, its link and its click, and a pick is the left menu switch\'s own xbPlat (app.js keeps its one setTimeout)'); }
+  // ---- 2. when it opens before the page draws: Windows, the PC page (not the phone page, not Astra XO's left part), Remember off
+  { const P = cph('').sandbox.ConsolePick, MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
+    const LIN = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36', DROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+    const e = (ua, search = '', more = {}) => P.early({ua, search, hostname:'127.0.0.1', remembered:false, ...more});
+    const yes = [e(WIN), e(WIN, '?part=main'), e(WIN, '?mock=1&xbox=1')], no = [e(MAC), e(LIN), e(DROID), e(WIN, '?phone=1'), e(WIN, '', {hostname:'192.168.1.50'}), e(WIN, '?part=side'), e(WIN, '?mock=1'), e(WIN, '', {remembered:true})];
+    check(yes.every(Boolean) && !no.some(Boolean), 'Choose your console: it opens before the page draws only on Windows, on the PC page (never the phone page or Astra XO\'s left part), with Remember off; the demo only with its Xbox', [yes, no]); }
+  // ---- 3. the demo with its Xbox: the screen is there at the start, over the page
+  { const h = cph(), el = scr(h), P = h.sandbox.ConsolePick, Q = s=>el?.querySelector(s), side = h.root.querySelector('#cp-again');
+    check(el && P.state().open && !P.state().ready && el.attrs.role === 'dialog' && el.attrs['aria-modal'] === 'true' && el.attrs['aria-labelledby'] === 'cp-title' && say(Q('#cp-title')) === EN.cpTitle && say(Q('#cp-sub')) === EN.cpSub
+      && say(Q('#cp-ps5-n')) === 'PS5' && say(Q('#cp-xbox-n')) === 'Xbox Series X|S' && say(Q('#cp-xbox-chip')) === EN.trialTag && say(Q('#cp-xbox-d')) === EN.cpXboxNote && /Windows/.test(EN.cpXboxNote) && say(Q('#cp-ps5-d')) === EN.cpPs5Note
+      && Q('#cp-ps5').attrs['aria-labelledby'] === 'cp-ps5-n' && Q('#cp-xbox').attrs['aria-labelledby'] === 'cp-xbox-n cp-xbox-chip' && Q('#cp-ps5').attrs.type === 'button'
+      && cls(Q('#cp-ps5')).includes('is-def') && !cls(Q('#cp-xbox')).includes('is-def') && !Q('.cp-last') && h.doc.activeElement === Q('#cp-ps5')
+      && Q('#cp-remember')?.attrs.type === 'checkbox' && !Q('#cp-remember').checked && say(Q('.cp-remember')).includes(EN.cpRemember) && say(Q('#cp-hint')) === EN.cpEnter.replace('{name}', 'PS5')
+      && Q('.cp-stars')?.tagName === 'CANVAS' && el.querySelectorAll('[aria-hidden="true"]').length >= 6 && h.root.inert === true && h.doc.documentElement.classList.contains('cp-on')
+      && h.root.querySelector('#screen-title') && say(side) === EN.cpAgain && side.closest('.sidebar') && !side.disabled,
+      'Choose your console: in the demo with its Xbox the start screen is there at the start, over the page (the page under it drawn and closed to the keyboard): the title, PS5 and Xbox Series X|S (Trial, Windows), the last choice glowing with the focus, Remember my choice off, Enter\'s hint; "Show the start screen" in the left menu'); }
+  // ---- 4. a click chooses the console: the same as the left menu's switch; the screen dissolves into the page and is gone
+  { const a = cph(), b = cph(), el = scr(a), bl = scr(b), P = a.sandbox.ConsolePick;
+    const early = fire(a, 'click', el.querySelector('#cp-xbox .cp-name'));    // the card is not there yet: the click only skips the opening
+    const skipped = early.prevented && P.state().open && P.state().ready && cls(el).includes('cp-skip') && a.storage.get('axo.platform') === undefined;
+    a.advance(3000); const n = a.timeouts.length;
+    fire(a, 'click', el.querySelector('#cp-xbox .cp-name'));
+    b.click('#xb-plat-xbox');    // the left menu's switch (in Astra XO it stays usable in the left part): that is the choice too
+    const same = h => [h.storage.get('axo.platform'), JSON.stringify(h.sandbox.XboxFlow.state()), say(h.root.querySelector('#screen-title')), h.root.querySelector('#xb-plat-xbox')?.attrs['aria-pressed'], h.root.querySelector('#xb-plat-ps5')?.attrs['aria-pressed']];
+    check(skipped && JSON.stringify(same(a)) === JSON.stringify(same(b)) && same(a)[0] === 'xbox' && same(a)[2] === a.sandbox.UI_COPY.en.xbConnectTitle && same(a)[3] === 'true' && !b.sandbox.ConsolePick.state().open && cls(bl).includes('cp-out'),
+      'Choose your console: a click before the cards are there only skips the opening; a click on Xbox chooses it exactly as the left menu\'s switch does (the same saved choice, Xbox state and page); the switch used meanwhile closes the screen too', [skipped, same(a), same(b)]);
+    const gone = el.attrs['aria-hidden'] === 'true' && el.inert === true && cls(el).includes('cp-out') && el.attrs['data-picked'] === 'xbox' && cls(el.querySelector('#cp-xbox')).includes('is-picked') && !P.state().open && P.state().picked === 'xbox'
+      && a.root.inert === false && !a.doc.documentElement.classList.contains('cp-on') && a.doc.activeElement?.id === 'screen-title' && a.storage.get('axo.consolepick.remember') === '0';
+    a.timeouts.slice(n).forEach(x=>x.fn());
+    check(gone && !scr(a), 'Choose your console: then the chosen card pulses, the screen dissolves (the page gets the keyboard back at once, the focus on its title) and after its fade it is gone; Remember stays off', gone); }
+  // ---- 5. the keyboard: the first key skips the opening, the arrows go from card to card, Tab stays in the screen, Enter starts
+  { const st = new Map([['axo.platform','xbox']]), h = cph('&xbox=1', st), el = scr(h), P = h.sandbox.ConsolePick, Q = s=>el.querySelector(s), A = () => h.doc.activeElement;
+    const def = cls(Q('#cp-xbox')).includes('is-def') && !cls(Q('#cp-ps5')).includes('is-def') && say(Q('#cp-xbox-last')) === EN.cpLast && Q('#cp-xbox').attrs['aria-describedby'] === 'cp-xbox-d cp-xbox-last' && say(Q('#cp-hint')) === EN.cpEnter.replace('{name}', 'Xbox') && A() === Q('#cp-xbox');
+    const k1 = fire(h, 'keydown', Q('#cp-xbox'), {key:'Enter'}), skipped = k1.prevented && P.state().open && P.state().ready;
+    fire(h, 'keydown', Q('#cp-xbox'), {key:'ArrowRight'}); const moved = A() === Q('#cp-ps5');
+    fire(h, 'keydown', Q('#cp-ps5'), {key:'ArrowLeft'}); const back = A() === Q('#cp-xbox');
+    Q('#cp-remember').focus(); fire(h, 'keydown', Q('#cp-remember'), {key:'Tab'}); const round = A() === Q('#cp-ps5');
+    fire(h, 'keydown', Q('#cp-ps5'), {key:'Tab', shiftKey:true}); const round2 = A() === Q('#cp-remember');
+    fire(h, 'keydown', Q('#cp-remember'), {key:'Enter'});    // Enter, not on a card: the glowing one, the last choice
+    const xb = !P.state().open && P.state().picked === 'xbox' && st.get('axo.platform') === 'xbox' && say(h.root.querySelector('#screen-title')) === h.sandbox.UI_COPY.en.xbConnectTitle;
+    const g = cph(), gq = s=>scr(g).querySelector(s); g.advance(3000);
+    fire(g, 'keydown', gq('#cp-xbox'), {key:'Enter'});    // the opening has played: Enter on a card starts that card
+    const xb2 = !g.sandbox.ConsolePick.state().open && g.storage.get('axo.platform') === 'xbox';
+    const e = cph(), eq = s=>scr(e).querySelector(s); e.advance(3000); fire(e, 'keydown', eq('#cp-xbox'), {key:'Escape'});
+    const esc = !e.sandbox.ConsolePick.state().open && e.storage.get('axo.platform') === 'ps5' && !!e.root.querySelector('[data-action="patch"]');
+    check(def && skipped && moved && back && round && round2 && xb && xb2 && esc,
+      'Choose your console: the last choice glows (Last used) with the focus; the first key only skips the opening; the arrows go from card to card; Tab stays in the screen; Enter starts the focused card or else the glowing one; Escape starts the glowing one', [def, skipped, moved, back, round, round2, xb, xb2, esc]); }
+  // ---- 6. Remember my choice: next time no screen, straight in; the switch still switches and the choice follows; the link brings it back
+  { const st = new Map(), h = cph('&xbox=1', st), Q = s=>scr(h).querySelector(s);
+    h.advance(3000); Q('#cp-remember').checked = true; fire(h, 'click', Q('#cp-xbox'));
+    const kept = st.get('axo.consolepick.remember') === '1' && st.get('axo.platform') === 'xbox';
+    const next = cph('&xbox=1', st);
+    const straight = !scr(next) && !next.sandbox.ConsolePick.state().shown && say(next.root.querySelector('#screen-title')) === EN.xbConnectTitle && next.root.inert !== true && !next.doc.documentElement.classList.contains('cp-on');
+    next.click('#xb-plat-ps5');
+    const follows = st.get('axo.platform') === 'ps5' && st.get('axo.consolepick.remember') === '1';
+    const third = cph('&xbox=1', st), link = third.root.querySelector('#cp-again');
+    const ps5 = !scr(third) && third.root.querySelector('#xb-plat-ps5')?.attrs['aria-pressed'] === 'true' && say(link) === EN.cpAgain && link.attrs['data-action'] === 'cpAgain';
+    third.click('#cp-again'); const again = scr(third);
+    const open = !!again && third.sandbox.ConsolePick.state().open && st.get('axo.consolepick.remember') === '0' && !again.querySelector('#cp-remember').checked && cls(again.querySelector('#cp-ps5')).includes('is-def') && !!again.querySelector('#cp-ps5-last') && third.root.inert === true;
+    const fourth = cph('&xbox=1', st);
+    check(kept && straight && follows && ps5 && open && !!scr(fourth) && fourth.sandbox.ConsolePick.state().open,
+      'Choose your console: Remember my choice keeps the console and the next start goes straight in with it; the left menu\'s switch still switches (the saved choice follows); "Show the start screen" opens it again at once with Remember off, so it comes by itself again next time', [kept, straight, follows, ps5, open]); }
+  // ---- 7. never where Xbox cannot work: Mac and Linux (the engine has no Xbox part), the phone, Astra XO's left part; nor without its parts
+  { const none = [cph(''), cph('&xbox=1&phone=1'), cph('&xbox=1', new Map(), ['consolepick.locales.js','consolepick.js']), cph('&xbox=1', new Map(), ['xbox.locales.js','xbox.js','consolepick.js'])]
+      .map(h=>!scr(h) && !h.sandbox.ConsolePick.state().shown && !h.root.querySelector('#cp-again') && h.root.inert !== true && !!h.root.querySelector('#screen-title'));
+    const st = new Map(), side = cph('&xbox=1&part=side', st), main = cph('&xbox=1&part=main', st);
+    const sideNow = !scr(side) && !side.sandbox.ConsolePick.state().shown && !!side.root.querySelector('#cp-again') && side.root.querySelector('#xb-plat-ps5')?.attrs['aria-pressed'] === 'true';
+    main.advance(3000); fire(main, 'click', scr(main).querySelector('#cp-xbox'));
+    side.language('en');    // the left part draws again (Astra XO: the main part asks it to)
+    const sideAfter = side.root.querySelector('#xb-plat-xbox')?.attrs['aria-pressed'] === 'true' && !main.root.querySelector('#cp-again');
+    check(none.every(Boolean) && sideNow && sideAfter,
+      'Choose your console: none on Mac and Linux (no Xbox part), on the phone, without xbox.js or without its words; in Astra XO\'s two parts only the main part has it, and the left part\'s switch shows the console chosen there (with Show the start screen under it)', [none, sideNow, sideAfter]); }
+  // ---- 8. opened before the first state, on Windows: where the engine has no Xbox part it goes again at once (nothing chosen)
+  { const h = onWindows(cph(''), '?mock=1&xbox=1'), P = h.sandbox.ConsolePick, was = !!scr(h) && P.state().open;
+    h.sandbox.location.search = '?mock=1'; h.scenario('connect');
+    check(was && !P.state().open && cls(scr(h)).includes('cp-quiet') && h.root.inert === false && !!h.root.querySelector('[data-action="discover"]') && h.storage.get('axo.platform') === undefined,
+      'Choose your console: opened on Windows before the page\'s first state, it goes again at once where that state has no Xbox part; the PS5 page as ever'); }
+  // ---- 9. less movement: a plain fade, ready at once (Enter starts right away); safe: no looks, an error, or no app.js never block the page
+  { const calm = onWindows(cph(''), '?mock=1&xbox=1', {matchMedia:q=>({matches:/reduce/.test(q)})}), P = calm.sandbox.ConsolePick, el = scr(calm);
+    const still = cls(el).includes('cp-calm') && P.state().calm && P.state().ready;
+    fire(calm, 'keydown', el.querySelector('#cp-ps5'), {key:'Enter'});
+    const at = !P.state().open && calm.storage.get('axo.platform') === 'ps5' && calm.root.inert === false;
+    check(still && at, 'Choose your console: with less movement wanted it only fades in, the cards are ready at once and Enter starts right away', [still, at]);
+    const flat = onWindows(cph(''), '?mock=1&xbox=1', {getComputedStyle:()=>({position:'static'})});
+    const noLooks = !scr(flat) && !flat.sandbox.ConsolePick.state().open && flat.root.inert !== true;
+    const err = cph(), EP = err.sandbox.ConsolePick, wasOpen = EP.state().open;
+    const fail = () => { throw new Error('a failing page'); }; EP.follow({state:fail, lang:fail, running:fail, pending:fail, pick:fail});
+    const given = wasOpen && !EP.state().open && !scr(err) && err.root.inert === false && !err.doc.documentElement.classList.contains('cp-on');
+    const lone = onWindows(cph(''), '?mock=1&xbox=1'), LP = lone.sandbox.ConsolePick;   // its own copy, before app.js gave it the page
+    lone.advance(3000); fire(lone, 'click', scr(lone).querySelector('#cp-xbox'));
+    const kept = !LP.state().open && lone.storage.get('axo.platform') === 'xbox' && lone.sandbox.XboxFlow.state().plat === 'xbox' && lone.root.inert === false;
+    check(noLooks && given && kept, 'Choose your console: its looks not loaded: it does not open; an error: the page is given back at once; before app.js is there a click still keeps the choice for the page', [noLooks, given, kept]); }
+  // ---- 10. its words in the 10 languages: all there, translated, the same {marks}; the screen and the link follow the page's language
+  { const h = cph(), UI = h.sandbox.UI_COPY, keys = Object.keys(UI.en).filter(k=>/^cp[A-Z]/.test(k)), marks = s => (String(s).match(/\{\w+\}/g) || []).sort().join(), bad = [], off = [];
+    for (const l of LANGS) for (const k of keys) { const v = UI[l]?.[k]; if (typeof v !== 'string' || !v.trim() || /undefined|\bnull\b|NaN/.test(v) || marks(v) !== marks(UI.en[k]) || (l !== 'en' && v === UI.en[k]) || /Save Garage|NotHGM|LotteWS|customer/i.test(v)) bad.push(l + ':' + k); }
+    const el = scr(h), Q = s=>el.querySelector(s);
+    for (const l of LANGS) { h.language(l); const T = UI[l];
+      if (!(say(Q('#cp-title')) === T.cpTitle && say(Q('#cp-sub')) === T.cpSub && say(Q('#cp-ps5-d')) === T.cpPs5Note && say(Q('#cp-xbox-d')) === T.cpXboxNote && say(Q('.cp-remember b')) === T.cpRemember
+        && say(Q('.cp-remember small')) === T.cpRememberD && say(Q('#cp-hint')) === T.cpEnter.replace('{name}', 'PS5') && say(Q('.cp-skiphint')) === T.cpSkip && say(Q('#cp-xbox-chip')) === T.trialTag
+        && el.attrs.lang === h.sandbox.UI_LANGUAGES[l].locale && say(h.root.querySelector('#cp-again')) === T.cpAgain)) off.push(l); }
+    const lastWord = (() => { const s = new Map([['axo.platform','ps5'],['gta6-save-editor.language','de']]), x = cph('&xbox=1', s); return say(scr(x).querySelector('#cp-ps5-last')) === UI.de.cpLast; })();
+    check(keys.length === 10 && !bad.length && !off.length && lastWord, `Choose your console: its ${keys.length} words in 10 languages, translated, with the same {marks}; the screen and the link change with the page's language: ` + [...bad, ...off].slice(0, 12).join(' ')); }
+  // ---- 11. 2.1.13 the cinematic opening (the owner: "cinematic, go all in for it ... 3.5 ... not too long"): its parts in the files,
+  // everything of it there by 3.5 s and the cards clickable by then, a click or any key skips it at once, choosing goes in about
+  // 0.5 s, less movement: a 0.4 s fade
+  { const css = read('consolepick.css'), js = bare(read('consolepick.js'));
+    const anim = sel => { const m = new RegExp('^' + sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\{[^}]*?animation:(cp\\w+) ([\\d.]+)s ([\\d.]+|var\\(--cp-d\\))s?', 'm').exec(css); return m ? [m[1], +m[2], m[3]] : null; };
+    const dees = [...css.matchAll(/--cp-d:([\d.]+)s/g)].map(m=>+m[1]), ends = {};
+    for (const sel of ['.cp-brand', '.cp-wm', '.cp-brand-sub', '.cp-title', '.cp-sub', '.cp-slot', '.cp-foot']) { const a = anim(sel); ends[sel] = a ? a[1] + (a[2].startsWith('var') ? Math.max(...dees) : +a[2]) : NaN; }
+    const last = Math.max(...Object.values(ends));
+    check(Object.values(ends).every(Number.isFinite) && dees.length === 2 && last <= 3.5 && last >= 3.1,
+      'Choose your console 2.1.13: the name, the title, the cards and the tick are all in by 3.5 s (the cinematic opening stays short): ' + JSON.stringify(ends));
+    check(/\.cp-streak\{/.test(css) && /\.cp-band\{/.test(css) && /\.cp-halo\{/.test(css) && /\.cp-ghost/.test(css) && /\.cp-grain\{[^}]*var\(--cp-noise/.test(css) && /\.cp-vignette\{/.test(css)
+      && /\.cp-world\{[^}]*animation:cpShake/.test(css) && /@keyframes cpFly\{from\{[^}]*translate3d\([^)]*-\d+px\)[^}]*blur\(/.test(css) && /\.cp-ca-r\{/.test(css) && /\.cp-ca-b\{/.test(css)
+      && /@keyframes cpTrack\{from\{[^}]*letter-spacing/.test(css) && /@keyframes cpEdge/.test(css) && /\.cp\.cp-out\{[^}]*animation:cpOut \.4\d?s \.1\d?s/.test(css) && /\.cp\.cp-out \.cp-burst\{[^}]*animation:cpBurst \.5s/.test(css),
+      'Choose your console 2.1.13: the opening\'s parts are there: the anamorphic flare (streak, band, ring, ghosts), film grain and vignette, the camera shake, the name\'s colour fringe and its letters tracking in, the cards flying in from depth (blur to sharp) with a light along their edge; choosing: a burst and the screen gone in about 0.5 s');
+    check(/getImageData/.test(js) && /MAX_STARS = 600/.test(js) && /MAX_PARTS = 900/.test(js) && /pts\.slice\(0, MAX_PARTS\)/.test(js) && /Math\.min\(MAX_STARS,/.test(js) && /devicePixelRatio \|\| 1, 1\.5/.test(js)
+      && /globalCompositeOperation = 'lighter'/.test(js) && (js.match(/getContext\?\.\('2d'\)/g) || []).length === 3 && /visibilitychange/.test(js) && !/<canvas[^>]*>[\s\S]*<canvas/.test(js.replace(/createElement\('canvas'\)/g, '')),
+      'Choose your console 2.1.13: one canvas on the screen draws the stars and the particles that form the name (read from its letters), with capped numbers and a capped pixel ratio, paused while hidden (two small canvases only make the noise tile and the letters once)');
+    check(/\.cp\.cp-calm\{animation:cpFadeIn \.4s/.test(css) && /\.cp\.cp-calm\.cp-out,\.cp\.cp-calm\.cp-quiet\{animation:cpFadeOut \.4s/.test(css) && /@media \(prefers-reduced-motion:reduce\)\{\s*\.cp\{animation:cpFadeIn \.4s/.test(css)
+      && /\.cp\.cp-calm \.cp-ignite,\.cp\.cp-calm \.cp-grain/.test(css),
+      'Choose your console 2.1.13: less movement wanted: a 0.4 s fade in and out, no flare, no grain, nothing flying');
+    const P0 = cph().sandbox.ConsolePick.state();
+    check(P0.intro >= 3200 && P0.intro <= 3500 && P0.cardAt.ps5 <= 3500 && P0.cardAt.xbox <= 3500 && P0.cardAt.ps5 < P0.cardAt.xbox, 'Choose your console 2.1.13: the opening lasts 3.2 to 3.5 s and the cards are clickable by 3.5 s, PS5 first', P0); }
+  { const a = cph(), P = a.sandbox.ConsolePick, Q = s=>scr(a).querySelector(s);
+    a.advance(2000); const half = fire(a, 'click', Q('#cp-ps5')), skippedOnly = half.prevented && P.state().open && P.state().skip && !P.state().picked;   // at 2 s the cards are not there yet: the click skips
+    const b = cph(), PB = b.sandbox.ConsolePick; b.advance(3100); const notYet = !PB.state().ready; fire(b, 'click', scr(b).querySelector('#cp-xbox'));
+    const at31 = notYet && !PB.state().open && PB.state().picked === 'xbox' && b.storage.get('axo.platform') === 'xbox';   // at 3.1 s both cards are there: a click chooses
+    const c = cph(), PC = c.sandbox.ConsolePick; c.advance(3500); const allIn = PC.state().ready && !PC.state().skip && PC.state().open;
+    const keys = ['a', ' ', 'Shift', 'ArrowDown'].map(key => { const h = cph(), HP = h.sandbox.ConsolePick; h.advance(400); const e = fire(h, 'keydown', scr(h).querySelector('#cp-ps5'), {key});
+      return e.prevented && HP.state().skip && HP.state().ready && HP.state().open && !HP.state().picked && cls(scr(h)).includes('cp-skip'); });
+    const d = cph(), PD = d.sandbox.ConsolePick; d.advance(700); fire(d, 'click', scr(d)); const clickSkip = PD.state().skip && PD.state().open;
+    fire(d, 'keydown', scr(d).querySelector('#cp-ps5'), {key:'Enter'}); const thenEnter = !PD.state().open && PD.state().picked === 'ps5';
+    const e = cph(), PE = e.sandbox.ConsolePick; e.advance(3000); const n = e.timeouts.length; fire(e, 'click', scr(e).querySelector('#cp-xbox'));
+    const quick = !PE.state().open && e.timeouts.slice(n).some(x=>x.ms <= 900); e.timeouts.slice(n).forEach(x=>x.fn()); const goneSoon = quick && !scr(e);
+    check(skippedOnly && at31 && allIn && keys.every(Boolean) && clickSkip && thenEnter && goneSoon,
+      'Choose your console 2.1.13: at 2 s a click only skips the opening; at 3.1 s a click on a card chooses it; at 3.5 s all of it is there; any key or a click skips it at once (then Enter starts); after a choice the screen is gone in under 0.9 s', [skippedOnly, at31, allIn, keys, clickSkip, thenEnter, goneSoon]); }
+  console.log('PASS: 2.1.12 Choose your console: the start screen where Xbox can work (the opening, the cards, a click and Enter choose as the left menu\'s switch does), Remember my choice, Show the start screen, never on Mac/Linux/phone/the left part, less movement, safe when a part is missing, 10 languages.');
 }

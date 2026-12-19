@@ -70,6 +70,10 @@ try:
 except ImportError:
     ipv6 = None
 try:
+    import lan_access                     # 2.1.11: Allow local network access (Windows): the PS5 may reach this editor until it closes
+except ImportError:
+    lan_access = None
+try:
     import stage3d                        # 2026-12-10 Trial: Outfit studio's 3D stage, Save Garage's models (engine/stage3d.py)
 except ImportError:
     stage3d = None
@@ -101,7 +105,7 @@ if community is not None and not MAC:
     community.REMEMBER_FILE = DATA / 'community_login.bin'     # 0.7.7b: the free edition remembers its sign-in (DPAPI)
 # GarlicTransfer（Electron）的用户数据目录
 GT_DIR = Path.home() / 'Library' / 'Application Support' / 'garlic-transfer' if MAC else Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
-VERSION = '2.1.12'
+VERSION = '2.1.13'
 PORT = int(os.environ.get('GSE_PORT', '46606'))
 if LINUX:      # 2026-12-10: where GarlicTransfer (Electron) keeps its data on Linux; the GT_DIR line above is Windows and macOS
     _xdg = os.environ.get('XDG_CONFIG_HOME') or ''     # 2026-12-12: a relative one counts as unset (XDG: it is not valid)
@@ -1503,16 +1507,24 @@ def use_console(c):
         raise Fail('console_not_found', 'the console answer named a folder outside the data folder')
     tz_guess_view(c.get('hostId'))     # 2026-12-12 review: the PS5's time zone worked out beside the work below, so the page's first state has it
     with LOCK:
+        # 2.1.11 review: a My saves copy of this very PS5 that is open now (edited with no PS5, then Connect my PS5) stays
+        # open as it is, prepared edits and all, so it is sent without doing them again; any other session closes as before
+        mine = mysaves.held(sys.modules[__name__], c['hostId']) if mysaves is not None else None
+        keep = {k: STATE.get(k) for k in ('session', 'slots', 'readyToUpload', 'user', 'entryId', 'title', 'accounts')} if mine else None
         STATE['console'] = {'host': c['host'], 'name': c['name'], 'hostId': c['hostId'], 'firmware': c['firmware'],
                             'ps5Pro': bool(console_settings(c['hostId']).get('ps5Pro'))}
         STATE.update(session=None, slots=[], readyToUpload=False, user=None, entryId=None, accounts=[], exportDir=None)
         if JOB['status'] != 'running':      # a finished job belongs to the previous console
             JOB.update(kind=None, status='idle', stage=None, needPower=False, progress=None, error=None, hint=None, waitUntil=None, log=[], choice=None)
         refresh_paired()
-        try:
-            restore_session()
-        except Exception as e:
-            log('restore skipped: %r' % e)
+        if keep:
+            STATE.update(keep)
+            log('My saves (Trial): your copy %s stays open for this PS5' % Path(keep['session']).name)
+        else:
+            try:
+                restore_session()
+            except Exception as e:
+                log('restore skipped: %r' % e)
         (DATA / 'last_console.json').write_text(json.dumps({'host': c['host']}), 'utf-8')
 
 
@@ -1535,6 +1547,9 @@ def auto_connect(tries=4, wait=5):
             with LOCK:
                 if STATE['console'] or JOB['status'] == 'running' or xbox_open():
                     return
+                if STATE.get('session') and not (mysaves is not None and mysaves.held(sys.modules[__name__], c['hostId'])):
+                    log('%s answers; a save is open, so it is not connected now (Connect picks it)' % c['name'])
+                    return                  # 2.1.11 review: a save opened with no PS5 (of another PS5) is never closed for it
                 use_console(c)
             log('reconnected to %s' % c['name'])
             return
@@ -2041,6 +2056,11 @@ def xbox_status():
 
 # The PS5's own steps and Save Swap (it keeps the PS5 user's own save, sce_sys and all) wait while the Xbox saves are open:
 # the page leaves them first (action 'leave'). Edits, Inspect save and Save Doctor work on the Xbox saves as on a PS5's.
+# 2.1.11: the routes that talk to the PS5 or use its folder (console_dir): refused with no PS5 chosen (no_console). Every
+# other route works on what is on this PC (a save may be edited with no PS5: Edit a save, My saves)
+NEED_PS5 = {'/api/choose_account', '/api/ps5pro', '/api/ipv6_on', '/api/pair', '/api/download', '/api/refresh_users',
+            '/api/forget_account', '/api/account', '/api/test_mode', '/api/upload', '/api/upload_only', '/api/sg_ready',
+            '/api/sg_own', '/api/sg_slot'}
 XBOX_PS5_ONLY = {'/api/discover', '/api/console', '/api/pair', '/api/download', '/api/refresh_users', '/api/choose_account',
                  '/api/account', '/api/forget_account', '/api/upload', '/api/upload_only', '/api/sg_ready', '/api/sg_own',
                  '/api/sg_slot', '/api/test_mode', '/api/ps5pro', '/api/swap', '/api/swap_many', '/api/swap_folder',
@@ -2655,9 +2675,7 @@ def job_patch(slot_file, changes, oe=None, pocket=None, completion=None, trophie
     if slot_file == LIBEDIT_FILE:       # library editor: edits a library save into a new library copy, no upload
         if oe or pocket or completion or trophies or tattoos or barber or npcwear or maskwheel or parts or takeout or radio or player or npcdress:   # these parts are for a PS5 user's own save: refused, never dropped
             raise Fail('bad_request')
-        if not OWNER_BUILD:
-            raise Fail('bad_slot')
-        slot = STATE.get('libedit')
+        slot = STATE.get('libedit')                 # 2.1.11: every build (a users' one: a new copy only, see _patch_one)
         if not slot:
             raise Fail('bad_slot')
         pol = policy_now(test=False)    # released items only: the copy can go to any PS5 user by Save Swap later
@@ -2887,16 +2905,19 @@ def _patch_one(slot, changes, pol=None, oe=None, pocket=None, completion=None, t
     data, lp_n, lp_keep = _parts_apply(data, parts, raw, slot, barber)   # 1.2.7: parts of other characters (engine/look_parts.py), Trial
     data, rd_n = _radio_apply(data, radio)   # 1.2.7: the radio's two locked sources of music and the story's songs, Trial
     data, pw_n = _player_apply(data, player)    # 1.2.7: Player & World (Trial), engine/player_world.py; before the trophies
+    npcwear, legs = _legs_wants(npcwear, changes, slot, raw)   # 2.1.11 THE LEGS: the Body editor's layers, his kept sliders
     held = _look_hold(data) if npcwear else {}   # 2.1.8: Save Garage's guard around a part that writes the outfit worn and is no look part
-    data, nw_n = _npcwear_apply(data, npcwear, pol)   # 2026-12-16: clothes of characters with their drawing data (VIce Studio's way), Trial
+    data, nw_n, nw_room, nw_legs = _npcwear_apply(data, npcwear, pol)   # 2026-12-16: clothes of characters with their drawing data (VIce Studio's way), Trial
     data = _look_keep(data, held)
     data, mw_n = _maskwheel_apply(data, maskwheel)   # 2026-12-16: mascot heads and masks on the item wheel, Trial
     data, tr_n = _trophies_apply(data, trophies)   # 2026-12-10: trophies by name, Trial; last, so what is done already stays
+    # 2.1.11 THE LEGS: Jason's own legs back once he no longer wears long NPC pants (not when the Body editor sets his sliders now)
+    data, lg_n, lg_how = (data, 0, None) if legs['body'] else _legs_after(raw, data, legs['mine'])
     if not plog and not oe_n and not pk_n and not cp_n and not tr_n and not tt_n and not bb_n and not lp_n and not to_n and not rd_n and not pw_n and not nw_n and not mw_n and not nd_n:
         if tt_why:                       # only the tattoo set was asked for, and none of it fits: say why
             raise Fail('tattoo_refused', 'Tattoo set: %s.' % '; '.join(tt_why))
         raise Fail('no_change')
-    if oe_n or pk_n or cp_n or tr_n or tt_n or bb_n or lp_n or to_n or rd_n or pw_n or nw_n or mw_n or nd_n or _list_tattoos(todo):      # the tattoo set writes looks too since 2026-12-14
+    if oe_n or pk_n or cp_n or tr_n or tt_n or bb_n or lp_n or to_n or rd_n or pw_n or nw_n or mw_n or nd_n or lg_n or _list_tattoos(todo):      # the tattoo set writes looks too since 2026-12-14
         _check_size(slot, data)
     # 0.6.2 (the owner: "how can I know which car is added"): cars left out because the save already has them (or they were
     # picked twice); the Upload step names them. Each Prepare starts from the save as downloaded, so the list is this one's.
@@ -2929,11 +2950,17 @@ def _patch_one(slot, changes, pol=None, oe=None, pocket=None, completion=None, t
                     % (x['who'].capitalize(), 'her' if x['who'] == 'lucia' else 'his'))
             else:
                 log('Character Swap (Trial): the hairstyle bought for %s could not be put back. The barber has it.' % x['who'].capitalize())
+        if isinstance(x, dict) and x.get('what') == 'characters' and x.get('lostBeard'):     # 2.1.9: and Jason's kept beard row
+            log('Character Swap (Trial): the beard bought for %s could not be put back. The barber has it.' % x['who'].capitalize())
     with LOCK:
         if skipped:
             slot['skipped'] = skipped
         else:
             slot.pop('skipped', None)
+        if nw_room:                     # 2.1.11: NPC clothes taken out to make room; the Upload step names them
+            slot['madeRoom'] = nw_room
+        else:
+            slot.pop('madeRoom', None)
     if any(isinstance(c, dict) and SRC_KIND.get(c.get('src')) for c in changes):
         _check_size(slot, data)         # 0.4.0 edits only: an edit with nothing new runs exactly as in 0.3.3
         _log_items(raw, data, changes, pol)
@@ -2946,7 +2973,10 @@ def _patch_one(slot, changes, pol=None, oe=None, pocket=None, completion=None, t
             for c in todo if int(c['newValue']) != c['value'] or c.get('repair') is True]     # todo: what was written after the Completion picks
     # repair (2026-12-11, engine/bank.py): the bank's money moved to where shops spend it; the amount may be the same
     if slot.get('file') == LIBEDIT_FILE and slot.get('library'):
-        if slot['library'].get('mode') == 'new':
+        # 2.1.11: a users' build never saves over the file; review: nor does a save opened from My saves, nor one that is a
+        # download's own file on this PC (a kept save of My saves reads it: _libedit_in_sessions), in any build
+        if slot['library'].get('mode') == 'new' or not OWNER_BUILD or slot['library'].get('mysaves') \
+                or _libedit_in_sessions(Path(slot['dir']) / slot['inner']):
             _libedit_save(slot, data, done, pol)
         else:
             _libedit_overwrite(slot, data, done, pol)
@@ -2959,6 +2989,10 @@ def _patch_one(slot, changes, pol=None, oe=None, pocket=None, completion=None, t
         who = [own_looks.characters.NAME[i] for i, x in own if 'records' in x]
         if who:
             log('Character Swap (Trial): the own look of %s is kept on this PC' % ' and '.join(who))
+    try:                                 # 2.1.11 THE LEGS: his own sliders kept on this PC before the save goes up
+        _legs_kept_update(slot, legs, nw_legs, lg_how)
+    except OSError as e:
+        raise Fail('look_not_kept', type(e).__name__)
     if lp_keep:                          # 1.2.7 parts: the way back kept on this PC before the save goes up
         try:
             lp_keep()
@@ -3720,9 +3754,11 @@ def npcwear_read(slot_file):
 
 
 def _npcwear_apply(data, wants, pol=None):
-    """(new bytes, number of pieces put on) for the Prepare's 'npcWear'; logs each character's pieces."""
+    """(new bytes, number of pieces put on, [the pieces taken out to make room], THE LEGS: Jason's log entry or None) for
+    the Prepare's 'npcWear'; logs each character's pieces. 2.1.11 ROOM: a piece whose place for drawing data a new one took
+    went out of the wardrobe too."""
     if not wants:
-        return data, 0
+        return data, 0, [], None
     import npcwear
     try:
         out, done = npcwear.apply(data, wants, items_max=money_policy(pol).get('items_max_new'))
@@ -3731,12 +3767,134 @@ def _npcwear_apply(data, wants, pol=None):
         who = e.detail.capitalize() if e.detail in npcwear.WHO else 'The character'
         raise Fail('npcwear_refused', 'NPC clothes: %s%s.' % (NPCWEAR_SAY.get(e.code, e.code).replace('{who}', who), ' (%s)' % name if name else ''))
     for x in done:
-        log('NPC clothes (Trial): %s: %s' % (x['who'].capitalize(), ', '.join(
-            '%s %s' % (p['name'], p['kit'].upper()) for p in x['pieces'])))
+        if x['pieces']:
+            log('NPC clothes (Trial): %s: %s' % (x['who'].capitalize(), ', '.join(
+                '%s %s' % (p['name'], p['kit'].upper()) for p in x['pieces'])))
+        _legs_say(x)
         if x.get('saved'):
             log('NPC clothes: %s wore a saved outfit. It is now the outfit %s has on, with the new pieces; the saved '
                 'outfit in the wardrobe did not change.' % (x['who'].capitalize(), 'she' if x['who'] == 'lucia' else 'he'))
-    return out, sum(len(x['pieces']) for x in done)
+        for p in x['pieces']:
+            if p.get('over'):
+                log('NPC clothes: made room on %s: %s taken out. Put it on here again any time.' % (x['who'].capitalize(), p['overName']))
+    return (out, sum(len(x['pieces']) + (x.get('legs') in ('slim', 'own')) for x in done),
+            [p['overName'] for x in done for p in x['pieces'] if p.get('over')], next((x for x in done if x.get('legs')), None))
+
+
+def _legs_say(x):
+    """2.1.11 THE LEGS (engine/npcwear.py): what happened to Jason's legs, in the log (his own sliders it replaced named)."""
+    if x.get('legs') == 'slim':
+        log("NPC clothes (Trial): Jason's legs get slightly slimmer so skin doesn't show through (%d body sliders)." % len(x.get('legsLayers') or ()))
+        if x.get('legsReplaced'):
+            log("NPC clothes: his own body sliders %s are kept on this PC; they come back with his own legs."
+                % ', '.join(_slider_words(k) for k in sorted(x['legsReplaced'].values())))
+    elif x.get('legs') == 'own':
+        log('NPC clothes (Trial): Jason has his own legs back (%d body sliders).' % len(x.get('legsLayers') or ()))
+    elif x.get('legs') == 'kept':
+        log("NPC clothes: Jason's legs stay as they are (%s)." % {
+            'look': 'a look of Character Swap is on', 'body': 'his body sliders differ between his look records'}.get(
+            x.get('legsWhy'), 'his look could not be read'))
+
+
+def _slider_words(kit):
+    """'Weight: thigh +0.5' for a body slider kit (the Body editor's table)."""
+    import npcwear
+    layer, v = npcwear.sliders().get(kit, ('', 0.0))
+    name = next((s['name'] for s in npcwear.BS.DATA['sliders'] if s['id'] == layer), kit)
+    return '%s %+.1f' % (name, v)
+
+
+# 2.1.11 THE LEGS' KEPT SLIDERS (review of e52a7d5): Jason's own body sliders that the slimmer legs took the place of are kept
+# on this PC, one small file per save account (DATA / 'legs_kept' / <account>.json = {"v": 1, "copies": [{"slot", "game",
+# "mine": {layer: kit}, "at"}]}), one copy per slot and game (characters.game: Save Swap can put another game into the slot,
+# as own_looks.py says), so that his own legs back gives them back exactly; it goes once they are back.
+LEGS_KEPT = 'legs_kept'
+
+
+def _legs_file(account):
+    return DATA / LEGS_KEPT / ('%s.json' % re.sub(r'[^0-9A-Za-z_-]', '_', str(account or 'unknown'))[:64])
+
+
+def _legs_game(b):
+    """The game the save is of (characters.read's 'game' for Jason), or None."""
+    try:
+        import characters
+        return ({x['inv']: x for x in characters.read(b)}.get(1) or {}).get('game')
+    except Exception:  # noqa: BLE001 - no game: nothing is kept or found
+        return None
+
+
+def _legs_copies(account):
+    try:
+        d = json.loads(_legs_file(account).read_text('utf-8'))
+    except (OSError, ValueError):
+        return []
+    return [x for x in (d.get('copies') if isinstance(d, dict) else None) or [] if isinstance(x, dict) and isinstance(x.get('mine'), dict)]
+
+
+def _legs_wants(wants, changes, slot, raw):
+    """(the Prepare's 'npcWear' with THE LEGS' parts the app adds, {'body': the Body editor sets Jason's sliders in this
+    Prepare, 'mine': his kept sliders for this slot and game, 'game'}): the layers the Body editor sets stay as he asks
+    ('keep'), and "own legs back" gets his kept sliders ('mine'). The page's own of these never count."""
+    body = [c for c in changes or [] if isinstance(c, dict) and c.get('src') == 'characters' and c.get('inv') == 1 and c.get('shape') is not None]
+    game = _legs_game(raw)
+    mine = next((x['mine'] for x in reversed(_legs_copies(slot.get('account')))
+                 if (x.get('slot'), x.get('game')) == (slot.get('file'), game) and game), {})
+    import npcwear
+    mine = {x: k for x, k in mine.items() if x in npcwear.LEGS_SLIM and npcwear.sliders().get(k, ('',))[0] == x}   # a file of this PC: checked
+    ctx = {'body': bool(body), 'mine': dict(mine), 'game': game}
+    if not wants or not isinstance(wants, list):
+        return wants, ctx
+    out = []
+    for w in wants:
+        if isinstance(w, dict) and w.get('legs') == 'keep':
+            continue                                   # only the app says which layers the Body editor sets
+        if isinstance(w, dict) and w.get('legs') == 'own':
+            w = dict({k: v for k, v in w.items() if k != 'mine'}, **({'mine': dict(mine)} if mine else {}))
+        out.append(w)
+    layers = sorted({x for c in body for x in (c['shape'] if isinstance(c['shape'], dict) else _all_slider_layers())})
+    if layers and any(isinstance(w, dict) and w.get('kit') for w in out):
+        out.append({'inv': 1, 'legs': 'keep', 'layers': layers})
+    return out, ctx
+
+
+def _all_slider_layers():
+    import npcwear
+    return {s['id'] for s in npcwear.BS.DATA['sliders']}
+
+
+def _legs_kept_update(slot, ctx, nw, lg):
+    """After a Prepare that wrote THE LEGS: his own sliders the slimmer legs replaced are kept (added to the slot's copy for
+    this game), and once his own legs are back the copy goes. Nothing for the library editor or a save of no known game."""
+    game = ctx.get('game')
+    slim, back = (nw or {}).get('legs') == 'slim', (nw or {}).get('legs') == 'own' or lg == 'own'
+    if not game or slot.get('file') == LIBEDIT_FILE or not (slim and (nw or {}).get('legsReplaced') or back):
+        return
+    copies = [x for x in _legs_copies(slot.get('account')) if (x.get('slot'), x.get('game')) != (slot.get('file'), game)]
+    if slim:
+        copies.append({'slot': slot.get('file'), 'game': game, 'mine': dict(ctx.get('mine') or {}, **nw['legsReplaced']), 'at': int(time.time())})
+    f = _legs_file(slot.get('account'))
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_name(f.name + '.tmp')
+    tmp.write_text(json.dumps({'v': 1, 'copies': copies[-40:]}), 'utf-8')
+    os.replace(tmp, f)
+
+
+def _legs_after(raw, data, mine=None):
+    """2.1.11 THE LEGS after the whole Prepare: Jason wore long NPC pants, wears none now (any part of the editor changed his
+    bottoms) and the save holds their slimmer legs: his own legs come back, his kept sliders with them. -> (bytes, 1 or 0,
+    'own' or None). When that can't be written the Prepare goes on with the slimmer legs left on, and the log says so."""
+    try:
+        import npcwear
+        out, x = npcwear.legs_after(raw, data, mine)
+    except Exception as e:  # noqa: BLE001 - never a refused Prepare for this: the legs stay, said
+        log("NPC clothes: Jason's own legs could not be put back (%s): his legs stay slightly slimmer. Use \"Give Jason his "
+            "own legs back\" in NPC clothes." % (getattr(e, 'code', None) or type(e).__name__))
+        return data, 0, None
+    if not x:
+        return data, 0, None
+    _legs_say(x)
+    return out, 1, 'own'
 
 
 # 2.1.8 Wear now over a look (Trial; a user, the owner agrees: with Vicki's, Mandy's or Bella's look on, "Wear now" was off, so
@@ -6080,7 +6238,7 @@ def job_backup_restore(backup_id, slot_file):
             Path(slot['base']).unlink(missing_ok=True)
             _use_base(slot, None)
         with LOCK:
-            slot['modified'] = False; slot['changes'] = []; slot.pop('editedAt', None); slot.pop('skipped', None); slot.pop('stayed', None)
+            slot['modified'] = False; slot['changes'] = []; slot.pop('editedAt', None); slot.pop('skipped', None); slot.pop('madeRoom', None); slot.pop('stayed', None)
             STATE['readyToUpload'] = True
         if bridge_note(STATE['session']):           # 2026-12-14: Save Garage sends it as downloaded, and gets ready again
             for end in ('.json', '.dat'):
@@ -6828,10 +6986,12 @@ def job_swap_folder(text):
 LIBEDIT_FILE = 'LIBRARY'
 
 
-def job_libedit_open(source_id):
-    """Open `source_id` (from swap_sources) as the library slot the edit page edits."""
-    if not OWNER_BUILD:
-        raise Fail('libedit_owner', 'Editing a library save is in the owner build only.')
+def job_libedit_open(source_id, mine=False):
+    """Open `source_id` (from swap_sources) as the library slot the edit page edits. 2.1.11 (the owner: "or browse from the
+    folders as well. It doesn't have to be from the PlayStation"): every build, through My saves (Edit on a save file or a
+    profile); a users' build keeps every edit as a new copy (_libedit_save), never over the file; no PS5 or user needed.
+    `mine` (review): opened from My saves, where every build keeps a new copy too (library 'mysaves'; the owner's own
+    Tools > Library editor keeps its Save over it)."""
     src = next((s for s in swap_sources() if s['id'] == source_id), None)
     if not src:
         raise Fail('save_stale_item', 'that save is no longer on this PC')
@@ -6847,7 +7007,7 @@ def job_libedit_open(source_id):
             'revision': 'library', 'account': None, 'items': info['items'], 'ledger': info['ledger'], 'modified': False,
             'changes': [], 'locked': False, 'garageFree': info.get('garageFree'), 'policySig': policy_sig(mp),
             'library': {'user': src['user'], 'subtitle': src['subtitle'], 'file': f.name, 'progress': src.get('progress'),
-                        'name': '', 'saved': None, 'savedName': None}}
+                        'name': '', 'saved': None, 'savedName': None, 'mysaves': bool(mine)}}
     with LOCK:
         STATE['libedit'] = slot
     log('library editor: opened %s %s (%s); edits make a new save, this one stays as it is' % (src['user'], src['subtitle'], f.name))
@@ -6858,7 +7018,7 @@ def _find_slot(name):
     """The unlocked slot of the page by its file name, the library slot included (catalog and wardrobe lists)."""
     name = str(name or '')
     if name == LIBEDIT_FILE:
-        return STATE.get('libedit') if OWNER_BUILD else None
+        return STATE.get('libedit')                 # 2.1.11: every build (job_libedit_open)
     return next((s for s in STATE['slots'] if s['file'] == name and not s.get('locked')), None)
 
 
@@ -6977,7 +7137,11 @@ def _libedit_twins(f):
     st = f.stat()
     key = (f.name, st.st_size, int(st.st_mtime))
     dirs = []
-    for sess in (console_dir() / 'sessions').glob('*') if (console_dir() / 'sessions').is_dir() else []:
+    try:
+        sessions = console_dir() / 'sessions'
+    except (TypeError, KeyError):           # 2.1.11: no PS5 chosen (STATE console None): no sessions to look in, no crash
+        sessions = None
+    for sess in sessions.glob('*') if sessions and sessions.is_dir() else []:
         dirs += list((sess / 'dec').glob('*')) if (sess / 'dec').is_dir() else []
     docs = documents_dir() / 'GTA VI Saves'
     for top in docs.glob('*') if docs.is_dir() else []:
@@ -6998,11 +7162,24 @@ def _libedit_twins(f):
     return out
 
 
+def _libedit_in_sessions(p):
+    """2.1.11 review: is `p` inside a download or a working copy of this PC (DATA\\consoles\\<PS5>\\sessions; also the
+    sessions of the PS5 in use, console_dir)? The library editor never writes there: My saves' kept saves read those files
+    (an edit there would not match what Upload sends), and a download keeps the saves as the PS5 gave them."""
+    roots = [DATA / 'consoles']
+    try:
+        roots.append(console_dir() / 'sessions')
+    except (TypeError, KeyError, Fail):     # no PS5 chosen
+        pass
+    return any(_inside(p, r) for r in roots)
+
+
 def _libedit_overwrite(slot, data, done, pol):
     """Save over the library save being edited (owner's ask 2026-12-02): a backup of the old version first (in the
     editor's data folder, the newest LIBEDIT_BACKUP_KEEP kept), then the edited file over it and over every copy of it
     (_libedit_twins), all with the same time so the list keeps showing one save. Refused for a save of the PS5 user loaded
-    now: that user's edit page works on the same file."""
+    now: that user's edit page works on the same file. 2.1.11 review: a copy inside a download or working copy of this PC
+    is never written (_libedit_in_sessions; the save itself never is one: job_patch keeps those as a new copy)."""
     stage('patching')
     lib = slot['library']
     f = Path(slot['dir']) / slot['inner']
@@ -7013,6 +7190,7 @@ def _libedit_overwrite(slot, data, done, pol):
         if any(os.path.normcase(str(t.resolve())).startswith(here + os.sep) for t in twins):
             raise Fail('libedit_in_use', 'This save belongs to the PS5 user that is open now, so it cannot be overwritten here. '
                                          'Use "Save as new copy", or choose another account first.')
+    twins = [t for t in twins if not _libedit_in_sessions(t)]
     old = f.read_bytes()
     money.scan(data)                                    # what Save Swap will read back
     name = libedit_name(slot, slot.get('subtitle'))
@@ -7121,7 +7299,7 @@ def job_restore():
         if s['modified']:
             run_tool(['poc.dt_local_saves', 'import', str(sess / 'lib'), str(STATE['entryId']), s['file'], str(sess / 'orig' / s['file'])])
             with LOCK:
-                s['modified'] = False; s['changes'] = []; s.pop('editedAt', None); s.pop('skipped', None); s.pop('stayed', None)
+                s['modified'] = False; s['changes'] = []; s.pop('editedAt', None); s.pop('skipped', None); s.pop('madeRoom', None); s.pop('stayed', None)
         if s.get('base'):                         # a Save Swap is undone too: the page shows the slot's own save again
             Path(s['base']).unlink(missing_ok=True)
             _use_base(s, None)
@@ -8170,7 +8348,7 @@ def bridge_restore(sess):
         for end in ('.json', '.dat'):
             (sess / 'mod' / (s['file'] + end)).unlink(missing_ok=True)
         with LOCK:
-            s['modified'] = False; s['changes'] = []; s.pop('editedAt', None); s.pop('skipped', None)
+            s['modified'] = False; s['changes'] = []; s.pop('editedAt', None); s.pop('skipped', None); s.pop('madeRoom', None)
         if s.get('base'):
             Path(s['base']).unlink(missing_ok=True)
             _use_base(s, None)
@@ -8322,6 +8500,55 @@ def ipv6_on():
         with LOCK:
             IPV6.update(busy=False, last=last, v=None)
     threading.Thread(target=work, daemon=True).start()
+
+
+# 2.1.11 (a user: pairing timed out until GarlicTransfer's "Allow local network access" let the PS5 in): the same in our own
+# code, narrower: engine/lan_access.py. The button on the pairing error, in Health check and in Help & errors.
+def lan_view():
+    """state.lan: {state: unsupported | off | asking | on | stale, said: '' | refused | failed, detail} (network: 'public' and
+    source: True only when they apply, lan_access._now); None without the module."""
+    return lan_access.status() if lan_access is not None else None
+
+
+LAN_PUBLIC = 'this PC\'s network is set to Public: Windows lets the PS5 in only on a Private network'
+
+
+def lan_net():
+    """Health check (review L7): the category of this PC's network read again (no admin, nothing changes), in a thread."""
+    if lan_access is not None and lan_access.WINDOWS:
+        threading.Thread(target=lan_access.refresh_network, daemon=True).start()
+
+
+def lan_press(on):
+    """POST /api/lan_allow (on) and /api/lan_remove: answers at once; Windows asks the user; state.lan says what came of it."""
+    if lan_access is None or not lan_access.WINDOWS:
+        raise Fail('bad_request', 'Local network access is for Windows only')
+    was = lan_view()['state']
+    if was == 'asking':
+        return
+    lan_access.DIR = DATA
+
+    def work():
+        r = lan_access.allow() if on else lan_access.remove()
+        why = r['detail'] if r['detail'].startswith(('Windows', 'The helper')) else r['detail'].split(':', 1)[0]   # our words; no path
+        what = ('nothing changed: the Windows question got no Yes' if r['said'] == 'refused' else 'failed: %s' % why if r['said'] == 'failed'
+                else 'on until the editor closes (inbound, this program, Private networks, local subnet, TCP 1004-1005 and UDP 1006)'
+                + ('; but %s' % LAN_PUBLIC if r.get('network') == 'public' else '')
+                if r['state'] == 'on' else ('removed' if was == 'stale' else 'nothing to remove') if not on and r['state'] == 'off'   # review L6
+                else r['state'])
+        note('Local network access%s: %s' % ('' if on else ', rules of an earlier session', what))
+    threading.Thread(target=work, daemon=True).start()
+
+
+def lan_start():
+    """At the start (Windows): this PC's network category (review L7: read only, no admin), and rules an editor that is gone
+    left (read only, and only after this editor asked Windows once)."""
+    lan_access.DIR = DATA
+    if lan_access.refresh_network() == 'public':        # review L7: read only, no admin
+        note('Local network access: %s' % LAN_PUBLIC)
+    r = lan_access.check_stale()
+    if r['state'] == 'stale':
+        note('Local network access: %s are still in Windows Firewall (Health check removes them)' % r['detail'])
 
 
 def ipv6_for_upload(c):
@@ -9519,13 +9746,16 @@ def _slot_title(d):
 _CH_LOOKS = {}
 
 
+_CH_PICS = {'kyle_monster': 'hulk'}    # 2.1.9: the owner's own PS5 photo of Jason's Hulk (characters.py _RENAME), no credit line
+
+
 def characters_looks():
     """POST /api/characters_looks: {'key', 'looks': characters.looks(), each with 'pic' (its picture in ui/, when this build has
     the file), 'body' (1.2.6: {'sliders': characters.sliders(), 'presets': characters.body_presets()})}. 2026-12-14: about 1,300 looks, some 150 KB, so the page asks for them once and the state has only the key."""
     if not _CH_LOOKS:
         looks = []
         for lk in own_looks.characters.looks() if own_looks is not None else []:
-            pic = 'playas-mandy.webp' if lk['id'] == 'mandy' else 'characters/%s.webp' % lk['id']     # the owner's own photo: Mandy
+            pic = 'playas-mandy.webp' if lk['id'] == 'mandy' else 'characters/%s.webp' % _CH_PICS.get(lk['id'], lk['id'])     # the owner's own photo: Mandy
             looks.append(dict(lk, pic=pic if (UI / pic).is_file() else None))
         # 1.2.6 Body sliders (Trial): the table of the sliders and the body presets of looks known to show (characters.py)
         ch = own_looks.characters if own_looks is not None else None
@@ -9534,19 +9764,20 @@ def characters_looks():
     return _CH_LOOKS
 
 
-def npc_ids_read(who, text, anyway=None):
+def npc_ids_read(who, text, anyway=None, pick=None):
     """POST /api/npc_ids (2.1.3 Build from IDs in the Look builder, Trial): a pasted list of piece ids read for Lucia or Jason
     (engine/npc_ids.py: each piece sorted into Face, Hair, Body, Skin, Tattoos, Clothes, what is known of it, whether it can go
     in, the look of the cards it matches). Reads no save and writes nothing; only where the Characters category is on (the look
     is written by its writer, characters.apply, look 'npc'). 2.1.4 Use anyway (Trial): 'anyway' {id: part}, the parts the user
-    picked for never-seen pieces, checked again by npc_ids (and once more by its writer)."""
+    picked for never-seen pieces, checked again by npc_ids (and once more by its writer). 2.1.10 Saved NPCs: a Kerosene
+    saved_npcs.ini (or some of its lines) or a PS5 menu's NPC dump is read as one person's kits; 'pick' is the person (npc_ids.read)."""
     if not money_policy(policy_now()).get('characters'):
         raise Fail('bad_request', 'The Character Swap category is off.')
-    if who not in ('lucia', 'jason') or not isinstance(text, str) or len(text) > 20000:
-        raise Fail('bad_request', 'npc_ids')
     import npc_ids
+    if who not in ('lucia', 'jason') or not isinstance(text, str) or len(text) > npc_ids.MAX_PASTE:
+        raise Fail('bad_request', 'npc_ids')
     try:
-        return npc_ids.read(who, text, anyway)
+        return npc_ids.read(who, text, anyway, pick)
     except npc_ids.NpcError as e:
         raise Fail('bad_request', e.code)
 
@@ -9639,6 +9870,7 @@ def public_state():
             s['console']['tzGuess'] = tz_guess_view(s['console'].get('hostId'))     # 2026-12-12: the PS5's time zone, from the cache
         s['sg'] = bridge_view()                                    # 2026-12-14: the Save Garage bridge, the Free key (None: not Windows)
         s['ipv6'] = v6                                             # 0.9.1: IPv6 on this PC, for the PS5s that need it
+        s['lan'] = lan_view()                                      # 2.1.11: local network access (Windows; None: an engine without it)
         s['job'] = json.loads(json.dumps(JOB)); s['job']['log'] = s['job']['log'][-40:]
         s['titles'] = GTA_TITLES
         s['garlic'] = {'hasKey': bool(CFG.get('workerKey')), 'login': dict(LOGIN)}
@@ -9654,6 +9886,7 @@ def public_state():
         s['edition'] = 'free' if FREE_BUILD else 'astraxo'
         s['mySaves'] = mysaves.state_view(sys.modules[__name__]) if mysaves is not None else None    # 2.1.8 Trial: the My saves copy on the page
         s['mySavesHome'] = mysaves.home_view(sys.modules[__name__]) if mysaves is not None else None    # and the Download page's big card
+        s['mySavesOpen'] = mysaves.open_version(sys.modules[__name__]) if mysaves is not None else None    # 2.1.11: the Done page's Edit again
         s['xboxCloud'] = xbox_status()            # Xbox (Trial): the account, the download, its saves and the last send
         s.pop('xboxCloudSession', None); s.pop('localEdit', None)
         return s
@@ -9889,6 +10122,7 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/history_clear':     # History page: Clear history (moved aside, not deleted)
                 return self._send(200, {'cleared': clear_history(), 'items': read_history()})
             if path == '/api/diagnose':          # health check (Health page); read-only
+                lan_net()                        # 2.1.11 review L7: this PC's network category again, for the box (a thread)
                 return self._send(200, {'checks': diagnose(), 't': round(time.time())})
             if path == '/api/garlic_site':        # open the user's GarlicSaves dashboard (sign-in first) to copy a worker key
                 import webbrowser
@@ -9980,8 +10214,8 @@ class H(BaseHTTPRequestHandler):
                                                  # for a save of the Save Swap list)
                 return self._send(200, inspect_api(body))
             if path == '/api/libedit_open':      # library editor (owner build; no PS5 or user needed): open a Save Swap list save for editing
-                src_id = str(body.get('source') or '')
-                return self._send(200, {'job': start_job('patch', lambda: job_libedit_open(src_id))})
+                src_id, mine = str(body.get('source') or ''), body.get('from') == 'mysaves'     # 2.1.11: My saves' Edit on a file
+                return self._send(200, {'job': start_job('patch', lambda: job_libedit_open(src_id, mine))})
             if path == '/api/libedit_hide':      # library editor: hide/show saves in its list only (no file is deleted)
                 libedit_hide(body.get('ids'), body.get('hide') is not False)
                 return self._send(200, public_state())
@@ -9990,9 +10224,10 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, public_state())
             if path == '/api/patch' and body.get('slot') == LIBEDIT_FILE:     # library editor: no PS5 user needed
                 lib = STATE.get('libedit')
-                if lib and OWNER_BUILD:
+                if lib:                              # 2.1.11: every build; a users' one makes a new copy only (never over the file)
                     lib['library']['name'] = str(body.get('libName') or '')[:60]
-                    lib['library']['mode'] = 'new' if body.get('libMode') == 'new' else 'overwrite'   # owner's ask: Save overwrites by default
+                    lib['library']['mode'] = 'new' if body.get('libMode') == 'new' or not OWNER_BUILD or lib['library'].get('mysaves') \
+                        else 'overwrite'     # owner's ask: Save overwrites by default (Tools > Library editor); from My saves: a new copy
                 changes, oe, pk = body['changes'], body.get('outfitEditor') or None, body.get('pocket') or None
                 cp, tr = body.get('completion') or None, body.get('trophies') or None      # job_patch refuses all five here
                 tt, bb, nw = body.get('tattoos') or None, body.get('barber') or None, body.get('npcWear') or None
@@ -10004,10 +10239,21 @@ class H(BaseHTTPRequestHandler):
                 if body.get('maskWheel'):        # 2026-12-16 mask wheel (Trial): job_patch refuses it for the library save
                     return self._send(200, {'job': start_job('patch', lambda: job_patch(LIBEDIT_FILE, changes, oe, pk, cp, tr, tt, bb, lp, maskwheel=body['maskWheel']))})
                 return self._send(200, {'job': start_job('patch', lambda: job_patch(LIBEDIT_FILE, changes, oe, pk, cp, tr, tt, bb, lp))})
+            if path in ('/api/lan_allow', '/api/lan_remove'):     # 2.1.11: local network access (Windows asks the user first); no PS5 needed
+                # review L1: JSON only. Another site's page cannot send this type without asking first (a CORS preflight,
+                # which this server never allows), so only the editor's own page presses it
+                if (self.headers.get('Content-Type') or '').split(';')[0].strip().lower() != 'application/json':
+                    raise Fail('bad_request', 'application/json only')
+                lan_press(path == '/api/lan_allow')
+                return self._send(200, public_state())
             if path == '/api/xbox':              # Xbox cloud saves (Trial): {action: signin, confirm, download, editor, upload, ...}; no PS5 needed
                 return self._send(200, xbox_dispatch(str(body.get('action') or '') if isinstance(body, dict) else '', body))
+            # 2.1.11 (the owner: "edit your save without needing to download it from the PlayStation"): only the PS5's own
+            # routes need a PS5 chosen (NEED_PS5); editing a save open on this PC (a kept save, a save file), My saves, the
+            # lists and the codes work with none. Upload checks it itself (no_console, not_paired). The Xbox saves need none
             if not STATE['console'] and not xbox_open():     # the Xbox saves open in the editor need no PS5
-                raise Fail('no_console')
+                if path in NEED_PS5:                        # 2.1.11: and only the PS5's own routes need one
+                    raise Fail('no_console')
             if path == '/api/choose_account':    # answer "Choose a console user" during a download
                 answer_account(str(body.get('owner') or ''))
                 return self._send(200, public_state())
@@ -10108,7 +10354,7 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/characters_looks':  # 2026-12-14 Trial: the looks of the Characters category, asked for once
                 return self._send(200, characters_looks() if money_policy(policy_now()).get('characters') else {'key': '', 'looks': []})
             if path == '/api/npc_ids':           # 2.1.3 Trial: Build from IDs, a pasted list of piece ids read (no save read)
-                return self._send(200, npc_ids_read(body.get('who'), body.get('text'), body.get('anyway')))
+                return self._send(200, npc_ids_read(body.get('who'), body.get('text'), body.get('anyway'), body.get('pick')))
             if path == '/api/share_picks':       # 0.8.9 Trial: the ready shared builds
                 return self._send(200, share_picks())
             # ---- 2.1.8 HOOK (Paste a code and Share, Trial): engine/share_route.py, read only
@@ -10263,6 +10509,16 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/upload':
                 if not STATE['readyToUpload']:
                     raise Fail('nothing_to_upload')
+                if not STATE.get('console'):          # 2.1.11: a save may be edited with no PS5 (Edit a save); it goes up only to one
+                    raise Fail('no_console')
+                if not STATE.get('paired'):
+                    raise Fail('not_paired')
+                held = Path(STATE['session']).parent.parent.name if STATE.get('session') else None
+                if held is not None and held.lower() != str(STATE['console'].get('hostId') or '').lower():
+                    # 2.1.11 review: a save goes up only to the PS5 whose folder holds it, also a copy whose mysaves.json is
+                    # gone or damaged (mysaves.gate reads that file)
+                    name = (mysaves._ps5_names(sys.modules[__name__]).get(held) if mysaves is not None else None) or 'PS5'
+                    raise Fail('mysaves_ps5', 'Connect the PS5 this save came from first (%s).' % name)
                 if bridge_note(STATE['session']) and not bridge_ready():
                     raise Fail('sg_not_ready')
                 if mysaves is not None:              # 2.1.8 Trial: a My saves copy goes up only after its PS5 check (mysaves.gate)
@@ -10294,6 +10550,7 @@ PHONE_PORTS = range(47200, 47300)
 PHONE_COOKIE = 'gse_phone'
 PHONE_ONLY_PC = {'/api/quit', '/api/pick_folder', '/api/garlic_site', '/api/garlic_login', '/api/garlic_login_cancel', '/api/open_credit',
                  '/api/open_export', '/api/phone_start', '/api/phone_stop', '/api/phone_info', '/api/ipv6_on',     # ipv6_on: Windows asks on the PC
+                 '/api/lan_allow', '/api/lan_remove',                                          # 2.1.11: so do these
                  '/api/sg_bridge', '/api/sg_signin_open', '/api/sg_github', '/api/sg_again',
                  '/api/velocity',                                                              # 2.1.1: the Velocity switch is the PC's   # 2026-12-17: the free key installs and signs in on the PC
                  '/api/xbox'}                                                                  # Xbox (Trial): the Xbox app's sign-in is this PC's
@@ -10324,6 +10581,14 @@ def news_seen():
 # What's new: a popup after each update, once. Owner's rule: every update gets notes here; keep them short and organised,
 # only what users notice (no technical details). Newest version first; the popup shows the versions since the last one seen.
 WHATS_NEW = {
+    '2.1.13': [   # 2026-12-19: start screen, barber hair for every look + Hulk, Kerosene NPC lines, Edit save always, Save Swap list, NPC jeans legs, local network access
+        ('New', 'Start screen: choose PS5 or Xbox when the editor opens. Tick Remember my choice to go straight in next time.'),
+        ('New', 'Hair for every look: Character Swap looks bring their own hairstyle and beard (Trial). Hulk is in, with his own clothes.'),
+        ('New', 'Build from IDs: paste a Kerosene saved NPCs line and pick the person (Trial).'),
+        ('Improved', 'Edit save is always there, even with no PS5. Edit again adds to the save you just sent, no new download.'),
+        ('Improved', 'Save Swap: a tidy source list with fold-out sections; hide what you don’t need, or clean up old ones.'),
+        ('Fixed', 'No skin through NPC jeans: Jason’s legs get slightly slimmer, Own legs back any time (Trial). Pairing: Allow local network access.'),
+    ],
     '2.1.12': [   # 2026-12-19 hotfix: the Xbox saves closed right after Open in the editor (Astra XO's side part sent leave)
         ('Fixed', 'Xbox (Trial): Open in the editor no longer jumps back to Download. Your Xbox saves stay open.'),
         ('Improved', 'Xbox pages: View logs with a Copy log button, so you can send us what happened.'),
@@ -11157,6 +11422,8 @@ def main():
         threading.Thread(target=startup_cleanup, daemon=True).start()
     if AXO_PID or AXO_TOKEN:
         threading.Thread(target=loader_watch, daemon=True).start()
+    if lan_access is not None and lan_access.WINDOWS:     # 2.1.11: local network access left by an editor that is gone
+        threading.Thread(target=lan_start, daemon=True).start()
     if OWNER_BUILD and community is not None and members is not None:   # 0.6.3: ring when someone makes an account (asks the server every minute)
         members.start(_members_fetch, DATA / 'members_seen.json')
     print('GTA6 Save Editor running: ' + url, flush=True)

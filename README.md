@@ -10,7 +10,7 @@
 
 ### Edit your GTA VI story-mode save on PS5. No jailbreak. Free.
 
-[![Editor](https://img.shields.io/badge/editor-2.1.12-ff4f9a?style=for-the-badge)](#-everything-in-the-tool)
+[![Editor](https://img.shields.io/badge/editor-2.1.13-ff4f9a?style=for-the-badge)](#-everything-in-the-tool)
 [![App](https://img.shields.io/github/v/release/jazzbuzz/astraxo-gta6-save-editor?style=for-the-badge&label=app&color=7b5cff)](https://github.com/jazzbuzz/astraxo-gta6-save-editor/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/jazzbuzz/astraxo-gta6-save-editor/total?style=for-the-badge&label=downloads&color=2dd4bf)](https://github.com/jazzbuzz/astraxo-gta6-save-editor/releases)
 [![Discord](https://img.shields.io/badge/Discord-join-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/vmpcVMerAN)
@@ -31,6 +31,17 @@ Or use the green **Code** button: in that download, double-click **start.bat**. 
 </div>
 
 ---
+
+## 🆕 New in 2.1.13
+
+- 🌌 **Start screen**: a short cinematic opening, then choose **PS5** or **Xbox**; *Remember my choice* goes straight in next time.
+  The **Your console** switch now sits on top of the left menu.
+- 💇 **Hair for every look** *(Trial)*: Character Swap looks bring their own hairstyle and beard. **Hulk** is in, with his own clothes.
+- 👖 **NPC jeans** *(Trial)*: no skin through long NPC pants; Jason's legs get slightly slimmer, **Own legs back** any time.
+- ✏️ **Edit save** is always there, even with no PS5; **Edit again** adds to the save you just sent, with no new download.
+- 🗂️ **Save Swap**: a tidy source list with fold-out sections; hide sources or clean up old ones.
+- 🧍 **Build from IDs**: paste a Kerosene *saved NPCs* line (or a PS5 menu NPC dump) and pick the person *(Trial)*.
+- 🌐 **Pairing times out?** *Allow local network access* (Windows) lets the PS5 reach the editor until you close it.
 
 ## 🆕 New in 2.1.10
 

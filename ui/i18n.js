@@ -83,7 +83,7 @@ window.UI_COPY = {
 // Prepare's outfit refusals (ozPrepWhy, errors.outfit_refused, errors.wear_*: "Wear it now"), the Clothes page's way to Create
 // (clInCreate*). locales.js makes the other eight languages after this file, so app.js puts these in when it starts.
 window.UI_COPY_SHELL = {
-  en:{barNone:'No changes yet',barOne:'{n} change ready',barMany:'{n} changes ready',barReview:'Review changes',barReviewN:'Review: {count}',barNothing:'Nothing changed yet.',barUndoAll:'Undo all',barSaveNew:'Save as new copy',barSaveOver:'Save (overwrite)',
+  en:{barNone:'No changes yet',barOne:'{n} change ready',barMany:'{n} changes ready',barReview:'Review changes',barReviewN:'Review: {count}',barNothing:'Nothing changed yet.',barUndoAll:'Undo all',barSaveNew:'Save as new copy',barSaveOver:'Save (over this one)',
     leaveOne:'You have 1 change that is not saved. Throw it away?',leaveMany:'You have {n} changes that are not saved. Throw them away?',
     cat_money:'Money',cat_character:'Character & Skills',cat_vehicles:'Vehicles',cat_weapons:'Weapons',cat_clothing:'Clothes',cat_outfits:'Outfits',cat_tattoos:'Tattoos',cat_trophies:'Trophies & Map',
     catHint_money:'Bank, savings, cash',catHint_character:'Skills, health, focus',catHint_vehicles:'Cars, garages, swap',catHint_weapons:'Guns, ammo, items',catHint_clothing:'Tops, shoes, jewelry',catHint_outfits:'Ready-made, your own',catHint_tattoos:'Every tattoo',catHint_trophies:'Trophies, finds, map',

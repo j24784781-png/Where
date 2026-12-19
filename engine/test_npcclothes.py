@@ -6,7 +6,9 @@ PART A, no save needed: the data unpacks to one record per piece, each the text 
   a player item, on the drop list or a part of a look; one body, one wardrobe slot of the 23, its group; the states drawn; a
   name of its own per body; where each record is from and that it is that text (Save Garage's records, the Niko recipe; VIce's
   file and the generator's output byte for byte where VIce's files are on this PC); offers() for both characters; the words of
-  a refusal name the character.
+  a refusal name the character. 2.1.10 (npcwear's THE HIDE LISTS; engine/test_npcwear.py checks the rule): what is written,
+  written(), is each record's text but for the hide lists of 8 long pants of VIce's (all 21 states each, the Niko recipe's
+  cargo pants give them), each then in the game's form and with a row of the legs skin; every other record as it came.
 PART B, real saves (testdata and the editor's own downloads in this home folder): about 20 saves, pieces of every group of
   both characters: only PlayerAppearance and the inventory change; exactly the asked kits are worn (one per slot), each with
   exactly one drawing record, the data byte for byte, only empty entries 12..21 taken; the rows marked worn; the other
@@ -38,6 +40,7 @@ import npcwear_data as D  # noqa: E402
 import save_doctor  # noqa: E402
 from sgx import itemcatalog as IC  # noqa: E402
 from sgx import outfiteditor as OE  # noqa: E402
+from sgx164 import bodysliders as BS  # noqa: E402
 from sgx164 import charlooks as CL  # noqa: E402
 
 ok = bad = 0
@@ -113,6 +116,25 @@ check(len(names) == len(set(names)) and all(p['name'] and len(p['name']) <= 48 a
       'A: a short name of its own for every piece of a character', [x for x in names if names.count(x) > 1][:6])
 check(all(len(p['wearers']) <= 6 and p['more'] >= 0 and p['src'] in ('niko', 'vice', 'sg', 'game') for p in D2.PIECES),
       'A: at most 6 wearers named, a source for every record')
+# 2.1.10 what is written: the records with VIce's misread hide lists mended where the game's text is known (npcwear)
+W = N.written()
+HIDE_LIST = re.compile(rb'"\$0x35ff19d7":(\[[^\[\]]*(?:\[[^\[\]]*\][^\[\]]*)*\])')        # a hide list: rows of a layer and 8 words
+
+
+def lists(rec):
+    """[the rows (layer, 8 words) of each state's hide list] of a record, read here on its own."""
+    return [[[int(r['$key'], 16)] + [int(x, 16) for x in r['$data']] for r in s['$0x35ff19d7']] for s in json.loads(rec)['$0xebacf18c']]
+
+
+MEND8 = {'50d2ad58', '6de3646c', '3c16e0e6', '5eb02163', '32d06f51', '8dd0177f', 'fffc9516', '8f35d980'}
+diff = {k for k in D2.ORDER if W[k] != recs[k]}
+check(diff == MEND8 and all(new[k]['src'] == 'vice' and new[k]['group'] == 'bottoms' and new[k]['body'] == 'jason' for k in diff)
+      and all(HIDE_LIST.sub(b'', W[k]) == HIDE_LIST.sub(b'', recs[k]) for k in diff)
+      and all(len(lists(W[k])) == len(lists(recs[k])) == 21 and all(a != b for a, b in zip(lists(W[k]), lists(recs[k]))) for k in diff),
+      "A: written(): the NPC clothes as they came but for the hide lists of 8 long pants of VIce's (all 21 states each)", sorted(diff))
+check(all(all(len(r) == 9 for r in rows) and all(a[0] < b[0] for a, b in zip(rows, rows[1:])) and sum(r[0] == 0xe0622b84 for r in rows) == 1
+          for k in diff for rows in lists(W[k])) and not any(r[0] == 0xe0622b84 for k in diff for rows in lists(recs[k]) for r in rows),
+      "A: ... each mended list in the game's form (layers rising, 8 words) with a row of the legs skin (e0622b84), which VIce's had in none")
 niko = {CL._kitid(e): e for e in CL.NK_SPLIT}
 check(all(recs[p['kit']] == CL.ALL_CACHE[p['kit']] for p in D2.PIECES if p['src'] == 'sg')
       and all(recs[p['kit']] == niko[p['kit']] for p in D2.PIECES if p['src'] == 'niko')
@@ -213,6 +235,67 @@ def readers(b):
     return _READ[h]
 
 
+def as_owned(rb, ro, kits):
+    """rb (the readers before) with each kit of `kits` in the saved outfits taken as ro reads it, only where ro reads it as
+    owned, in the piece's own wardrobe slot, and nothing else of it changed: a piece put on gets its row, so the Outfit
+    editor knows it from then on (2026-12-19: save ab999e8672, Jason's bottoms fffc9516 in his saved outfit b8a05664)."""
+    o, ch, sd = rb
+    out = [o[0]]
+    for (pb, sb, lb), (_, sz, _) in zip(o[1:], ro[0][1:]):
+        slots = []
+        for s1, s2 in zip(sb, sz):
+            k1, k2 = s1.get('kits') or [], s2.get('kits') or []
+            same = lambda x: {k: v for k, v in x.items() if k not in ('owned', 'slot', 'slotName')}   # noqa: E731
+            slots.append(dict(s1, kits=[y if len(k1) == len(k2) and x.get('id') in kits and y.get('owned') is True
+                                        and y.get('slot') == N.PIECES[x['id']]['slot'] and same(x) == same(y) else x
+                                        for x, y in zip(k1, k2)]) if 'kits' in s1 else s1)
+        out.append((pb, slots + sb[len(slots):], lb))
+    return out, ch, sd
+
+
+# 2.1.11 THE LEGS (engine/npcwear.py): TEST 14C's body sliders as the owner's PS5 test README names them, the Body editor's table
+SLIM14C = {'5cd3731a': 'e3a52d1f', 'b9cb66e9': '2d29021d', '767601ee': '0959eaa2', '6dd0c267': '8a20f7ef', '90dcc65a': '37bd1cac',
+           '3d021a99': 'c411ae2b', '127bfc6a': '3c70ef3c', '19e080d1': 'b4914774', '1bf7abf8': 'fe029ee3'}
+VAL = {k: (s['id'], round(v, 1)) for s in BS.DATA['sliders'] for v, k in s['opts']}
+
+
+def legs_check(tag, b, out, log, wants):
+    """THE LEGS on one apply (Jason only), read by this test on its own and checked; -> {record key: kits as written} of
+    Jason's records the sliders changed, once only the kits of TEST 14C's layers differ in them."""
+    mine = [w['kit'] for w in wants if w.get('inv') == 1]
+    r0, r1 = ({x['inv']: x for x in C.read(x)}[1] for x in (b, out))
+    me = next((x for x in log if x['inv'] == 1), {})
+    lx = None
+    if any(N.long_pants(k) for k in mine):
+        if r0.get('problem') or r0.get('now') != 'own' or not r0.get('shapeSame'):
+            lx = ('kept', 'body' if r0.get('now') == 'own' else 'look')
+        else:
+            sh = r0.get('shape') or {}
+            w = {x: k for x, k in SLIM14C.items() if x not in sh or VAL.get(sh[x], (x, -9))[1] > VAL[k][1]}
+            lx = ('slim', w) if w else None
+    if lx is None or lx[0] == 'kept':
+        check(me.get('legs') == (lx[0] if lx and me else None) and 'legs' not in me.get('back', {}) and r1.get('shape') == r0.get('shape'),
+              "%s: THE LEGS: Jason's body sliders stay (%s)" % (tag, lx[1] if lx else 'no long pants'), (me.get('legs'), lx))
+        return {}
+    after = {**(r0.get('shape') or {}), **lx[1]}
+    rows = [x for x in M.npc_look_items(out) if x['inv'] == 1]
+    check(me.get('legs') == 'slim' and me.get('legsLayers') == sorted(lx[1]) and r1.get('shape') == after and r1.get('shapeSame')
+          and len(rows) == 1 and rows[0]['shape'] == after,
+          "%s: THE LEGS: long pants on Jason: TEST 14C's sliders where his are thicker or none, the Characters page and the Body "
+          "editor read them" % tag, (me.get('legs'), me.get('legsLayers'), r1.get('shape')))
+    kl = lambda r: [(k[N.PA.K_KIT]['$data'][2:], k[N.PA.K_STATE]['$data'][2:]) for k in r[N.PA.K_KITS]]   # noqa: E731
+    old = {'%08x' % N.PA._hash(r['$key']): r for r in entry(json.loads(parts(b)[1][parts(b)[2]]), 1)[N.PA.K_RECS]}
+    new = {'%08x' % N.PA._hash(r['$key']): r for r in entry(json.loads(parts(out)[1][parts(out)[2]]), 1)[N.PA.K_RECS]}
+    keys = [x[0] for x in me['back']['legs']]
+    plain = lambda ks: [x for x in ks if x[0] not in VAL]                                                  # noqa: E731
+    other = lambda ks: sorted(x for x in ks if x[0] in VAL and VAL[x[0]][0] not in SLIM14C)               # noqa: E731
+    ours = lambda ks: {VAL[x[0]][0]: x[0] for x in ks if x[0] in VAL and VAL[x[0]][0] in SLIM14C}         # noqa: E731
+    check(keys and all(k in old and k in new and plain(kl(old[k])) == plain(kl(new[k])) and other(kl(old[k])) == other(kl(new[k]))
+                       and ours(kl(new[k])) == {x: y for x, y in after.items() if x in SLIM14C} for k in keys),
+          "%s: THE LEGS: in Jason's records only the kits of TEST 14C's layers changed" % tag)
+    return {k: new[k][N.PA.K_KITS] for k in keys if k in new}
+
+
 def full_check(tag, b, wants, deep=False):
     """apply + every promise of PART B; True when written, else the refusal's code."""
     rd = {x['inv']: x for x in N.read(b)}
@@ -226,6 +309,10 @@ def full_check(tag, b, wants, deep=False):
           '%s: only PlayerAppearance and the inventory change' % tag)
     asked = sorted({w['inv'] for w in wants})
     exp, got = json.loads(s1[ia]), json.loads(s2[ia])
+    lk = legs_check(tag, b, out, log, wants)                    # 2.1.11 THE LEGS: Jason's records the sliders changed
+    for rec in entry(exp, 1)[N.PA.K_RECS]:
+        if '%08x' % N.PA._hash(rec['$key']) in lk:
+            rec[N.PA.K_KITS] = lk['%08x' % N.PA._hash(rec['$key'])]
     for n in asked:
         en, gn = entry(exp, n), entry(got, n)
         wr = lambda e: next(r for r in e[N.PA.K_RECS] if N.PA._hash(r['$key']) == int(N.WORN, 16))  # noqa: E731
@@ -246,14 +333,25 @@ def full_check(tag, b, wants, deep=False):
         check(now == kept + [x for x in mine if x not in kept] and len(gone) <= len(wslots), '%s: %s wears exactly the asked kits, the rest in order' % (tag, who), (old, now))
         c1, c2 = a1['cache'][1], a2['cache'][1]
         changed = [i for i in range(len(c1)) if c1[i] != c2[i]]
-        check(len(c1) == len(c2) and all(12 <= i < 22 and c1[i] == N.BLANK for i in changed) and c1[22] == c2[22],
-              "%s: %s's cache: only empty entries 12..21 taken" % (tag, who), changed)
-        check(all([e for e in c2 if CL._kitid(e) == k] == [recs[k]] for k, _ in mine), '%s: %s: each piece has exactly one drawing record, ours byte for byte' % (tag, who))
+        by_at = {p['at']: p for x in log if x['inv'] == n for p in x['pieces']}
+        check(len(c1) == len(c2) and c1[22] == c2[22] and all(
+                  12 <= i < 22 and i in by_at and CL._kitid(c2[i]) == by_at[i]['kit']
+                  and ((c1[i] == N.BLANK and by_at[i]['record'] == 'new')
+                       or (all(c1[j] != N.BLANK or j in changed for j in range(12, 22)) and by_at[i]['record'] == 'reused'
+                           and by_at[i].get('over') == CL._kitid(c1[i]) and CL._kitid(c1[i]) in N.PIECES
+                           and CL._kitid(c1[i]) not in {k for k, _ in mine}))
+                  for i in changed),
+              "%s: %s's cache: only empty entries 12..21 taken (2.1.11: with none left, a record of another piece of ours "
+              "that nothing uses, 'reused', at the entry the log names)" % (tag, who), changed)
+        check(all([e for e in c2 if CL._kitid(e) == k] == [W[k]] for k, _ in mine), '%s: %s: each piece has exactly one drawing record, ours (written()) byte for byte' % (tag, who))
         r1 = NO._closet(M._invs(s1[ii])[n], n)['rows']
         r2 = NO._closet(M._invs(s2[ii])[n], n)['rows']
         by2 = {x['guid']: x for x in r2}
         want_items = {int(k, 16): int(s, 16) for k, s in mine}
-        good = all(x['guid'] in by2 for x in r1)
+        # 2.1.11 ROOM: the rows of a piece whose place a new one took go (all of them, in the wardrobe, not worn after)
+        took = {int(p['over'], 16) for x in log if x['inv'] == n for p in x['pieces'] if p.get('over')}
+        good = all(x['guid'] in by2 or (x['item'] in took and x['where'] == 'wardrobe' and (not x['worn'] or x['slot'] in wslots))
+                   for x in r1) and not any(y['item'] in took for y in r2)
         for x in r1:
             y = by2.get(x['guid'])
             if not y:
@@ -268,7 +366,8 @@ def full_check(tag, b, wants, deep=False):
         good &= all(y['item'] in want_items and y['worn'] and y['state'] == want_items[y['item']] and y['where'] == 'wardrobe'
                     and '%08x' % y['slot'] == N.PIECES['%08x' % y['item']]['slot'] for y in added)
         good &= all(sum(1 for y in r2 if y['item'] == it) == 1 for it in want_items) and all(sum(1 for y in r2 if y['slot'] == s and y['worn']) == 1 for s in wslots)
-        check(good, "%s: %s's rows: the pieces marked worn with their state, the old ones of those slots not, nothing else" % (tag, who))
+        check(good, "%s: %s's rows: the pieces marked worn with their state, the old ones of those slots not, the rows of a piece "
+              "whose place was taken (ROOM) gone, nothing else" % (tag, who))
     for n in set((0, 1)) - set(asked):
         check(M._invs(s1[ii])[n] == M._invs(s2[ii])[n], "%s: %s's inventory stays" % (tag, WHO[n]))
     again, log2 = N.apply(out, wants)
@@ -279,7 +378,9 @@ def full_check(tag, b, wants, deep=False):
           '%s: read() finds every piece on, with its record and its row' % tag)
     if deep:
         rb, ro = readers(b), readers(out)
-        check(rb == ro, '%s: the Outfit editor, the Characters page and Save Doctor read it as before (Save Doctor: nothing new)' % tag, (rb[2], ro[2]))
+        new = {w['kit'] for w in wants if not any(x['item'] == int(w['kit'], 16) for x in NO._closet(M._invs(s1[ii])[w['inv']], w['inv'])['rows'])}
+        check(as_owned(rb, ro, new) == ro, '%s: the Outfit editor, the Characters page and Save Doctor read it as before (Save Doctor: '
+              'nothing new; a piece put on with a new row reads as owned, in its slot, in a saved outfit that has it)' % tag, (rb[2], ro[2]))
     return True
 
 
@@ -371,7 +472,7 @@ for h, b in saves:
         if r.get('problem') or r.get('why') or not (r.get('worn') or r.get('saved')) or NO._closet(M._invs(s[ii])[n], n)['items'] >= N.ITEMS_MAX:
             continue
         c = CL.worn_state(s[ia], WHO[n])['cache'][1]
-        at = [(i, CL._kitid(e)) for i, e in enumerate(c[:12]) if CL._kitid(e) in new and new[CL._kitid(e)]['body'] == WHO[n] and e == recs[CL._kitid(e)]]
+        at = [(i, CL._kitid(e)) for i, e in enumerate(c[:12]) if CL._kitid(e) in new and new[CL._kitid(e)]['body'] == WHO[n] and e == W[CL._kitid(e)]]
         worn = {k for k, _ in CL.worn_state(s[ia], WHO[n])['kits'][1]}
         at = [x for x in at if x[1] not in worn]
         if at:

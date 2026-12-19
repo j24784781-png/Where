@@ -243,9 +243,13 @@ def dress_checks(tag, b, inv, wants, look=None, deep=True):
 
 
 def saves(limit=400):
-    """[(name, bytes)] of distinct real saves, testdata first, then the newest downloads."""
+    """[(name, bytes)] of distinct real saves, testdata first, then the newest downloads. 2.1.13: a worktree has no testdata (it is
+    not in git): then the main tree's, as test_characters.learn() does, so the same saves come first in every tree (the 2.1.13
+    round began with the newest downloads instead, whose saved outfits for Lucia were full, 29 of 29, and part H had less to try)."""
     H = os.path.expanduser('~')
     files = sorted(glob.glob(str(HERE / 'testdata' / '*' / 'save*.dat')))
+    if not files:
+        files = sorted(glob.glob(str(Path(H) / 'Desktop' / 'gta6-save-editor-main' / 'engine' / 'testdata' / '*' / 'save*.dat')))
     files += sorted(glob.glob(H + '/GTA6SaveEditor/consoles/*/sessions/*/dec/**/SARC*', recursive=True)
                     + glob.glob(H + '/GTA6SaveEditor/consoles/*/sessions/*/dec/**/sce_sdmemory*', recursive=True),
                     key=os.path.getmtime, reverse=True)

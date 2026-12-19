@@ -4,7 +4,7 @@ when every check passes. No network, no PS5, no GarlicSaves: one OS-chosen 127.0
 testdata\libedit (removed at the end). The source is a COPY of a real decrypted save (GSE_LIBEDIT_SAVE, or the first
 SARC/memory.dat in Documents\GTA VI Saves); the original is only read.
 
-  A owner gate   the user build: no Tools entry (libeditAvailable false), open and the LIBRARY patch refused, no copy
+  A user build   no Tools entry (libeditAvailable false); 2.1.11: a save opens, and Save makes a NEW copy (never over the file)
   B open         POST /api/libedit_open with no PS5 user (no session): the library slot, items, dir hidden, the policy
                  without Test mode (even while Test mode is on for a user), the source unchanged
   C save         POST /api/patch slot LIBRARY: a new folder "<date> - <name>" with the edited file and the source's sce_sys,
@@ -13,6 +13,8 @@ SARC/memory.dat in Documents\GTA VI Saves); the original is only read.
                  (job_swap's _repad) takes it
   E trials       a new-kind pick is refused (not_released) in the library even while Test mode is on for the loaded user
   F again/close  a second save makes a second copy (never overwrites the first); names are cleaned; close clears the slot
+  M My saves     2.1.11 review: opened from My saves, Save keeps a new copy in the owner build too; Save over it (Tools)
+                 never writes a download's own file on this PC (sessions): neither a copy of the save there nor the save
 """
 import hashlib, json, os, shutil, sys, threading, time, urllib.error, urllib.request
 from http.server import ThreadingHTTPServer
@@ -109,15 +111,25 @@ def main():
         if cash.get('src'):
             change['src'] = cash['src']
 
-        # A user build
+        # A user build. 2.1.11 (the owner: "or browse from the folders as well. It doesn't have to be from the PlayStation"):
+        # still no Tools entry for the list, but a save file opens for editing (My saves: Edit on a file or profile), and its
+        # edits are kept as a NEW copy only: never over the file, also when Save (the owner's overwrite) is asked
         app.OWNER_BUILD = False
         check(state()['libeditAvailable'] is False, 'A user build: no Tools entry (libeditAvailable false)')
         post('/api/libedit_open', {'source': sid}); j = wait_job()
-        check(j['status'] == 'error' and (j.get('error') or {}).get('code') == 'libedit_owner', 'A user build: open refused (libedit_owner)', j.get('error'))
-        check(app.STATE['libedit'] is None, 'A user build: no library slot')
-        post('/api/patch', {'slot': 'LIBRARY', 'changes': [change]}); j = wait_job()
-        check(j['status'] == 'error' and (j.get('error') or {}).get('code') == 'bad_slot', 'A user build: LIBRARY patch refused (bad_slot)', j.get('error'))
-        check(not list((docs / 'GTA VI Saves').glob('* - Edited*')), 'A user build: no copy written')
+        check(j['status'] == 'done' and bool(app.STATE['libedit']) and app.STATE['libedit']['file'] == 'LIBRARY' and src.read_bytes() == src_bytes,
+              'A user build (2.1.11): the save opens for editing, nothing written', j.get('error'))
+        before = {d.name for d in (docs / 'GTA VI Saves').iterdir()}
+        bk = lambda: sorted(str(x) for x in app.LIBEDIT_BACKUPS.glob('*')) if app.LIBEDIT_BACKUPS.is_dir() else []
+        bk0 = bk()
+        post('/api/patch', {'slot': 'LIBRARY', 'changes': [change], 'libMode': 'overwrite'}); j = wait_job()
+        made = sorted({d.name for d in (docs / 'GTA VI Saves').iterdir()} - before)
+        check(j['status'] == 'done' and len(made) == 1 and src.read_bytes() == src_bytes and bk() == bk0,
+              'A user build (2.1.11): Save (even asked to save over) keeps a NEW copy; the file stays byte for byte, no backup needed', (j.get('error'), made))
+        for d in made:
+            shutil.rmtree(docs / 'GTA VI Saves' / d)                  # the rest of the test starts as before
+        post('/api/libedit_close', {})
+        check(app.STATE['libedit'] is None, 'A user build: closed again')
 
         # B open, owner build, no PS5 user, Test mode "on" for whoever would be loaded
         app.OWNER_BUILD = True
@@ -246,6 +258,66 @@ def main():
         check(not list(TMP.rglob('*.libedit-tmp')), 'H no temporary file left')
         check(hashlib.sha256(real.read_bytes()).hexdigest() == real_hash, 'H the real save on this PC is untouched')
         post('/api/libedit_close', {})
+        # M 2.1.11 review: a save opened from My saves (Edit on a save file or a profile) keeps a NEW copy in the owner build
+        # too; and Save over it (the owner's Tools > Library editor) never writes a download's own file on this PC (a
+        # sessions folder: My saves' kept saves read those files), neither a copy of the save there nor the save itself
+        mdir = docs / 'GTA VI Saves' / '2026-01-04 08-00 - Mine' / ('Mine (%s)' % real.name)
+        mdir.mkdir(parents=True)
+        msrc = mdir / real.name
+        msrc.write_bytes(src_bytes)
+        os.utime(msrc, (1790000100, 1790000100))
+        mtwin = docs / 'GTA VI Saves' / '2026-01-04 08-05 - Mine' / ('Mine (%s)' % real.name) / real.name
+        stwin2 = TMP / 'console' / 'sessions' / '20260104-080000' / 'dec' / 'sdimg_SAVEDATASARC0001' / real.name
+        for t in (mtwin, stwin2):
+            t.parent.mkdir(parents=True)
+            shutil.copy2(msrc, t)
+        mid = next((x['id'] for x in app.swap_sources() if x['path'] in (str(msrc), str(mtwin))), '')
+        code, r = post('/api/libedit_open', {'source': mid, 'from': 'mysaves'}); j = wait_job()
+        s = state()
+        check(bool(mid) and code == 200 and j['status'] == 'done' and s['libeditAvailable'] is True and (s.get('libedit') or {}).get('library', {}).get('mysaves') is True,
+              'M opened from My saves in the owner build: the library slot says so (the page: Save as new copy)', (mid, code, r, j.get('error')))
+        mbefore = {d.name for d in (docs / 'GTA VI Saves').iterdir()}
+        mb0 = sorted(str(x) for x in app.LIBEDIT_BACKUPS.glob('*')) if app.LIBEDIT_BACKUPS.is_dir() else []
+        mt0 = {p: (p.read_bytes(), p.stat().st_mtime) for p in (msrc, mtwin, stwin2)}
+        post('/api/patch', {'slot': 'LIBRARY', 'changes': [change], 'libMode': 'overwrite'}); j = wait_job()
+        mmade = sorted({d.name for d in (docs / 'GTA VI Saves').iterdir()} - mbefore)
+        mgot = [f for d in mmade for f in (docs / 'GTA VI Saves' / d).rglob(real.name)]
+        mval = next((i['value'] for i in money.scan(mgot[0].read_bytes(), app.money_policy(app.policy_now(test=False)))['items'] if i['kind'] == 'cash'), None) if len(mgot) == 1 else None
+        check(j['status'] == 'done' and len(mmade) == 1 and mval == change['newValue'] and app.STATE['libedit']['library'].get('overwritten') == 0
+              and (sorted(str(x) for x in app.LIBEDIT_BACKUPS.glob('*')) if app.LIBEDIT_BACKUPS.is_dir() else []) == mb0
+              and all((p.read_bytes(), p.stat().st_mtime) == v for p, v in mt0.items()),
+              'M ...its Save keeps a NEW copy with the edit in the owner build too (even asked to save over): the file and every copy of it stay as they were',
+              (j.get('error'), mmade, mval))
+        for d in mmade:
+            shutil.rmtree(docs / 'GTA VI Saves' / d)
+        post('/api/libedit_close', {})
+        post('/api/libedit_open', {'source': mid}); j = wait_job()
+        post('/api/patch', {'slot': 'LIBRARY', 'changes': [change], 'libMode': 'overwrite'}); j = wait_job()
+        nb3 = msrc.read_bytes()
+        lb3 = app.STATE['libedit']['library']
+        wj3 = json.loads((Path(lb3['backup']) / 'where.json').read_text('utf-8')) if lb3.get('backup') else {}
+        check(j['status'] == 'done' and nb3 != src_bytes and mtwin.read_bytes() == nb3 and lb3.get('overwritten') == 2 and len(wj3.get('paths', [])) == 2
+              and (stwin2.read_bytes(), stwin2.stat().st_mtime) == mt0[stwin2],
+              'M Save over it (Tools > Library editor): the save and its Documents copy get the edit; its copy in a download of this PC is never written',
+              (j.get('error'), lb3.get('overwritten'), wj3))
+        post('/api/libedit_close', {})
+        app.STATE['console'] = {'host': '127.0.0.1', 'name': 'PS5', 'hostId': 'TESTHOST', 'firmware': '0'}     # its downloads are listed
+        sfile = TMP / 'console' / 'sessions' / '20260104-090000' / 'dec' / 'sdimg_SAVEDATASARC0002' / real.name
+        sfile.parent.mkdir(parents=True)
+        sfile.write_bytes(src_bytes)
+        os.utime(sfile, (1790000300, 1790000300))
+        sid3 = next((x['id'] for x in app.swap_sources() if x['path'] == str(sfile)), '')
+        post('/api/libedit_open', {'source': sid3}); j = wait_job()
+        mbefore = {d.name for d in (docs / 'GTA VI Saves').iterdir()}
+        post('/api/patch', {'slot': 'LIBRARY', 'changes': [change], 'libMode': 'overwrite'}); j = wait_job()
+        mmade = sorted({d.name for d in (docs / 'GTA VI Saves').iterdir()} - mbefore)
+        check(bool(sid3) and j['status'] == 'done' and len(mmade) == 1 and sfile.read_bytes() == src_bytes and os.path.getmtime(sfile) == 1790000300
+              and app.STATE['libedit']['library'].get('overwritten') == 0,
+              'M Save over a download\'s own file (Tools > Library editor): kept as a NEW copy, the download stays as the PS5 gave it', (sid3, j.get('error'), mmade))
+        for d in mmade:
+            shutil.rmtree(docs / 'GTA VI Saves' / d)
+        post('/api/libedit_close', {})
+        app.STATE['console'] = None
         # I Clear history (owner's ask): the list is moved aside, not deleted; saves untouched
         app.HISTORY_FILE = TMP / 'history.jsonl'
         app.HISTORY_CLEARED = TMP / 'history-cleared'

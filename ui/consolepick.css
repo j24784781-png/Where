@@ -1,0 +1,222 @@
+/* 2.1.12 Choose your console (ui/consolepick.js): the full-window start screen where Xbox can work, and the small "Show the
+   start screen" link under the left menu's PS5 / Xbox switch. The page's own night, sunset and neon; PS5 blue and Xbox green
+   are the two cards' own colours.
+   2.1.13 the cinematic opening, 3.4 s on one timeline from the moment the screen opens (one canvas draws the stars and the
+   name's particles; everything here is transform, opacity and filter):
+     0-0.6 s     deep black, a point of light ignites (hum), an anamorphic flare: a long thin streak, a soft band, a lens ring,
+                 two ghosts; film grain and a vignette over all of it
+     0.5-1.9     the nebula blooms in from far (layers in the page's pink, violet and cyan, one of them turning slowly)
+     1.5-1.95    the camera shakes a little and settles (the stars' flight ends)
+     1.85-2.9    the AstraXO name comes in with a colour fringe that settles, a glow pulse, a light sweep; GTA VI SAVE EDITOR
+                 tracks in; 2.25 the name moves up
+     2.6-3.4     the title fades up, the PS5 and Xbox cards fly in from depth (blur to sharp, 2.6 s and 2.74 s), a flash where
+                 they land and a light along their edge; the tick
+   A click or a key skips to the end at once (.cp-skip). Choosing: the card's colour bursts out, the screen dissolves (0.5 s).
+   Less movement wanted: a 0.4 s fade, the stars standing still (.cp-calm, and the media query). */
+.cp{--cp-ps5:#5B9BFF;--cp-ps5-rgb:91,155,255;--cp-xb:#5BE37D;--cp-xb-rgb:91,227,125;--cp-mx:0;--cp-my:0;--cp-drop:24vh;
+  position:fixed;inset:0;z-index:9000;display:flex;overflow:hidden auto;overscroll-behavior:contain;isolation:isolate;
+  background:#010006;color:var(--ink,#FFF5FA);font-family:var(--font-ui,system-ui,sans-serif);-webkit-user-select:none;user-select:none}
+html.cp-on,html.cp-on body{overflow:hidden}
+html.cp-on body>:not(.cp):not(#load-gone){visibility:hidden}   /* the page under it is not painted while it is open (still laid out) */
+
+/* ---- the world: the camera (its shake), the nebula, the stars' canvas ---- */
+.cp-world{position:fixed;inset:0;z-index:0;pointer-events:none;animation:cpShake .45s 1.5s linear both}
+.cp-stars{position:absolute;inset:0;width:100%;height:100%}
+.cp-nebula{position:absolute;inset:-15%;transform:translate3d(calc(var(--cp-mx) * -16px),calc(var(--cp-my) * -12px),0);transition:transform 1.2s var(--ease-out,ease-out);
+  animation:cpNebIn 1.4s .5s cubic-bezier(.2,.7,.2,1) backwards}
+.cp-nebula i{position:absolute;display:block;border-radius:50%;will-change:transform}
+.cp-nebula .n1{left:2%;top:4%;width:68%;height:62%;background:radial-gradient(closest-side,rgba(255,46,136,.30),rgba(217,70,239,.14) 46%,transparent 74%);animation:cpDrift 48s ease-in-out infinite alternate}
+.cp-nebula .n2{right:0;top:26%;width:62%;height:66%;background:radial-gradient(closest-side,rgba(43,228,240,.20),rgba(111,208,255,.08) 52%,transparent 76%);animation:cpDrift 62s -20s ease-in-out infinite alternate-reverse}
+.cp-nebula .n3{left:22%;bottom:0;width:58%;height:48%;background:radial-gradient(closest-side,rgba(183,155,255,.24),rgba(255,122,61,.07) 56%,transparent 78%);animation:cpDrift 70s -35s ease-in-out infinite alternate}
+.cp-nebula .n4{left:50%;top:50%;width:110vmax;height:110vmax;margin:-55vmax 0 0 -55vmax;opacity:.9;
+  background:conic-gradient(from 20deg,transparent 0deg,rgba(255,46,136,.16) 40deg,transparent 100deg,rgba(43,228,240,.11) 160deg,transparent 215deg,rgba(183,155,255,.15) 265deg,rgba(255,122,61,.05) 300deg,transparent 330deg);
+  -webkit-mask:radial-gradient(closest-side,transparent 0,#000 20%,rgba(0,0,0,.55) 44%,transparent 74%);mask:radial-gradient(closest-side,transparent 0,#000 20%,rgba(0,0,0,.55) 44%,transparent 74%);
+  animation:cpSpin 150s linear infinite}   /* the galaxy's arms, turning slowly */
+.cp-nebula .n5{left:50%;top:50%;width:46vmax;height:46vmax;margin:-23vmax 0 0 -23vmax;background:radial-gradient(closest-side,rgba(255,236,246,.26),rgba(255,120,181,.12) 40%,rgba(183,155,255,.05) 62%,transparent 76%)}
+.cp-flood{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:0;transition:opacity .7s var(--ease-out,ease-out)}
+.cp-flood.f-ps5{background:radial-gradient(62% 72% at 30% 62%,rgba(var(--cp-ps5-rgb),.34),transparent 72%)}
+.cp-flood.f-xbox{background:radial-gradient(62% 72% at 70% 62%,rgba(var(--cp-xb-rgb),.30),transparent 72%)}
+.cp[data-hot="ps5"] .f-ps5,.cp[data-hot="xbox"] .f-xbox,.cp[data-picked="ps5"] .f-ps5,.cp[data-picked="xbox"] .f-xbox{opacity:1}
+
+/* ---- the point of light and its anamorphic flare ---- */
+.cp-ignite{position:fixed;left:50%;top:50%;z-index:1;width:0;height:0;pointer-events:none}
+.cp-ignite i{position:absolute;display:block;left:0;top:0;opacity:0}
+.cp-core{width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;
+  background:radial-gradient(circle,#FFFFFF 0,#FFFFFF 22%,rgba(220,240,255,.85) 40%,rgba(255,140,200,.3) 62%,transparent 74%);animation:cpCore 2.1s both}
+.cp-streak{width:92vw;height:4px;margin:-2px 0 0 -46vw;background:radial-gradient(closest-side,#F4FCFF 0,rgba(170,225,255,.85) 28%,rgba(90,150,255,.3) 62%,transparent);animation:cpStreak 1.95s .05s both}
+.cp-band{width:70vw;height:30px;margin:-15px 0 0 -35vw;background:radial-gradient(closest-side,rgba(200,170,255,.30),rgba(255,46,136,.10) 55%,transparent);animation:cpBand 1.9s .1s both}
+.cp-halo{width:280px;height:280px;margin:-140px 0 0 -140px;border-radius:50%;background:radial-gradient(closest-side,transparent 58%,rgba(150,205,255,.16) 70%,rgba(255,150,210,.08) 76%,transparent 82%);animation:cpHalo 1.6s .15s both}
+.cp-ghost{border-radius:50%;animation:cpGhost 1.4s .2s both}
+.cp-ghost.g1{width:46px;height:46px;margin:-23px 0 0 calc(-23px - 26vw);background:radial-gradient(closest-side,rgba(120,190,255,.22),rgba(120,190,255,.06) 70%,transparent)}
+.cp-ghost.g2{width:22px;height:22px;margin:-11px 0 0 calc(-11px + 17vw);background:radial-gradient(closest-side,rgba(255,150,210,.28),transparent)}
+
+/* ---- film grain (a noise tile made by consolepick.js) and the vignette, over everything ---- */
+.cp-grain{position:fixed;inset:-48px;z-index:5;pointer-events:none;opacity:0;background-image:var(--cp-noise,none);background-size:128px 128px;mix-blend-mode:overlay;
+  animation:cpGrainOn 3.5s linear both,cpGrainMove .4s steps(4) 9}
+.cp-vignette{position:fixed;inset:0;z-index:5;pointer-events:none;background:radial-gradient(130% 100% at 50% 50%,transparent 52%,rgba(0,0,0,.62) 100%)}
+
+/* ---- the name, the title, the cards ---- */
+.cp-stage{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;width:min(940px,92vw);margin:auto;padding:clamp(18px,4vh,40px) 0;text-align:center}
+.cp-brand{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;margin-bottom:clamp(12px,2.6vh,22px);
+  filter:drop-shadow(0 0 22px rgba(255,46,136,.35));animation:cpUp .5s 2.25s cubic-bezier(.65,0,.35,1) backwards}
+.cp-brand::before{content:"";position:absolute;left:-30%;right:-30%;top:-45%;bottom:-25%;z-index:-1;border-radius:50%;pointer-events:none;opacity:0;
+  background:radial-gradient(closest-side,rgba(255,150,205,.5),rgba(255,46,136,.16) 55%,transparent);animation:cpGlowPulse .9s 2s ease-out both}   /* the glow pulse */
+.cp-wm{position:relative;display:inline-flex;align-items:baseline;padding:2px 12px 6px;
+  font:800 clamp(34px,5vw,54px)/1 "Segoe UI Variable Display","Segoe UI",var(--font-ui,sans-serif);letter-spacing:-.02em;
+  animation:cpForm .5s 1.85s cubic-bezier(.2,.8,.2,1) backwards}
+.cp-ca,.cp-shine-t{position:absolute;inset:0;display:inline-flex;align-items:baseline;padding:inherit;pointer-events:none}
+.cp-ca .x,.cp-shine-t .x{padding:0 .08em 0 1px}
+.cp-ca{mix-blend-mode:screen;opacity:0}
+.cp-ca-r{color:#FF2E6A;-webkit-text-fill-color:#FF2E6A;animation:cpCaR .75s 1.85s cubic-bezier(.2,.8,.2,1) both}
+.cp-ca-b{color:#2BE4F0;-webkit-text-fill-color:#2BE4F0;animation:cpCaB .75s 1.85s cubic-bezier(.2,.8,.2,1) both}
+.cp-shine-t{color:transparent;-webkit-text-fill-color:transparent;
+  background:linear-gradient(100deg,transparent 42%,rgba(255,255,255,.95) 50%,transparent 58%) no-repeat;background-size:250% 100%;background-position:100% 0;
+  -webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 8px rgba(255,255,255,.95)) drop-shadow(0 0 22px rgba(255,120,181,.75));
+  animation:cpSweep .8s 2.1s ease-in-out forwards}   /* the light sweep: on the letters only, with a glow */
+.cp-brand-sub{font:700 12.5px/1.2 var(--font-display,sans-serif);font-stretch:semi-condensed;letter-spacing:.32em;text-transform:uppercase;color:var(--peach,#FFD7A8);white-space:nowrap;
+  animation:cpTrack .8s 2s cubic-bezier(.2,.8,.2,1) backwards}
+.cp-title{margin:0;font:800 clamp(26px,3.6vw,42px)/1.1 var(--font-display,sans-serif);letter-spacing:.01em;outline:none;
+  background:var(--g-title,linear-gradient(96deg,#FFE7B8,#FF6A8E));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  animation:cpRise .5s 2.62s var(--ease-out,ease-out) backwards}
+.cp-sub{max-width:46ch;margin:10px 0 0;font-size:15px;line-height:1.45;color:var(--muted,#BBAEDB);animation:cpRise .5s 2.7s var(--ease-out,ease-out) backwards}
+.cp-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,3vw,34px);width:min(760px,100%);margin-top:clamp(20px,4vh,36px);perspective:1200px}
+.cp-slot{--cp-rgb:var(--cp-ps5-rgb);--cp-c:var(--cp-ps5);--cp-d:2.6s;position:relative;display:flex;animation:cpFly .75s var(--cp-d) cubic-bezier(.16,1,.3,1) backwards}
+.cp-slot-xbox{--cp-rgb:var(--cp-xb-rgb);--cp-c:var(--cp-xb);--cp-d:2.74s}
+.cp-slot::before{content:"";position:absolute;left:4%;right:4%;top:8%;bottom:8%;z-index:-1;border-radius:50%;pointer-events:none;opacity:0;
+  background:radial-gradient(50% 50% at 50% 50%,rgba(var(--cp-rgb),.7),transparent 72%);animation:cpLand .9s calc(var(--cp-d) + .25s) ease-out both}   /* a flash where it lands */
+.cp-card{--cp-lift:0px;position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  min-height:clamp(200px,34vh,300px);padding:34px 18px 26px;overflow:hidden;border:1px solid rgba(var(--cp-rgb),.38);border-radius:26px;
+  color:var(--ink,#FFF5FA);font:inherit;text-align:center;cursor:pointer;
+  background:linear-gradient(165deg,rgba(var(--cp-rgb),.18) 0%,rgba(16,10,38,.84) 46%,rgba(6,4,18,.94) 100%);
+  box-shadow:0 34px 70px -34px #000,inset 0 1px 0 rgba(255,255,255,.08),0 0 30px -10px rgba(var(--cp-rgb),.5);
+  transform:translate3d(calc(var(--cp-mx) * 7px),calc(var(--cp-my) * 5px + var(--cp-lift)),0) rotateY(calc(var(--cp-mx) * 6deg)) rotateX(calc(var(--cp-my) * -5deg));
+  transition:transform .5s var(--ease-out,ease-out),box-shadow .35s ease,border-color .35s ease}
+.cp-card::after{content:"";position:absolute;inset:0;padding:1.5px;border-radius:inherit;pointer-events:none;opacity:0;
+  background:linear-gradient(115deg,transparent 32%,rgba(255,255,255,.95) 46%,rgba(var(--cp-rgb),1) 52%,transparent 66%) no-repeat;background-size:300% 100%;background-position:110% 0;
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
+  animation:cpEdge .85s calc(var(--cp-d) + .35s) ease-out both}   /* a light along its edge as it lands */
+.cp-card.is-def{border-color:rgba(var(--cp-rgb),.75);box-shadow:0 34px 70px -34px #000,inset 0 1px 0 rgba(255,255,255,.1),0 0 0 1px rgba(var(--cp-rgb),.3),0 0 56px -8px rgba(var(--cp-rgb),.72)}
+.cp-card:hover,html.keys .cp-card:focus-visible{--cp-lift:-12px;border-color:rgba(var(--cp-rgb),.92);
+  box-shadow:0 46px 90px -34px #000,inset 0 1px 0 rgba(255,255,255,.14),0 0 0 1px rgba(var(--cp-rgb),.5),0 0 74px -6px rgba(var(--cp-rgb),.85)}
+.cp-card:focus-visible{outline:3px solid #fff;outline-offset:5px}
+.cp-glow{position:absolute;left:-10%;right:-10%;top:-34%;height:72%;border-radius:50%;pointer-events:none;background:radial-gradient(closest-side,rgba(var(--cp-rgb),.5),transparent);opacity:.5;transition:opacity .35s ease}
+.cp-card:hover .cp-glow,.cp-card.is-def .cp-glow{opacity:.95}
+.cp-shine{position:absolute;inset:0;pointer-events:none;background:linear-gradient(112deg,transparent 38%,rgba(255,255,255,.13) 50%,transparent 62%);
+  transform:translateX(-130%);animation:cpShine 7.5s 4.2s ease-in-out infinite}
+.cp-slot-xbox .cp-shine{animation-delay:6.4s}
+.cp-ic{position:relative;display:grid;place-items:center;width:clamp(58px,9vh,84px);height:clamp(58px,9vh,84px);color:var(--cp-c);filter:drop-shadow(0 0 14px rgba(var(--cp-rgb),.75))}
+.cp-ic svg{width:100%;height:100%}
+.cp-name{position:relative;display:block;font:800 clamp(30px,4.4vw,46px)/1 var(--font-display,sans-serif);letter-spacing:.03em;color:#fff;text-shadow:0 0 24px rgba(var(--cp-rgb),.6)}
+.cp-name small{display:block;margin-top:6px;font-size:max(13px,.36em);font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:var(--ink-2,#E7DCF6);text-shadow:none}
+.cp-note{position:relative;font-size:14px;line-height:1.35;color:var(--ink-2,#E7DCF6)}
+.cp-last{position:absolute;top:14px;right:14px;padding:5px 10px;border-radius:999px;font:800 12px/1 var(--font-display,sans-serif);letter-spacing:.12em;text-transform:uppercase;
+  color:#060312;background:var(--cp-c);box-shadow:0 0 18px rgba(var(--cp-rgb),.7)}
+.cp-chip{position:absolute;top:14px;left:14px;margin:0;padding:4px 8px;font-size:12px}
+.cp-card.is-picked{animation:cpPick .35s cubic-bezier(.2,.8,.2,1)}
+
+/* ---- Remember my choice, the Enter hint, the skip hint ---- */
+.cp-foot{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:clamp(18px,3.6vh,30px);animation:cpRise .45s 2.95s var(--ease-out,ease-out) backwards}
+.cp-remember{display:inline-flex;align-items:center;gap:12px;padding:9px 18px 9px 13px;border:1px solid var(--line-2,rgba(255,255,255,.14));border-radius:999px;
+  background:rgba(12,7,28,.62);text-align:left;cursor:pointer;transition:border-color .2s ease}
+.cp-remember:hover{border-color:var(--line-3,rgba(255,255,255,.24))}
+.cp-remember input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--pink,#FF2E88);cursor:pointer}
+.cp-remember b{display:block;font-size:14px;font-weight:700;color:var(--ink,#FFF5FA)}
+.cp-remember small{display:block;font-size:12.5px;color:var(--muted,#BBAEDB)}
+.cp-hint{margin:0;font-size:13px;color:var(--faint,#A08FCB)}
+.cp-skiphint{position:fixed;left:0;right:0;bottom:clamp(14px,3vh,26px);z-index:6;margin:0;text-align:center;font-size:13px;letter-spacing:.04em;color:var(--faint,#A08FCB);
+  pointer-events:none;opacity:0;animation:cpSkipHint 2.5s .5s ease-in-out both}
+
+/* ---- skipped: everything at its place at once (one short fade in) ---- */
+.cp.cp-skip .cp-ignite,.cp.cp-skip .cp-skiphint,.cp.cp-skip .cp-grain{display:none}
+.cp.cp-skip .cp-world,.cp.cp-skip .cp-nebula,.cp.cp-skip .cp-brand,.cp.cp-skip .cp-brand::before,.cp.cp-skip .cp-wm,.cp.cp-skip .cp-ca,.cp.cp-skip .cp-shine-t,.cp.cp-skip .cp-brand-sub,.cp.cp-skip .cp-title,.cp.cp-skip .cp-sub,
+.cp.cp-skip .cp-slot,.cp.cp-skip .cp-slot::before,.cp.cp-skip .cp-card::after,.cp.cp-skip .cp-foot{animation:none}
+.cp.cp-skip .cp-shine-t{opacity:0}
+.cp.cp-skip .cp-stage{animation:cpSkipIn .3s ease-out}
+
+/* ---- the screen goes (about 0.5 s): the chosen card pulses, its colour bursts out, the screen dissolves into the page ---- */
+.cp-burst{position:fixed;left:var(--cp-bx,50%);top:var(--cp-by,50%);z-index:3;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;pointer-events:none;opacity:0;
+  background:radial-gradient(circle,rgba(255,255,255,.8) 0,rgba(var(--cp-rgb,255,255,255),.6) 30%,rgba(var(--cp-rgb,255,255,255),.16) 52%,transparent 68%)}
+.cp[data-picked="ps5"] .cp-burst{--cp-rgb:var(--cp-ps5-rgb)}
+.cp[data-picked="xbox"] .cp-burst{--cp-rgb:var(--cp-xb-rgb)}
+.cp.cp-out{pointer-events:none;animation:cpOut .42s .12s cubic-bezier(.4,0,.2,1) forwards}
+.cp.cp-out .cp-burst{animation:cpBurst .5s cubic-bezier(.2,.7,.2,1) forwards}
+.cp.cp-out .cp-stage{animation:cpStageOut .32s ease-in forwards}
+.cp.cp-quiet{pointer-events:none;animation:cpFadeOut .35s ease-out forwards}
+
+@keyframes cpShake{0%{transform:none}14%{transform:translate3d(4px,-3px,0) scale(1.014)}30%{transform:translate3d(-4px,3px,0) scale(1.009)}48%{transform:translate3d(3px,2px,0) scale(1.005)}
+  66%{transform:translate3d(-2px,-1px,0) scale(1.002)}84%{transform:translate3d(1px,1px,0)}100%{transform:none}}
+@keyframes cpNebIn{from{opacity:0;transform:scale(.55)}}
+@keyframes cpDrift{from{transform:translate3d(-3%,-2%,0) rotate(-6deg) scale(1)}to{transform:translate3d(3%,2%,0) rotate(6deg) scale(1.12)}}
+@keyframes cpSpin{to{transform:rotate(360deg)}}
+@keyframes cpCore{0%{opacity:0;transform:scale(.1)}7%{opacity:1;transform:scale(.8)}14%{transform:scale(1.1)}21%{transform:scale(.92)}29%{transform:scale(1.15)}
+  45%{opacity:1;transform:scale(1.35)}60%{opacity:1;transform:scale(2.4)}80%{opacity:.6;transform:scale(1.6)}100%{opacity:0;transform:scale(.4)}}
+@keyframes cpStreak{0%{opacity:0;transform:scaleX(.02)}20%{opacity:1;transform:scaleX(1)}55%{opacity:.85;transform:scaleX(1.06)}66%{opacity:1;transform:scaleX(1.18) scaleY(1.5)}100%{opacity:0;transform:scaleX(1.3) scaleY(.5)}}
+@keyframes cpBand{0%{opacity:0;transform:scaleX(.1)}25%{opacity:.75;transform:scaleX(1)}65%{opacity:.6}100%{opacity:0;transform:scaleX(1.25)}}
+@keyframes cpHalo{0%{opacity:0;transform:scale(.6)}30%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(1.3)}}
+@keyframes cpGhost{0%{opacity:0}30%{opacity:.85}100%{opacity:0}}
+@keyframes cpGrainOn{0%{opacity:.34}75%{opacity:.26}100%{opacity:0}}
+@keyframes cpGrainMove{0%{transform:translate3d(0,0,0)}25%{transform:translate3d(-37px,22px,0)}50%{transform:translate3d(18px,-41px,0)}75%{transform:translate3d(-11px,-9px,0)}100%{transform:translate3d(29px,33px,0)}}
+@keyframes cpUp{from{transform:translateY(var(--cp-drop)) scale(1.35)}}
+@keyframes cpGlowPulse{0%{opacity:0}30%{opacity:1}100%{opacity:0}}
+@keyframes cpForm{from{opacity:0;filter:blur(8px) brightness(2.2)}}
+@keyframes cpCaR{0%{opacity:0;transform:translateX(-12px)}12%{opacity:.95}100%{opacity:0;transform:none}}
+@keyframes cpCaB{0%{opacity:0;transform:translateX(12px)}12%{opacity:.95}100%{opacity:0;transform:none}}
+@keyframes cpSweep{from{background-position:100% 0}to{background-position:0 0}}
+@keyframes cpTrack{from{opacity:0;letter-spacing:1.25em}}
+@keyframes cpRise{from{opacity:0;transform:translateY(16px)}}
+@keyframes cpFly{from{opacity:0;transform:translate3d(0,40px,-560px) rotateX(12deg);filter:blur(10px)}}
+@keyframes cpLand{0%{opacity:0;transform:scale(.6)}30%{opacity:.85}100%{opacity:0;transform:scale(1.3)}}
+@keyframes cpEdge{0%{opacity:0;background-position:110% 0}12%{opacity:1}85%{opacity:1}100%{opacity:0;background-position:-10% 0}}
+@keyframes cpShine{0%,72%{transform:translateX(-130%)}100%{transform:translateX(130%)}}
+@keyframes cpPick{0%{transform:scale(1)}45%{transform:scale(1.07)}100%{transform:scale(1.03)}}
+@keyframes cpSkipHint{0%{opacity:0}15%,80%{opacity:.85}100%{opacity:0}}
+@keyframes cpSkipIn{from{opacity:.3;transform:scale(.985)}}
+@keyframes cpOut{to{opacity:0;transform:scale(1.03)}}
+@keyframes cpStageOut{to{opacity:0;transform:scale(.97)}}
+@keyframes cpBurst{0%{opacity:0;transform:scale(1)}22%{opacity:.9}100%{opacity:0;transform:scale(42)}}
+@keyframes cpFadeIn{from{opacity:0}}
+@keyframes cpFadeOut{to{opacity:0}}
+
+/* ---- small windows ---- */
+@media (max-width:640px){
+  .cp-cards{grid-template-columns:1fr;gap:14px}
+  .cp-card{min-height:150px;padding:30px 14px 18px}
+  .cp-ic{width:52px;height:52px}
+}
+@media (max-height:640px){
+  .cp-brand{margin-bottom:8px}
+  .cp-wm{font-size:32px}
+  .cp-card{min-height:170px;padding:30px 14px 18px}
+  .cp-ic{width:50px;height:50px}
+  .cp-skiphint{display:none}
+}
+
+/* ---- the left menu: "Show the start screen" right under the PS5 / Xbox switch ---- */
+.cp-again{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;margin:-6px 6px 0;padding:4px 6px;border:0;border-radius:8px;background:none;
+  color:var(--faint,#A08FCB);font:600 12.5px/1.2 var(--font-ui,sans-serif);text-align:left;cursor:pointer;
+  text-decoration:underline;text-decoration-color:rgba(160,143,203,.4);text-underline-offset:3px;transition:color .15s ease}
+.cp-again .ico{flex:none;width:14px;height:14px}
+.cp-again:hover:not(:disabled){color:var(--ink,#FFF5FA);text-decoration-color:currentColor}
+.cp-again:disabled{opacity:.55;cursor:not-allowed}
+
+/* ---- less movement: a 0.4 s fade, the stars standing still, nothing else moves ---- */
+.cp.cp-calm{animation:cpFadeIn .4s ease-out}
+.cp.cp-calm *,.cp.cp-calm *::before,.cp.cp-calm *::after{animation:none!important;transition:none!important}
+.cp.cp-calm .cp-ignite,.cp.cp-calm .cp-grain,.cp.cp-calm .cp-skiphint,.cp.cp-calm .cp-burst,.cp.cp-calm .cp-ca,.cp.cp-calm .cp-shine-t{display:none}
+.cp.cp-calm .cp-card,.cp.cp-calm .cp-nebula{transform:none}
+.cp.cp-calm.cp-out,.cp.cp-calm.cp-quiet{animation:cpFadeOut .4s ease-out forwards}
+@media (prefers-reduced-motion:reduce){
+  .cp{animation:cpFadeIn .4s ease-out}
+  .cp *,.cp *::before,.cp *::after{animation:none!important;transition:none!important}
+  .cp .cp-ignite,.cp .cp-grain,.cp .cp-skiphint,.cp .cp-burst,.cp .cp-ca,.cp .cp-shine-t{display:none}
+  .cp .cp-card,.cp .cp-nebula{transform:none}
+  .cp.cp-out,.cp.cp-quiet{animation:cpFadeOut .4s ease-out forwards}
+  .cp-again{transition:none}
+}
+@media (forced-colors:active){
+  .cp{background:Canvas;color:CanvasText}
+  .cp-world,.cp-flood,.cp-ignite,.cp-burst,.cp-glow,.cp-shine,.cp-ca,.cp-shine-t,.cp-grain,.cp-vignette{display:none}
+  .cp-title,.cp .wm-xo{-webkit-text-fill-color:CanvasText;background:none}
+  .cp-card{border:2px solid ButtonText}
+  .cp-card.is-def,.cp-card:focus-visible{outline:3px solid Highlight}
+}

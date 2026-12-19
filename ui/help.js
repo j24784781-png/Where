@@ -65,6 +65,9 @@
   // tip in a box of its own (faqTipT, faqR_newkey); the topic fix_key says it in full
   const TIP = new Set(['t-pair_how', 't-pair_eof', 't-pair_again', 't-key_what', 't-key_off', 't-vty_what', 't-vty_cert', 't-vty_down', 't-ce112025',
     'c-pair_failed', 'c-key_rejected', 'c-no_key', 'c-login_failed', 'c-velocity_unreachable', 'c-console_rejected']);
+  // 2.1.11: the answers where Windows may keep the PS5 out carry the page's Allow local network access box (app.js lanBox,
+  // through the host: Windows only, nothing elsewhere)
+  const LAN = new Set(['c-pair_failed', 't-net_fw', 't-ce112025']);
   // the editor's own codes: where they stand (a group of Editor error codes), the steps (faqR_), and topics to read next
   const GROUPS = ['ps5', 'key', 'dl', 'edit', 'up', 'axo', 'comm', 'other'];
   const CODE = {
@@ -153,7 +156,7 @@
     const tip = TIP.has(key) ? `<div class="faq-tip">${h.icon('sparkle')}<div><strong>${h.esc(C.faqTipT)}</strong><ol>${lines(C.faqR_newkey).map(x => `<li>${h.esc(x)}</li>`).join('')}</ol></div></div>` : '';
     const last = e.code ? `<p class="faq-last">${h.icon('chat')}<span>${h.esc(C.faqLast)}</span></p>` : '';
     return `<details class="faq-item${e.code ? ' faq-err' : ''}${S.go === key && place === 'l' ? ' faq-hit' : ''}" id="${id}"${open ? ' open' : ''}><summary>${chip}<span class="faq-q">${h.esc(e.title)}</span>${h.icon('chevron')}</summary>`
-      + `<div class="faq-a"><p class="faq-m">${h.esc(e.meaning)}</p>${tip}<div class="faq-do">${h.esc(C.faqSteps)}</div><ol class="faq-steps">${e.steps.map(x => `<li>${h.esc(x)}</li>`).join('')}</ol>${last}`
+      + `<div class="faq-a"><p class="faq-m">${h.esc(e.meaning)}</p>${LAN.has(key) && h.lan ? h.lan() : ''}${tip}<div class="faq-do">${h.esc(C.faqSteps)}</div><ol class="faq-steps">${e.steps.map(x => `<li>${h.esc(x)}</li>`).join('')}</ol>${last}`
       + `${see ? `<div class="faq-see"><span>${h.esc(C.faqSee)}</span>${see}</div>` : ''}</div></details>`;
   }
   // the whole list: by section (a section chip shows one), or what the search finds

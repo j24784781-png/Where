@@ -461,12 +461,12 @@ def main():
         other = dict(CONSOLE, hostId='ffeeddccbbaa')
         app.STATE['console'] = other
         try:
-            mysaves.job_open(app, chain=k1['id'], mode='edit')
+            mysaves.job_open(app, chain=k1['id'], mode='send')
             code = None
         except app.Fail as e:
             code = e.code
         app.STATE['console'] = dict(CONSOLE)
-        check(code == 'mysaves_ps5', 'H a kept save of another PS5 opens only with that PS5', code)
+        check(code == 'mysaves_ps5', 'H a kept save of another PS5 is sent only with that PS5 (2.1.11: Edit again needs no PS5, section N)', code)
         for bad_id in ('../x/20261218-090000', '%s/../../x' % HOST, '%s/20261218-090000-x' % HOST, 'C:/x/20261218-090000'):
             try:
                 mysaves._resolve(app, bad_id)
@@ -653,6 +653,179 @@ def main():
         code, res = post('/api/mysaves_skip', sb())
         check(ms.get('canSkip') is True and code == 200 and res.get('skipped') is True, 'S re-check: ...after an Upload of that user, Skip offered and taken again', (ms, code, res))
         app.spawn = spawn0
+
+        # ------------------------------------------------------------------------------------------------ N: no PS5 (2.1.11)
+        # the owner: "edit your save without needing to download it from the PlayStation ... or browse from the folders as well"
+        print('N. Edit a save with no PS5 (2.1.11)', flush=True)
+        con0, paired0, owner0 = app.STATE['console'], app.STATE['paired'], app.OWNER_BUILD
+        try:
+            app.STATE.update(console=None, paired=False)
+            n_up = len(uploads)
+            code0, res0 = post('/api/mysaves', {})
+            code, res = post('/api/mysaves_open', {'chain': '%s/%s' % (HOST, d2.name), 'mode': 'edit'})
+            st_, err_ = wait_job()
+            wn = Path(app.STATE['session'])
+            mn = json.loads((wn / mysaves.MARK).read_text('utf-8'))
+            check(code0 == 200 and any(k['id'] == '%s/%s' % (HOST, d2.name) for k in res0.get('kept') or []) and code == 200 and st_ == 'done'
+                  and mn.get('root') == d2.name and mn.get('mode') == 'edit' and app.STATE['user']['id'] == U2,
+                  'N no PS5 chosen: My saves lists the kept saves, and Edit again opens one (a copy of SecondUser\'s download)', (code0, code, res, st_, err_))
+            sa = next(s for s in app.STATE['slots'] if s['file'] == A1)
+            cash = next(i for i in sa['items'] if i['kind'] == 'cash' and i['inv'] == 0)
+            want = cash['value'] - 1 if cash['value'] > 0 else 1
+            code, res = post('/api/patch', {'slot': A1, 'changes': [{k: cash[k] for k in ('inv', 'idx', 'value')} | {'newValue': want}]})
+            st_, err_ = wait_job()
+            acc_, put = unlock((wn / 'lib' / 'Saves' / U2 / TITLE / A1).read_bytes())
+            check(code == 200 and st_ == 'done' and acc_ == ACC2 and val(put, cash) == want and app.STATE['readyToUpload'] is True,
+                  'N Prepare changes with no PS5: the edited save is made on this PC, locked for its own account', (code, st_, err_, acc_, want))
+            cp_, rp_ = post('/api/pair', {})
+            cd_, rd_ = post('/api/download', {})
+            check(cp_ == 409 and rp_.get('error') == 'no_console' and cd_ == 409 and rd_.get('error') == 'no_console',
+                  'N ...while the PS5\'s own steps still need a PS5 chosen (pair, download: no_console)', (rp_, rd_))
+            ms = app.public_state()['mySaves']
+            code, res = post('/api/upload', {})
+            try:
+                mysaves.job_open(app, chain='%s/%s' % (HOST, d2.name), mode='send')
+                code2 = None
+            except app.Fail as e:
+                code2 = e.code
+            try:
+                mysaves.job_check(app)
+                code3 = None
+            except app.Fail as e:
+                code3 = e.code
+            code4, res4 = post('/api/mysaves_skip', {k: ms.get(k) for k in ('copy', 'base')})
+            check(code == 409 and res.get('error') == 'no_console' and code2 == 'mysaves_ps5' and code3 == 'mysaves_ps5' and code4 == 409 and res4.get('error') == 'mysaves_ps5'
+                  and ms.get('here') is False and ms.get('canSkip') is False and len(uploads) == n_up,
+                  'N sending asks for the PS5: Upload no_console; Send to my PS5, Check my PS5 and Skip mysaves_ps5; nothing went up', (res, code2, code3, res4, ms))
+            app.STATE.update(console=dict(CONSOLE, hostId='ffeeddccbbaa'), paired=True)
+            code5, res5 = post('/api/upload', {})
+            app.STATE.update(console=dict(CONSOLE), paired=False)
+            code6, res6 = post('/api/upload', {})
+            app.STATE.update(paired=True)
+            code7, res7 = post('/api/upload', {})
+            check(code5 == 409 and res5.get('error') == 'mysaves_ps5' and code6 == 409 and res6.get('error') == 'not_paired'
+                  and code7 == 409 and res7.get('error') == 'mysaves_check' and len(uploads) == n_up,
+                  'N ...another PS5 chosen: mysaves_ps5; its own PS5 not paired: not_paired; paired: the PS5 check as ever', (res5, res6, res7))
+            # a save file on this PC: the library editor of a users' build, no PS5, no session; a new copy, never over the file
+            app.STATE.update(console=None, paired=False, session=None, slots=[], user=None, readyToUpload=False)
+            app.OWNER_BUILD = False
+            src = next(s for s in app.swap_sources() if s['id'] == f1['source'])
+            raw0, before_docs = Path(src['path']).read_bytes(), {d.name for d in (docs / 'GTA VI Saves').iterdir()}
+            code, res = post('/api/libedit_open', {'source': f1['source']})
+            st_, err_ = wait_job()
+            lib = app.STATE.get('libedit')
+            check(code == 200 and st_ == 'done' and lib and lib['file'] == 'LIBRARY' and app.public_state()['libeditAvailable'] is False,
+                  'N a save file opens for editing with no PS5 and no session (users\' build; no Tools entry for its list)', (code, res, st_, err_))
+            lc = next(i for i in (lib or {}).get('items', []) if i['kind'] == 'cash')
+            lw = lc['value'] - 1 if lc['value'] > 0 else 1
+            code, res = post('/api/patch', {'slot': 'LIBRARY', 'changes': [dict({k: lc[k] for k in ('inv', 'idx', 'value')}, newValue=lw, **({'src': lc['src']} if lc.get('src') else {}))],
+                                            'libMode': 'overwrite', 'libName': 'Edited at home'})
+            st_, err_ = wait_job()
+            new = sorted({d.name for d in (docs / 'GTA VI Saves').iterdir()} - before_docs)
+            got = [f for d in new for f in (docs / 'GTA VI Saves' / d).rglob(src['file'])]
+            check(code == 200 and st_ == 'done' and len(new) == 1 and new[0].endswith(' - Edited at home') and len(got) == 1
+                  and val(got[0].read_bytes(), lc) == lw and Path(src['path']).read_bytes() == raw0 and len(uploads) == n_up,
+                  'N Prepare of a save file: a NEW copy in Documents\\GTA VI Saves with the edit (a users\' build never saves over the file, even when asked)', (code, st_, err_, new))
+            post('/api/libedit_close', {})
+            # the Done page's Edit again (2.1.11): the kept save the session on the page belongs to, none with no session
+            app.STATE.update(session=str(d1))
+            o1 = app.public_state().get('mySavesOpen')
+            app.STATE.update(session=str(wn))
+            o2 = app.public_state().get('mySavesOpen')
+            app.STATE.update(session=None)
+            o3 = app.public_state().get('mySavesOpen')
+            check(o1 == '%s/%s' % (HOST, d1.name) and o2 == '%s/%s' % (HOST, wn.name) and o3 is None,
+                  'N the Done page\'s Edit again: state.mySavesOpen names exactly the version of the session (a download, a copy: its own folder), none with no session', (o1, o2, o3))
+        finally:
+            app.OWNER_BUILD = owner0
+            app.STATE.update(console=con0, paired=paired0)
+
+        # ------------------------------------------------------------------------------------------------ R: review of 2.1.11
+        print('R. review of 2.1.11: Connect my PS5 keeps the copy, the exact version, the PS5 of the folder', flush=True)
+        con0, paired0 = app.STATE['console'], app.STATE['paired']
+        keep_r = {k: getattr(app, k) for k in ('probe_host', 'tz_guess_view')}
+        app.tz_guess_view = lambda host_id: None               # no time-zone work in the background of this test
+        try:
+            # R1 (MEDIUM-1): a copy edited and prepared with no PS5, then Connect my PS5 (its own PS5, use_console): the copy
+            # stays open as it was, ready to send; it goes up after its PS5 check with nothing done again
+            app.STATE.update(console=None, paired=False, session=None, slots=[], user=None, readyToUpload=False)
+            code, res = post('/api/mysaves_open', {'chain': '%s/%s' % (HOST, d1.name), 'mode': 'edit'})
+            st_, err_ = wait_job()
+            wr = Path(app.STATE['session'])
+            sa = next(s for s in app.STATE['slots'] if s['file'] == A1)
+            cash = next(i for i in sa['items'] if i['kind'] == 'cash' and i['inv'] == 0)
+            want = cash['value'] - 1 if cash['value'] > 0 else 1
+            code2, _ = post('/api/patch', {'slot': A1, 'changes': [{k: cash[k] for k in ('inv', 'idx', 'value')} | {'newValue': want}]})
+            st2, err2 = wait_job()
+            look = lambda: (app.STATE['session'], app.STATE['readyToUpload'], [(s['file'], bool(s['modified']), len(s.get('changes') or [])) for s in app.STATE['slots']],
+                            (app.STATE['user'] or {}).get('id'))
+            was = look()
+            app.use_console(dict(CONSOLE))
+            ms = app.public_state()['mySaves'] or {}
+            check(code == 200 and st_ == 'done' and code2 == 200 and st2 == 'done' and was[0] == str(wr) and was[1] is True and look() == was
+                  and app.STATE['console']['hostId'] == HOST and ms.get('here') is True and ms.get('copy') == '%s/%s' % (HOST, wr.name),
+                  'R1 a copy edited with no PS5, then its own PS5 connected (use_console): the copy stays open as it was, its Prepare ready to send',
+                  (code, st_, err_, code2, st2, err2, was, look(), ms))
+            app.STATE['paired'] = True                             # (pairing is a PS5 step of its own)
+            ps5['rows'], ps5['error'] = {}, None                   # the PS5 has no GTA VI save of this user now
+            n_up = len(uploads)
+            code3, _ = post('/api/mysaves_check', {})
+            st3, err3 = wait_job()
+            code4, res4 = post('/api/upload', {})
+            st4, err4 = wait_job()
+            acc_, put = unlock((wr / 'lib' / 'Saves' / U1 / TITLE / A1).read_bytes())
+            check(code3 == 200 and st3 == 'done' and code4 == 200 and st4 == 'done' and uploads[n_up:] == [str(wr)] and acc_ == ACC1 and val(put, cash) == want,
+                  'R1 ...and goes up after its PS5 check (Check my PS5, then Upload): this copy, with its edit', (code3, st3, err3, code4, res4, st4, err4, uploads[n_up:]))
+            # R2 (LOW-5): at start (auto_connect), another PS5 that answers never closes a copy open with no PS5; its own does not either
+            (app.DATA / 'last_console.json').write_text(json.dumps({'host': '127.0.0.1'}), 'utf-8')
+            app.STATE.update(console=None, paired=False)
+            was = look()
+            app.probe_host = lambda host: dict(CONSOLE, hostId='ffeeddccbbaa')
+            app.auto_connect(tries=1, wait=0)
+            other = app.STATE['console'] is None and look() == was
+            app.probe_host = lambda host: dict(CONSOLE)
+            app.auto_connect(tries=1, wait=0)
+            check(other and (app.STATE['console'] or {}).get('hostId') == HOST and look() == was,
+                  'R2 at start (auto_connect): another PS5 that answers is not connected over a copy open with no PS5; its own PS5 is, and the copy stays open',
+                  (other, app.STATE['console'], look(), was))
+            # R3 (LOW-1): the Done page's Edit again opens exactly the version just sent, not the newest folder of its kept save
+            newest = mysaves._target(app, chain='%s/%s' % (HOST, d1.name))['name']
+            app.STATE.update(session=str(w1))                     # an older version of d1's kept save, as if it had just gone up
+            o4 = app.public_state().get('mySavesOpen')
+            code5, res5 = post('/api/mysaves_open', {'version': o4, 'mode': 'edit'})
+            st5, err5 = wait_job()
+            wx = Path(app.STATE['session'])
+            mx = json.loads((wx / mysaves.MARK).read_text('utf-8')) if (wx / mysaves.MARK).is_file() else {}
+            c1 = mysaves._content(app, w1, U1, TITLE)
+            check(newest != w1.name and o4 == '%s/%s' % (HOST, w1.name) and code5 == 200 and st5 == 'done' and wx not in (w1, wr) and mx.get('from') == w1.name
+                  and mx.get('root') == d1.name and mx.get('mode') == 'edit' and app.STATE['readyToUpload'] is False
+                  and all((wx / 'dec' / k / mysaves._inner(k)).read_bytes() == v['file'].read_bytes() for k, v in c1.items()),
+                  'R3 the Done page\'s Edit again: state.mySavesOpen names the version on the page, and /api/mysaves_open {version, edit} copies exactly it (not the newest of its kept save)',
+                  (newest, w1.name, o4, code5, res5, st5, err5, mx))
+            # R4 (LOW-4): /api/upload refuses a session of another PS5's folder also when its mysaves.json is gone or damaged
+            app.STATE.update(session=str(wr), readyToUpload=True, console=dict(CONSOLE, hostId='ffeeddccbbaa'), paired=True)
+            mk = (wr / mysaves.MARK).read_bytes()
+            n_up = len(uploads)
+            try:
+                (wr / mysaves.MARK).unlink()
+                code6, res6 = post('/api/upload', {})
+                wait_job()
+                (wr / mysaves.MARK).write_text('{not json', 'utf-8')
+                code7, res7 = post('/api/upload', {})
+                wait_job()
+            finally:
+                (wr / mysaves.MARK).write_bytes(mk)
+            app.STATE.update(session=str(d1), console=dict(CONSOLE))      # a download of the PS5 in use: Upload as ever
+            code8, res8 = post('/api/upload', {})
+            wait_job()
+            check(code6 == 409 and res6.get('error') == 'mysaves_ps5' and code7 == 409 and res7.get('error') == 'mysaves_ps5'
+                  and code8 == 200 and uploads[n_up:] == [str(d1)],
+                  'R4 /api/upload: a save of another PS5\'s folder is refused (mysaves_ps5) also with its mysaves.json gone or damaged; a download of the PS5 in use goes as ever',
+                  (code6, res6, code7, res7, code8, res8, uploads[n_up:]))
+        finally:
+            for k, v in keep_r.items():
+                setattr(app, k, v)
+            app.STATE.update(console=con0, paired=paired0)
     finally:
         if srv is not None:
             srv.shutdown()

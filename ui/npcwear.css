@@ -44,3 +44,10 @@
 .code-i.nw-code-pic{width:64px;height:64px;padding:0;overflow:hidden;background:radial-gradient(80% 70% at 50% 36%,#f6f2ff,#cfc3e8 78%,#b5a6d6)}
 .code-i.nw-code-pic :is(.pic-box,.pic-hit,svg){display:block;width:100%;height:100%;aspect-ratio:auto;background:none}
 .code-i.nw-code-pic .pic-none{display:none}
+/* 2.1.11 THE LEGS (the owner: one bold white line with the Trial label): long NPC pants make Jason's legs slightly slimmer;
+   the one button that gives his own legs back */
+.nw-legs{display:flex;align-items:center;gap:10px;margin:-6px 0 14px;font-weight:700;font-size:14px;line-height:1.35;color:#fff;text-shadow:0 0 8px rgba(255,255,255,.5)}
+.nw-code .nw-legs,.ost-idres-nw .nw-legs{margin:8px 0 0}
+.nw-legs .trial-chip{flex:none;text-shadow:none}
+.nw-legsback{margin:-6px 0 14px}
+.nw-legsback .row-btn.on{border-color:var(--amber);box-shadow:0 0 0 1.5px var(--amber)}

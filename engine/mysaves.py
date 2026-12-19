@@ -546,8 +546,9 @@ def job_open(A, chain=None, version=None, mode='edit'):
         raise A.Fail('bad_request')
     A.stage('mysaves_copy')
     info = _target(A, chain, version)
-    c = A.STATE.get('console') or {}
-    if str(c.get('hostId') or '') != info['host']:
+    # 2.1.11 (the owner: "edit your save without needing to download it from the PlayStation"): Edit again and Go back need no
+    # PS5 (they write only on this PC); Send to my PS5 needs the PS5 the save came from, and so do the check, Skip and Upload
+    if mode == 'send' and not _here(A, info['host']):
         raise A.Fail('mysaves_ps5', 'Connect the PS5 this save came from first (%s).' % (_ps5_names(A).get(info['host']) or 'PS5'))
     if not version and info['kind'] == 'edit' and not info['changed'] and not info['sent']:
         sess = info['sess']                          # the newest version is a copy with nothing in it yet: open that one again
@@ -717,9 +718,18 @@ def _cleared(m, now=None):
 CHECK_FIRST = 'Check your PS5 first, so newer progress on it is never replaced without asking.'
 
 
+def _here(A, host):
+    """True when the PS5 in use now is the one `host` (a console folder) names."""
+    c = A.STATE.get('console') or {}
+    return bool(host) and str(c.get('hostId') or '') == str(host)
+
+
 def gate(A):
-    """The /api/upload hook: a working copy of My saves goes up only when _cleared. Any other download: as before."""
+    """The /api/upload hook: a working copy of My saves goes up only to the PS5 it came from (2.1.11: a copy may be opened
+    for editing with no PS5, or another one), and only when _cleared. Any other download: as before."""
     sess, m = _cur(A)
+    if m and not _here(A, m.get('host')):
+        raise A.Fail('mysaves_ps5', 'Connect the PS5 this save came from first.')
     if m and not _cleared(m):
         raise A.Fail('mysaves_check', CHECK_FIRST)
 
@@ -816,6 +826,8 @@ def skip(A, body=None):
         raise A.Fail('bad_request', 'Open a save from My saves first.')
     if A.JOB.get('status') == 'running':
         raise A.Fail('busy')
+    if not _here(A, m.get('host')):                   # 2.1.11: a copy opened with no PS5, or another one, skips nothing
+        raise A.Fail('mysaves_ps5', 'Connect the PS5 this save came from first.')
     now = int(time.time())
     base, sent = skip_base(A, sess, m)
     shown = body.get('base')
@@ -858,11 +870,12 @@ def state_view(A):
              'saved0': _ok_time(A, m.get('ps5Saved0')),
              'check': {k: c.get(k) for k in ('at', 'verdict', 'ps5Saved', 'base')} if c else None, 'cleared': ok,
              'anyway': ok and bool(c) and c.get('verdict') in ('newer', 'failed'),
-             'skipped': ok and bool(c) and c.get('verdict') == 'skipped', 'copy': '%s/%s' % (sess.parent.parent.name, sess.name)}
+             'skipped': ok and bool(c) and c.get('verdict') == 'skipped', 'copy': '%s/%s' % (sess.parent.parent.name, sess.name),
+             'here': _here(A, m.get('host'))}           # 2.1.11: the PS5 in use is this copy's (sending needs it)
         if not ok:
             try:
                 base, sent = skip_base(A, sess, m)
-                v.update(base=base, canSkip=may_skip(A, sess, m, base, sent))
+                v.update(base=base, canSkip=v['here'] and may_skip(A, sess, m, base, sent))
             except Exception:            # noqa: BLE001 - no Skip the check then; Check my PS5 as ever
                 v.update(base=None, canSkip=False)
         return v
@@ -872,6 +885,50 @@ def state_view(A):
 
 _HOME = {'key': None, 'at': 0.0, 'v': None}
 HOME_TTL = 15                            # s: the Download page's card is read again at most this often (or when a session comes)
+
+
+def open_version(A):
+    """state.mySavesOpen (the public_state hook): the version on the page, '<console>/<session folder>' (a download, or a
+    working copy of one), or None. 2.1.11 (the owner, on the Done page: "I just edit it, like to add on it. Maybe I forgot
+    something"): Edit again opens a new copy of exactly this version, the one just sent (job_open {version, mode 'edit'}),
+    with no new download; review: never the newest folder of its kept save by name. A download or a working copy of a GTA VI
+    user, unlocked, not of the Free key (as _read; small files only, the page asks this often). Never raises."""
+    try:
+        s = A.STATE.get('session')
+        if not s:
+            return None
+        sess = Path(s)
+        host, work = sess.parent.parent.name, WORK_RE.fullmatch(sess.name) is not None
+        if sess.parent.name != 'sessions' or not HOST_RE.fullmatch(host) or not (work or DL_RE.fullmatch(sess.name)):
+            return None
+        if work and not DL_RE.fullmatch(str(_json(sess / MARK).get('root') or '')):
+            return None
+        acc = _json(sess / 'account.json')
+        if not (sess / 'decrypted').is_file() or (sess / 'bridge.json').exists() or acc.get('title') not in A.GTA_TITLES:
+            return None
+        return '%s/%s' % (host, sess.name)
+    except Exception:                    # noqa: BLE001 - a button's way, never a reason for the state to fail
+        return None
+
+
+def held(A, host):
+    """2.1.11 review: the working copy on the page (its folder) when it is a copy of the PS5 `host` (a console folder name),
+    else None. use_console keeps such a copy open when its own PS5 is connected (a copy edited with no PS5 stays ready to
+    send: the Upload page's line says so), and auto_connect never closes a copy of another PS5. Never raises."""
+    try:
+        s = A.STATE.get('session')
+        if not s or not host:
+            return None
+        sess = Path(s)
+        if not WORK_RE.fullmatch(sess.name) or sess.parent.name != 'sessions' or sess.parent.parent.name != str(host) \
+                or not sess.is_dir():
+            return None
+        m = _json(sess / MARK)
+        if str(m.get('host') or '') != str(host):
+            return None
+        return sess
+    except Exception:                    # noqa: BLE001 - then the PS5's own way (restore_session), as before
+        return None
 
 
 def home_view(A):
