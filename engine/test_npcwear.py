@@ -17,8 +17,9 @@ PART B, real saves (testdata/learn, testdata/vehicles and the editor's own downl
   the look's pieces and their cache entries stay and the look still reads as on. Saves refused for the outfit Jason has on
   ('not_worn', 'saved_differs') are refused with that reason.
 PART C, refused with no change: a full cache, a save without the cache, the data without the record, Lucia asked for
-  Jason's piece, an unknown piece or state, two pieces in one slot, only one pointer on a saved outfit, the record in a place
-  the game uses, the piece's row in another slot, kits not in the game's text form, a broken clothing table, the item cap.
+  Jason's piece, an unknown piece or state, two pieces in one slot, only one pointer on a saved outfit, another text of the
+  record in a place the game uses (2.1.9: the exact text of ours there stays, 'kept'), the piece's row in another slot,
+  kits not in the game's text form, a broken clothing table, the item cap.
   2026-12-19, built on the same save: both pointers on a saved outfit that holds the worn kits (in any order) go on; one
   with other kits or none ('saved_differs') and clothes the game gives for the moment ('not_worn') are refused; the way back
   puts both pointers back, is stale once they moved or when that saved outfit no longer holds the kits it gives back, and
@@ -80,12 +81,14 @@ VICE = Path.home() / 'Desktop' / 'Astra XO' / 'playable-npc-research' / 'vice-st
 
 # ------------------------------------------------------------------------------------------------- A
 recs = N.records()
-check(list(recs) == list(D.ORDER) and len(recs) == 17, 'A: 17 records, one per piece')
-check(all(hashlib.sha256(v).hexdigest() == D.RECORD_SHA[k] for k, v in recs.items()), 'A: each record has its sha256')
+# 2.1.9: records() holds the NPC clothes of engine/npcclothes_data.py too, after the 17 (engine/test_npcclothes.py checks those)
+r17 = {k: recs[k] for k in D.ORDER}
+check(list(recs)[:17] == list(D.ORDER) and len(r17) == 17, 'A: 17 records, one per piece, first')
+check(all(hashlib.sha256(v).hexdigest() == D.RECORD_SHA[k] for k, v in r17.items()), 'A: each record has its sha256')
 if VICE.exists():
     raw = VICE.read_bytes()
     lines = [ln[:-1] if ln.endswith(b',') else ln for ln in raw.split(b'\n') if ln.startswith(b'{')]
-    check(hashlib.sha256(raw).hexdigest() == D.SOURCE_SHA and sorted(lines) == sorted(recs.values()),
+    check(hashlib.sha256(raw).hexdigest() == D.SOURCE_SHA and sorted(lines) == sorted(r17.values()),
           "A: the records are VIce's cast-layers.json lines byte for byte")
 else:
     print('A: VIce Studio folder not on this PC, its file not compared')
@@ -100,8 +103,14 @@ check(not any(int(p['kit'], 16) in shop or int(p['kit'], 16) in drop for p in D.
 check(all(BASE in p['states'] and p['body'] == 'jason' and p['wearers'] for p in D.PIECES), 'A: every piece has the base state, a body, wearers')
 check(all(s in recs[k].decode() for o in D.OUTFITS for k, s in o['pieces']), "A: Dook's outfits use states their records hold")
 off = N.offers()
-check(off['characters']['lucia'] == [] and len(off['characters']['jason']) == 17 and off['characters']['jason'][0]['kit'] == JEANS
-      and 'Dook' in off['characters']['jason'][0]['wearers'] and off['characters']['jason'][0]['seen'], 'A: offers(): Jason, the jeans first')
+# 2.1.9 NPC clothes: engine/npcclothes_data.py adds pieces for both characters after the 17 (engine/test_npcclothes.py checks them)
+import npcclothes_data as D2  # noqa: E402
+check([p['kit'] for p in off['characters']['jason'][:17]] == list(D.ORDER) and off['characters']['jason'][0]['kit'] == JEANS
+      and [p['kit'] for p in off['characters']['jason'][17:]] == [p['kit'] for p in D2.PIECES if p['body'] == 'jason']
+      and [p['kit'] for p in off['characters']['lucia']] == [p['kit'] for p in D2.PIECES if p['body'] == 'lucia']
+      and all(p['inv'] == 1 for p in off['characters']['jason']) and all(p['inv'] == 0 for p in off['characters']['lucia'])
+      and 'Dook' in off['characters']['jason'][0]['wearers'] and off['characters']['jason'][0]['seen'],
+      'A: offers(): Jason, the 17 first (the jeans first), then the NPC clothes of each character')
 check({o['id'] for o in off['outfits']} == {'dook', 'dook_party', 'dook_boots'} and len(OUTFIT := N.OUTFITS['dook']['pieces']) == 9,
       "A: Dook's three outfits, the cross-patch one has 9 pieces")
 
@@ -411,8 +420,16 @@ check(refused(lambda: N.apply(good, [])) == 'bad_request' and refused(lambda: N.
 pa = N.CL.worn_state(t, 'jason')['ptr'][N.CL.K_ACTIVE][0]
 moved = M._splice(t, [(pa[0], pa[1], b'{"$data":"0x563e915a"}')])
 check(refused(lambda: N.apply(with_app(moved), [{'inv': 1, 'kit': JEANS}])) == 'not_worn', 'C: Active on a saved outfit: not_worn')
-early = M._splice(t, [(st['spans'][5][0], st['spans'][5][1], recs[JEANS])])
-check(refused(lambda: N.apply(with_app(early), [{'inv': 1, 'kit': JEANS}])) == 'cache_conflict', 'C: the record in entry 5: cache_conflict')
+other_text = recs[JEANS][:-1] + b' }'                   # the jeans' record in another text (one space more)
+early = M._splice(t, [(st['spans'][5][0], st['spans'][5][1], other_text)])
+check(refused(lambda: N.apply(with_app(early), [{'inv': 1, 'kit': JEANS}])) == 'cache_conflict', 'C: another text of the record in entry 5: cache_conflict')
+# 2.1.9: the exact text of ours in the game's own part (the game drew that piece in that save before): it stays as it is
+same5 = with_app(M._splice(t, [(st['spans'][5][0], st['spans'][5][1], recs[JEANS])]))
+o5, l5 = N.apply(same5, [{'inv': 1, 'kit': JEANS}])
+c5a, c5b = (CL.worn_state(parts(x)[1][parts(x)[2]], 'jason')['cache'][1] for x in (same5, o5))
+check(c5a == c5b and [(p['record'], p['at']) for p in l5[0]['pieces']] == [('kept', 5)] and l5[0]['back']['cache'] == []
+      and N.undo(o5, [l5[0]['back']]) == norm(same5) and {x['inv']: x for x in N.read(o5)}[1]['on'][-1]['record'] == 'same',
+      'C: the exact text of the record in entry 5: kept there, no cache entry written, the way back exact')
 twice = M._splice(t, [(st['spans'][i][0], st['spans'][i][1], recs[JEANS]) for i in range(12, 22) if st['cache'][1][i] == N.BLANK][:2])
 check(refused(lambda: N.apply(with_app(twice), [{'inv': 1, 'kit': JEANS}])) == 'cache_conflict', 'C: the record twice: cache_conflict')
 w = st['worn'][0]

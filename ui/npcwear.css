@@ -1,12 +1,33 @@
-/* 2026-12-16 Clothes of characters (Trial, ui/npcwear.js): the block under the Clothes page. No pictures: none exist that we may show. */
-.nw{margin-top:16px}
-.nw .nw-say{margin:0 0 10px;color:var(--ink)}
-.nw .nw-room,.nw .nw-why{margin:0 0 10px}
+/* 2026-12-16 Clothes of characters (Trial, ui/npcwear.js); 2.1.9 NPC clothes, its own tab. Dook's outfits (one button each) and
+   the card of a typed code on the Clothes page. */
 .nw-fits{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 .nw-fit{display:inline-flex;align-items:center;gap:8px}
 .nw-fit.on{border-color:var(--amber);box-shadow:0 0 0 1.5px var(--amber)}
 .nw-fit small{color:var(--muted);font-weight:600}
-.nw-glyph{position:relative;display:grid;place-items:center;height:64px;border-radius:13px;margin-bottom:6px;background:rgba(255,255,255,.05);color:var(--pc)}
-.nw-glyph .ico{width:30px;height:30px}
-.nw-card .mono{font-size:11px;opacity:.8}
 .nw-code .nw-say{margin:6px 0}
+/* 2.1.9 NPC clothes: its own Wardrobe tab (ui/npcwear.js pane()). The bar, the groups and the cards are the Clothes page's own
+   parts (browse.css .bx*, clothes.css .cl-who/.cl-w); here only what the tab adds: the one bold line (the owner's style, like
+   the menu's .mn-say), the card's button, the code under the name, the drawn icon without the "No picture" words */
+.nwp-say{display:flex;align-items:center;gap:10px;margin:0 0 14px;padding:10px 16px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);font-weight:700;font-size:.98rem;line-height:1.35;color:#fff;text-shadow:0 0 10px rgba(255,255,255,.45);box-shadow:0 0 14px rgba(255,255,255,.08)}
+.nwp-say .trial-chip{flex:none;text-shadow:none}
+.nwp-say>.ico{flex:none;width:20px;height:20px}
+.nwp-say.full{border-color:rgba(255,181,71,.55);box-shadow:0 0 14px rgba(255,181,71,.18)}
+.nwp-say.bad{border-color:rgba(255,90,77,.6);background:rgba(255,90,77,.12);box-shadow:0 0 14px rgba(255,90,77,.2)}
+.nwp-say.bad>.ico{color:#ff8a7d}
+.nwp .nw-saved{margin:-6px 0 12px}
+.nwp-fits{margin:0 0 14px}
+.nwp-grid{--bx-w:168px}
+.nwp-card .bx-pic .pic-none{display:none}
+.nwp-card .bx-pic .ph{opacity:.75}
+.nwp-card .nwp-code{font-family:var(--font-num, monospace);font-size:11.5px;opacity:.85;margin-top:-6px}
+.nwp-btn{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:6px;margin:auto 10px 10px;min-height:38px;padding:0 12px;border-radius:11px;cursor:pointer;font:700 14px/1 var(--font-ui);color:#fff;background:linear-gradient(100deg,rgba(255,46,136,.55),rgba(255,122,61,.38));box-shadow:inset 0 0 0 1px rgba(255,130,180,.6);transition:transform .16s var(--ease-spring),filter .16s}
+.nwp-btn .ico{width:17px;height:17px}
+.nwp-btn:hover{filter:brightness(1.12)}
+.nwp-btn:active{transform:scale(.96)}
+.nwp-btn:focus-visible{outline:2.5px solid var(--cyan);outline-offset:2px}
+.nwp-btn.on{background:rgba(255,200,107,.16);color:#ffc86b;box-shadow:inset 0 0 0 1.5px #ffc86b}
+.nwp-btn:disabled{cursor:not-allowed;opacity:.45;filter:grayscale(.4)}
+.nwp-on{display:flex;align-items:center;justify-content:center;gap:6px;margin:auto 10px 10px;min-height:38px;border-radius:11px;font:700 13.5px/1 var(--font-ui);color:#3df0b0;background:rgba(61,240,176,.1);box-shadow:inset 0 0 0 1px rgba(61,240,176,.45)}
+.nwp-on .ico{width:16px;height:16px}
+.nwp-card.now{border-color:rgba(61,240,176,.55)}
+.nwp-credit{margin:16px 0 0}
