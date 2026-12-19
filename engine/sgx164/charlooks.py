@@ -1,6 +1,8 @@
 # Save Garage module (Copyright (C) 2026 NotHGM, GPL-3.0 with the additional terms in NOTICE-SaveGarage,
 # https://github.com/NotHGM/save-garage), 81bd97797038. Copied unchanged into Astra XO's engine/sgx164 by
-# tools/vendor_savegarage.py --beside: only its imports of other Save Garage modules were changed.
+# tools/vendor_savegarage.py --beside: only its imports of other Save Garage modules were changed. 2.1.8: two fixes of his
+# 1.65.0 ported by hand, each marked '1.65.0' where it is: 9c6b410 (keeps_own keeps the player's complexion, look_note's
+# FACE_LOOK_NOTE; GitHub #539) and 7f67a85 (now(): the absolute overlap first, nowshare-160). Nothing else changed.
 # Save Garage - Copyright (C) 2026 NotHGM - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
 """Character looks (Save Garage 1.57.0, the Wardrobe's Barber & salon part, experimental): put another character's
 face, hair and body (Vicki, Mandy and more) on Lucia, or a man's on Jason, in their look records, and put Lucia's or
@@ -960,6 +962,11 @@ def worn_of(p):
 # 1.60.0 (npcskin): a look's skin (module docstring, THE SKIN OF A LOOK NOBODY HAS CONFIRMED)
 SKIN_ROLES = frozenset({'hands', 'feet', 'complexion', 'overlay', 'skinset'})
 SKIN_NOTE = 'Skin may not match this character in game (not confirmed on a PS5).'
+# 1.65.0 (npcskin-165, GitHub #539): a face-and-hair swap ('people' or faceOnly) changes the head and hair and keeps the
+# player's own body and skin tone, so the neck and skin may not line up perfectly, and eye colour is not modelled in the
+# save so it is left as it was. A look with its own LOOK_NOTES note keeps that (look_note); this is the plain default.
+FACE_LOOK_NOTE = ('This is a face and hair look. The neck and skin tone may not perfectly match the body, and eye '
+                  'colour is not changed.')
 
 
 def _role(who, kit):
@@ -1205,6 +1212,10 @@ def keeps_own(who, kit, preset):
     r = C.OWN[who].get(kit)
     if r in SKIN_ROLES and preset.get('ownSkin'):        # 1.60.0 (npcskin): the player's own skin stays (own_skin)
         return True
+    if r == 'complexion':                                # 1.65.0 (npcskin-165, GitHub #539): the player's own complexion
+        return 'complexion' not in roles                 # stays unless the look brings its own, so a face-only swap that
+                                                          # carries no complexion no longer strips it and drops the body
+                                                          # to a wrong default tone under the new head (sunburnt/neck seam)
     if r in OWN_ONE:
         return r not in roles
     if (r in KEEP_ROLES or kit in OWN_KEEP[who]) and kit not in dropped_keep(who, preset):
@@ -1471,11 +1482,20 @@ def now(who, recs):
         if w == who and any(head(k) for k in ks & heads):
             cands.setdefault(pid, []).append(ks)
     found = set(cands)
-    if len(found) > 1:      # looks with the same head (1.59.1: Niko Bellic's save keeps Kodak's head kit): the one of
-        have = {k for _, _, kits in recs if kits for k, _ in kits}       # which the records hold the largest share
+    if len(found) > 1:      # looks with the same head (1.59.1: Niko Bellic's save keeps Kodak's head kit): the one the
+        have = {k for _, _, kits in recs if kits for k, _ in kits}       # records best account for (nowshare-160)
+        # 1.65.0 (7f67a85): Prefer the look that EXPLAINS MORE of the present kits (the greatest ABSOLUTE overlap
+        # len(ks & have)), with the fraction kept only as a secondary tiebreak. A fraction on its own is biased to the
+        # smaller kit set, so a save holding only PART of a big look loses to a small look it merely brushes: a save of
+        # redneck17b's earlier face-and-hair-only form (git 5a894a8c) shares just its head and eyes with Yacht Crew Mid
+        # (F), yet those two kits were a larger fraction of Yacht's six than of redneck's ~16, so now() mis-read a redneck
+        # save as Yacht. Absolute overlap reads it as redneck (it accounts for five of the save's kits, Yacht for two),
+        # while the fraction tiebreak still lets a save holding ALL of a small look beat a bigger look it is a subset of.
+        # Niko-over-Kodak is unchanged: a Niko save holds Niko's whole kit set and none of Kodak's own body or skin, so
+        # Niko wins on absolute overlap too.
         share = {}
         for pid in found:
-            share[pid] = max(len(ks & have) / len(ks) if ks else 0 for ks in cands[pid])
+            share[pid] = max((len(ks & have), len(ks & have) / len(ks)) if ks else (0, 0) for ks in cands[pid])
         top = max(share.values())
         best = [pid for pid in found if share[pid] == top]
         if len(best) == 1:
@@ -2695,9 +2715,15 @@ def _short(p):
 
 def look_note(p):
     """read()'s 'lookNote' of a look with LOOK_NOTES (1.61.0, bones: how its tattoos come) and its 'aka' (baldnpcs: a
-    name players search for, absent when it has none), {} for every other look."""
+    name players search for, absent when it has none). 1.65.0 (npcskin-165, GitHub #539): a face-and-hair swap with no
+    note of its own gets FACE_LOOK_NOTE, the plain caveat that the body and skin tone stay the player's own and eye
+    colour does not change. {} for every other look."""
     d = LOOK_NOTES.get((p['who'], p['id']))
-    return {'lookNote': d['note'], **({'aka': d['aka']} if d.get('aka') else {})} if d else {}
+    if d:
+        return {'lookNote': d['note'], **({'aka': d['aka']} if d.get('aka') else {})}
+    if p.get('kind') == 'people' or p.get('faceOnly'):
+        return {'lookNote': FACE_LOOK_NOTE}
+    return {}
 
 
 def pieces_entry(p):

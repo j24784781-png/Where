@@ -31,7 +31,34 @@ whole-line write runs on the result (_records: activities2.apply, shootingranges
 course in the pools the game has made, and the cheats whose counter reads 25 or more. A range the game has not made a
 pool for yet is skipped (open it once in the game); when his write refuses the save, the stats stand alone and the log
 says why ('records': {'skipped': code}). His write is checked again here: only the stats, ContentPools, the two unlock
-lists and the challenge section may change, and all 42 medals still read gold."""
+lists and the challenge section may change, and all 42 medals still read gold.
+
+2.1.9 (2026-12-18, a user on Discord: "I used the Shooting Range All Gold and it didn't work in the save
+files and I cant untoggle or toggle it back on"). WHAT THE GAME SHOWS, checked on the 665 distinct saves on the owner's PC:
+  * the game writes a course's medal twice: highestmedal in the stats (the Progress page, the trophy) and the course's
+    record in its range's pool (the map and the range's own challenges: Save Garage's SHOOTING RANGE RECORDS, PS5-tested
+    by NexusRisen and sauronshotdogs, GitHub #117). In all 657 saves where the two agree as a whole, they agree range by
+    range too (RANGE_POOLS below).
+  * the game makes a range's pool when it opens that range: pool there = the range's 'unlocked' stat, 657 of 657. 480
+    of the 665 saves (most of a story, up to 70%) have no range pool at all; a pool the game has not made is never made
+    here (Save Garage refuses it too), so the write gives such a range gold in the stats only.
+  * so after this write on such a save the stats read 42 of 42 and the card said "Already full in this save" for good,
+    while the map and the challenges showed gold only in the ranges already opened (on 20261209-202933 SARC0002, our
+    write of 2026-12-09: 42 in the stats, 0 of 12 pools; the game's next save kept exactly that). Once the player opened
+    the other ranges in the game, nothing offered to write their records again (Save Garage's Completion offers Apply
+    again for it; this card did not). That is the report.
+status(b) says what the game shows: 'shown' = the challenges at gold in all three places (the stats, the course
+records, the 100% list's gold counter, the lowest of them), 'can' = what 'shown' is after apply (every course of a range
+whose pool the game has made), 'closed' = the ranges never opened, by name. money.medal_items shows 'shown' of 42; the card
+is open while apply would raise the stats or 'shown' (written again once the game has opened more ranges: Save Garage's
+Apply again, NotHGM, GitHub #117: "start any Cops & Robbers course once (you don't need to finish or win it), save, then
+use Apply again"), and locked, with the names, when the stats are gold and only ranges never opened are left (patch
+writes nothing for a locked row). RANGE_POOLS, which pool is which range (Save Garage: "names not cracked"), is
+our own finding from those saves: 7 pools by their medal pattern alone (each matches one range only, e.g. [0, 0, 3, 4] in
+SARC0013 of 20261201-182915), Hook by elimination, the last four by which range is unlocked when only one of two
+candidates has its pool (Villa and Compound in 20261209-212627 SARC0000, Saloon and Cops & Robbers in 20261205-234720
+SARC0006); then checked on all 657 saves (engine/test_medals.py part 6 checks it again on every save of this PC where the
+game has opened some ranges and not all: the saves that tell the ranges apart)."""
 import json
 import os
 import sys
@@ -44,6 +71,13 @@ GROUPS = ('$0x085ee24c', '$0x0d49085d', '$0x40ee3695', '$0x456ae73c', '$0x770965
 MEDAL = ('$0x456ae73c', 0x88b7a27f)
 GOLD, ALL = 4, 42
 _DONOR = {}
+# 2.1.9: the 100% list's gold count (shootingrangegoldmedals of story000; base, qualifier, owner as in _table's keys)
+GOLD_COUNTER = (0x3568f5fe, 0, 0x5b5eeffe)
+# 2.1.9: which range pool (Save Garage's activities2.RANGE_CONTENT, ContentPools ba7a26ca) is which range (the module text)
+RANGE_POOLS = {0x221f58b9: 'griffin3pointrange', 0xe4621753: 'griffinhookrange', 0xd18158f7: 'griffinlooprange',
+               0x757835cd: 'griffincompoundrange', 0x7dd2739b: 'griffinmazerange', 0xb4f50292: 'griffinvillarange',
+               0x29599ac6: 'rodgersalienrange', 0xeafc3832: 'rodgerscopsandrobbersrange', 0x04568609: 'rodgershuntingrange',
+               0x497a0275: 'rodgersmarketrange', 0xb3583c6e: 'rodgerssaloonrange', 0x63acff42: 'rodgersundeadrange'}
 
 
 class MedalError(money.SaveError):
@@ -136,10 +170,10 @@ def _challenges(keys):
     return sorted({(k[3], k[2]) for k in keys if (k[0], k[1]) == MEDAL})
 
 
-def _plan(txt, don):
+def _plan(txt, don, t=None):
     """(gold now, {group: {row: (old token, new token)}}) for the stats section text; raises MedalError('missing') when
-    the save lacks a stat of the list."""
-    t = _table(txt)
+    the save lacks a stat of the list. t: _table(txt), when read already."""
+    t = _table(txt) if t is None else t
     if any(k not in t for k in don):
         raise MedalError('missing')
     chall = _challenges(don)
@@ -160,18 +194,68 @@ def _plan(txt, don):
 
 def read(b):
     """{'state': 'locked' (a medal below gold) | 'open' (all 42 gold) | 'missing' (a stat of the list missing) | 'layout'
-    | 'nodata' (no range_medals.json), 'gold': medals at gold now, 'all': 42}"""
+    | 'nodata' (no range_medals.json), 'gold': medals at gold now, 'all': 42}. The stats only: status() says what the
+    game shows (2.1.9)."""
+    return _read(b)[0]
+
+
+def _read(b):
+    """(read(b), the 100% list's gold count (GOLD_COUNTER) or None), from one reading of the stats section."""
     don = donor()
     if not don:
-        return {'state': 'nodata', 'gold': 0, 'all': ALL}
+        return {'state': 'nodata', 'gold': 0, 'all': ALL}, None
     try:
         ents, secs, *_ = money._load(b)
-        gold, edits = _plan(secs[money._sec(ents, SEC_STAT)], don)
+        txt = secs[money._sec(ents, SEC_STAT)]
+        t = _table(txt)
+        gold, edits = _plan(txt, don, t)
     except MedalError as e:
-        return {'state': str(e), 'gold': 0, 'all': ALL}
+        return {'state': str(e), 'gold': 0, 'all': ALL}, None
     except money.SaveError:
-        return {'state': 'layout', 'gold': 0, 'all': ALL}
-    return {'state': 'open' if gold == ALL else 'locked', 'gold': gold, 'all': ALL}
+        return {'state': 'layout', 'gold': 0, 'all': ALL}, None
+    counter = next((_num(tok) for k, (_, tok) in t.items() if k[1:] == GOLD_COUNTER), None)
+    return {'state': 'open' if gold == ALL else 'locked', 'gold': gold, 'all': ALL}, counter
+
+
+def status(b):
+    """2.1.9: read(b) and what the game shows of it (the module text, WHAT THE GAME SHOWS), for the card:
+      'stats'   gold as the stats count it: the courses at highestmedal 4, at most the 100% list's gold count (the
+                Progress page and the trophy The Shootist);
+      'shown'   challenges at gold in all three places the game shows a medal: highestmedal in the stats, the course's
+                record in its range's pool (all four of finished, bronze, silver, gold), the 100% list's gold count;
+      'map'     courses whose record holds gold;
+      'can'     what 'shown' is after apply(): every course of a range whose pool the game has made (apply writes 42 in
+                the stats and the gold count, and the records into every pool there is);
+      'closed'  the ranges the game has not made a pool for (never opened in the game), in the order of Save Garage's
+                RANGES, as {'id': RANGE_POOLS' name, 'name': the game's name, 'venue': the game's name of its place}.
+    'map' and 'closed' are None when ContentPools cannot be read (his write then skips the records too): 'shown' is the
+    stats' count then and 'can' 42, as before 2.1.9. The states other than 'locked' and 'open' come back as read() has them."""
+    r, counter = _read(b)
+    if r['state'] not in ('locked', 'open'):
+        return r
+    from sgx import activities2 as a2, featurelib as fl, money as sgm      # sgm.SaveError: his errors' base (FeatureError too)
+    stats = min(r['gold'], ALL if counter is None else int(counter))
+    out = dict(r, stats=stats, shown=stats, map=None, can=ALL, closed=None)
+    try:
+        s = fl.Save(b)
+        t = s.text(a2.POOLS)
+        have = a2._pool_states(t)
+        made, gold, closed = 0, 0, set()
+        for pool, rng in RANGE_POOLS.items():
+            contents = a2.RANGE_CONTENT[pool]
+            try:
+                pairs = set(a2._pool_pairs(t, have[pool])[0])
+            except (KeyError, sgm.SaveError):          # no pool yet (or one without its list: his write skips it too)
+                closed.add(rng)
+                continue
+            made += len(contents)
+            gold += sum(1 for c in contents if all((c, u) in pairs for u in a2.RANGE_PLACES))
+    except (sgm.SaveError, KeyError, IndexError, TypeError, ValueError, AttributeError):
+        return out
+    venue = dict(a2.VENUES)
+    shut = [{'id': '%s%srange' % (v, n), 'name': a2.RANGE_LABELS.get(n, n), 'venue': venue.get(v, v)}
+            for v, n, _ in a2.RANGES if '%s%srange' % (v, n) in closed]
+    return dict(out, shown=min(stats, gold), map=gold, can=made, closed=shut)
 
 
 def apply(b, records=True):

@@ -581,3 +581,5 @@ html.ost-full,html.ost-full body{overflow:hidden}
 .ost-3d-face .who-face.who-look{display:grid;place-items:center;font-size:17px}
 .ost-3d-card.bare .ost-3d-face .who-face.who-look{font-size:30px}
 .ost-fig-on{font:600 12.5px/1.2 var(--font-ui);color:var(--ink-3);letter-spacing:0;text-transform:none}
+/* 2.1.8: the ID box's line for a Clothes of characters piece (the owner: bold, white, a soft white glow) */
+.ost-idres-l.nwgo span{font-weight:700;color:#fff;text-shadow:0 0 8px rgba(255,255,255,.55)}

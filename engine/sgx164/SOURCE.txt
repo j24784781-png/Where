@@ -13,3 +13,12 @@ and every name npcdress.py uses of them is there (outfiteditor.slot_clash is the
 added pieces of a recipe look, Niko's raid pieces) is that charlooks' own: a worn record holds them only after a pick
 asked for 'addPieces', which no look of this editor does. engine/npc_dress.py (Astra XO's) is the only module that
 imports it.
+JOH Hostess (2.1.8, engine/hostess.py): the six face kits of Save Garage 1.65.0's look 'bella_npc15' "Bella (JOH Hostess)"
+(tag v1.65.0, commit 633a011, charlooks.py EXPERIMENTAL; a community look from a hash line) are copied there as data, not
+as a file: the face is written by this folder's 1.64.0 charlooks with the part 'face' only, which gives the bytes of his
+1.65.0 apply() on the owner's saves (engine/test_hostess.py). Credit: NotHGM.
+Two fixes of Save Garage 1.65.0 (tag v1.65.0) are ported by hand into charlooks.py for 2.1.8, each marked '1.65.0' where it
+is, nothing else of his file changed: 9c6b410 "Face and hair swaps keep the player's own skin tone and say so" (GitHub #539:
+keeps_own keeps the player's complexion unless the look brings its own; look_note's FACE_LOOK_NOTE) and 7f67a85 "now(): a
+partial redneck save is no longer read as Yacht Crew Mid" (the absolute overlap first, the share second). Not ported: 56436e8
+(Redneck Pool (F) as a whole look): Character Swap does not offer that look (its head is a card's). engine/test_sg165_fixes.py.

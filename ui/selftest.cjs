@@ -839,6 +839,56 @@ async function explorePackChecks() {
     check(patch.body.changes.length === 1,'Unique cars alone: only its change goes'); }
   console.log('PASS: 2026-12-10 Exploration pack (Trial, Whiteshark): own group in Trophies & Map, six cards, locked WAiNK, trophy question, Max everything leaves them off, Review, the 0 -> 1 change, errors, About & credits.');
 }
+// 2.1.9 (a user on Discord: "I used the Shooting Range All Gold and it didn't work in the save files and I cant untoggle or
+// toggle it back on"): the Weapons card "Gold medals: shooting range" counts what the game SHOWS (engine money.medal_items,
+// neon_medals.status: value = Progress, the map and the challenges at once; gold = Progress; can = after the write; closed =
+// the ranges the game never opened, whose medals it cannot show yet). It names those ranges, is open again once the game has
+// opened more (Save Garage's Apply again), and is locked, with the names, when only those are left
+async function medalCardChecks() {
+  const deep = el => el ? el.textContent + ' ' + el.children.map(deep).join(' ') : '';
+  const J = v => JSON.parse(JSON.stringify(v)), C = (id, name, venue) => ({id, name, venue});
+  const G = 'Griffin Shooting Range', R = 'Rodgers Ranch & Shooting Range';
+  const FOUR = [C('griffincompoundrange', 'Compound Range', G), C('griffinmazerange', 'Maze Range', G), C('griffinvillarange', 'Villa Range', G), C('rodgerscopsandrobbersrange', 'Cops & Robbers Range', R)];
+  const ALL12 = [...['3-Point', 'Hook', 'Loop', 'Compound', 'Maze', 'Villa'].map(n=>C('griffin' + n.toLowerCase() + 'range', n + ' Range', G)), ...['Alien', 'Cops & Robbers', 'Hunting', 'Market', 'Saloon', 'Zombie'].map(n=>C('rodgers' + n.toLowerCase() + 'range', n + ' Range', R))];
+  const page = row => { const h = createHarness(), D = h.sandbox.SaveDemo;
+    h.sandbox.SaveDemo = {...D, create:id=>{ const f = {...D.create(id)}; f.state = J(f.state);
+      for (const s of f.state.slots || []) for (const it of (s.items || []).filter(i=>i.kind === 'medals')) { for (const k of Object.keys(it)) if (!['src','inv','idx','kind','name'].includes(k)) delete it[k]; Object.assign(it, J(row)); }
+      return f; }};
+    h.scenario('edit'); return h; };
+  const feat = h => h.root.querySelector('[data-feature="medals"]'), off = h => 'disabled' in feat(h).attrs, pressed = h => feat(h).attrs['aria-pressed'] === 'true';
+  const EN = createHarness().sandbox.UI_COPY.en, SHUT = 'Not opened in the game yet: Compound Range, Maze Range, Villa Range (Griffin); Cops & Robbers Range (Rodgers Ranch). Start one challenge at each (you don’t need to finish it), save, then load the save here again and turn this on.';
+  // 1. stats below gold, 8 of 12 ranges opened (SARC0001 of session 20261205-234720): all 42 in Progress, 29 on the map
+  { const h = page({value:3, max:42, gold:3, map:3, can:29, closed:FOUR, locked:false}), s = deep(feat(h));
+    check(feat(h) && !off(h) && feat(h).querySelector('.trial-chip') && s.includes('3 of 42 gold medals now → all 42 in Progress, and 29 on the map and in the challenges.') && s.includes('The game then gives the trophy “The Shootist”, which cannot be taken back.') && s.includes(SHUT) && s.includes('The three range cheats come too.'),'Gold medals: below gold with 4 ranges never opened, the card says what Progress and what the map will show, and names the ranges left: ' + s);
+    let asked = 0; h.sandbox.confirm = ()=>{ asked++; return true; }; h.click('[data-action="toggleFeature"][data-feature="medals"]');
+    const rv = h.doc.getElementById('review-list'), bs = rv.querySelectorAll('b').map(b=>b.textContent);
+    check(asked === 1 && pressed(h) && deep(rv).includes('in Progress') && deep(rv).includes('on the map') && bs.includes('42') && bs.includes('29'),'Gold medals: it still asks first (the trophy), then turns on; the Review says 42 in Progress and 29 on the map'); }
+  // 2. the stats already gold (an earlier write), the game opened more ranges since: open again, no trophy question in the note
+  { const h = page({value:12, max:42, gold:42, map:12, can:29, closed:FOUR, locked:false}), s = deep(feat(h));
+    check(!off(h) && s.includes('12 of 42 show gold on the map and in the challenges → 29: the ranges you opened in the game since get theirs.') && !s.includes('The Shootist') && s.includes(SHUT),'Gold medals: after an earlier write, ranges opened since make the card open again (the user could not turn it on again): ' + s);
+    h.sandbox.confirm = ()=>true; h.click('[data-action="toggleFeature"][data-feature="medals"]');
+    check(pressed(h) && deep(h.doc.getElementById('review-list')).includes('Gold medals: shooting range') && h.doc.getElementById('review-list').querySelectorAll('b').some(b=>b.textContent === '29'),'Gold medals: written again, it goes into the Review with what the game will show after it (29, not 42)'); }
+  // 3. the stats gold and only ranges never opened left: locked, with the names and what to do; a click never turns it on
+  { const h = page({value:29, max:42, gold:42, map:29, can:29, closed:FOUR, locked:true}), s = deep(feat(h));
+    check(off(h) && feat(h).attrs.class.split(/\s+/).includes('locked') && s.includes('29 of 42 show gold on the map and in the challenges (all 42 in Progress).') && s.includes(SHUT) && !s.includes('Already full'),'Gold medals: only ranges never opened left: locked, and it says which ones and what to do (not "Already full"): ' + s);
+    h.sandbox.confirm = ()=>true; h.click('[data-action="toggleFeature"][data-feature="medals"]');
+    check(!pressed(h) && !deep(h.doc.getElementById('review-list')).includes('Gold medals'),'Gold medals: a locked card stays off even if a click gets through'); }
+  // 4. no range opened yet (480 of the 665 saves on the owner's PC): the stats can still go to gold; the map part waits
+  { const h = page({value:0, max:42, gold:0, map:0, can:0, closed:ALL12, locked:false}), s = deep(feat(h));
+    check(!off(h) && s.includes('0 of 42 gold medals now → all 42 in Progress, and 0 on the map and in the challenges.') && s.includes('No range is opened in the game yet. Start one challenge at each range (you don’t need to finish it), save, then load the save here again and turn this on.') && !s.includes('Hook Range'),'Gold medals: no range opened yet: Progress can go to gold, and the card says the map waits for the ranges: ' + s); }
+  // 5. all 42 shown everywhere: done; 6. a row of an older engine (value and max only): as before
+  { const h = page({value:42, max:42, gold:42, map:42, can:42, closed:[], locked:false});
+    check(off(h) && deep(feat(h)).includes('Already full in this save'),'Gold medals: all 42 shown everywhere: full'); }
+  { const h = page({value:4, max:42}), s = deep(feat(h));
+    check(!off(h) && s.includes('4 of 42 gold medals now → all 42.') && s.includes('The Shootist') && !s.includes('Not opened'),'Gold medals: an older row (no ranges known) reads as before: ' + s); }
+  check(EN.gm9All === 'All {of} shooting-range challenges show a gold medal','Gold medals: the done line, in English as written');
+  // the words: 10 languages, translated, the same {marks}, never "backup" or "customer", each one used by the page
+  { const UI = createHarness().sandbox.UI_COPY, LANGS = ['en','zh','zh-TW','ja','ko','es','pt-BR','de','fr','ru'], marks = s => (String(s).match(/\{\w+\}/g) || []).sort().join();
+    const KEYS = ['gm9All','gm9To','gm9ToPart','gm9More','gm9Lock','gm9Shut','gm9ShutAll','gm9Trophy','gm9Extra'], src = fs.readFileSync(path.join(here,'app.js'),'utf8');
+    const bad = LANGS.flatMap(l=>KEYS.filter(k=>typeof UI[l]?.[k] !== 'string' || !UI[l][k].trim() || marks(UI[l][k]) !== marks(UI.en[k]) || (l !== 'en' && UI[l][k] === UI.en[k]) || /backup|customer/i.test(UI[l][k])).map(k=>l + ':' + k));
+    check(!bad.length && KEYS.every(k=>src.includes(`'${k}'`)),'Gold medals: the words in 10 languages, translated, the same {marks}, never "backup" or "customer", each used: ' + bad.join()); }
+  console.log('PASS: 2.1.9 Gold medals: shooting range: what the game shows, the ranges never opened by name, open again once the game opened more, locked with the reason, 10 languages.');
+}
 // 2026-12-10 the Outfit studio's real 3D body (ui/stage3d.js, Save Garage's models; the owner: "i want real lucia and jason
 // body"). A stand-in Stage3D (the real one needs WebGL and the network): it counts what the page asks of it. Users' build:
 // the first time no stage and no request, a big button; after the click the stage mounts and gets the look; the owner build
@@ -2112,7 +2162,7 @@ async function charactersChecks() {
     check(!/customer/i.test(JSON.stringify(CT)) && !/Save Garage|NotHGM/.test(JSON.stringify(CT)),'Characters: "user" words only, and no credit on the cards');
     g.language('de'); go(g, 'characters'); check(deep(pane()).includes(CT.de.warnText) && deep(el(g, 'cat-characters')).includes('Charaktertausch') && deep(el(g, 'ch-h-0')).includes('Für Lucia'),'The language of the page is used'); g.language('en'); }
   // About & credits: Save Garage is named for it in this build
-  { const a = deep((await withLook('about', '', {owner:true})).root.querySelector('.main-card')); check(a.includes('Character Swap (Trial)') && a.includes('come from Save Garage by NotHGM, GPL-3.0 (engine/sgx164, unchanged: its writer and its tables of looks of 1.64.0).')   /* 2.1.4: his looks' tables of 1.64.0; 2.1.8: his writer too */ && a.includes('Nicole is from a community save by 1djj.') && !a.includes('Mandy'),'About, the owner’s build: the Characters line names Save Garage by NotHGM');
+  { const a = deep((await withLook('about', '', {owner:true})).root.querySelector('.main-card')); check(a.includes('Character Swap (Trial)') && a.includes('come from Save Garage by NotHGM, GPL-3.0 (engine/sgx164: its writer and its tables of looks of 1.64.0, unchanged but for two fixes of his 1.65.0: a face-and-hair look keeps the player’s own skin tone, and which look a save holds).')   /* 2.1.4: his looks' tables of 1.64.0; 2.1.8: his writer too, and two fixes of 1.65.0 ported (engine/sgx164/SOURCE.txt) */ && a.includes('JOH Hostess (blonde, fit), 2.1.8: her face is Save Garage 1.65.0’s “Bella (JOH Hostess)” by NotHGM')   /* 2.1.8: the owner's PS5-tested card */ && a.includes('Nicole is from a community save by 1djj.') && !a.includes('Mandy'),'About, the owner’s build: the Characters line names Save Garage by NotHGM');
     // 2.1.4: Save Garage 1.64.0's game data and the GTA 6 hash database (MIT) are credited
     check(a.includes('the game data of Save Garage 1.64.0 (commit 81bd977)') && a.includes('GTA 6 hash database') && a.includes('GTA 6 hash database by NotHGM, under the MIT licence')
       && a.includes('github.com/NotHGM/gta6-hash-database'), 'About: Save Garage 1.64.0 and the GTA 6 hash database by NotHGM (MIT) are credited'); }
@@ -3810,6 +3860,7 @@ async function main() {
   await twinChecks();
   await hideIpChecks();
   await explorePackChecks();
+  await medalCardChecks();   // 2.1.9 Gold medals: what the game shows, the ranges never opened, written again once they are
   await catsChecks();
   await completionChecks();
   await inspectChecks();
@@ -9685,10 +9736,11 @@ async function itemIdChecks() {
   { const miss = LANGS.flatMap(l=>KEYS.filter(k=>typeof COPY[l][k] !== 'string' || !COPY[l][k].trim()).map(k=>l + ':' + k));
     const odd = LANGS.flatMap(l=>KEYS.filter(k=>ph(COPY[l][k]) !== ph(EN[k])).map(k=>l + ':' + k)), same = LANGS.filter(l=>l !== 'en').flatMap(l=>KEYS.filter(k=>COPY[l][k] === EN[k]).map(k=>l + ':' + k));
     // 2.1.4: 31 -> 37, the six texts of Use anyway (ostIdNever, ostIdPlace, ostIdPlaceFirst, ostIdUseAnyway, ostIdAnywayWarn, ostIdBadPlace)
-    check(KEYS.length === 37 && !miss.length && !odd.length && !same.length && EN.ostIdTip.includes('0x') && /not model or texture hashes/.test(EN.ostIdTip) && EN.ostIdLink === 'Find item IDs on six.mics.dev (by Mic)'
+    // 2.1.8: 37 -> 39, a Clothes of characters piece typed here (ostIdNpc, ostIdToClothes)
+    check(KEYS.length === 39 && !miss.length && !odd.length && !same.length && EN.ostIdTip.includes('0x') && /not model or texture hashes/.test(EN.ostIdTip) && EN.ostIdLink === 'Find item IDs on six.mics.dev (by Mic)'
       && EN.ostIdUnseen.startsWith('We have never seen this ID in a save.') && EN.ostIdUnseen.endsWith('Keep your backup.')
       && EN.ostIdAnywayWarn === 'We have never seen this ID. It may not show or may not work in the game. Keep your backup.' && EN.ostIdUseAnyway === 'Use anyway',
-      'Add clothing by item ID: its 37 texts in all 10 languages, the same {placeholders}, each language its own words (Use anyway\'s warning as the owner asked)', [KEYS.length, miss.slice(0, 5), odd.slice(0, 5), same.slice(0, 5)]); }
+      'Add clothing by item ID: its 39 texts in all 10 languages, the same {placeholders}, each language its own words (Use anyway\'s warning as the owner asked)', [KEYS.length, miss.slice(0, 5), odd.slice(0, 5), same.slice(0, 5)]); }
 
   // ---- the box: over the clothes in step 2, Trial, the field, Find, the tip, the link
   { const t = await demo(), {box, inp, res} = ui(t), head = box?.querySelector('.ost-idbox-h'), link = box?.querySelector('[data-action="openCredit"]');
@@ -9871,6 +9923,14 @@ async function itemIdChecks() {
     t.h.click('[data-action="ozWho"][data-who="1"]'); await settle(); wait = false; t.held.pop().go(); await settle();
     check(busy && t.S.n === 1 && !ui(t).res.children.length && !t.look(0).includes('0de52704') && !t.look(1).includes('0de52704') && !t.host.oedit[0].size && !t.host.oedit[1].size,
       'Add clothing by item ID (real transport): while it is asked Find waits; an answer that comes after Lucia/Jason changed says nothing and adds nothing'); }
+  // 2.1.8 (a user typed Dook's jeans C3EEC7E4 here and would have got camo shorts): a Clothes of characters piece gets one line
+  // and one button to the Clothes page, searched, for that piece's character; nothing is added to an outfit here
+  { const t = await real({itemId:b=>engine(b, {id:'c3eec7e4', name:'Jeans', made:'jason', npcwear:1})});
+    await find(t, 'C3EEC7E4'); const res = ui(t).res, go = t.Q('#ost-idres [data-action="ostIdToClothes"]');
+    const line = has(res, 'nwgo') && say(res).includes(tvx(EN.ostIdNpc, {who:'Jason'})) && !!go && !t.Q('#ost-idres [data-action="ostIdAdd"]') && !t.Q('#ost-idres [data-action="ostIdAnyway"]');
+    t.h.click('#ost-idres [data-action="ostIdToClothes"]'); await settle(); const s = t.Q('#ward-search');
+    check(line && s && s.attrs.value === 'C3EEC7E4' && !t.host.oedit[0].size && !t.host.oedit[1].size,
+      'Add clothing by item ID (2.1.8): Dook\'s jeans (Clothes of characters) get one line and a button to Clothes, searched for Jason; nothing added here', [line, s && s.attrs.value]); }
   // the old "Paste a code" box over real transport: the engine's piece answer (app._share_piece): refused in words, nothing
   // sent to the check; one no save showed: Add anyway, the check and Prepare with Allow, the place picked
   { let shape = b=>({}); const t = await real({share:b=>shape(b)}), F1 = D.outfits.find(o=>o.listed !== false && !o.kits.length).slot;
@@ -12988,7 +13048,7 @@ async function garage215Checks() {
   const read = f => fs.readFileSync(path.join(here,f),'utf8'), flush = () => new Promise(resolve=>setImmediate(resolve)), settle = async (n = 6) => { for (let i = 0; i < n; i++) await flush(); };
   const LANGS = ['en','zh','zh-TW','ja','ko','es','pt-BR','de','fr','ru'], box0 = createHarness().sandbox, W = box0.GARAGE_COPY, UI = box0.UI_COPY;
   const say = (k, v = {}, l = 'en') => Object.entries(v).reduce((s, [a, b])=>s.split('{' + a + '}').join(b), W[l][k]);
-  { const js = read('garage-page.js'), sh = read('share.js'), keys = ['codeTitle','codeLead','codeWhere','codeRoom','whTitle','whAppText','whSpotText','whPs5Text','keepTitle','keepWhy','trkNote','airTitle','airWhere','airName','airFuel','airTracker','airCrash','airSeen','airArmed','airNo','armedAdd','armedOn','flyName','putKeep','listNote'];
+  { const js = read('garage-page.js'), sh = read('share.js'), keys = ['codeTitle','codeLead','codeWhere','codeRoom','whTitle','whAppText','whSpotText','whPs5Text','keepTitle','keepWhy','trkNote','airTitle','airWhere','airName','airFuel','airTracker','airCrash','airSeen','airArmed','airNo','armedAdd','armedOn','armedCard','armedTip','armedTipCar','armedFind','flyName','putKeep','listNote'];
     check(keys.every(k=>LANGS.every(l=>typeof W[l][k] === 'string' && W[l][k] && (l === 'en' || W[l][k] !== W.en[k]))) && /function box\(h, w = \{\}\)/.test(sh) && /\{page, zone, box, /.test(sh) && /airGuide, isAir, isMil\}/.test(js),
       '2.1.5: the code box, where cars go, the spot that stays empty, the tracker line, the aircraft guide and Armed have their words in 10 languages; share.js gives the box, the Garage page the guide'); }
   // ---- the demo, as in a browser
@@ -13055,6 +13115,47 @@ async function garage215Checks() {
     const b = await t.prepare(), ph = b?.changes.find(c=>c.src === 'phone');
     check(on && off && ph && JSON.stringify(ph.pick) === JSON.stringify(['dodo|x=' + X]),'Armed on: the button and the Review say so; off again: gone; Prepare sends the Armed version as the car\'s whole part list: ' + [on, off, JSON.stringify(ph?.pick)]);
     await t.settle(); }
+  // 2.1.8 (Trial; the owner, 2026-12-19: users could not find the armed helicopter): each Armed version has its own card in Add
+  // a car, found by "armed", "rocket" or its name; one Add sends exactly what Add and then the Armed button send
+  { const X = 'a1b2c3d4e5f60718'.repeat(2), name = say('armedCard', {car:'Mammoth Dodo'});
+    const open = async () => { const t = await ozServer('vehicles', {state:st=>{ st.policy.trials = true; }, cat:c=>{ if (c.kind === 'vehicles') c.airInfo = {armed:{dodo:{x:X, weapons:2}}, tracker:{}, seen:['polmav'], fuel:1}; }}), {r, oz:z} = t;
+      r.click('[data-action="edCat"][data-cat="vehicles"]'); await t.settle(); r.click('#veh-side-app'); await t.settle(); r.click('[data-action="scOpen"]'); await t.settle(); return t; };
+    const find = async (t, v) => { const i = t.oz.Q('#sc-q'); i.value = v; t.r.dispatch('input', i); await t.settle(); return t.oz.Q('[data-action="scAddArmed"][data-id="dodo"]'); };
+    // the Add then Armed button way, for the bytes it sends
+    const t0 = await open(); { const add = t0.oz.Q('[data-action="scAdd"][data-id="dodo"]') || t0.oz.Q('#vf-a-dodo'); if (add) t0.r.dispatch('click', add); await t0.settle(); t0.r.click('[data-action="scClose"]'); await t0.settle();
+      const b = t0.oz.Q('[data-action="scArmed"][data-id="dodo"]'); if (b) t0.r.dispatch('click', b); await t0.settle(2); }
+    const viaButton = (await t0.prepare())?.changes.find(c=>c.src === 'phone')?.pick; await t0.settle();
+    const t = await open(), {r, oz:z} = t;
+    const all = z.Q('[data-action="scAddArmed"][data-id="dodo"]'), card = await find(t, 'armed'), txt = z.text(card), names = z.QA('.sc-opt').map(x=>z.text(x));
+    const rocket = !!(await find(t, 'rocket')), byName = await find(t, 'dodo'), both = !!byName && !!(z.Q('[data-action="scAdd"][data-id="dodo"]') || z.Q('#vf-b-dodo')), none = !(await find(t, 'sanchez'));
+    const plane = (await find(t, ''), r.click('[data-action="scCls"][data-k="plane"]'), await t.settle(), !!z.Q('[data-action="scAddArmed"][data-id="dodo"]'));
+    const css = read('garage-page.css');
+    check(all && card && txt.includes(name) && txt.includes(W.en.armedTip) && card.querySelector('.sc-arm-tip')?.tagName.toLowerCase() === 'small' && z.text(card.querySelector('.sc-arm-tip')).includes(W.en.armedTip) && /\.sc-opt\.sc-armed small\.sc-arm-tip\{[^}]*font:700[^}]*color:#fff;text-shadow:[^}]*white-space:normal/.test(css) && card.querySelector('.tag.trial') && names.length === 1 && rocket && both && none && plane,
+      'Add a car: the Armed version has its own card, "' + name + '", with its Trial label and the weapon wheel line (bold, white, a soft glow, never cut); "armed" finds only it, "rocket" and its name find it (beside the plain car), Planes shows it, another search not: ' + [!!all, !!card, txt, names.length, rocket, both, none, plane]);
+    r.dispatch('click', z.Q('[data-action="scAddArmed"][data-id="dodo"]')); await t.settle(2); r.click('[data-action="scClose"]'); await t.settle();
+    const arm = z.Q('[data-action="scArmed"][data-id="dodo"]'), onNow = arm?.attrs['aria-pressed'] === 'true' && z.review().includes(W.en.armedAdd);
+    const viaCard = (await t.prepare())?.changes.find(c=>c.src === 'phone')?.pick;
+    check(onNow && JSON.stringify(viaCard) === JSON.stringify(['dodo|x=' + X]) && JSON.stringify(viaCard) === JSON.stringify(viaButton),
+      'One Add on the Armed card: the car comes in with Armed on (its button and the Review say so) and Prepare sends exactly what Add and then the Armed button send: ' + [onNow, JSON.stringify(viaCard), JSON.stringify(viaButton)]);
+    await t.settle();
+    // a car coming in plain takes it from its card; the plain card still adds the plain car
+    const t2 = await open(); { const add = t2.oz.Q('[data-action="scAdd"][data-id="dodo"]') || t2.oz.Q('#vf-a-dodo'); if (add) t2.r.dispatch('click', add); await t2.settle(); }
+    const plain = JSON.stringify((await (async()=>{ t2.r.click('[data-action="scClose"]'); await t2.settle(); return t2.prepare(); })())?.changes.find(c=>c.src === 'phone')?.pick) === JSON.stringify(['dodo']);
+    await t2.settle(); t2.r.click('[data-action="scOpen"]'); await t2.settle(); const c2 = await find(t2, 'armed'); if (c2) t2.r.dispatch('click', c2); await t2.settle(2);
+    const picked = t2.oz.Q('[data-action="scAddArmed"][data-id="dodo"]'), shut = picked && 'disabled' in picked.attrs && t2.oz.text(picked).includes(UI.en.vfPicked);
+    t2.r.click('[data-action="scClose"]'); await t2.settle(); const later = (await t2.prepare())?.changes.find(c=>c.src === 'phone')?.pick;
+    check(plain && c2 && shut && JSON.stringify(later) === JSON.stringify(['dodo|x=' + X]),'The plain card still adds the plain car; then the Armed card turns it Armed (its card says Picked and is shut): ' + [plain, !!c2, shut, JSON.stringify(later)]);
+    await t2.settle();
+    // the owner's picture of the flying armed Buzzard (ui/vehicles/buzzard-armed.webp, shipped with the page) on its Armed card only
+    const t3 = await ozServer('vehicles', {state:st=>{ st.policy.trials = true; }, cat:c=>{ if (c.kind !== 'vehicles') return; const d = c.items.find(x=>x.id === 'dodo');
+      c.items.push({...d, id:'buzzard', fam:'buzzard', name:'Buzzard', game:'Buzzard', maker:'Bottcher', owned:false, garage:null}); c.airInfo = {armed:{dodo:{x:X, weapons:2}, buzzard:{x:X, weapons:8}}, tracker:{}, seen:[], fuel:1}; }});
+    t3.r.click('[data-action="edCat"][data-cat="vehicles"]'); await t3.settle(); t3.r.click('#veh-side-app'); await t3.settle(); t3.r.click('[data-action="scOpen"]'); await t3.settle();
+    const img = sel => t3.oz.Q(sel)?.querySelector('image')?.attrs.href || '', bz = img('[data-action="scAddArmed"][data-id="buzzard"]'), dz = img('[data-action="scAddArmed"][data-id="dodo"]');
+    const plainBz = img('[data-action="scAdd"][data-id="buzzard"]'), webp = fs.readFileSync(path.join(here, 'vehicles', 'buzzard-armed.webp'));
+    check(bz === 'vehicles/buzzard-armed.webp' && plainBz && plainBz !== bz && dz && dz !== bz && webp.subarray(0, 4).toString() === 'RIFF' && webp.subarray(8, 12).toString() === 'WEBP'
+      && say('armedCard', {car:'Buzzard'}) === 'Buzzard (Armed version)' && t3.oz.text(t3.oz.Q('[data-action="scAddArmed"][data-id="buzzard"]')).includes('Buzzard (Armed version)'),
+      'The Buzzard (Armed version) card shows the owner\'s picture of the flying armed Buzzard (shipped in ui/vehicles); the plain Buzzard and the other Armed cards keep their own: ' + [bz, plainBz, dz]);
+    await t3.settle(); }
   // a Garage copy players report a crash with (the phone list's proof 'crash', as the Marshall has it) says so in Put a car here
   { const t = await ozServer('vehicles', {cat:c=>{ if (c.kind === 'vehicles') for (const x of c.items) if (x.id === 'cheetah2') x.proof = 'crash'; }}), {r, oz:z} = t;
     if (!z.Q('.gx-bay')) { r.click('[data-action="edCat"][data-cat="vehicles"]'); await t.settle(); }
@@ -13608,11 +13709,11 @@ async function npcWearChecks() {
   const cards = () => box() ? box().querySelectorAll('.nw-card') : [];
   check(box() && text(box()).includes('Clothes of characters') && box().querySelector('.trial-chip') && text(box()).includes('The game’s shops do not sell it. It goes on together with its drawing data. One other editor’s author saw it work on a PS5; we have not tested it yet. Changing clothes in the game can take it off.')
     && text(box()).includes('Credit: Loomirr (VIce Studio).') && text(box()).includes('Credit: NotHGM.'), 'Clothes of characters: its block under the Clothes page, Trial, its one sentence, both credits', box() && text(box()).slice(0, 300));
-  check(cards().length === 11 && text(cards()[0]).includes('Jeans, cross patches') && text(cards()[0]).includes('Worn by Dook') && text(cards()[0]).includes('C3EEC7E4') && !box().querySelector('img,image'),
+  check(cards().length === 11 && text(cards()[0]).includes('Chrome Hearts jeans (cross patches)') && text(cards()[0]).includes('Worn by Dook') && text(cards()[0]).includes('C3EEC7E4') && !box().querySelector('img,image'),
     'Clothes of characters: a card per piece, the cross-patch jeans first, who wears them and the code; no picture', cards().length);
   check(sent.some(p=>p.url === '/api/npcwear') && text(box()).includes('Free places for drawing data: 9'), 'Clothes of characters: the page reads /api/npcwear and says the free places');
   r.click('[data-action="nwPick"][data-kit="c3eec7e4"]');
-  check(cards()[0].attrs.class.includes(' on') && rv().includes('Clothes of characters for Jason') && rv().includes('Jeans, cross patches') && text(box()).includes('Free places for drawing data: 8'),
+  check(cards()[0].attrs.class.includes(' on') && rv().includes('Clothes of characters for Jason') && rv().includes('Chrome Hearts jeans (cross patches)') && text(box()).includes('Free places for drawing data: 8'),
     'Put it on: the card is picked, the review names it, one place less', rv());
   check(/Trial pick/.test(rv()) || /\d+ Trial/.test(rv()) || QA('.basket-trial').length > 0, 'Put it on: it counts as a Trial pick', rv());
   r.click('[data-action="nwPick"][data-kit="4928ba55"]');
@@ -13627,24 +13728,37 @@ async function npcWearChecks() {
   { const m = createHarness(true); m.scenario('edit'); await flush(); m.click('[data-action="edCat"][data-cat="clothing"]'); for (let k = 0; k < 6; k++) await flush();
     const mq = sel => m.root.querySelector(sel), type = async v => { const i = mq('#ward-search'); i.value = v; m.dispatch('input', i); for (let k = 0; k < 4; k++) await flush(); };
     await type('C3EEC7E4');
-    check(mq('.nw-code') && text(mq('.nw-code')).includes('Jeans, cross patches') && text(mq('.nw-code')).includes('Trial') && text(mq('.nw-code')).includes('drawing data')
+    check(mq('.nw-code') && text(mq('.nw-code')).includes('Chrome Hearts jeans (cross patches)') && text(mq('.nw-code')).includes('Trial') && text(mq('.nw-code')).includes('drawing data')
       && text(mq('.nw-code')).includes('made for Jason') && !mq('[data-action="wardCodeAdd"]'), 'Code card, Lucia: the jeans code shows this piece, Trial, its sentence and that it is made for Jason, not "Add code"', mq('.nw-code') && text(mq('.nw-code')));
     m.click('[data-action="wardWho"][data-who="1"]'); for (let k = 0; k < 4; k++) await flush(); if (!mq('.nw-code')) await type('C3EEC7E4');
     const put = mq('.nw-code [data-action="nwPick"]'); check(put && !put.disabled, 'Code card, Jason: Put it on is there', mq('.nw-code') && text(mq('.nw-code')));
-    m.click('.nw-code [data-action="nwPick"]'); check(text(m.doc.getElementById('review-list')).includes('Jeans, cross patches') && m.fetches.length === 0, 'Code card: Put it on picks it (the demo makes no request)'); }
+    m.click('.nw-code [data-action="nwPick"]'); check(text(m.doc.getElementById('review-list')).includes('Chrome Hearts jeans (cross patches)') && m.fetches.length === 0, 'Code card: Put it on picks it (the demo makes no request)'); }
   // Prepare sends the picks as npcWear
   r.click('[data-action="patch"]'); await flush(); const b = sent.find(p=>p.url === '/api/patch')?.body;
   check(b && Array.isArray(b.npcWear) && b.npcWear.length === 9 && b.npcWear.every(w=>w.inv === 1) && b.npcWear.some(w=>w.kit === 'c3eec7e4' && w.state === '44e21c90') && b.npcWear.some(w=>w.kit === '6d82a4a8' && w.state === '1e2f0834'),
     'Prepare sends each pick as /api/patch’s npcWear {inv, kit, state}', JSON.stringify(b?.npcWear));
-  // a save where Jason wears a saved outfit: the page says what to do, nothing can be picked
-  { const r2 = createHarness(false), D2 = r2.sandbox.SaveDemo, w2 = J(r2.sandbox.SaveDemoNpcWear()); w2.save[1].worn = false; await flush();
-    const st2 = J(D2.create('edit').state);
-    r2.sandbox.fetch = async (url, options = {}) => { if (options.method === 'POST') return {ok:true,json:async()=>url === '/api/npcwear' ? J(w2) : url === '/api/wardrobe_list' ? {items:J(D2.wardrobe(JSON.parse(options.body).inv, st2))} : {}}; return {ok:true,json:async()=>J(st2)}; };
-    await r2.timeouts.pop().fn(); await flush(); r2.click('[data-action="edCat"][data-cat="clothing"]'); for (let k = 0; k < 6; k++) await flush();
-    r2.click('[data-action="nwOpen"]'); for (let k = 0; k < 4; k++) await flush();
-    const bx = r2.root.querySelector('#npcwear');
-    check(bx && deep(bx).includes('wears a saved outfit now') && bx.querySelectorAll('[data-action="nwPick"]').every(x=>x.disabled) && bx.querySelectorAll('[data-action="nwOutfit"]').every(x=>x.disabled),
-      'Jason wears a saved outfit: the page says what to do in the game, nothing can be picked'); }
+  // which outfit Jason has on (2026-12-19, the owner: "just wear it and it will show"): a saved outfit is taken over by the
+  // engine ('saved'), so every piece can be picked and one line says the pieces go on a copy and the saved outfit stays;
+  // clothes the game gave for the moment ('not_worn'), a saved outfit another editor changed ('saved_differs') or an answer
+  // without 'saved' (worn false) stop every pick, each with its own words
+  { const open2 = async patch => { const r2 = createHarness(false), D2 = r2.sandbox.SaveDemo, w2 = J(r2.sandbox.SaveDemoNpcWear()); Object.assign(w2.save[1], patch); await flush();
+      const st2 = J(D2.create('edit').state);
+      r2.sandbox.fetch = async (url, options = {}) => { if (options.method === 'POST') return {ok:true,json:async()=>url === '/api/npcwear' ? J(w2) : url === '/api/wardrobe_list' ? {items:J(D2.wardrobe(JSON.parse(options.body).inv, st2))} : {}}; return {ok:true,json:async()=>J(st2)}; };
+      await r2.timeouts.pop().fn(); await flush(); r2.click('[data-action="edCat"][data-cat="clothing"]'); for (let k = 0; k < 6; k++) await flush();
+      r2.click('[data-action="nwOpen"]'); for (let k = 0; k < 4; k++) await flush();
+      return {r2, bx:r2.root.querySelector('#npcwear')}; };
+    const EN = r.sandbox.UI_COPY.en, say = k => EN[k].replace('{who}', 'Jason');
+    const off = bx => bx.querySelectorAll('[data-action="nwPick"]').length === 11 && bx.querySelectorAll('[data-action="nwPick"]').every(x=>x.disabled) && bx.querySelectorAll('[data-action="nwOutfit"]').every(x=>x.disabled);
+    for (const [patch, key, what] of [[{worn:false}, 'nwNotWorn', 'not on his current outfit (an answer without saved)'], [{worn:false, why:'not_worn'}, 'nwNotWorn', 'in clothes the game gave for the moment'],
+                                      [{worn:false, why:'saved_differs'}, 'nwDiffers', 'in a saved outfit another editor changed']]) {
+      const {bx} = await open2(patch);
+      check(bx && text(bx).includes(say(key)) && text(bx).includes('wardrobe') && !text(bx).includes(say('nwSaved')) && off(bx), 'Jason ' + what + ': the page says what to do in the game, nothing can be picked', bx && text(bx).slice(0, 400)); }
+    const {r2, bx} = await open2({worn:false, saved:'ca6379ea', why:null}), picks = bx ? bx.querySelectorAll('[data-action="nwPick"]') : [];
+    check(bx && text(bx).includes(say('nwSaved')) && !bx.querySelector('.nw-why') && text(bx).includes('Free places for drawing data: 9') && picks.length === 11 && picks.every(x=>!x.disabled)
+      && bx.querySelectorAll('[data-action="nwOutfit"]').every(x=>!x.disabled), 'Jason in a saved outfit: no step in the game, every piece can be picked, one line says the saved outfit stays', bx && text(bx).slice(0, 400));
+    r2.click('[data-action="nwPick"][data-kit="c3eec7e4"]');
+    check(text(r2.doc.getElementById('review-list')).includes('Chrome Hearts jeans (cross patches)') && text(r2.root.querySelector('#npcwear')).includes('Free places for drawing data: 8'),
+      'Jason in a saved outfit: Put it on picks the jeans (one place less)'); }
   // the words: the same keys in the 10 languages, and the block in each of them without a missing word
   { const C = r.sandbox.UI_COPY, keys = l => Object.keys(C[l]).filter(k=>/^nw/.test(k)).sort().join();
     const LANGS = ['en','zh','zh-TW','ja','ko','es','pt-BR','de','fr','ru'];

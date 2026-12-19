@@ -2285,13 +2285,23 @@ def goldcamo_items(b):
 
 def medal_items(b):
     """2026-12-05 Trial: "Gold medals: shooting range" (engine/neon_medals.py): value = challenges at gold now, max 42; no
-    row when the save lacks one of the range stats, its layout differs or range_medals.json is missing."""
+    row when the save lacks one of the range stats, its layout differs or range_medals.json is missing.
+    2.1.9 (a user: "it didn't work in the save files and I cant untoggle or toggle it back on"): value = the challenges
+    the game SHOWS at gold (neon_medals.status 'shown': the stats, the map and the challenges, the 100% list), no longer
+    the stats alone, which read 42 after a write on a save with ranges never opened and closed the card for good.
+    'gold' (the stats: Progress, the trophy), 'map' (the courses' records), 'can' (value after the write) and 'closed'
+    (ranges never opened, {id, name, venue}) say why; 'locked': True when the stats are all gold and only ranges never
+    opened are left (value == can < max): nothing to write until the game opens them, and patch writes nothing for it.
+    A save whose stats are below gold stays open even with no range opened: the write gives the stats' 42 (Progress, the
+    trophy, the range cheats) and the card says the map's part comes once the ranges are opened (Save Garage's way,
+    NotHGM, GitHub #117: records only where the game made them, Apply again once a course was started there)."""
     import neon_medals
-    r = neon_medals.read(b)
+    r = neon_medals.status(b)
     if r['state'] not in ('locked', 'open'):
         return []
     return [{'src': 'medals', 'inv': 0, 'idx': 0, 'kind': 'medals', 'name': 'Gold medals: shooting range',
-             'value': r['gold'], 'max': r['all']}]
+             'value': r['shown'], 'max': r['all'], 'gold': r['stats'], 'map': r['map'], 'can': r['can'],
+             'closed': r['closed'], 'locked': r['shown'] < r['all'] and r['stats'] >= r['all'] and r['can'] <= r['shown']}]
 
 
 EXPLORE_KINDS = ('uniquecars', 'stunts', 'waink', 'activities', 'fishing', 'explore')   # explore_trials.IDS
@@ -2942,7 +2952,9 @@ def patch(b, changes, policy=None):
         if it['kind'] == 'medals':               # 2026-12-05 Trial: all 42 or nothing, on the finished save (neon_medals)
             if ch['newValue'] not in (it['value'], it['max']):
                 raise SaveError('stale_item')
-            want_medals = want_medals or ch['newValue'] > it['value']
+            # 2.1.9: a locked row (only ranges never opened are left) has nothing to write; the same Prepare's Completion
+            # pick may have written it all already (app._after_completion keeps the change), so it is no refusal
+            want_medals = want_medals or (ch['newValue'] > it['value'] and not it.get('locked'))
             continue
         if it['kind'] == 'fog':                  # only reveals; never covers the map again
             if nv > old:

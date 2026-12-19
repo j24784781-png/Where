@@ -1800,6 +1800,7 @@
       + sec('Save Garage', [esc(SG_LINE), esc('Copyright (C) 2026 NotHGM. GPL-3.0 with the additional terms in NOTICE-SaveGarage, which ships with this editor.'), esc('Which save values Randy’s “¡Dale Mamba!” sets (“Remove car trackers”) where the Criminal Profile is stored, the unlock state that makes weapon variants show in the game, how the game stores owned garages, how Turbo, Transmission and Nitrous are stored on parked cars, and which story mission gives each story clothing set (used by Save Doctor) were first found by Save Garage. Also from Save Garage’s data (0.6.5): the license plate layout, the police and emergency configurations, which clothes a PS5 keeps or drops, that owned clothes listed at unlock state 0 stay hidden in the wardrobe, and the named outfits and rules of the game’s Saved Outfits list. Our own code; checked on 269 saves.'), esc('Also from Save Garage’s data (0.8.9, Save Garage 1.56.0): the Car Studio’s mod slots and parts, the stock part lists of 14 more cars, and the part lists of the game’s one-off cars (some of them recipes that DKSus17 put together from the XenoKing car library, SaveRift’s vehicle catalog and Save Garage’s own research). From Save Garage 1.57.0: the steering wheels, shifters, roll cages, plaques, side steps, tyre lettering and more plate designs, and the game’s names of parts and rims. Plate designs that no shop sells have no name in the game: the names here are Save Garage’s own.'), esc('The layout of the Clothing page and of the Game outfit list, the garment families, colour names and colour dots are from Save Garage 1.56.0, modified by Astra XO. So are the ideas of the Garage page and of the Money page (which money shops can spend, and the fix for stuck money).' + (state?.sgPics ? ' The clothes pictures on these two pages load from savegarage.dev when they are shown: they are Save Garage’s, not under the GPL, and not part of this editor.' : '')), esc('2.1.4: the game data of Save Garage 1.64.0 (commit 81bd977): the item names and text labels, garment names (in 15 languages) and families, the try-on pieces and character chains, the garages and properties, the character looks of the game’s people with their roles and drawing data, the body sliders’ names and the clothes other characters wear, by item code. Its code that writes saves stays the version this editor was tested with.'), esc('The fonts Archivo and Onest are under the SIL Open Font License 1.1 (ui/fonts).'), esc('This editor is a modified version that uses Save Garage material (changed by Astra XO, 2026-11 to 2026-12). It is not the official Save Garage, and NotHGM does not make, check or support it. Official releases: github.com/NotHGM/save-garage/releases'), esc('Support the original: savegarage.dev/support')])
       + sec('GTA 6 hash database', [esc('The names of the item and slot IDs of the save (its save tables data/save/items.tsv and slots.tsv) come from GTA 6 hash database by NotHGM, under the MIT licence (Copyright (c) 2026 NotHGM; the licence text is in engine/hashdb_save.py). Add clothing by item ID and Build from IDs use them to name game IDs the other lists lack.'), '<span class="mono">github.com/NotHGM/gta6-hash-database</span>'])
       + sec('Bulletproof cars (Trial)', [esc('The idea, the armor parts and the rules for putting them on a car come from Save Garage 1.61.0 by NotHGM, GPL-3.0 (engine/car_armour.py is adapted from it). Written there by LeeXDA21, with the Car Studio row by RH-J3. Found and tested in the game by RH-J3, LeeXDA21, KillerBoy001, fmla9 and ViolenTech.'), '<span class="mono">github.com/NotHGM/save-garage/issues/370</span>'])
+      + sec('Armed versions (Trial)', [esc('The armed builds of the Buzzard, Valkyrie, Sea Sparrow, APC and \'92 Patriot (the game\'s own configuration with its weapon mounts) come from Save Garage 1.54.0 by NotHGM, GPL-3.0 (engine/sgx/garagearmed.py, unchanged; engine/garage_air.py checks them). First seen working on an Xbox by bruhmometum.'), '<span class="mono">github.com/NotHGM/save-garage · #195</span>'])
       + sec('Tattoo editor (Trial)', [esc('Written by lm3dptfy (github.com/lm3dptfy), GPL-3.0, and adapted for this editor.'), esc('Which tattoos each character’s parlours sell, their names, and the way a tattoo is added or taken off in a save come from Save Garage by NotHGM, GPL-3.0 (engine/sgx/tattoos.py and tattoodata.py, unchanged). The tattoo pictures and their places on the body come from Game8’s list of all GTA 6 tattoos, used with their permission and shown with “via Game8.co”: they are not under the GPL and not part of this editor’s source licence.'), '<span class="mono">via Game8.co (game8.co/games/GTA-6/archives/640512)</span>'])
       + sec('Hair editor (Trial)', [esc('Written by lm3dptfy (github.com/lm3dptfy), GPL-3.0, the Tattoo editor’s twin.'), esc('The hairstyles, hair and beard colours, beards, brows and lashes, their names and the way each one is written into a save come from Save Garage by NotHGM, GPL-3.0 (engine/sgx164/barber.py since 2.1.8, engine/sgx161/barber.py from 1.2.7, engine/sgx/barber.py before; barberdata.py, storyhair.py and hairdata.py; unchanged). The colour swatches are Save Garage’s approximate tones.'), esc('The pictures of the barbers’ hairstyles and beards come from Game8’s list of all GTA 6 hairstyles, used with their permission and shown with “via Game8.co”: they are not under the GPL and not part of this editor’s source licence.'), '<span class="mono">via Game8.co (game8.co/games/GTA-6/archives/640779)</span>', esc('Jason’s 51 more beards (engine/barber_more.py): their item ids and model names come from Mic’s GTA VI Explorer (six.mics.dev, its street peds’ pieces), used with Mic’s permission.')])
       + sec('Exploration pack (Trial)', [esc('Unique cars, stunts, WAiNK scans, races / ranges / drones, the fishing log and Explore everything were written by Whiteshark (github.com/whiteshark-1975), GPL-3.0, and adapted for this editor (engine/contrib).')])
@@ -1807,7 +1808,7 @@
       + sec('Outfit editor (Trial)', [esc('The Outfit editor is Save Garage’s Custom Outfit Editor by NotHGM, with its checks, running inside this editor unchanged (engine/sgx). Found through Sidesave / GTA 6 Unlocks by JTA2K.'), '<span class="mono">github.com/NotHGM/save-garage · github.com/Gabaniasty/sidesave</span>'])
       + sec('Player & World (Trial)', [esc('Levels and body, Repair body, Line them up, the time of day, Teleport’s save spots, phone contacts, news, mod shop intros and the standout weapons come from Save Garage by NotHGM (GPL-3.0): his save code, unchanged (engine/sgx), in this editor’s own look. The Rusty Anchor prize, the Delights Cap and the Key Lento yard sale are this editor’s own, written as the game writes them.'), '<span class="mono">github.com/NotHGM/save-garage</span>'])
       + sec('Completion tab (Trial)', [esc('The Completion tab, with its 100% checklist, missed events, cheats and every option in it, comes from Save Garage by NotHGM (GPL-3.0): the same rules and the same save code, in this editor’s own look.'), '<span class="mono">github.com/NotHGM/save-garage</span>'])
-      + (state?.characters ? sec('Character Swap (Trial)', [esc('The looks of the other characters (which face, hair, body and clothes each one wears) and the way to write them come from Save Garage by NotHGM, GPL-3.0 (engine/sgx164, unchanged: its writer and its tables of looks of 1.64.0). Nicole is from a community save by 1djj.'), esc('The alien, the monsters, more people of the story and what was missing in Save Garage’s looks come from VIce Studio by Loomirr, GPL-3.0, an unofficial modified version of Save Garage (engine/new_looks_data.py).'), esc('Bella, the Jack of Hearts dancer: her pieces as Mic Scripts read them from the game’s files (GTA VI Explorer and their Discord), used with their permission. Build from IDs in the Look builder links their site to find ids.'), '<span class="mono">github.com/NotHGM/save-garage · github.com/Loomirr/VIceStudio · six.mics.dev (Mic Scripts)</span>']) : '')
+      + (state?.characters ? sec('Character Swap (Trial)', [esc('The looks of the other characters (which face, hair, body and clothes each one wears) and the way to write them come from Save Garage by NotHGM, GPL-3.0 (engine/sgx164: its writer and its tables of looks of 1.64.0, unchanged but for two fixes of his 1.65.0: a face-and-hair look keeps the player’s own skin tone, and which look a save holds). Nicole is from a community save by 1djj.'), esc('The alien, the monsters, more people of the story and what was missing in Save Garage’s looks come from VIce Studio by Loomirr, GPL-3.0, an unofficial modified version of Save Garage (engine/new_looks_data.py).'), esc('Bella, the Jack of Hearts dancer: her pieces as Mic Scripts read them from the game’s files (GTA VI Explorer and their Discord), used with their permission. Build from IDs in the Look builder links their site to find ids.'), esc('JOH Hostess (blonde, fit), 2.1.8: her face is Save Garage 1.65.0’s “Bella (JOH Hostess)” by NotHGM, a look the community made from a hash line; her hair, body and tattoos use Save Garage’s Barber, Body sliders and Tattoos. The photo is the owner’s own, from his PS5.'), '<span class="mono">github.com/NotHGM/save-garage · github.com/Loomirr/VIceStudio · six.mics.dev (Mic Scripts)</span>']) : '')
       + sec('Share codes (Trial)', [esc('The share code formats are Save Garage’s, by NotHGM (GPL-3.0): SG1 for outfits, SGV1 for vehicles. Save Garage reads the codes made here, and this editor reads its codes.'),
         esc('Its short codes, SG2 for outfits and SGV2 for vehicles, work here too.'),
         esc('The cars in Community cars and the outfits marked as made by the community are shared codes that were sent to us, some with a picture. Where no name stands with one, we do not know who made the code or took the picture. The pictures show game content © Rockstar Games.')])
@@ -2432,6 +2433,32 @@
   // a row the engine marks locked (WAiNK before the story is done): shown, never turned on, by hand or in bulk
   const featureLocked = f => featureItems(f).some(i=>i.locked === true);
   const MEDAL_WARN = 'Gold medals (Trial): all 42 shooting-range challenges get a gold medal. When the game loads this save it gives the trophy "The Shootist" on your PlayStation account. A trophy cannot be taken back. Turn it on?';
+  // 2.1.9 (a user on Discord: "it didn't work in the save files and I cant untoggle or toggle it back on"): the card's row
+  // (engine money.medal_items, neon_medals.status) counts what the game SHOWS at gold: value = Progress, the map and the
+  // challenges at once, gold = Progress, can = value after the write (every range the game has opened), closed = the ranges
+  // never opened ({id, name, venue}). The map and a range's challenges show a medal only once the game has opened that
+  // range, so the card says which ones are left and is written again once they are (Save Garage's Apply again, NotHGM,
+  // GitHub #117); locked (with the names) when only those are left. Words: ui/completion-127.locales.js (gm9*)
+  function medalNote(r) {
+    if (!r) return '';
+    const of = r.max ?? 42, gold = r.gold ?? r.value, can = r.can ?? of, shut = Array.isArray(r.closed) ? r.closed : [];
+    if (r.value >= of) return tv('gm9All', {of:money(of)});
+    const by = {};   // by place, its short name ("Griffin", "Rodgers Ranch")
+    for (const c of shut) { const v = String(c.venue || '').replace(/\s*(&\s*)?Shooting Range$/i, '') || c.venue; (by[v] = by[v] || []).push(c.name); }
+    const names = Object.entries(by).map(([v, n])=>`${n.join(', ')} (${v})`).join('; ');
+    const left = !shut.length ? '' : shut.length >= 12 ? t('gm9ShutAll') : tv('gm9Shut', {names});
+    if (r.locked) return [tv('gm9Lock', {n:money(r.value), of:money(of)}), left].filter(Boolean).join(' ');
+    const head = gold >= of ? tv('gm9More', {n:money(r.value), of:money(of), m:money(can)})
+      : can >= of ? tv('gm9To', {n:money(r.value), of:money(of)}) : tv('gm9ToPart', {n:money(r.value), of:money(of), m:money(can)});
+    return [head, gold < of ? t('gm9Trophy') : '', left, t('gm9Extra')].filter(Boolean).join(' ');
+  }
+  // its line in the Review: what the game will show at gold after the write (Progress; the map where the ranges are opened)
+  function medalReview(i) {
+    const g = i.gold ?? i.value, c = Math.min(i.can ?? i.max, i.max);
+    const what = g < i.max ? `${money(g)} → <b>${money(i.max)}</b> in Progress${c < i.max ? ` · ${money(i.value)} → <b>${money(c)}</b> on the map` : ''}`
+      : `${money(i.value)} → <b>${money(c)}</b> on the map`;
+    return `<li><span>${esc(i.name)} <small>· ${esc(t('reviewTrial'))}</small></span><span class="mono">${what}</span></li>`;
+  }
   const TIER1 = ['money','weapons','ammo','wardrobe','cars'], TIER2 = [...TIER1,'skills','health','focus'];
   const shortMoney = n => n >= 1e9 ? `$${n / 1e9}B` : `$${n / 1e6}M`;
   function featureItems(f) { return (currentSlot()?.items || []).filter(i=>f.kinds.includes(i.kind) && (!f.only || i.name === f.only)); }
@@ -2622,7 +2649,7 @@
     if (f.id === 'variants') { const r = rows[0], o = otherHidingSaves(), also = o.length ? ` · also fixes ${o.length} other save${o.length === 1 ? '' : 's'} of this account${o.some(s=>/sdmemory/.test(s.file)) ? ' (autosave too)' : ''}` : '';
       const cl = r && !r.value && r.clothes ? ` · ${money(r.clothes)} clothing item${r.clothes === 1 ? '' : 's'} you own hidden in the wardrobe → shown` : '';
       return (r && r.value ? `All ${money(r.owned)} variants you own are shown in the game` : r.hidden ? `${money(r.hidden)} of the ${money(r.owned)} variants you own are hidden in the game (Progress › Weapons › Variants) → shown and ready to equip` : `All ${money(r.owned)} variants you own are shown in the game`) + cl + also; }
-    if (f.id === 'medals') { const r = rows[0]; return r && r.value >= r.max ? `All ${money(r.max)} shooting-range challenges have a gold medal` : `${money(r ? r.value : 0)} of ${money(r ? r.max : 42)} gold medals now → all ${money(r ? r.max : 42)}. The game then gives the trophy “The Shootist”, which cannot be taken back. ${t('cxZMedalNote') || ''}`; }   // 1.2.7: records and range cheats too (engine/neon_medals.py)
+    if (f.id === 'medals') return medalNote(rows[0]);   // 1.2.7: records and range cheats too; 2.1.9: what the game shows (engine/neon_medals.py)
     if (f.id === 'goldcamo') { const r = rows[0]; if (r && r.value) return 'Gold plating and camo are unlocked'; const p = [r && r.gold ? 'gold plating (what all 42 shooting-range golds unlock; your medals stay as they are)' : '', r && r.camo ? `${money(r.camo)} camo${r.camo === 1 ? '' : 's'}` : ''].filter(Boolean); return 'Unlocks ' + p.join(' and '); }
     if (f.id === 'tracker') { const r = rows[0]; if (!r) return ''; if (r.value) return 'No car of yours has a tracker' + (r.state === 'done' ? ' · tracker removal unlocked by Randy’s “¡Dale Mamba!”' : '');
       const n = r.fixable || 0, left = (r.cars || 0) - n, names = (r.carNames || []).slice(0, 3).join(', ') + ((r.carNames || []).length > 3 ? ` +${r.carNames.length - 3}` : '');
@@ -2907,7 +2934,9 @@
     // tabs (the open one with its name), then the open one's sub tabs
     const rbtn = ({s, on}) => `<button type="button" class="rail-btn rail-sub mn-${now.g.id}${on ? ' on' : ''}" id="rail-${subKey(s)}" ${s.view ? `data-action="openView" data-view="${s.view}"${off ? ' disabled' : ''}` : `data-action="edCat" data-cat="${s.cat}"${s.veh ? ` data-veh="${s.veh}"` : ''}${s.oz ? ` data-oz="${s.oz}"` : ''} data-jump="1"`}${on ? ' aria-current="true"' : ''}>${icon(s.icon)}<span>${esc(subName(s))}</span></button>`;
     const rail = `<nav class="cat-rail" id="cat-rail" aria-label="${esc(t('mnLabel'))}"><div class="cat-rail-in" id="cat-rail-in">${rows.map(({g, on})=>`<button type="button" class="rail-btn rail-main mn-${g.id}${on ? ' on' : ''}" id="rail-m-${g.id}" data-action="edMain" data-main="${g.id}" data-jump="1"${on ? ' aria-current="true"' : ''} title="${esc(t(g.word))}"><span class="rail-pic" aria-hidden="true">${catPic(g.photo, [0])}</span><span class="rail-name">${esc(t(g.word))}</span></button>`).join('')}${now ? `<span class="rail-sep" aria-hidden="true"></span>${now.list.map(rbtn).join('')}` : ''}</div></nav>`;
-    return {menu:`<div class="mn" id="ed-menu"><div class="mn-main" role="tablist" aria-label="${esc(t('mnLabel'))}">${rows.map(mtab).join('')}</div><div class="mn-subs">${rows.map(x=>x.row).join('')}</div></div>`, rail};
+    // 2.1.8 (the owner: "under everything there has to be an explanation ... bold ... pop out"): one line for the tab that is open
+    const cur = now?.list.find(x=>x.on)?.s, sayKey = cur && !cur.view ? 'mnSay_' + cur.cat + (cur.oz ? '_' + cur.oz : '') : '', say = sayKey ? t(sayKey) : '';
+    return {menu:`<div class="mn" id="ed-menu"><div class="mn-main" role="tablist" aria-label="${esc(t('mnLabel'))}">${rows.map(mtab).join('')}</div><div class="mn-subs">${rows.map(x=>x.row).join('')}</div>${say ? `<p class="mn-say" id="mn-say">${esc(say)}</p>` : ''}</div>`, rail};
   }
   // 2.0.2 The intro (the owner, 2026-12-17: "when we click a category I see a nice arrow, can we make this arrow go down and surround
   // the tabs under it, animated, goes around the tabs and then vanish, like people see the tabs"): after a click on a main tab its
@@ -3485,7 +3514,8 @@
     // 2026-12-10: a garment's picture from savegarage.dev (item.sg = 'lucia/1a2b3c4d'), through the engine's pic/sg route, when this
     // build shows them (state.sgPics) and the site has one; else our own picture, else the category's icon
     const sg = kind === 'g' && item?.credit && sgPic(item.sg);
-    const href = sg ? `pic/sg/${item.sg}.webp` : stem && item.credit && v && /^[a-z0-9_]{1,48}$/.test(stem) && !(kind === 'g' && picGone('g/' + stem)) ? `pic/${kind === 'v' && item.pk === 's' ? 's' : kind}/${stem}.webp?v=${v}${pv}` : '';   // 0.8.4: a standout's own photo (pic/s)
+    // 2.1.8: a picture the page ships itself (ui/vehicles: the owner's own, the Buzzard (Armed version) card's), never a catalog one
+    const href = /^vehicles\/[a-z0-9-]{1,48}\.webp$/.test(item?.uiPic || '') ? item.uiPic : sg ? `pic/sg/${item.sg}.webp` : stem && item.credit && v && /^[a-z0-9_]{1,48}$/.test(stem) && !(kind === 'g' && picGone('g/' + stem)) ? `pic/${kind === 'v' && item.pk === 's' ? 's' : kind}/${stem}.webp?v=${v}${pv}` : '';   // 0.8.4: a standout's own photo (pic/s)
     const glyph = kind === 'v' || kind === 'c' || kind === 'm' || (kind === 'share' && item?.cls) ? ICONS[CLASS_ICON[item?.cls] || 'car'] : kind === 'g' ? ICONS[item?.icon] || ICONS.shirt : kind === 'share' ? ICONS.shirt : kind === 'k' || kind === 'd' ? ICONS.save : kind === 't' || kind === 'h' ? ICONS.user : ICONS.weapon;
     // 2026-12-06: a big outfit picture (the Outfits page's character stage) shows the whole figure, 360x689 as photographed
     const tall = kind === 'o' && big && !stage;
@@ -4460,18 +4490,37 @@
     return `<button type="button" class="sc-btn sc-arm${on ? ' on' : ''}" data-action="scArmed" data-id="${esc(c.id)}" aria-pressed="${on}" title="${esc(gxWord(mine ? 'armedNo' : 'armedSub'))}" ${blocked() || mine ? 'disabled' : ''}>${icon('weapon')}<span>${esc(gxWord(on ? 'armedOn' : 'armedAdd'))}</span><em class="trial-chip">${esc(t('trialTag'))}</em></button>`;
   }
   const scAirGuide = list => window.GaragePage?.airGuide && list.some(x=>window.GaragePage.isAir(x) || window.GaragePage.isMil(x)) ? window.GaragePage.airGuide(garageHost(), {id:'sc-air'}) : '';
+  // 2.1.8 (Trial; the owner, 2026-12-19: users could not find the armed helicopter, "name it maybe Buzzard armed version ...
+  // and put it"): each Armed version has a card of its own in Add a car, next to the car's own card, found by its name or by
+  // "armed", "rocket", "guns". One Add puts the car in with its Armed version on: the very studio {x} that Add and then the
+  // Armed button give (scArmed above), so the same '<id>|x=<parts>' goes to the engine. A car coming in plain takes it too
+  const scArmName = c => gxWord('armedCard', {car:c.game || c.name});
+  const scArmKey = c => normText(`${vehKey(c)} ${scArmName(c)} ${gxWord('armedFind')} armed version weapons guns rockets`);
+  const scArmCls = c => new Set([c.cls, ...(c.air ? [c.air] : [])]);
+  const ARM_PIC = {buzzard:'vehicles/buzzard-armed.webp'};      // the owner's own picture of the flying armed Buzzard (2026-12-19); the others show their car's
+  const scArmHits = q => Object.keys(vehCat()?.airInfo?.armed || {}).map(vehById)
+    .filter(c=>c && !isCrash(c) && (rpCanIn(c) || basket.veh.has(c.id)) && (!q || matches(scArmKey(c), q)));
+  function scArmCard(c, shut) {
+    const here = basket.veh.has(c.id), on = scIsArmed(c), mine = here && !on && studio.has(c.id), name = scArmName(c);
+    const off = on || mine || blocked() || (!here && shut);
+    const marks = trialTag('') + (on ? `<span class="tag ok">${esc(t('vfPicked'))}</span>` : '');
+    return `<button type="button" class="sc-opt sc-armed${on ? ' on' : ''}" data-action="scAddArmed" data-id="${esc(c.id)}" title="${esc(mine ? gxWord('armedNo') : `${name} · ${gxWord('armedSub')}`)}" ${off ? 'disabled' : ''}>${picBox('v', ARM_PIC[c.id] ? {...c, uiPic:ARM_PIC[c.id]} : c, '', marks)}<span class="sc-opt-t"><b>${esc(name)}</b><small class="sc-arm-tip">${esc(gxWord(window.GaragePage?.isAir(c) ? 'armedTip' : 'armedTipCar'))}</small><span class="sc-plus" aria-hidden="true">${icon(on ? 'check' : 'plus')}</span></span></button>`;
+  }
   // the types and the list of Add car (0.8.5: typing repaints only these, so the search box keeps its focus)
   function scPickParts() {
     const P = phoneNow(), q = scUi.q.trim(); famDrawn.clear();
-    const all = carFams(q), counts = famCounts(all);      // one card per car: the types count cars
+    const all = carFams(q), counts = famCounts(all), arms = scArmHits(q);      // one card per car: the types count cars (and Armed versions)
+    for (const c of arms) for (const k of scArmCls(c)) counts[k] = (counts[k] || 0) + 1;
     const order = Object.keys(counts).sort((a,b)=>clsWord(a).localeCompare(clsWord(b)));
     const cls = scUi.cls !== 'all' && counts[scUi.cls] ? scUi.cls : 'all', list = cls === 'all' ? all : carFams(q, cls).filter(f=>f.classes.has(cls));
+    const armIn = cls === 'all' ? arms : arms.filter(c=>scArmCls(c).has(cls));
     const shut = P.left <= 0 || blocked(), openId = famOpenId(list);
-    const groups = (cls === 'all' ? order : [cls]).map(k=>{ const g = cls === 'all' ? list.filter(f=>f.home === k) : list; if (!g.length) return '';
-      return `<h3 class="unlock-sub sc-gh">${icon(CLASS_ICON[k] || 'car')}${esc(clsWord(k))} <small>${g.length}</small></h3><div class="sc-grid vf-grid">${g.map(f=>famCard(f, 'add', shut, openId)).join('')}</div>`; }).join('');
+    const groups = (cls === 'all' ? order : [cls]).map(k=>{ const g = cls === 'all' ? list.filter(f=>f.home === k) : list, ga = cls === 'all' ? armIn.filter(c=>c.cls === k) : armIn; if (!g.length && !ga.length) return '';
+      const cards = ga.filter(c=>!g.some(f=>f.id === famOf(c))).map(c=>scArmCard(c, shut)).join('') + g.map(f=>famCard(f, 'add', shut, openId) + ga.filter(c=>famOf(c) === f.id).map(c=>scArmCard(c, shut)).join('')).join('');
+      return `<h3 class="unlock-sub sc-gh">${icon(CLASS_ICON[k] || 'car')}${esc(clsWord(k))} <small>${g.length + ga.length}</small></h3><div class="sc-grid vf-grid">${cards}</div>`; }).join('');
     // 2.1.5: planes, helicopters or military picked: the guide card first (where to call them, name, fuel, tracker, crashes)
     const air = ['plane', 'helicopter', 'military'].includes(cls) && window.GaragePage?.airGuide ? window.GaragePage.airGuide(garageHost(), {id:'sc-pick-air'}) : '';
-    return {types:carTypes('scCls', cls, all.length, counts), list:air + (groups ? famSum(list) + groups : `<p class="muted small">${esc(t('catNone'))}</p>`)};
+    return {types:carTypes('scCls', cls, all.length + arms.length, counts), list:air + (groups ? (list.length ? famSum(list) : '') + groups : `<p class="muted small">${esc(t('catNone'))}</p>`)};
   }
   function scPickView() {
     if (!scUi.pick) return '';
@@ -4485,6 +4534,15 @@
     if (action === 'scArmed') { const c = vehById(el.dataset.id || ''), a = scArmed(c);
       if (c && a && basket.veh.has(c.id) && !blocked()) { if (scIsArmed(c)) studio.delete(c.id); else if (!studio.has(c.id)) studio.set(c.id, {x:a.x}); syncPicks(); }
       render(); if (/^[a-z0-9_]+$/.test(c?.id || '')) root.querySelector(`[data-action="scArmed"][data-id="${c.id}"]`)?.focus?.({preventScroll:true}); return true; }
+    // 2.1.8 (Trial): an Armed version's own card (scArmCard): the car comes in with it on, or a car coming in plain takes it;
+    // the checks of Add below, never over the car's own changes
+    if (action === 'scAddArmed') { const c = vehById(el.dataset.id || ''), a = scArmed(c);
+      if (c && a && !isCrash(c) && !blocked()) {
+        if (basket.veh.has(c.id)) { if (!studio.has(c.id)) { studio.set(c.id, {x:a.x}); syncPicks(); toast(gxWord('tAdded', {car:scArmName(c)})); } }
+        else if (repl.size && scOutFirst(1) && scStreetLeft() < 1) toast(gxWord('tStreet'));
+        else if (rpCanIn(c) && phoneOpen() && phoneNow().left > 0 && !scOver()) { basket.veh.add(c.id); studio.set(c.id, {x:a.x}); vfUi.sure = ''; syncPicks(); toast(gxWord('tAdded', {car:scArmName(c)})); }
+      }
+      render(); return true; }
     if (action === 'scOpen') { vfUi = {open:null, sure:''}; scUi = {...scUi, pick:true, q:'', cls:'all', enter:Date.now()}; render(); void loadCatalog('vehicles'); return true; }
     if (action === 'scClose') { scUi.pick = false; render(); return true; }
     if (action === 'scCls') { vfUi = {open:null, sure:''}; scUi.cls = el.dataset.k || 'all'; render(); carTop(); return true; }
@@ -5556,6 +5614,8 @@
   // it edits stands in basket.oedit, the Outfit editor's own check looks at it, and Prepare changes sends it as 'outfitEditor'.
   function studioHost() {
     return {MOCK, selected:()=>selected, who:[0, 1].map(sayWho), esc, icon, button, moreBtn, t, tv, picBox, face, skeleton, blocked, render, toast, syncPicks, oedit:basket.oedit,
+      // 2.1.8: Create's ID box hands a Clothes of characters piece to the Clothes page, searched, for its character (its Put it on card)
+      toClothes:(n, hex)=>{ wardUi.q = String(hex || '').toUpperCase(); wardUi.who = n === 0 ? 0 : 1; wardUi.page = 1; openCategory('clothing'); },
       request, lang:()=>lang, demo:n=>window.SaveDemoOutfitStudio(n), find:sel=>root.querySelector(sel), scrollTo:id=>document.getElementById(id)?.scrollIntoView?.({block:'start'}),
       // 2026-12-11 (the owner: "very butter smooth"): a click in the studio morphs only its own parts ([[selector, html], ...]),
       // not the whole page. rest(): the parts that follow once the first ones are on the screen (a frame later), so the click
@@ -6224,6 +6284,7 @@
       : i.kind === 'variants' ? `<li><span>Weapon variants + clothes shown in game <small>· trial${otherHidingSaves().length ? ` · + ${otherHidingSaves().length} other save${otherHidingSaves().length === 1 ? '' : 's'} of this account` : ''}</small></span><span class="mono">${money((i.hidden || 0) + (i.clothes || 0))} hidden → <b>0</b></span></li>`
       : i.kind === 'tracker' ? `<li><span>Remove car trackers <small>· ${i.fixable ? `${money(i.fixable)} car${i.fixable === 1 ? '' : 's'}` : 'unlock'} · trial</small></span><span class="mono">${i.fixable ? `${money(i.fixable)} → <b>0</b>` : 'off → <b>on</b>'}</span></li>`
       : i.kind === 'gangops' ? `<li><span>Gang operations cleared <small>· trial</small></span><span class="mono">${money(i.value)} → <b>${money(i.newValue)}</b> / 39</span></li>`
+      : i.kind === 'medals' ? medalReview(i)   // 2.1.9: Progress, and the map where the game has opened the ranges
       // 2026-12-10 Exploration pack (Trial, Whiteshark's contribution): one line each
       : i.kind === 'uniquecars' ? `<li><span>Unique cars discovered <small>· trial</small></span><span class="mono">${money(i.have || 0)} → <b>${money(i.all || 0)}</b></span></li>`
       : i.kind === 'stunts' ? `<li><span>All stunts completed <small>· trial</small></span><span class="mono">${money(i.have || 0)} → <b>${money(i.all || 0)}</b></span></li>`

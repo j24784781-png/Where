@@ -98,7 +98,8 @@ COPIED = {'charlooks.py': 'a0e98037c33d1ce5b6fb3a6098a92e3721a1ac94f2e16de187804
 # bodysliders.py is his bodysliders.json as a module. 2.1.8: all of them Save Garage 1.64.0's (commit 81bd9779), in engine/sgx164
 # (tools/vendor_savegarage.py --beside sgx164, SOURCE.txt there), with his charlookshash.py and lookrepair.py, which his writer reads
 BESIDE = {'barber.py': 'adda2ae03d98fe17db50d776d8c931d83a77e9655704d384b5e92852ba27339d',
-          'charlooks.py': '973a1ec915234ed52de5c9f57d922646c251e5639bcec12eb592a184ccf8b752',
+          # 2.1.8: with two fixes of Save Garage 1.65.0 ported by hand, each marked '1.65.0' (SOURCE.txt; test_sg165_fixes.py)
+          'charlooks.py': 'b22fe4855c48faeb5a76676ef97337e43576b26e79930db3e221c78b4aa6d6f9',
           'charlookscache.py': '5f71daa910a086dfafb49d1325b6a09dc0cfba3e4519ac6f8a79a02287d92204',
           'charlooksnpc.py': '32586b39b09c8332a59ffe7d16066f9e43274a1628e2f32b91d7fe9f317ea1e8',
           'charlooksworn.py': '3cc88ae2281a6b96afac0af5759f92b9b82df142b6537f0e2308a62160dc66dd',
@@ -498,7 +499,9 @@ def looks_for(k, part):
     each on one save."""
     old = [x[:2] for x in C._TABLE[:OLD]] + [(1, 'hitman')]
     by = {(x['inv'], x['id']): x for x in C.looks()}
-    new = [x[:2] for x in C._TABLE if x[:2] not in old]
+    # 2.1.8: not the JOH Hostess card: it writes the barber's rows and takes tattoos off, its way back puts them in again
+    # (characters.py JOH HOSTESS); engine/test_hostess.py runs it on 20 real saves
+    new = [x[:2] for x in C._TABLE if x[:2] not in old and x[1] != C.HOSTESS]
     return [by[x] for x in (old + new[k::8])[part::PARTS]]
 
 
@@ -1344,7 +1347,10 @@ def part3_app(path):
               == [{'src', 'inv', 'idx', 'kind', 'name', 'value', 'max', 'now', 'clothes', 'problem', 'again', 'fell', *SHAPE}] * 2,
               '... not the copy, and not which game it is of (1.2.6: and the body, SHAPE)')
         check('kept' not in json.dumps(st['slots']) and json.dumps(own['items']) == items, 'the rows of the save stay as they were (the page drops its picks when they change)')
-        check(sent['looks'][0]['pic'] == 'playas-mandy.webp' and all(x['pic'] is None or (app.UI / x['pic']).is_file() for x in sent['looks'])
+        # (2.1.8: the JOH Hostess card comes first, tested on the PS5, with the owner's photo; Mandy keeps hers)
+        pics = {x['id']: x['pic'] for x in sent['looks']}
+        check(pics['mandy'] == 'playas-mandy.webp' and pics[C.HOSTESS] == 'characters/joh_hostess.webp' and sent['looks'][0]['id'] == C.HOSTESS
+              and all(x['pic'] is None or (app.UI / x['pic']).is_file() for x in sent['looks'])
               and [{k: v for k, v in x.items() if k != 'pic'} for x in sent['looks']] == C.looks(), 'the page gets every look, each with its picture only when the file is there')
         check(len(json.dumps(st['characters'])) < 1000, 'the state, asked for every second, has only their key', len(json.dumps(st['characters'])))
         # the save with the look is on the PS5 by now and was downloaded again
@@ -1564,18 +1570,21 @@ def main():
     his_heads = lambda k: {(C.WHO.index(k[0]), x) for x, _ in CL.PRESETS[k]['face'] if role(k[0], x) == 'head'}   # noqa: E731
     gone = {('jason', 'kordell_grant'), ('jason', 'francisco_delgado'), ('jason', 'nate_bozer'), ('lucia', 'raina_koleva')}
     # 2.1.8: his writer of 1.64.0 brings one hand-built look more (charlooks.EXPERIMENTAL, 'Redneck Pool (F)', redneck17b), with the head
-    # of his Yacht Crew Mid (F): left out the same way (characters._more), so 91 and 1423
-    check(left and len(aside) == 91 and ('lucia', 'redneck17b') in aside and set(CL.EXPERIMENTAL_IDS) <= aside
+    # of his Yacht Crew Mid (F): left out the same way (characters._more), so 91 and 1423. 2.1.8 JOH HOSTESS: one look more in his table in
+    # memory (hostess.py, not 'new'), a card, with the head of his Tourist Vacation Shopping (F), which leaves the cards: 92 and 1424
+    check(left and len(aside) == 92 and ('lucia', 'redneck17b') in aside and ('lucia', 'ped_faca9bc2') in aside and set(CL.EXPERIMENTAL_IDS) <= aside
           and all(his_heads(k) and his_heads(k) <= card_heads for k in aside) and not gone & set(CL.PRESETS)
-          and {k for k in CL.PRESETS if k[1] in CL.NPC.SHARED} <= left and len(left) + len(looks) - len(new) + 2 == len(CL.PRESETS) - len(new) == 1423,
+          and {k for k in CL.PRESETS if k[1] in CL.NPC.SHARED} <= left and len(left) + len(looks) - len(new) + 2 == len(CL.PRESETS) - len(new) == 1424,
           'every look of Save Garage 1.64.0 is there but the nudists, the sexual or rude names, the 91 whose head a card has and the 4 our new looks are', (len(left), len(aside), len(looks)))
-    check(not [x['name'] for x in looks if words.search(x['name'] + ' ') or C.re.search(r'[()#]', x['name'])], 'no card has such a name, or a mark of the game’s own')
+    # (2.1.8: but the JOH Hostess card, whose name is the owner's words for his PS5 test, "JOH Hostess (blonde, fit)": no mark of the game's)
+    check(not [x['name'] for x in looks if words.search(x['name'] + ' ') or C.re.search(r'[()#]', x['name']) and x['id'] != C.HOSTESS]
+          and C.re.fullmatch(r'JOH Hostess \(blonde, fit\)', by[(0, C.HOSTESS)]['name']), 'no card has such a name, or a mark of the game’s own')
     check(len({(x['inv'], x['name'].lower()) for x in looks}) == len(looks) == len(by) == len({x['id'] for x in looks}), 'no two looks of a character have the same name, no two looks the same id')
     heads = [(x['inv'], k) for x in looks for k, _ in C._preset(x['inv'], x['id'])['face'] if role(C.WHO[x['inv']], k) == 'head']
     check(len(set(heads)) == len(heads) and {(x['inv'], x['id']) for x in looks} == {(i, C._HEADS[i][k]) for i, k in heads}, 'every look has a head, and no two have the same one: the save says which look is on')
-    check({x['id']: x['seen'] for x in looks if x['seen']} == {'mandy': 'saves', 'vicki': 'saves', 'sexyy_red': 'saves', 'valentina': 'saves',
+    check({x['id']: x['seen'] for x in looks if x['seen']} == {'joh_hostess': 'ps5', 'mandy': 'saves', 'vicki': 'saves', 'sexyy_red': 'saves', 'valentina': 'saves',
           'andrea': 'players', 'nicole': 'players', 'drequan': 'players', 'hitman': 'players', 'ped_a701323b': 'one', 'ped_62e3ca83': 'one', 'nastydimez_roxyrashad': 'one',
-          'cal': 'part', 'raul': 'part', 'tal_kb': 'part', 'bones': 'part', 'viper': 'part'}, 'no look is marked as tested on the PS5 (2.1.8: Mandy is a look of working saves, as the other three); what players told of the others is marked as theirs')
+          'cal': 'part', 'raul': 'part', 'tal_kb': 'part', 'bones': 'part', 'viper': 'part'}, 'one look is marked as tested on the PS5, the JOH Hostess (2.1.8, the owner, 2026-12-19; Mandy is a look of working saves, as the other three); what players told of the others is marked as theirs')
     check([x['seen'] for x in looks] == sorted((x['seen'] for x in looks), key=C.SEEN.index), 'the best known come first')
     check({x['id'] for x in looks if C._preset(x['inv'], x['id']).get('confirmed')} >= set(PROVEN) and set(CW.LOOKS) == set(PROVEN.values()), 'the four looks with a working save behind them are those four')
     check({x['id'] for x in looks if x['clothes'] and not x.get('try')} == set(PROVEN) | {'nicole', 'hitman', 'tal_kb'} and [x['id'] for x in looks if x.get('whole')] == ['hitman'],
@@ -1605,7 +1614,7 @@ def main():
                 seen = {k: seen[k] + got[k] for k in seen}
         print('part 3: the editor on %d saves; outfit rules seen: %s   (%.0f s)' % (len(saves), ', '.join('%s %d' % x for x in seen.items()), time.time() - T0), flush=True)
         clothed = sum(x['clothes'] for x in looks if (x['inv'], x['id']) not in OLD_ONES | {(1, 'hitman')})
-        check(done == (66 + 2) * len(saves) + (len(looks) - OLD - 1) + clothed, 'the first 33 looks and Niko, with and without clothes, ran on every save, and every other look on one', done)
+        check(done == (66 + 2) * len(saves) + (len(looks) - OLD - 1 - 1) + clothed, 'the first 33 looks and Niko, with and without clothes, ran on every save, and every other look on one (but the JOH Hostess: test_hostess.py)', done)
         check(exact == 7 * PARTS, 'on 7 of the 8 saves "the whole save back" is the file itself (save08 ends in fewer zero bytes than the game writes)', exact)
         check(all(seen.values()), 'every outfit rule really ran, for Lucia and for Jason', seen)
         part2(saves[0].read_bytes())

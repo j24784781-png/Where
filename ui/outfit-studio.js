@@ -724,6 +724,9 @@
     const line = (cls, ic, text) => `<p class="ost-idres-l ${cls}">${h.icon(ic)}<span>${h.esc(text)}</span></p>`;
     if (r.bad) return wrap('bad', line('bad', 'alert', h.t({id_empty:'ostIdEmpty', id_zero:'ostIdZero'}[r.bad] || 'ostIdFormat')));
     if (r.fail !== undefined) return wrap('bad', line('bad', 'alert', h.t('ostIdFail')) + (r.fail ? `<small class="ost-idres-d">${h.esc(r.fail)}</small>` : ''));
+    // 2.1.8: a piece of Clothes of characters (Dook's jeans C3EEC7E4 ...) only shows with its drawing data: one line, one button there
+    if (r.npcwear === 0 || r.npcwear === 1) return wrap('nwgo', line('nwgo', 'shirt', h.tv('ostIdNpc', {who:h.who[r.npcwear]}))
+      + `<span class="ost-idres-b">${h.button(h.t('ostIdToClothes'), 'ostIdToClothes', 'small-btn primary', h.blocked())}</span>`);
     const card = !!r.card, x = card ? index(h, n).get(r.id) : null, ok = card || r.ok === true, code = '0x' + r.id.toUpperCase();
     if (card && !x) return wrap('', '');   // no card of that id any more (it was another list): nothing to show
     const i = idInfo(h, n, r);
@@ -1517,6 +1520,7 @@
       }
       case 'ostApply': void apply(h); return true;
       case 'ostIdFind': void idFind(h); return true;   // 2026-12-18 (Trial): Add clothing by item ID
+      case 'ostIdToClothes': { const r = S.idbox.res; if (r && (r.npcwear === 0 || r.npcwear === 1)) h.toClothes?.(r.npcwear, r.id); return true; }   // 2.1.8
       case 'ostIdAdd': idAdd(h); return true;
       case 'ostIdAnyway': void idAnyway(h); return true;   // 2.1.4 Use anyway (Trial)
       case 'ostCodeAnyway': codeAnyway(h); return true;   // a pasted piece no save showed, after its warning

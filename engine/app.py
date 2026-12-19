@@ -3508,8 +3508,13 @@ def _player_apply(data, player):
 # author (Loomirr, GPL-3.0) saw it work on a PS5 (engine/npcwear.py says what is written and what is not known; the wearers
 # are Save Garage's, by NotHGM). /api/npcwear reads (read only); /api/patch's optional 'npcWear' [{inv, kit, state}] goes on
 # after money.patch, the Outfit editor and the Barber of the same Prepare, and is refused with plain words, never dropped.
+# 2026-12-19 (the owner: "just wear it and it will show"): a saved outfit worn now is taken over by itself, as the game's
+# wardrobe does it (engine/npcwear.py A SAVED OUTFIT WORN NOW); the saved outfit stays as it is, and the log says so.
 NPCWEAR_SAY = {'layout': "this save's clothes are not laid out as expected",
-               'not_worn': 'Jason wears a saved outfit now. In the game, change one piece at a wardrobe, save, download again and try again',
+               'not_worn': 'Jason wears clothes the game gave him for the moment (like boxers, swim shorts or a mission outfit). '
+                           'In the game, put on his own clothes at a wardrobe, save, download again and try again',
+               'saved_differs': "Jason wears a saved outfit, but another editor changed the clothes he has on in this save. "
+                                'In the game, change one piece at a wardrobe, save, download again and try again',
                'no_cache_room': 'the save has no free place left for the drawing data. Pick fewer pieces',
                'slot_twice': 'two pieces would go in the same place', 'cache_conflict': 'the drawing data of this piece is in a place the game uses',
                'row_conflict': 'the wardrobe has this piece in another place', 'too_many': 'the outfit would hold too many pieces',
@@ -3540,6 +3545,9 @@ def _npcwear_apply(data, wants, pol=None):
     for x in done:
         log('Clothes of characters (Trial, VIce Studio by Loomirr): %s: %s' % (x['who'].capitalize(), ', '.join(
             '%s %s' % (p['name'], p['kit'].upper()) for p in x['pieces'])))
+        if x.get('saved'):
+            log('Clothes of characters: %s wore a saved outfit. It is now the outfit %s has on, with the new pieces; the saved '
+                'outfit in the wardrobe did not change.' % (x['who'].capitalize(), 'she' if x['who'] == 'lucia' else 'he'))
     return out, sum(len(x['pieces']) for x in done)
 
 
@@ -4470,12 +4478,28 @@ def outfit_item_id(slot_file, who, text, place=None):
     try:
         if place is not None:
             return item_id.anyway(_slot_bytes(slot), who, text if isinstance(text, str) else '', place)
-        return item_id.lookup(_slot_bytes(slot), who, text if isinstance(text, str) else '')
+        return _npc_mark(item_id.lookup(_slot_bytes(slot), who, text if isinstance(text, str) else ''))
     except SE as e:
         raise _oe_fail(e)
     except (KeyError, IndexError, TypeError, ValueError, StopIteration) as e:
         log('item id for an outfit: %r' % e)
         raise Fail('not_offered', 'this save\'s clothes cannot be read')
+
+
+def _npc_mark(r):
+    """2.1.8 (a user typed Dook's jeans C3EEC7E4 in Create's "Add clothing by item ID"): an id Clothes of characters offers
+    (engine/npcwear.py: it only shows in the game with its drawing data) is marked 'npcwear' (0 Lucia, 1 Jason: whose piece it
+    is), so the box sends the user to that card instead of putting the code alone in an outfit (camo shorts on the PS5)."""
+    try:
+        import npcwear
+        if isinstance(r, dict):
+            kit = str(r.get('id') or '').lower()
+            for n, who in enumerate(('lucia', 'jason')):
+                if any(p.get('kit') == kit for p in npcwear.offers()['characters'].get(who) or []):
+                    return dict(r, npcwear=n)
+    except Exception as e:                   # the box answers as before
+        log('item id: clothes of characters could not be read: %r' % e)
+    return r
 
 
 def _oe_write(data, oe, before=None):
@@ -10088,14 +10112,15 @@ def news_seen():
 # What's new: a popup after each update, once. Owner's rule: every update gets notes here; keep them short and organised,
 # only what users notice (no technical details). Newest version first; the popup shows the versions since the last one seen.
 WHATS_NEW = {
-    '2.1.8': [   # 2026-12-18: one combined release: Character Swap's looks, Dress any look, Share and Paste codes, My saves,
-                 # the Car Editor, 100% completion, the phone list full message (the looks and Dress any look share one line: at most 6)
-        ('New', 'Character Swap: every look uses its own real pieces and faces as the game shows them; dress any look and it stays (Trial).'),
-        ('New', 'Share and Paste codes everywhere: outfits, single pieces, looks and cars, from Astra XO, Save Garage or six.mics.dev (Trial).'),
-        ('New', 'My saves: edit a save you already downloaded again, without a new download (Trial).'),
-        ('New', 'Car Editor: "This car has its own part that fits" with one Use it button, any part on any car (Trial), better 3D fit.'),
-        ('Improved', "100% completion: meditation spots, Bret's target decks and every race really complete; hide lines already done."),
-        ('Fixed', 'The phone list full message when replacing a car.'),
+    '2.1.8': [   # 2026-12-18/19: one combined release: Character Swap's looks (and the JOH Hostess card), Dress any look, Share and
+                 # Paste codes, My saves, Clothes of characters over a saved outfit, the Car Editor and the armed cards, 100% completion,
+                 # the shooting range gold, fixes (at most 6 lines, each under 140 characters: test_whats_new)
+        ('New', 'Character Swap: real pieces and faces for every look, the new JOH Hostess look, and dress any look (Trial).'),
+        ('New', 'Share and Paste codes everywhere, and My saves: edit a downloaded save again without a new download (Trial).'),
+        ('New', 'Clothes of characters: Chrome Hearts jeans and more go on with one tap, even over a saved outfit (Trial).'),
+        ('New', "Car Editor: this car's own part with Use it, any part on any car; armed Buzzard and more as their own cards (Trial)."),
+        ('Improved', "100% completion: meditation, Bret's decks and races; shooting range gold names the ranges to open first."),
+        ('Fixed', 'The phone list full message and the Completion page on some saves; each Wardrobe tab now says what it is for.'),
     ],
     '2.1.7': [   # 2026-12-18 (the owner: "U said everything automated"): a GarlicSaves slow-down goes to Velocity at once
         ('Improved', 'When GarlicSaves asks the PC to slow down, Velocity makes the PS5 transfer key at once, so uploads and pairing do not wait.'),

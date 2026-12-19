@@ -172,7 +172,7 @@ def one(path, inv, look, clothes):
     who = C.WHO[inv]
     if C.read(b)[inv]['now'] != 'own':
         return None
-    own = C.own(b, inv)
+    own = C.own(b, inv, tattoos=look == C.HOSTESS)           # 2.1.8: as own_looks.py keeps it for the JOH Hostess (her tattoo rows)
     if not own:
         return ['no copy of the own look']
     p, bad = C._preset(inv, look), []
@@ -208,6 +208,8 @@ def chain(path, inv, seq):
     s0 = C._state(C._section(b), inv)
     had = {x for k in s0['faces'] for x, _ in s0['kits'][k]}
     for look in seq:
+        if look == C.HOSTESS:                                # 2.1.8: as own_looks.py adds her tattoo rows to the kept copy first
+            own = C.with_tattoos(own, cur, inv) or own
         cur, _ = C.apply(cur, [{'inv': inv, 'look': look, 'clothes': False, 'own': own}])
         r = C.read(cur)[inv]
         if (r['now'], r['again']) != (look, False):

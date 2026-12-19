@@ -26,28 +26,58 @@ WHICH WAY VICE STUDIO'S AUTHOR SAW WORKING (read in VIce Studio's source, 2026-1
     here ('no_cache_room'). VIce's own place for each piece (_AT, from its place_render_record) is used when it is empty.
   * VIce also points the game's "remembered bottoms" (a row of another section) at the jeans when such a row exists
     (sync_jeans). Not done here: only PlayerAppearance and the inventory change. Whether the game needs it is not known.
+  2026-12-19: the jeans written this way (the owner's slot SARC0001 of session 20261219-014009) showed on his PS5.
+
+A SAVED OUTFIT WORN NOW (2026-12-19; the owner: users should "just wear it and it will show", no wardrobe step)
+  Until then a save where the character wears one of the 11 saved outfits (both pointers on that slot) was refused
+  ('not_worn'), as VIce Studio refuses it ("Choose an unsaved outfit in-game first"). Now the game's own wardrobe step is
+  done first, where the save allows it. The evidence (read only):
+  * what the game writes at that step: the owner's SARC0001 as his PS5 loaded it (session 20261219-012208, the copy it
+    uploaded; Jason's entry as in that session's download) and as the game saved it after he changed one piece at a
+    wardrobe (session 20261219-014009): both pointers went from the saved outfit ca6379ea to 9d26590d; 9d26590d, which
+    held the saved outfit's six kits, lost the old top and got the new piece at the end; the saved outfit stayed as it
+    was; in Jason's clothing table only the two pieces' worn marks (and the new one's state) changed; the render cache
+    did not change. The PS5-proven jeans above were written on that after-save.
+  * 9d26590d holds the saved outfit's kits while it is worn: of 420 distinct saves on this PC (2026-12-19), Jason wears a
+    saved outfit in 80; 9d26590d holds exactly its kits in 57 and the same kits in another order in 3. The other 20 hold
+    other clothes there (states other editors made: an outfit put in and worn without 9d26590d).
+  So when 9d26590d holds the same kits as the saved outfit worn (any order), both pointers go to 9d26590d (the game's
+  pointer text, nothing else of the entry) and the pieces go on as above. The same kits are worn either way (in another
+  order in 3 of those saves: the order the game itself wrote in 9d26590d, kept), so only the pieces should change on
+  screen. The saved outfit is never touched: it stays in the wardrobe as the player saved it. Refused,
+  nothing changed: 'saved_differs' when 9d26590d holds other kits than the saved outfit worn (which of the two the game
+  draws is not known, so either way could change more than the pieces); 'not_worn' when the pointers name clothes the
+  game picked for the moment (a context slot: boxers, swim shorts, a towel, a mission's clothes; 81 of the 420 saves, the
+  second pointer on 9d26590d in each) or two different outfits. Not done: VIce's second way for the outfit worn now (the
+  piece into the saved outfit itself): VIce refuses it for the outfit worn ("Reopen the saved outfit before preparing its
+  clothes"); what its author saw on a PS5 was an outfit prepared that way and then picked in the game.
 
 WHAT IT WRITES, for each character asked for (only Jason has pieces), in two sections and nowhere else
   PlayerAppearance 9653b39d, the character's entry: the kits of the worn record 9d26590d (a piece of the same wardrobe
   slot goes out, the new one goes in at the end; the look's face, hair and body kits and every other piece stay) and, for
   each piece, its record in the render cache (an empty entry 12..21; an entry that holds the piece already is kept, or
-  written again with our record when it differs: never a second one).
+  written again with our record when it differs: never a second one); for a saved outfit worn, the two pointers.
   Inventory d3f59a5e, the character's clothing table: the piece's row marked worn with the piece's state (a new row,
   exactly as the wardrobe writes one, when it has none); every other row of that slot marked worn is no longer marked
   worn. Nothing is deleted.
-  Refused with no change: a save not laid out as known ('layout'), pointers not on 9d26590d ('not_worn'), no empty cache
-  entry left ('no_cache_room'), two worn pieces or wants in one slot ('slot_twice'), a cache entry of the piece in 0..11 /
-  22 or twice ('cache_conflict'), a wardrobe row of the piece in another slot, twice, or in a locker ('row_conflict'), more
-  than 60 kits ('too_many'), the item cap ('items_limit'), a piece of the other body ('wrong_body'), an unknown piece or
-  state ('unknown_kit', 'bad_state'), wants not in the page's form ('bad_request'). The result is read back (both sections
-  parsed against the plan, the cache entries as exact text, every other section byte for byte; 'verify_failed' otherwise);
-  the same wants again change nothing.
+  Refused with no change: a save not laid out as known ('layout'), pointers on clothes the game picked or on two outfits
+  ('not_worn'), a saved outfit worn that 9d26590d does not hold ('saved_differs'), no empty cache entry left
+  ('no_cache_room'), two worn pieces or wants in one slot ('slot_twice'), a cache entry of the piece in 0..11 / 22 or twice
+  ('cache_conflict'), a wardrobe row of the piece in another slot, twice, or in a locker ('row_conflict'), more than 60 kits
+  ('too_many'), the item cap ('items_limit'), a piece of the other body ('wrong_body'), an unknown piece or state
+  ('unknown_kit', 'bad_state'), wants not in the page's form ('bad_request'). The result is read back (both sections parsed
+  against the plan, the cache entries as exact text, every other section byte for byte; 'verify_failed' otherwise); the
+  same wants again change nothing.
 THE WAY BACK: the log's 'back' is a kept copy of what was there before (worn kits, cache entries, row flags and states,
-  the rows added). undo(b, back) puts it back while the save still holds exactly what apply wrote ('stale' otherwise).
-NOT KNOWN (why it is a Trial): nobody tried it from this editor on a PS5. The records are VIce's, made from the game's
-  Xbox files, not taken from a PS5 save (one game-written PS5 record of Dook's sunglasses 8d05cdc0 on this PC has the same
-  drawables but other print tags and three bytes 255 where VIce's has 0). The game may rebuild the cache, drop the row, or
-  take the piece off when clothes are changed in the game.
+  the rows added, the pointers when a saved outfit was worn). undo(b, back) puts it back while the save still holds
+  exactly what apply wrote ('stale' otherwise); the pointers go back only to a saved outfit that still holds the kits the
+  worn record gets back.
+NOT KNOWN (why it is a Trial): the jeans this editor wrote showed on the owner's PS5 (2026-12-19) on a save that already
+  wore 9d26590d; a save where this editor moved the pointers off a saved outfit has not been loaded on a PS5 yet (the
+  game's own step writes the same pointer text, above), and no other piece was tried. The records are VIce's, made from
+  the game's Xbox files, not taken from a PS5 save (one game-written PS5 record of Dook's sunglasses 8d05cdc0 on this PC
+  has the same drawables but other print tags and three bytes 255 where VIce's has 0). The game may rebuild the cache,
+  drop the row, or take the piece off when clothes are changed in the game.
 """
 import base64
 import hashlib
@@ -65,6 +95,8 @@ from sgx164 import charlooks as CL
 SEC_LOOKS, SEC_INV = 0x9653b39d, 0xd3f59a5e
 WHO = ('lucia', 'jason')
 WORN = '9d26590d'
+SAVED = frozenset('%08x' % k for k in CL.OUTFIT_SLOTS)    # the 11 saved-outfit slots (A SAVED OUTFIT WORN NOW)
+POINTER = b'{"$data":"0x%s"}'                             # a pointer's value, as the game writes it
 BASE = '44e21c90'
 BLANK = CL.EMPTY_ENTRY                     # the game's empty cache entry, byte for byte
 ZONE = range(12, 22)                       # the entries a piece may take (22 is the reserved one)
@@ -79,6 +111,7 @@ SLOT_NAME = {'7b3af719': 'Bottoms', '85fc2386': 'Shoes', '025dd593': 'Top', '022
              '5f8d7725': 'Piercing', '01add2ee': 'Watch', '0c065c44': 'Bracelet', '259c49af': 'Rings', '671df70d': 'Glasses'}
 CREDIT = 'VIce Studio by Loomirr (GPL-3.0); wearers: Save Garage by NotHGM (GPL-3.0)'
 HEX = re.compile(r'[0-9a-f]{8}')
+KIT_FIRST = re.compile(rb'\{"\$0x65121749":\{"\$data":"0x[0-9a-f]{8}"\}')   # a cache entry starts with its kit (charlooks._kitid)
 _RECS = {}
 
 
@@ -145,9 +178,53 @@ def _typed_slots(nth):
     return _TYPED[nth]
 
 
+def _record_kits(t, who, slot):
+    """[(kit, state)] of the character's record `slot` (hex), or None when it is not there exactly once or a kit is not in
+    the game's text form."""
+    try:
+        m = CL._entry(t, who)
+        found = []
+        for ra, _ in fl.elements(t, m[CL.K_SAVED][0]):
+            if t[ra] != ord('{'):
+                continue
+            rm = {k: (vs, ve) for k, vs, ve in fl.members(t, ra)}
+            if t[slice(*rm.get('$key', (0, 0)))] != b'"0x%s"' % slot.encode():
+                continue
+            if CL.K_KITS not in rm or t[rm[CL.K_KITS][0]] != ord('['):
+                return None
+            kits = []
+            for ka, kz in fl.elements(t, rm[CL.K_KITS][0]):
+                k = CL.KIT.fullmatch(t[ka:kz])
+                if not k:
+                    return None
+                kits.append((k.group(1).decode(), k.group(2).decode()))
+            found.append(kits)
+    except (fl.FeatureError, KeyError, IndexError, ValueError):
+        return None
+    return found[0] if len(found) == 1 else None
+
+
+def _takeover(t, s, nth):
+    """None when character nth wears the worn record (both pointers on 9d26590d); the saved outfit's slot (hex) when both
+    pointers name one of the 11 saved-outfit slots and the worn record holds the same kits (A SAVED OUTFIT WORN NOW);
+    NpcWearError otherwise: 'not_worn', 'saved_differs', or 'layout' when that saved outfit can't be read."""
+    act, pref = s['ptr']
+    if (act, pref) == (WORN, WORN):
+        return None
+    if act != pref or act not in SAVED or None in s['pspans']:
+        raise NpcWearError('not_worn', WHO[nth])
+    kits = _record_kits(t, WHO[nth], act)
+    if kits is None:
+        raise NpcWearError('layout', WHO[nth])
+    if not kits or sorted(kits) != sorted(s['worn'][1]):
+        raise NpcWearError('saved_differs', WHO[nth])
+    return act
+
+
 def _state(t, inv_txt, nth):
     """Everything apply needs of character nth, read strictly: {'worn': (span, [(kit, state)]), 'cache': (span, [entry]),
-    'spans': [entry spans], 'ptr': (active, preferred), 'closet': neon_outfits._closet(...), 'slots': {item: slot}}."""
+    'spans': [entry spans], 'ptr': (active, preferred), 'pspans': their value spans, 'closet': neon_outfits._closet(...),
+    'slots': {item: slot}}."""
     who = WHO[nth]
     try:
         PA._where(t, nth)                               # one entry, the five look records plain, pointers and cache there
@@ -165,6 +242,7 @@ def _state(t, inv_txt, nth):
     if [bytes(t[a:z]) for a, z in spans] != entries:
         raise NpcWearError('layout', who)
     ptr = tuple(st['ptr'].get(k, (None, None))[1] for k in (CL.K_ACTIVE, CL.K_LAST))
+    pspans = tuple(st['ptr'].get(k, (None, None))[0] for k in (CL.K_ACTIVE, CL.K_LAST))
     try:
         invs = M._invs(inv_txt)
         cl = NO._closet(invs[nth], nth)
@@ -181,13 +259,15 @@ def _state(t, inv_txt, nth):
         slots[x['item']] = x['slot']
     for k, p in PIECES.items():
         slots[int(k, 16)] = int(p['slot'], 16)
-    return {'worn': st['kits'], 'cache': st['cache'], 'spans': spans, 'ptr': ptr, 'closet': cl, 'slots': slots}
+    return {'worn': st['kits'], 'cache': st['cache'], 'spans': spans, 'ptr': ptr, 'pspans': pspans, 'closet': cl, 'slots': slots}
 
 
 def read(b):
-    """[{'inv', 'who', 'problem' (None | code), 'worn' (both pointers on 9d26590d), 'free' (empty entries 12..21), 'on':
-    [{'kit', 'state', 'name', 'record' ('same' | 'other' | 'none'), 'row' ('worn' | 'stored' | 'none')}]}] for Lucia and
-    Jason: which of the pieces are in the worn record now and whether their drawing record is there."""
+    """[{'inv', 'who', 'problem' (None | code), 'worn' (both pointers on 9d26590d), 'saved' (None | the saved outfit worn
+    now that "Put it on" takes over, its slot), 'why' (None | 'not_worn' | 'saved_differs': why nothing can go on now),
+    'free' (empty entries 12..21), 'on': [{'kit', 'state', 'name', 'record' ('same' | 'other' | 'none'), 'row' ('worn' |
+    'stored' | 'none')}]}] for Lucia and Jason: which of the pieces are in the worn record now and whether their drawing
+    record is there."""
     try:
         _, secs, _, _, _, ia, ii = _sections(b)
     except NpcWearError:
@@ -196,8 +276,15 @@ def read(b):
     for nth, who in enumerate(WHO):
         try:
             s = _state(secs[ia], secs[ii], nth)
+            saved, why = None, None
+            try:
+                saved = _takeover(secs[ia], s, nth)
+            except NpcWearError as e:
+                if e.code == 'layout':
+                    raise
+                why = e.code
         except NpcWearError as e:
-            out.append({'inv': nth, 'who': who, 'problem': e.code, 'worn': False, 'free': 0, 'on': []})
+            out.append({'inv': nth, 'who': who, 'problem': e.code, 'worn': False, 'saved': None, 'why': None, 'free': 0, 'on': []})
             continue
         entries = s['cache'][1]
         on = []
@@ -209,7 +296,7 @@ def read(b):
             on.append({'kit': k, 'state': st, 'name': PIECES[k]['name'],
                        'record': 'none' if not have else 'same' if have == [recs[k]] else 'other',
                        'row': 'none' if not rows else 'worn' if any(x['worn'] for x in rows) else 'stored'})
-        out.append({'inv': nth, 'who': who, 'problem': None, 'worn': s['ptr'] == (WORN, WORN),
+        out.append({'inv': nth, 'who': who, 'problem': None, 'worn': s['ptr'] == (WORN, WORN), 'saved': saved, 'why': why,
                     'free': sum(1 for i in ZONE if entries[i] == BLANK), 'on': on})
     return out
 
@@ -268,8 +355,7 @@ def _tok(v):
 def _plan_one(t, inv_txt, nth, mine, recs):
     """The plan for one character: (appearance edits [(a, z, bytes)], inventory token changes, rows to add, log)."""
     s = _state(t, inv_txt, nth)
-    if s['ptr'] != (WORN, WORN):
-        raise NpcWearError('not_worn', WHO[nth])
+    saved = _takeover(t, s, nth)                       # a saved outfit worn: both pointers go to 9d26590d (below)
     (wspan, old), (_, entries), slots = s['worn'], s['cache'], s['slots']
     kits, entries, pieces = list(old), list(entries), []
     for _, kit, state, slot in mine:
@@ -327,7 +413,12 @@ def _plan_one(t, inv_txt, nth, mine, recs):
             add.append((it, sl, st))
             row = 'added'
         next(p for p in pieces if p['kit'] == kit)['row'] = row
-    log = {'what': 'npcwear', 'inv': nth, 'who': WHO[nth], 'trial': True, 'pieces': pieces,
+    # a saved outfit worn (its kits are the worn record's): the game's wardrobe step, both pointers on 9d26590d; only when
+    # a piece changes something (a piece already on as asked needs no step)
+    saved = saved if saved and (edits or toks or add) else None
+    if saved:
+        edits += [(a, z, POINTER % WORN.encode()) for a, z in s['pspans']]
+    log = {'what': 'npcwear', 'inv': nth, 'who': WHO[nth], 'trial': True, 'pieces': pieces, 'saved': saved,
            'kits': [[k, v] for k, v in kits], 'entries': entries, 'old': [[k, v] for k, v in old]}
     return edits, toks, add, log
 
@@ -404,7 +495,8 @@ def apply(b, wants, items_max=ITEMS_MAX):
         log['back'] = {'inv': nth, 'kits': log.pop('old'), 'nowKits': log['kits'],
                        'cache': [[i, old[i].decode('latin-1'), e.decode('latin-1')] for i, e in enumerate(log['entries']) if e != old[i]],
                        'rows': [[c, r, o.decode(), n.decode()] for (c, r), (o, n) in sorted(toks.items())],
-                       'added': [[g, it, sl, st] for (g, it, sl), (_, _, st) in zip(added, add)], 'parent': parent, 'first': cl['n']}
+                       'added': [[g, it, sl, st] for (g, it, sl), (_, _, st) in zip(added, add)], 'parent': parent, 'first': cl['n'],
+                       'ptr': [log['saved'], log['saved']] if log['saved'] else None}
     if t2 == t and inv2 == inv_txt:
         return b, []
     secs2 = list(secs)
@@ -422,8 +514,9 @@ def apply(b, wants, items_max=ITEMS_MAX):
 
 def _verify(b, out, plans, ia, ii):
     """The result read back: every other section byte for byte; PlayerAppearance parsed is the old one with the planned
-    worn kits and cache entries, and those entries are the exact text; the inventory parsed is the old one with the planned
-    tokens and rows; read() finds each piece worn, with its record and its row marked worn."""
+    worn kits and cache entries (and both pointers on 9d26590d where a saved outfit was worn), and those entries are the
+    exact text; the inventory parsed is the old one with the planned tokens and rows; read() finds the character wearing
+    9d26590d and each piece worn, with its record and its row marked worn."""
     e1, s1, *_ = M._load(b)
     try:
         e2, s2, *_ = M._load(out)
@@ -441,6 +534,8 @@ def _verify(b, out, plans, ia, ii):
             rec = next(r for r in ent[PA.K_RECS] if PA._hash(r['$key']) == int(WORN, 16))
             rec[PA.K_KITS] = json.loads(CL._text([tuple(x) for x in log['kits']]))
             ent[PA.K_HEAD] = [json.loads(x) for x in log['entries']]
+            if log['saved']:
+                ent[PA.K_ACTIVE], ent[PA.K_PREF] = {'$data': '0x' + WORN}, {'$data': '0x' + WORN}
             st = CL.worn_state(s2[ia], WHO[nth])
             if st['cache'][1] != log['entries'] or [tuple(x) for x in log['kits']] != st['kits'][1]:
                 raise NpcWearError('verify_failed', 'appearance')
@@ -460,6 +555,8 @@ def _verify(b, out, plans, ia, ii):
         raise NpcWearError('verify_failed', 'parsed')
     seen = {r['inv']: r for r in read(out)}
     for nth, edits, toks, add, log in plans:
+        if (edits or toks or add) and not seen.get(nth, {}).get('worn'):
+            raise NpcWearError('verify_failed', 'pointers')
         on = {x['kit']: x for x in seen.get(nth, {}).get('on', [])}
         for p in log['pieces']:
             x = on.get(p['kit'])
@@ -474,8 +571,9 @@ def _inv_list(doc):
 
 def undo(b, backs):
     """The way back: backs, the 'back' of apply's log entries -> the save as it was before. Refused ('stale', nothing
-    changed) unless the save still holds exactly what apply wrote there: the worn kits, the cache entries, the row tokens
-    and the rows added."""
+    changed) unless the save still holds exactly what apply wrote there: the worn kits, the cache entries, the row tokens,
+    the rows added and, where a saved outfit was worn, both pointers on 9d26590d (they go back to that saved outfit, only
+    while it still holds the kits the worn record gets back). A copy not in apply's form: 'bad_request'."""
     if not isinstance(backs, list) or not backs:
         raise NpcWearError('bad_request')
     ents, secs, gaps, head, tail, ia, ii = _sections(b)
@@ -483,15 +581,30 @@ def undo(b, backs):
     try:
         for bk in sorted(backs, key=lambda x: -x['inv']):
             nth = bk['inv']
+            old_kits = [tuple(k) for k in bk['kits']]
+            if any(len(k) != 2 or not all(isinstance(x, str) and HEX.fullmatch(x) for x in k) for k in old_kits):
+                raise NpcWearError('bad_request')
             s = _state(t, inv, nth)
             (wspan, kits), (_, entries) = s['worn'], s['cache']
             if [list(k) for k in kits] != [list(k) for k in bk['nowKits']]:
                 raise NpcWearError('stale', 'worn')
-            edits = [(wspan[0], wspan[1], CL._text([tuple(k) for k in bk['kits']]))]
+            edits = [(wspan[0], wspan[1], CL._text(old_kits))]
             for i, old, new in bk['cache']:
                 if entries[i] != new.encode('latin-1'):
                     raise NpcWearError('stale', 'cache')
+                if not isinstance(json.loads(old), dict) or not KIT_FIRST.match(old.encode('latin-1')):
+                    raise NpcWearError('bad_request')               # an entry as the game writes one (the kit id first)
                 edits.append((s['spans'][i][0], s['spans'][i][1], old.encode('latin-1')))
+            if bk.get('ptr') is not None:
+                p = bk['ptr']
+                if not isinstance(p, list) or len(p) != 2 or p[0] != p[1] or not isinstance(p[0], str) or p[0] not in SAVED:
+                    raise NpcWearError('bad_request')
+                if s['ptr'] != (WORN, WORN) or None in s['pspans']:
+                    raise NpcWearError('stale', 'pointers')
+                was = _record_kits(t, WHO[nth], p[0])
+                if not was or sorted(was) != sorted(old_kits):
+                    raise NpcWearError('stale', 'saved')       # that saved outfit holds other kits now (or the copy is not ours)
+                edits += [(a, z, POINTER % x.encode()) for (a, z), x in zip(s['pspans'], p)]
             t = M._splice(t, edits)
             toks = {(c, r): (n.encode(), o.encode()) for c, r, o, n in bk['rows']}
             rows = {x['guid']: x for x in s['closet']['rows']}

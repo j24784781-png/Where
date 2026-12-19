@@ -2315,6 +2315,11 @@ html.phone .swap-folder-row [type=submit]{grid-column:1/-1}
 .ch-fell{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}.ch-fell p{flex:1 1 220px}
 .ch-fell .ch-refit{display:inline-flex;align-items:center;gap:8px;width:auto;margin:0;color:var(--ink);border-color:var(--amber)}.ch-refit .ico{width:15px;height:15px;stroke-width:3.2}
 .ch-fell .ch-refit.on{border-color:transparent;box-shadow:0 0 0 2px var(--amber)}
+/* 2.1.8 JOH Hostess: the owner's PS5-tested look, a card of its own above the list (ui/characters.js hostessCard) */
+.ch-hostess{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px 14px}.ch-hostess .ch-pic{flex:0 0 112px;width:112px;margin:0}
+.ch-hostess-text{flex:1 1 220px;min-width:0}.ch-hostess .ch-refit{display:inline-flex;align-items:center;gap:8px;width:auto;margin:8px 0 6px;color:var(--ink);border-color:var(--amber)}
+.ch-hostess .ch-refit.on{border-color:transparent;box-shadow:0 0 0 2px var(--amber)}
+.ch-hostess .ch-ho-line{margin:5px 0 0;font-size:15px;font-weight:700;line-height:1.35;color:#fff;text-shadow:0 0 6px rgba(255,255,255,.55),0 0 16px rgba(255,255,255,.28)}
 .ch-steps{margin:0 0 12px;padding:10px 14px 12px;border-radius:12px;background:var(--field);border:1px solid var(--line-2)}
 .ch-steps .ch-bsub{margin:0 0 4px}
 .ch-steps ol{margin:0;padding-inline-start:20px;font-size:13px;line-height:1.5;color:var(--ink-2)}
@@ -4112,3 +4117,5 @@ html.phone .swx-cur-text span{max-width:180px}
 /* 2.1.8: the Characters page's one line: what a look is, what an outfit is */
 .ch-what{display:flex;align-items:flex-start;gap:7px;margin:6px 0 0;color:#e9dcff;font-size:13.5px;line-height:1.45}
 .ch-what svg{flex:none;width:15px;height:15px;margin-top:2px;color:#b99bff}
+/* 2.1.8 (the owner: one short line under the tabs, bold, white, popping out): what the open tab is for (ui/app.js menuHtml) */
+.mn-say{display:table;margin:12px auto 0;padding:8px 16px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);font-weight:700;font-size:.98rem;line-height:1.35;color:#fff;text-align:center;text-shadow:0 0 10px rgba(255,255,255,.45);box-shadow:0 0 14px rgba(255,255,255,.08)}

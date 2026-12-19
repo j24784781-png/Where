@@ -286,11 +286,14 @@ try:
         if own is not None:
             l = next(x for x in LOOKS[(si * 5) % len(LOOKS):] + LOOKS if x['inv'] == 0 and x['seen'])
             it = one(b, R.card_code('lucia', l['id'])['code'])
+            # 2.1.8: the copy the app keeps for this card (own_looks.with_copies): the JOH Hostess card takes the tattoo rows out,
+            # so its copy keeps them too (characters.own tattoos=True), as the page's Prepare does for a pasted code
+            mine = C.own(b, 0, tattoos=True) if l['id'] == C.HOSTESS else own
             try:
                 out, log = money.patch(b, [{'src': 'characters', 'inv': 0, 'idx': 0, 'value': 0, 'newValue': 1, 'now': 'own', 'look': it['read']['card'],
-                                            'clothes': bool(it['read']['dressed']), 'own': own, 'here': True}], ROWS)
+                                            'clothes': bool(it['read']['dressed']), 'own': mine, 'here': True}], ROWS)
                 now = C.read(out)[0]['now']
-                back, blog = C.apply(out, [{'inv': 0, 'look': 'own', 'own': own}])
+                back, blog = C.apply(out, [{'inv': 0, 'look': 'own', 'own': mine}])
                 SPOT['look'] += check(now == l['id'] and same_file(back, b), 'A. save %d: the pasted card %s goes in through Characters (read back), and back gives the save byte for byte'
                                       % (si, l['name']), (now, blog[:1]))
             except money.SaveError as e:
