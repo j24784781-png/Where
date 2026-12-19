@@ -53,6 +53,8 @@ import urllib.error
 import urllib.request
 import zlib
 
+import tlsretry
+
 try:
     from sgx import models3d as _m3d            # Save Garage's own check of a model file (engine/sgx, unchanged)
 except Exception:                                # pragma: no cover - engine/sgx always ships
@@ -64,7 +66,8 @@ WHO = ('lucia', 'jason')
 AGENT = 'stage3d/1.0'                            # a plain generic client name: nothing personal, no version of ours
 TIMEOUT = 30                                     # one socket read
 DEADLINE = 120                                   # one whole download, its head and chunk lines too: a slow host can't hold a request for long
-MANIFEST_WIRE = 16 << 20                         # the manifest as sent (gzip): about 3.5 MB today
+MANIFEST_WIRE = 64 << 20                         # the manifest as sent: about 3.5 MB with gzip; 2.1.15: about 25 MB when an
+                                                 # antivirus web shield or a proxy unpacks it (3D 'unavailable' for those users)
 MANIFEST_MAX = 64 << 20                          # the manifest as JSON: about 25 MB today
 FILE_MAX = 32 << 20                              # one model (the largest hd garment is about 19 MB today)
 SHAPE_MAX = 1 << 20                              # one body shape (about 20 kB today)
@@ -183,10 +186,14 @@ class _Https(urllib.request.HTTPSHandler):
 
 
 _OPENER = urllib.request.build_opener(_NoRedirect(), _Https())
+# 2.1.15: when the system's certificate list can't check savegarage.dev (Linux other than Ubuntu, Macs), the same request
+# once more with certifi's list (engine/tlsretry.py); both check certificates
+_CTX = tlsretry.certifi_context()
+_OPENERS = [_OPENER.open] + ([urllib.request.build_opener(_NoRedirect(), _Https(context=_CTX)).open] if _CTX else [])
 
 
 def _open(url, headers, timeout):
-    return _OPENER.open(urllib.request.Request(url, headers=headers, method='GET'), timeout=timeout)
+    return tlsretry.open_with('stage3d', _OPENERS, urllib.request.Request(url, headers=headers, method='GET'), timeout=timeout)
 
 
 OPEN = _open

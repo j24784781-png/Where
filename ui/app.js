@@ -2022,25 +2022,30 @@
   // 0.6.3: Join our Discord, once per PC. The owner, 2026-12-05: "for new people ... please join Discord ... only one time
   // ... animated, very nice, attractive ... to get help, to fix bugs, and more things are coming". It waits for What's new,
   // never shows during a task or over another screen; Join or Maybe later and the engine remembers it (state.news.discord).
+  // 2.1.15, the owner: show it ONE more time to everyone, "don't forget to join us" (state.news.discord2). Someone who saw
+  // the first one gets the reminder title; Join or Maybe later marks both, so a new user sees it only once.
   let dcwClosed = false;
+  const dcwDue = () => state?.news?.discord === false || state?.news?.discord2 === false;
   function discordWelcome() {
-    const demo = MOCK && new URLSearchParams(location.search).has('dcw');        // demo: ?mock=1&dcw=1
+    const dq = MOCK ? new URLSearchParams(location.search).get('dcw') : null, demo = dq !== null;   // demo: ?mock=1&dcw=1 (?dcw=2: the reminder)
     if (dcwClosed || PHONE || exited || offline || !state || running() || view) return popOff('dcw');
-    if (!demo && state.news?.discord !== false) return popOff('dcw');
+    if (!demo && !dcwDue()) return popOff('dcw');
     if (state.whatsNew && !wnClosed) return popOff('dcw');
+    const again = demo ? dq === '2' : state.news?.discord !== false;
     const pv = popVar('dcw');
     const pts = [['🛟','dcwHelp','dcwHelpD'],['🐞','dcwBugs','dcwBugsD'],['🚀','dcwSoon','dcwSoonD'],['🎮','dcwSaves','dcwSavesD']];
     const logo = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${DC_PATH}"/></svg>`;
     const stars = [1,2,3,4,5,6,7,8].map(n=>`<i class="dcw-star s${n}"></i>`).join('');
-    return `<div class="dcw-scrim" data-action="dcwLater" style="${pv}"></div><section class="dcw-card" style="${pv}" role="dialog" aria-modal="true" aria-labelledby="dcw-title"><button type="button" class="dcw-x" data-action="dcwLater" aria-label="${esc(t('dcwLater'))}">${icon('x')}</button><div class="dcw-sky" aria-hidden="true">${stars}</div><div class="dcw-hero" aria-hidden="true"><span class="dcw-ring r1"></span><span class="dcw-ring r2"></span><span class="dcw-ring r3"></span><span class="dcw-logo">${logo}</span></div><div class="dcw-eyebrow">✦ ${esc(t('dcwEyebrow'))}</div><h2 id="dcw-title">${esc(t('dcwTitle'))}</h2><p class="dcw-lead"><span class="dcw-live"></span>${esc(t('dcwLead'))}</p><ul class="dcw-list">${pts.map(([e,a,b],i)=>`<li style="--i:${i}"><span class="dcw-ico" aria-hidden="true">${e}</span><span><b>${esc(t(a))}</b><small>${esc(t(b))}</small></span></li>`).join('')}</ul><button type="button" class="dcw-join" data-action="dcwJoin"><span class="dcw-shine"></span>${logo}<span>${esc(t('dcwJoin'))}</span><svg class="dcw-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button type="button" class="dcw-later" data-action="dcwLater">${esc(t('dcwLater'))}</button><p class="dcw-once">${esc(t('dcwOnce'))}</p></section>`;
+    return `<div class="dcw-scrim" data-action="dcwLater" style="${pv}"></div><section class="dcw-card" style="${pv}" role="dialog" aria-modal="true" aria-labelledby="dcw-title"><button type="button" class="dcw-x" data-action="dcwLater" aria-label="${esc(t('dcwLater'))}">${icon('x')}</button><div class="dcw-sky" aria-hidden="true">${stars}</div><div class="dcw-hero" aria-hidden="true"><span class="dcw-ring r1"></span><span class="dcw-ring r2"></span><span class="dcw-ring r3"></span><span class="dcw-logo">${logo}</span></div><div class="dcw-eyebrow">✦ ${esc(t(again ? 'dcwEyebrowAgain' : 'dcwEyebrow'))}</div><h2 id="dcw-title">${esc(t(again ? 'dcwTitleAgain' : 'dcwTitle'))}</h2><p class="dcw-lead"><span class="dcw-live"></span>${esc(t('dcwLead'))}</p><ul class="dcw-list">${pts.map(([e,a,b],i)=>`<li style="--i:${i}"><span class="dcw-ico" aria-hidden="true">${e}</span><span><b>${esc(t(a))}</b><small>${esc(t(b))}</small></span></li>`).join('')}</ul><button type="button" class="dcw-join" data-action="dcwJoin"><span class="dcw-shine"></span>${logo}<span>${esc(t('dcwJoin'))}</span><svg class="dcw-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button type="button" class="dcw-later" data-action="dcwLater">${esc(t('dcwLater'))}</button><p class="dcw-once">${esc(t(again ? 'dcwOnceAgain' : 'dcwOnce'))}</p></section>`;
   }
   async function dcwSeen(join) {
     dcwClosed = true;
-    if (state) state.news = {...(state.news || {}),discord:true};
+    const ids = ['discord','discord2'].filter(k=>typeof state?.news?.[k] === 'boolean');      // both (an engine without discord2: only discord)
+    if (state) state.news = {...(state.news || {}),discord:true,discord2:true};
     render();
     if (join) await openDiscord();
     if (MOCK) return;
-    try { await request('news_seen',{id:'discord'}); } catch { /* shown again next start: harmless */ }
+    for (const id of ids) { try { await request('news_seen',{id}); } catch { /* shown again next start: harmless */ } }
   }
   // 0.6.3 (owner copy): new members. The owner, 2026-12-05: "make me on my tool notification when someone joined, like it
   // pops up like ring ... and the count was joining every day". The engine asks the server every minute (engine/members.py);
@@ -8228,7 +8233,7 @@
     if (window.PopCard?.by() && window.PopCard.key(event, outfitsHost())) return;   // 2026-12-11 the pop-out card: Escape, the arrows
     if (event.key === 'Enter' && event.target?.id === 'fr-code') { event.preventDefault(); const b = root.querySelector('[data-action="frImport"]'); if (b && !b.disabled) void frImport(b.dataset.slot); return; }
     if (event.key === 'Enter' && (event.target?.id === 'cm-user' || event.target?.id === 'cm-pw')) { event.preventDefault(); void cmLogin(); return; }
-    if (!dcwClosed && state?.news?.discord === false && event.key === 'Escape' && root.querySelector('.dcw-card')) { void dcwSeen(false); return; }
+    if (!dcwClosed && dcwDue() && event.key === 'Escape' && root.querySelector('.dcw-card')) { void dcwSeen(false); return; }
     if (event.key === 'Enter' && event.target?.id === 'shp-take') { event.preventDefault(); root.querySelector('[data-action="shpTakeIn"]')?.click(); return; }   // 2026-12-13 the code's box in the Car Studio
     if (studioUi.id && event.key === 'Escape') { studioUi.id = ''; render(); return; }
     if ((scUi.pick || rpUi.open || gpAdd.open) && event.key === 'Escape') {      // the open car first, then the window

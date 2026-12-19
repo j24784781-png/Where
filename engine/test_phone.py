@@ -215,12 +215,17 @@ def main():
         check(c == 200 and js(b).get('on') is False, 'H the PC page can read phone_info')
         # I What's new: the phone notice shows until it is closed or followed, then never again on this PC
         app.NEWS_FILE = TMP / 'news_seen.json'
-        check(app.public_state()['news'] == {'phone': False, 'discord': False}, 'I the notice is not seen yet (0.6.3: nor the Discord welcome)')
+        check(app.public_state()['news'] == {'phone': False, 'discord': False, 'discord2': False}, 'I the notice is not seen yet (0.6.3: nor the Discord welcome)')
         c, h, b = call(pp, '/api/news_seen', 'POST', {'id': 'phone'})
-        check(c == 200 and js(b).get('news') == {'phone': True, 'discord': False} and json.loads(app.NEWS_FILE.read_text()) == ['phone'],
+        check(c == 200 and js(b).get('news') == {'phone': True, 'discord': False, 'discord2': False} and json.loads(app.NEWS_FILE.read_text()) == ['phone'],
               'I closing it is remembered by the engine', (c, b[:80]))
         check(call(pp, '/api/news_seen', 'POST', {'id': 'other'})[0] == 409, 'I an unknown notice id is refused')
-        check(app.public_state()['news'] == {'phone': True, 'discord': False}, 'I still seen after that (the Discord welcome untouched)')
+        check(app.public_state()['news'] == {'phone': True, 'discord': False, 'discord2': False}, 'I still seen after that (the Discord welcome untouched)')
+        # 2.1.15: the Discord reminder for everyone (discord2): not seen until news_seen, then kept; the others untouched
+        c, h, b = call(pp, '/api/news_seen', 'POST', {'id': 'discord2'})
+        check(c == 200 and js(b).get('news') == {'phone': True, 'discord': False, 'discord2': True} and json.loads(app.NEWS_FILE.read_text()) == ['discord2', 'phone'],
+              'I news_seen accepts discord2 (the Discord reminder) and keeps it', (c, b[:80]))
+        check(app.public_state()['news'] == {'phone': True, 'discord': False, 'discord2': True}, 'I the reminder stays seen; the first Discord welcome untouched')
     finally:
         srv.shutdown()
     app.start_job = real_start_job

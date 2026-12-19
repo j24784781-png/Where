@@ -1,0 +1,61 @@
+"""2.1.15: engine/tlsretry.py - a failed certificate check with the system's list is tried once more with certifi's list
+(the 3D models and pictures on Linux other than Ubuntu, and Macs); other errors are never retried; both ways check
+certificates. Run: python -I engine/test_tlsretry.py (no network)."""
+import ssl
+import sys
+import urllib.error
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import tlsretry
+
+fails = 0
+def check(ok, what):
+    global fails
+    print(('PASS ' if ok else 'FAIL ') + what); fails += 0 if ok else 1
+
+def cert_err():
+    return urllib.error.URLError(ssl.SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate'))
+
+calls = []
+def sys_list(*a, **k):
+    calls.append('system'); raise cert_err()
+def certifi_list(*a, **k):
+    calls.append('certifi'); return 'ok'
+tlsretry._KEPT.clear()
+check(tlsretry.open_with('t1', [sys_list, certifi_list], 'req') == 'ok' and calls == ['system', 'certifi'], 'a failed certificate check with the system list: once more with certifi, and it works')
+calls.clear()
+check(tlsretry.open_with('t1', [sys_list, certifi_list], 'req') == 'ok' and calls == ['certifi'], 'the next request goes the way that worked first')
+calls.clear()
+def offline(*a, **k):
+    calls.append('system'); raise urllib.error.URLError(OSError('Network is unreachable'))
+try:
+    tlsretry.open_with('t2', [offline, certifi_list], 'req'); got = 'no error'
+except urllib.error.URLError:
+    got = 'URLError'
+check(got == 'URLError' and calls == ['system'], 'no network: not tried again with the other list')
+calls.clear()
+def http404(*a, **k):
+    calls.append('system'); raise urllib.error.HTTPError('https://x/', 404, 'Not Found', {}, None)
+try:
+    tlsretry.open_with('t3', [http404, certifi_list], 'req'); got = 'no error'
+except urllib.error.HTTPError:
+    got = 'HTTPError'
+check(got == 'HTTPError' and calls == ['system'], 'an HTTP error (404) is not tried again')
+calls.clear()
+def certifi_bad(*a, **k):
+    calls.append('certifi'); raise cert_err()
+try:
+    tlsretry.open_with('t4', [sys_list, certifi_bad], 'req'); got = 'no error'
+except urllib.error.URLError:
+    got = 'URLError'
+check(got == 'URLError' and calls == ['system', 'certifi'], 'both lists fail the check: the error stands (no check is ever turned off)')
+calls.clear()
+check(tlsretry.open_with('t5', [lambda *a, **k: (calls.append('system'), 'sys')[1]], 'req') == 'sys' and calls == ['system'], 'only one way (no certifi): the system list as before')
+ctx = tlsretry.certifi_context()
+check(ctx is None or (ctx.verify_mode == ssl.CERT_REQUIRED and ctx.check_hostname), 'certifi context checks certificates and host names')
+import stage3d, sgpics
+check(len(stage3d._OPENERS) in (1, 2) and len(sgpics._OPENERS) in (1, 2) and (ctx is None or len(stage3d._OPENERS) == 2 == len(sgpics._OPENERS)),
+      'the 3D models and the pictures have the second way when certifi is there')
+req = Path(__file__).resolve().parent.parent / 'requirements.txt'
+check('certifi' in req.read_text('utf-8'), 'requirements.txt has certifi (the Linux and Mac programs and runs from source)')
+print(f'{9 - fails}/9 passed'); sys.exit(1 if fails else 0)

@@ -4965,6 +4965,60 @@ async function memberChecks() {
     const r = await realPage(server, sent);
     check(!r.root.querySelector('.dcw-card'), 'Real: never during a task');
   }
+  // 3b. 2.1.15, the owner: the Discord welcome ONE more time for everyone, "don't forget to join us" (news id discord2).
+  // Join or Maybe later marks both ids, so a new user sees it once only; after that never again.
+  const both = server => (url, body) => { if (url === '/api/news_seen' && body.id === 'discord2') server.news = {...server.news,discord2:true}; return null; };
+  const posted = (sent, n0 = 0) => sent.slice(n0).filter(p=>p.url !== '/api/state').map(p=>p.url + (p.body.id ? ':' + p.body.id : ''));
+  const AGAIN = ['dcwEyebrowAgain','dcwTitleAgain','dcwOnceAgain'];
+  for (const lang of Object.keys(h.sandbox.UI_LANGUAGES)) {
+    const T = h.sandbox.UI_COPY[lang];
+    check(AGAIN.every(k=>typeof T[k] === 'string' && T[k].trim() && !T[k].includes('undefined')) && (lang === 'en' || AGAIN.every(k=>T[k] !== EN[k])), `${lang}: the Discord reminder texts, translated`);
+  }
+  check(EN.dcwTitleAgain === 'Don’t forget to join us', 'Reminder: the title says Don’t forget to join us', EN.dcwTitleAgain);
+  { const sent = [], server = {...h.sandbox.SaveDemo.create('edit').state,news:{phone:true,discord:true,discord2:false}};
+    const r = await realPage(server, sent, both(server)), q = s => r.root.querySelector(s), card = q('.dcw-card');
+    check(card && q('#dcw-title')?.textContent === EN.dcwTitleAgain && deep(q('.dcw-eyebrow')).includes(EN.dcwEyebrowAgain) && deep(card).includes(EN.dcwOnceAgain) && !deep(card).includes(EN.dcwOnce)
+      && r.root.querySelectorAll('.dcw-list li').length === 4 && deep(q('.dcw-join')).includes(EN.dcwJoin) && deep(q('.dcw-later')).includes(EN.dcwLater) && r.root.querySelectorAll('.dcw-ring').length === 3,
+      'Reminder: seen before (Join or Maybe later): the same card once more, "Don’t forget to join us", Join and Maybe later', card && deep(card).slice(0, 160));
+    const n0 = sent.length;
+    r.click('.dcw-join'); await flush(); await flush(); await flush(); await flush();
+    check(JSON.stringify(posted(sent, n0)) === JSON.stringify(['/api/open_discord','/api/news_seen:discord','/api/news_seen:discord2']) && !q('.dcw-card'),
+      'Reminder: Join opens Discord and sends both ids (discord, discord2)', posted(sent, n0));
+    await r.poll(); await r.poll();
+    check(!q('.dcw-card') && server.news.discord === true && server.news.discord2 === true, 'Reminder: never again after Join', server.news);
+    const r2 = await realPage(server, []);
+    check(!r2.root.querySelector('.dcw-card'), 'Reminder: not on the next start either');
+  }
+  { const sent = [], server = {...h.sandbox.SaveDemo.create('download').state,news:{phone:true,discord:true,discord2:false},whatsNew:{version:'2.1.15',notes:[{v:'2.1.15',items:[{tag:'New',text:'x'}]}]}};
+    const r = await realPage(server, sent, both(server)), q = s => r.root.querySelector(s);
+    check(q('.wn-card') && !q('.dcw-card'), "Reminder: What's new comes first, the reminder waits");
+    r.click('.wn-card [data-action="wnClose"]'); await flush(); await r.poll();
+    check(q('#dcw-title')?.textContent === EN.dcwTitleAgain, "Reminder: then the reminder, after What's new", q('#dcw-title')?.textContent);
+    const n0 = sent.length;
+    r.click('.dcw-later'); await flush(); await flush(); await flush();
+    check(JSON.stringify(posted(sent, n0)) === JSON.stringify(['/api/news_seen:discord','/api/news_seen:discord2']) && !q('.dcw-card'),
+      'Reminder: Maybe later sends both ids, Discord not opened', posted(sent, n0));
+    await r.poll();
+    check(!q('.dcw-card') && server.news.discord2 === true, 'Reminder: never again after Maybe later');
+  }
+  { const sent = [], server = {...h.sandbox.SaveDemo.create('edit').state,news:{phone:true,discord:true,discord2:false}};
+    const r = await realPage(server, sent, both(server)), q = s => r.root.querySelector(s);
+    r.dispatch('keydown', q('.dcw-card'), {key:'Escape'}); await flush(); await flush(); await flush();
+    check(!q('.dcw-card') && JSON.stringify(posted(sent)) === JSON.stringify(['/api/news_seen:discord','/api/news_seen:discord2']), 'Reminder: Escape closes it like Maybe later (both ids)', posted(sent));
+  }
+  { const sent = [], server = {...h.sandbox.SaveDemo.create('edit').state,news:{phone:true,discord:false,discord2:false}};
+    const r = await realPage(server, sent, both(server)), q = s => r.root.querySelector(s);
+    check(q('#dcw-title')?.textContent === EN.dcwTitle && deep(q('.dcw-eyebrow')).includes(EN.dcwEyebrow) && deep(q('.dcw-card')).includes(EN.dcwOnce), 'New user: the first welcome, not the reminder', q('#dcw-title')?.textContent);
+    r.click('.dcw-later'); await flush(); await flush(); await flush();
+    check(JSON.stringify(posted(sent)) === JSON.stringify(['/api/news_seen:discord','/api/news_seen:discord2']) && server.news.discord === true && server.news.discord2 === true,
+      'New user: Maybe later marks both ids', posted(sent));
+    const r2 = await realPage(server, []);
+    check(!r2.root.querySelector('.dcw-card'), 'New user: no reminder on the next start (seen once only)');
+  }
+  { const server = {...h.sandbox.SaveDemo.create('edit').state,news:{phone:true,discord:true,discord2:false},job:{...h.sandbox.SaveDemo.create('edit').state.job,id:8,kind:'download',status:'running',stage:'downloading'}};
+    const r = await realPage(server, []);
+    check(!r.root.querySelector('.dcw-card'), 'Reminder: never during a task');
+  }
 
   // 4. new members (owner copy): a bell and a popup for each new account, today's count, the last 7 days, Seen
   { const sent = [], t0 = Math.floor(1795400000000 / 1000);

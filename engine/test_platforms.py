@@ -971,7 +971,7 @@ check(not missing, 'every data file of the build list is in the source tree', mi
 for name in ('build_mac.sh', 'build_linux.sh'):
     check(re.search(r'(?m)^exec /bin/sh tools/build_unix\.sh "\$@"$', text_of(name)), '%s runs the one shared script (tools/build_unix.sh), not a list of its own' % name)
 req = [re.split(r'[<>=!~;\s\[]', l.strip())[0].lower() for l in (ROOT / 'requirements.txt').read_text('utf-8').splitlines() if l.strip() and not l.lstrip().startswith('#')]
-check(set(req) <= {'cryptography', 'psutil'}, 'requirements.txt: only packages known to install on Windows, macOS and Linux '
+check(set(req) <= {'cryptography', 'psutil', 'certifi'}, 'requirements.txt: only packages known to install on Windows, macOS and Linux '
       '(a new one: check that it has macOS and Linux wheels, then add it here)', req)
 
 # ================= C. file names, letter for letter (Linux tells Data.json from data.json) =================

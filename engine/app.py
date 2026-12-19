@@ -105,7 +105,7 @@ if community is not None and not MAC:
     community.REMEMBER_FILE = DATA / 'community_login.bin'     # 0.7.7b: the free edition remembers its sign-in (DPAPI)
 # GarlicTransfer（Electron）的用户数据目录
 GT_DIR = Path.home() / 'Library' / 'Application Support' / 'garlic-transfer' if MAC else Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
-VERSION = '2.1.14'
+VERSION = '2.1.15'
 PORT = int(os.environ.get('GSE_PORT', '46606'))
 if LINUX:      # 2026-12-10: where GarlicTransfer (Electron) keeps its data on Linux; the GT_DIR line above is Windows and macOS
     _xdg = os.environ.get('XDG_CONFIG_HOME') or ''     # 2026-12-12: a relative one counts as unset (XDG: it is not valid)
@@ -10577,7 +10577,8 @@ PHONE_LOCKED_PAGE = ('<!doctype html><meta charset="utf-8"><meta name="viewport"
                      'Tools &rarr; Use on phone, and scan its QR code with this phone.</p></div>').encode('utf-8')
 
 
-NEWS_IDS = ('phone', 'discord')        # notices the page shows once: Use on phone; 0.6.3 the Join our Discord welcome
+NEWS_IDS = ('phone', 'discord', 'discord2')   # notices the page shows once: Use on phone; 0.6.3 the Join our Discord welcome;
+#                                              2.1.15 discord2: that welcome once more for everyone ("Don't forget to join us")
 NEWS_FILE = DATA / 'news_seen.json'
 
 
@@ -10592,6 +10593,10 @@ def news_seen():
 # What's new: a popup after each update, once. Owner's rule: every update gets notes here; keep them short and organised,
 # only what users notice (no technical details). Newest version first; the popup shows the versions since the last one seen.
 WHATS_NEW = {
+    '2.1.15': [   # 2026-12-19: the 3D model list when it comes unpacked; (the Discord reminder, once, needs no note)
+        ('Fixed', 'Linux and Mac: the 3D view and the NPC pictures load again (not just the body sliders).'),
+        ('Fixed', 'The 3D view also loads when an antivirus or a proxy unpacks its model list.'),
+    ],
     '2.1.14': [   # 2026-12-19: one card per one-off (Truth & Justice Caracara, Sludge Wraith Injection and 32 more), standout pictures
         ('Fixed', 'The Truth & Justice Caracara shows by its own name and picture, and comes beside a normal Caracara (Trial).'),
         ('Fixed', 'One-off cars like the Sludge Wraith Injection now show by their real name and picture in Add a car.'),

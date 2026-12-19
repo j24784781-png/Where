@@ -26,6 +26,7 @@ import urllib.request
 from pathlib import Path
 
 import build_kind
+import tlsretry
 import neon_outfits
 
 SWITCH = {'owner': True, 'user': False, 'free': False}      # <- the one place: which build shows these pictures
@@ -65,10 +66,12 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 _OPENER = urllib.request.build_opener(_NoRedirect())
+_CTX = tlsretry.certifi_context()            # 2.1.15: as engine/stage3d.py (engine/tlsretry.py)
+_OPENERS = [_OPENER.open] + ([urllib.request.build_opener(_NoRedirect(), urllib.request.HTTPSHandler(context=_CTX)).open] if _CTX else [])
 
 
 def _open(url, headers, timeout):
-    return _OPENER.open(urllib.request.Request(url, headers=headers, method='GET'), timeout=timeout)
+    return tlsretry.open_with('sgpics', _OPENERS, urllib.request.Request(url, headers=headers, method='GET'), timeout=timeout)
 
 
 OPEN = _open                           # engine/test_sgpics.py sends it to a loopback server instead
