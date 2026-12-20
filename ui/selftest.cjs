@@ -15579,5 +15579,43 @@ async function consolePickChecks() {
     const quick = !PE.state().open && e.timeouts.slice(n).some(x=>x.ms <= 900); e.timeouts.slice(n).forEach(x=>x.fn()); const goneSoon = quick && !scr(e);
     check(skippedOnly && at31 && allIn && keys.every(Boolean) && clickSkip && thenEnter && goneSoon,
       'Choose your console 2.1.13: at 2 s a click only skips the opening; at 3.1 s a click on a card chooses it; at 3.5 s all of it is there; any key or a click skips it at once (then Enter starts); after a choice the screen is gone in under 0.9 s', [skippedOnly, at31, allIn, keys, clickSkip, thenEnter, goneSoon]); }
+  // ---- 12. 2.1.16 hotfix (a user on Windows: "Finds my PS5 then keeps going to this screen"): the screen came back on every load
+  // of the page (Astra XO loading its parts again, the editor restarting, a reconnect), also with a PS5 found and connected.
+  // Now: once per app session (sessionStorage, which Astra XO's two parts share), and never when the engine already has a
+  // console, a save, a task, an error or an Xbox account; Remember and "Show the start screen" as before
+  { const ss = m => ({getItem:k=>m.has(k) ? m.get(k) : null, setItem:(k, v)=>{ m.set(k, String(v)); }, removeItem:k=>{ m.delete(k); }});
+    const shown = h => !!scr(h) && h.sandbox.ConsolePick.state().open;
+    // the demo with its Xbox, loaded again and again in one app session: consolepick.js as the page loads it, with that session
+    const load = (session, storage) => { const h = cph('', storage); h.sandbox.sessionStorage = ss(session); h.sandbox.location.search = '?mock=1&xbox=1';
+      new vm.Script(read('consolepick.js'),{filename:'consolepick.js'}).runInContext(h.sandbox); h.scenario('connect'); return h; };
+    const session = new Map(), storage = new Map(), first = load(session, storage), once = shown(first);
+    first.advance(3500); fire(first, 'click', scr(first).querySelector('#cp-xbox'));
+    const chose = storage.get('axo.platform') === 'xbox' && !first.sandbox.ConsolePick.state().open;
+    const again = [load(session, storage), load(session, storage)].map(h=>!scr(h) && h.root.inert !== true);
+    const onDemand = load(session, storage); onDemand.click('#cp-again'); const link = shown(onDemand);
+    const next = load(new Map(), storage), newSession = shown(next);
+    check(once && chose && again.every(Boolean) && link && newSession,
+      'Choose your console 2.1.16: the screen shows once per app session; the page loading again (Astra XO, a restart, a reconnect) never brings it back; Show the start screen still opens it; a new app session shows it once more', [once, chose, again, link, newSession]); }
+  { const flush = () => new Promise(resolve=>setImmediate(resolve)), ss = m => ({getItem:k=>m.has(k) ? m.get(k) : null, setItem:(k, v)=>{ m.set(k, String(v)); }, removeItem:k=>{ m.delete(k); }});
+    // the real engine (no demo): its first state as given, Xbox possible on this PC
+    const real = async (make, session = new Map()) => { const r = createHarness(false, new Map(), false, '', false, [], FILES), SD = r.sandbox.SaveDemo;
+      r.sandbox.sessionStorage = ss(session);
+      r.sandbox.SaveDemo = {...SD, create:()=>{ const f = SD.create('connect'); f.state.xboxCloud = {supported:true}; make(f.state, SD); return f; }};
+      for (let i = 0; i < 8; i++) await flush(); return r; };
+    const on = r => !!scr(r) && r.sandbox.ConsolePick.state().open, ps5 = SD => SD.create('download').state.console;
+    const CASES = {
+      'PS5 found': (s, SD) => { s.console = ps5(SD); },
+      'PS5 connected': (s, SD) => { s.console = ps5(SD); s.paired = true; },
+      'save open': (s, SD) => { s.console = ps5(SD); s.paired = true; s.hasSession = true; },
+      'changes ready to upload': (s, SD) => { s.console = ps5(SD); s.paired = true; s.hasSession = true; s.readyToUpload = true; },
+      'task running': s => { s.job = {...s.job, id:4, kind:'download', status:'running', stage:'downloading'}; },
+      'error page': s => { s.job = {...s.job, id:5, kind:'pair', status:'error', stage:'pair_waiting_console', error:{code:'console_unreachable', detail:''}}; },
+      'Xbox signed in': s => { s.xboxCloud = {supported:true, connected:true, identity:{gamertag:'Demo'}}; },
+      'Xbox saves open': s => { s.xboxCloud = {supported:true, connected:true, open:true, batch:'b1'}; } };
+    const control = await real(()=>{}), fresh = on(control), session = new Map(), a = await real(()=>{}, session), b = await real(()=>{}, session);
+    const busy = [];
+    for (const [name, make] of Object.entries(CASES)) { const r = await real(make); if (on(r) || scr(r) || r.root.inert === true) busy.push(name); }
+    check(fresh && on(a) && !scr(b) && !busy.length,
+      'Choose your console 2.1.16 (the real engine): a first start with nothing chosen shows it, once per session; never with a PS5 found or connected, a save open, changes ready, a task running, an error page, or an Xbox account or saves open: ' + busy.join(', '), [fresh, on(a), !scr(b), busy]); }
   console.log('PASS: 2.1.12 Choose your console: the start screen where Xbox can work (the opening, the cards, a click and Enter choose as the left menu\'s switch does), Remember my choice, Show the start screen, never on Mac/Linux/phone/the left part, less movement, safe when a part is missing, 10 languages.');
 }

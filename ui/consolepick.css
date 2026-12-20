@@ -18,6 +18,9 @@
   background:#010006;color:var(--ink,#FFF5FA);font-family:var(--font-ui,system-ui,sans-serif);-webkit-user-select:none;user-select:none}
 html.cp-on,html.cp-on body{overflow:hidden}
 html.cp-on body>:not(.cp):not(#load-gone){visibility:hidden}   /* the page under it is not painted while it is open (still laid out) */
+/* 2.1.16: made early but held until the engine's first state says it may show: out of sight, nothing running, the page usable */
+.cp.cp-held{visibility:hidden;pointer-events:none}
+.cp.cp-held,.cp.cp-held *,.cp.cp-held *::before,.cp.cp-held *::after{animation-play-state:paused!important}
 
 /* ---- the world: the camera (its shake), the nebula, the stars' canvas ---- */
 .cp-world{position:fixed;inset:0;z-index:0;pointer-events:none;animation:cpShake .45s 1.5s linear both}

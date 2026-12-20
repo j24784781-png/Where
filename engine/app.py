@@ -105,7 +105,7 @@ if community is not None and not MAC:
     community.REMEMBER_FILE = DATA / 'community_login.bin'     # 0.7.7b: the free edition remembers its sign-in (DPAPI)
 # GarlicTransfer（Electron）的用户数据目录
 GT_DIR = Path.home() / 'Library' / 'Application Support' / 'garlic-transfer' if MAC else Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
-VERSION = '2.1.15'
+VERSION = '2.1.16'
 PORT = int(os.environ.get('GSE_PORT', '46606'))
 if LINUX:      # 2026-12-10: where GarlicTransfer (Electron) keeps its data on Linux; the GT_DIR line above is Windows and macOS
     _xdg = os.environ.get('XDG_CONFIG_HOME') or ''     # 2026-12-12: a relative one counts as unset (XDG: it is not valid)
@@ -10593,6 +10593,10 @@ def news_seen():
 # What's new: a popup after each update, once. Owner's rule: every update gets notes here; keep them short and organised,
 # only what users notice (no technical details). Newest version first; the popup shows the versions since the last one seen.
 WHATS_NEW = {
+    '2.1.16': [   # 2026-12-20 hotfix: the start screen came back on every page load
+        ('Fixed', 'No more "Starting the editor" for a long time, and the editor page no longer loads again and again.'),
+        ('Fixed', 'The Choose your console screen no longer comes back again and again. It shows once when the tool opens.'),
+    ],
     '2.1.15': [   # 2026-12-19: the 3D model list when it comes unpacked; (the Discord reminder, once, needs no note)
         ('Fixed', 'Linux and Mac: the 3D view and the NPC pictures load again (not just the body sliders).'),
         ('Fixed', 'The 3D view also loads when an antivirus or a proxy unpacks its model list.'),
@@ -11313,11 +11317,14 @@ def port_of_other_user():
 
 
 def ping_info():
-    with LOCK:
-        return {'app': 'gta6-save-editor', 'version': VERSION, 'mode': 'astraxo' if AXO_TOKEN else 'standalone',
-                'kind': 'owner' if OWNER_BUILD else 'free' if FREE_BUILD else 'user',     # which build this is (tools\build_editor.ps1 -Kind)
-                'session': AXO_SESSION, 'busy': JOB['status'] == 'running', 'readyToUpload': bool(STATE.get('readyToUpload')),
-                'job': {'kind': JOB['kind'], 'status': JOB['status']}, 'pid': os.getpid()}
+    # 2.1.16 hotfix: never waits for LOCK. Astra XO asks this with a 1.5 s timeout and, when it gets no answer, drops the
+    # editor's page and starts it again (loader ui/app.js: ps5DropFrame). While a reconnect read the last download under LOCK
+    # (use_console -> restore_session), users saw "Starting the editor" for 30 s, or the page loading again and again.
+    # Plain reads of a few values: one may be a moment old, which a ping can live with.
+    return {'app': 'gta6-save-editor', 'version': VERSION, 'mode': 'astraxo' if AXO_TOKEN else 'standalone',
+            'kind': 'owner' if OWNER_BUILD else 'free' if FREE_BUILD else 'user',     # which build this is (tools\build_editor.ps1 -Kind)
+            'session': AXO_SESSION, 'busy': JOB['status'] == 'running', 'readyToUpload': bool(STATE.get('readyToUpload')),
+            'job': {'kind': JOB['kind'], 'status': JOB['status']}, 'pid': os.getpid()}
 
 
 def _loader_alive(pid, born):

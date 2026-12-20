@@ -34,9 +34,15 @@
   const MAX_STARS = 600, MAX_PARTS = 900;
   const NAME = {ps5:'PS5', xbox:'Xbox'};
   const LAN = /^(10\.\d+|172\.(1[6-9]|2\d|3[01])|192\.168)\.\d+\.\d+$/;   // the phone page: this PC's home-network address (as app.js)
-  const S = {el:null, open:false, shown:false, decided:false, t0:0, skip:false, calm:false, lang:'', host:null, plat0:'', picked:'', want:'', hover:'', focus:'', mx:0, my:0, pf:0};
+  const S = {el:null, open:false, shown:false, held:false, decided:false, t0:0, skip:false, calm:false, lang:'', host:null, plat0:'', picked:'', want:'', hover:'', focus:'', mx:0, my:0, pf:0};
   const get = k => { try { return window.localStorage?.getItem(k) ?? null; } catch { return null; } };
   const put = (k, v) => { try { window.localStorage?.setItem(k, v); } catch { /* a private window keeps nothing */ } };
+  // 2.1.16 hotfix (a user: "Finds my PS5 then keeps going to this screen"): it came back on every load of the page (Astra XO
+  // loading its parts again, the editor restarting, a reconnect). This app session's decision is kept in sessionStorage, which
+  // Astra XO's two parts share and a reload keeps: once made, the screen never opens by itself again in this session
+  const SEEN = 'axo.consolepick.seen';
+  const seen = () => { try { return window.sessionStorage?.getItem(SEEN) === '1'; } catch { return false; } };
+  const markSeen = () => { try { window.sessionStorage?.setItem(SEEN, '1'); } catch { /* no session storage: this page only */ } };
   const copy = () => window.UI_COPY || {};
   const lang = () => { const h = S.host?.lang?.(); if (h && copy()[h]) return h; const v = get(LANG_KEY); return v && Object.hasOwn(copy(), v) ? v : 'en'; };
   const t = k => String(copy()[lang()]?.[k] ?? copy().en?.[k] ?? '');
@@ -50,20 +56,29 @@
     xbox:'<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="19" y="8" width="26" height="46" rx="4"/><circle cx="32" cy="17" r="5"/><path d="M25 47h4"/><path d="M25 59h14"/></svg>'
   };
 
-  // ---- should it open by itself? early: before app.js, so the page never shows first; follow: on the first state ----
-  // early: Windows, the PC page, Remember off (the demo only with its Xbox, ?mock=1&xbox=1). The first state decides after all:
-  // where the engine has no Xbox part, or a task is running, it goes again at once.
+  // ---- should it open by itself? early: before app.js, held out of sight; follow: the first state decides ----
+  // early: Windows, the PC page, Remember off, not decided yet in this app session (the demo only with its Xbox, ?mock=1&xbox=1):
+  // the screen is made but held (invisible, nothing runs, the page not blocked). The first state decides: it shows only on a
+  // first start with nothing going on (2.1.16: never with a console found or connected, a save open, changes ready, a task
+  // running, an error page, an Xbox account or saves open), else it goes without ever showing.
   function early(env = {}) {
     const ua = String(env.ua ?? window.navigator?.userAgent ?? ''), sp = new URLSearchParams(String(env.search ?? window.location?.search ?? ''));
     const host = String(env.hostname ?? window.location?.hostname ?? '');
     if (!/Windows NT/.test(ua) || /Mobile|Android|iPhone|iPad|Xbox/.test(ua)) return false;
     if (sp.get('phone') === '1' || LAN.test(host) || sp.get('part') === 'side') return false;
     if (sp.get('mock') === '1' && sp.get('xbox') !== '1') return false;
+    if (env.seen ?? seen()) return false;
     return !(env.remembered ?? get(REM) === '1');
+  }
+  // the engine is already in the middle of something: a console, a save, a task, an error, an Xbox account (the demo always has
+  // its PS5 and saves: there only the session counts)
+  function busy(st) {
+    const j = st.job || {}, x = st.xboxCloud || {};
+    return !!(st.console || st.paired || st.hasSession || st.readyToUpload || j.status === 'running' || j.status === 'error' || x.connected || x.open || x.identity || x.batch);
   }
   function wanted(h) {
     const st = h.state();
-    return !!st && !h.phone && h.part !== 'side' && get(REM) !== '1' && !h.running() && !!window.XboxFlow?.can?.(st, h.phone);
+    return !!st && !h.phone && h.part !== 'side' && get(REM) !== '1' && !seen() && !h.running() && (h.mock || !busy(st)) && !!window.XboxFlow?.can?.(st, h.phone);
   }
   // app.js calls this after every drawing of the page
   function follow(h) {
@@ -72,7 +87,9 @@
       if (!S.decided && h.state()) {
         S.decided = true;
         const ok = wanted(h);
-        if (ok && !S.shown) mount();
+        markSeen();                                    // decided for this app session, whatever it is
+        if (ok && !S.el) mount();
+        else if (ok && S.held) reveal();
         else if (!ok && S.open) close('', true);
       }
       if (S.open) {
@@ -112,7 +129,7 @@
     const hint = el.querySelector('#cp-hint');
     if (hint) hint.textContent = tv('cpEnter', {name:NAME[S.plat0] || 'PS5'});
   }
-  function mount() {
+  function mount(held = false) {
     const d = window.document;
     if (!d?.body || typeof d.createElement !== 'function' || !copy().en?.cpTitle) return false;
     if (S.el) gone(S.el);
@@ -120,21 +137,30 @@
       S.calm = !!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
       S.plat0 = plat(); S.picked = ''; S.want = ''; S.hover = ''; S.focus = ''; S.skip = S.calm;
       const el = d.createElement('div');
-      for (const [k, v] of Object.entries({id:'cp', class:'cp' + (S.calm ? ' cp-calm' : ''), role:'dialog', 'aria-modal':'true', 'aria-labelledby':'cp-title', 'aria-describedby':'cp-sub', 'data-hot':''})) el.setAttribute(k, v);
+      for (const [k, v] of Object.entries({id:'cp', class:'cp' + (S.calm ? ' cp-calm' : '') + (held ? ' cp-held' : ''), role:'dialog', 'aria-modal':'true', 'aria-labelledby':'cp-title', 'aria-describedby':'cp-sub', 'data-hot':''})) el.setAttribute(k, v);
       el.innerHTML = html();
       d.body.appendChild(el);
       if (typeof window.getComputedStyle === 'function' && window.getComputedStyle(el).position !== 'fixed') { el.remove(); return false; }   // its looks did not load: the page as ever
-      S.el = el; S.open = true; S.shown = true; S.t0 = Date.now();
+      S.el = el; S.open = true; S.held = held; S.t0 = Date.now();
       words();
-      inert(true);
       for (const [type, fn] of [['click', onClick], ['keydown', onKey], ['pointermove', onMove], ['pointerover', onOver], ['pointerleave', onOver], ['focusin', onFocus]]) el.addEventListener(type, fn);
       el.addEventListener('animationend', e => { if (e.target === el && !S.open) gone(el); });
-      measure();
-      grain(el);
-      el.cpSky = sky(el, S.calm, () => { if (S.el === el && !S.skip) S.t0 = Date.now(); });
-      d.getElementById('cp-' + S.plat0)?.focus?.({preventScroll:true});
+      if (!held) reveal();
       return true;
     } catch { drop(); return false; }
+  }
+  // on screen now: the page under it closed to the keyboard, the opening starts (its CSS was held at its first moment)
+  function reveal() {
+    const el = S.el;
+    if (!el) return;
+    el.classList.remove('cp-held');
+    S.held = false; S.shown = true; S.t0 = Date.now();
+    markSeen();
+    inert(true);
+    measure();
+    grain(el);
+    el.cpSky = sky(el, S.calm, () => { if (S.el === el && !S.skip) S.t0 = Date.now(); });
+    window.document.getElementById('cp-' + S.plat0)?.focus?.({preventScroll:true});
   }
   function inert(on) {
     const app = window.document.getElementById('app');
@@ -168,6 +194,7 @@
   function pick(p) {
     if (!S.open || S.picked || !NAME[p]) return;
     S.picked = p;
+    markSeen();
     put(REM, S.el.querySelector('#cp-remember')?.checked ? '1' : '0');
     const h = S.host;
     const go = () => {
@@ -186,7 +213,8 @@
   function close(p, quiet) {
     const el = S.el;
     if (!el || !S.open) return;
-    S.open = false;
+    const held = S.held;                               // never shown (still held out of sight): it goes out of sight
+    S.open = false; S.held = false;
     inert(false);
     el.setAttribute('aria-hidden', 'true');
     el.inert = true;
@@ -199,7 +227,7 @@
     el.classList.add(quiet ? 'cp-quiet' : 'cp-out');
     el.cpSky?.leave();
     if (typeof window.setTimeout === 'function') window.setTimeout(() => gone(el), 800);
-    window.document.getElementById('screen-title')?.focus?.({preventScroll:true});
+    if (!held) window.document.getElementById('screen-title')?.focus?.({preventScroll:true});
   }
   function gone(el) {
     if (!el) return;
@@ -388,5 +416,5 @@
   }
   const state = () => ({open:S.open, shown:S.shown, ready:S.open && ready(), skip:S.skip, calm:S.calm, plat:S.plat0, picked:S.picked, remember:get(REM) === '1', lang:S.lang, intro:INTRO, cardAt:{...CARD_AT}});
   window.ConsolePick = Object.freeze({early, follow, link, action, state});
-  if (early()) mount();
+  if (early()) mount(true);
 })();
