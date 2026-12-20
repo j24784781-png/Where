@@ -611,8 +611,15 @@ def t_app():
               'E10 /api/lan_remove: one question, the cleanup, then off, and the log', lines[-1:])
         src = (HERE / 'app.py').read_text('utf-8')
         main = src[src.index('\ndef main():'):]
-        check('threading.Thread(target=lan_start, daemon=True).start()' in main and 'lan_access.WINDOWS' in main[:main.index('lan_start')],
-              'E11 main() looks for rules left behind at the start, in a thread, on Windows only')
+        later = src[src.find('\ndef lan_start_later():'):]
+        later = later[:later.find('\ndef ', 1)]
+        # 2.1.17 (the start stays light): no longer at the start itself, but once the page is up; engine/test_start_light.py L
+        # runs lan_start_later both ways (not before the page's first /api/state; once, LAN_START_DELAY s after it)
+        check('threading.Thread(target=lan_start_later, daemon=True).start()' in main and 'lan_access.WINDOWS' in main[:main.index('lan_start')]
+              and 'target=lan_start,' not in main and 'lan_start()' not in main
+              and 0 <= later.find('STATE_ASKED.wait()') < later.find('time.sleep(LAN_START_DELAY)') < later.find('lan_start()'),
+              'E11 main() looks for rules left behind in a thread, on Windows only: once the page is up (its first /api/state, '
+              'then LAN_START_DELAY s), never at the start itself')
         # Mac / Linux: refused, nothing called
         restore()
         L.WINDOWS = False

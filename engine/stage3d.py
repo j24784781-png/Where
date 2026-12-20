@@ -185,15 +185,28 @@ class _Https(urllib.request.HTTPSHandler):
         return self.do_open(conn, req, context=self._context)
 
 
-_OPENER = urllib.request.build_opener(_NoRedirect(), _Https())
-# 2.1.15: when the system's certificate list can't check savegarage.dev (Linux other than Ubuntu, Macs), the same request
-# once more with certifi's list (engine/tlsretry.py); both check certificates
-_CTX = tlsretry.certifi_context()
-_OPENERS = [_OPENER.open] + ([urllib.request.build_opener(_NoRedirect(), _Https(context=_CTX)).open] if _CTX else [])
+def _make_openers():
+    """The system's certificate list; and (2.1.15) when it can't check savegarage.dev (Linux other than Ubuntu, Macs), the
+    same request once more with certifi's list (engine/tlsretry.py). Both check certificates."""
+    ctx = tlsretry.certifi_context()
+    return tuple([urllib.request.build_opener(_NoRedirect(), _Https()).open]
+                 + ([urllib.request.build_opener(_NoRedirect(), _Https(context=ctx)).open] if ctx else []))
+
+
+# 2.1.17: made at the first request, not at import: their two SSL contexts cost every start about 0.25 s (tlsretry.Lazy)
+_OPENERS = tlsretry.Lazy(_make_openers)
+
+
+def __getattr__(name):
+    """stage3d._OPENER: the first way (the system's list), made as at a first request. engine/test_stage3d.py looks at its
+    HTTPS handler."""
+    if name == '_OPENER':
+        return _OPENERS()[0].__self__
+    raise AttributeError('module %r has no attribute %r' % (__name__, name))
 
 
 def _open(url, headers, timeout):
-    return tlsretry.open_with('stage3d', _OPENERS, urllib.request.Request(url, headers=headers, method='GET'), timeout=timeout)
+    return tlsretry.open_with('stage3d', _OPENERS(), urllib.request.Request(url, headers=headers, method='GET'), timeout=timeout)
 
 
 OPEN = _open

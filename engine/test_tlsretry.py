@@ -54,8 +54,40 @@ check(tlsretry.open_with('t5', [lambda *a, **k: (calls.append('system'), 'sys')[
 ctx = tlsretry.certifi_context()
 check(ctx is None or (ctx.verify_mode == ssl.CERT_REQUIRED and ctx.check_hostname), 'certifi context checks certificates and host names')
 import stage3d, sgpics
-check(len(stage3d._OPENERS) in (1, 2) and len(sgpics._OPENERS) in (1, 2) and (ctx is None or len(stage3d._OPENERS) == 2 == len(sgpics._OPENERS)),
-      'the 3D models and the pictures have the second way when certifi is there')
+# 2.1.17: the ways in are made at the first request, not at import (each SSL context loads a certificate list; every start
+# paid for them): none right after the import, and after a first request both modules have the second way with certifi
+check(not stage3d._OPENERS.made() and not sgpics._OPENERS.made(), 'importing the 3D models and the pictures makes no way in yet (no SSL context)')
+seen, real_open_with = {}, tlsretry.open_with
+tlsretry.open_with = lambda name, openers, *a, **k: seen.setdefault(name, openers)     # a stand-in: nothing goes out
+try:
+    stage3d._open(stage3d.ASSETS + 'manifest.json', {}, 5)
+    sgpics._open(sgpics.THUMBS + 'lucia/00000000.webp', {}, 5)
+finally:
+    tlsretry.open_with = real_open_with
+w3, wp = seen.get('stage3d', ()), seen.get('sgpics', ())
+check(stage3d._OPENERS.made() and sgpics._OPENERS.made() and len(w3) in (1, 2) and len(wp) in (1, 2) and (ctx is None or len(w3) == 2 == len(wp))
+      and w3 is stage3d._OPENERS() and wp is sgpics._OPENERS(),
+      'after a first request the 3D models and the pictures have the second way when certifi is there (made once, then kept)')
+import threading, time
+made, got = [], []
+def slow_make():
+    made.append(1); time.sleep(0.3); return ('system', 'certifi')
+lazy = tlsretry.Lazy(slow_make)
+ts = [threading.Thread(target=lambda: got.append(lazy())) for _ in range(8)]
+[t.start() for t in ts]; [t.join(10) for t in ts]
+check(len(made) == 1 and len(got) == 8 and all(g is got[0] for g in got) and lazy.made(), 'requests that come at the same time: the ways are made once, the same for all')
+tries = []
+def flaky():
+    tries.append(1)
+    if len(tries) == 1:
+        raise OSError('no certificate list')
+    return ('system',)
+lazy = tlsretry.Lazy(flaky)
+try:
+    lazy(); got = 'no error'
+except OSError:
+    got = 'OSError'
+check(got == 'OSError' and not lazy.made() and lazy() == ('system',) and lazy.made() and len(tries) == 2, 'a make that fails keeps nothing: the next request tries again')
 req = Path(__file__).resolve().parent.parent / 'requirements.txt'
 check('certifi' in req.read_text('utf-8'), 'requirements.txt has certifi (the Linux and Mac programs and runs from source)')
-print(f'{9 - fails}/9 passed'); sys.exit(1 if fails else 0)
+print(f'{12 - fails}/12 passed'); sys.exit(1 if fails else 0)

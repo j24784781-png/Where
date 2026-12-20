@@ -105,7 +105,7 @@ if community is not None and not MAC:
     community.REMEMBER_FILE = DATA / 'community_login.bin'     # 0.7.7b: the free edition remembers its sign-in (DPAPI)
 # GarlicTransfer（Electron）的用户数据目录
 GT_DIR = Path.home() / 'Library' / 'Application Support' / 'garlic-transfer' if MAC else Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
-VERSION = '2.1.16'
+VERSION = '2.1.17'
 PORT = int(os.environ.get('GSE_PORT', '46606'))
 if LINUX:      # 2026-12-10: where GarlicTransfer (Electron) keeps its data on Linux; the GT_DIR line above is Windows and macOS
     _xdg = os.environ.get('XDG_CONFIG_HOME') or ''     # 2026-12-12: a relative one counts as unset (XDG: it is not valid)
@@ -8551,6 +8551,19 @@ def lan_start():
         note('Local network access: %s are still in Windows Firewall (Health check removes them)' % r['detail'])
 
 
+LAN_START_DELAY = 15        # 2.1.17: seconds after the page's first /api/state before lan_start runs (lan_start_later)
+
+
+def lan_start_later():
+    """2.1.17 (main(), in its own thread): lan_start once the page is up, after its first /api/state and LAN_START_DELAY s
+    more, never at the start. Each of its reads starts a hidden Windows PowerShell, which made the editor's first seconds
+    heavy at every start. What it finds shows only in Health check, the pairing error and a notice; Allow works without it
+    and removes rules left from before too (an Allow meanwhile: lan_access review L3)."""
+    STATE_ASKED.wait()
+    time.sleep(LAN_START_DELAY)
+    lan_start()
+
+
 def ipv6_for_upload(c):
     """0.9.2: the upload turns IPv6 on by itself when it is off for the PS5's network adapter, unless this PS5 is known to come
     over IPv4 or Windows could not help the last time (none, restart). The upload goes on whatever Windows or the user
@@ -10593,6 +10606,10 @@ def news_seen():
 # What's new: a popup after each update, once. Owner's rule: every update gets notes here; keep them short and organised,
 # only what users notice (no technical details). Newest version first; the popup shows the versions since the last one seen.
 WHATS_NEW = {
+    '2.1.17': [   # 2026-12-20: Astra XO keeps a live editor after a slow answer (no reload, never a second editor); a lighter engine start
+        ('Fixed', 'Astra XO no longer reloads the editor or starts a second one when the editor answers slowly.'),
+        ('Improved', 'The editor starts faster.'),
+    ],
     '2.1.16': [   # 2026-12-20 hotfix: the start screen came back on every page load
         ('Fixed', 'No more "Starting the editor" for a long time, and the editor page no longer loads again and again.'),
         ('Fixed', 'The Choose your console screen no longer comes back again and again. It shows once when the tool opens.'),
@@ -11450,7 +11467,7 @@ def main():
     if AXO_PID or AXO_TOKEN:
         threading.Thread(target=loader_watch, daemon=True).start()
     if lan_access is not None and lan_access.WINDOWS:     # 2.1.11: local network access left by an editor that is gone
-        threading.Thread(target=lan_start, daemon=True).start()
+        threading.Thread(target=lan_start_later, daemon=True).start()     # 2.1.17: once the page is up, not at the start
     if OWNER_BUILD and community is not None and members is not None:   # 0.6.3: ring when someone makes an account (asks the server every minute)
         members.start(_members_fetch, DATA / 'members_seen.json')
     print('GTA6 Save Editor running: ' + url, flush=True)

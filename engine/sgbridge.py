@@ -20,6 +20,8 @@ layout as this editor (both come from CoreyLyu76's gta6-save-editor). It is copi
 import hashlib, json, os, re, secrets, shutil, socket, subprocess, threading, time, urllib.error, urllib.request
 from pathlib import Path
 
+import tlsretry
+
 MIN_VERSION = (1, 59, 4)        # the first one that waits for its backup service while GarlicSaves' free queue is closed
 NOWIN = 0x08000000 if os.name == 'nt' else 0
 PORT_OF_WEB = 7283              # Save Garage's own address when the user opened its web version
@@ -169,7 +171,9 @@ def find():
             'ok': bool(v) and tuple(int(x) for x in v.split('.')) >= MIN_VERSION}
 
 
-OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))      # 127.0.0.1 never goes through a proxy
+# 127.0.0.1 never goes through a proxy. 2.1.17: made at its first use, not at import (urllib's opener makes an SSL context for
+# its HTTPS handler even here, and every start of the editor paid for it): OPENER().open(...)
+OPENER = tlsretry.Lazy(lambda: urllib.request.build_opener(urllib.request.ProxyHandler({})))
 
 
 def is_open():
@@ -184,7 +188,7 @@ def is_open():
     except (OSError, subprocess.SubprocessError):
         pass
     try:
-        with OPENER.open('http://127.0.0.1:%d/api/state' % PORT_OF_WEB, timeout=2) as r:
+        with OPENER().open('http://127.0.0.1:%d/api/state' % PORT_OF_WEB, timeout=2) as r:
             return b'"titles"' in r.read()
     except (OSError, ValueError):
         return False
@@ -271,7 +275,7 @@ class Garage:
             data, h['Content-Type'] = json.dumps(body).encode(), 'application/json'
         req = urllib.request.Request('http://127.0.0.1:%d%s' % (self.port, path), data=data, headers=h)
         try:
-            with OPENER.open(req, timeout=timeout) as r:
+            with OPENER().open(req, timeout=timeout) as r:
                 out = json.loads(r.read().decode('utf-8'))
         except urllib.error.HTTPError as e:
             try:

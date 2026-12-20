@@ -65,13 +65,18 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         raise Refused('redirect')
 
 
-_OPENER = urllib.request.build_opener(_NoRedirect())
-_CTX = tlsretry.certifi_context()            # 2.1.15: as engine/stage3d.py (engine/tlsretry.py)
-_OPENERS = [_OPENER.open] + ([urllib.request.build_opener(_NoRedirect(), urllib.request.HTTPSHandler(context=_CTX)).open] if _CTX else [])
+def _make_openers():
+    """2.1.15: as engine/stage3d.py (engine/tlsretry.py): the system's certificate list, then certifi's."""
+    ctx = tlsretry.certifi_context()
+    return tuple([urllib.request.build_opener(_NoRedirect()).open]
+                 + ([urllib.request.build_opener(_NoRedirect(), urllib.request.HTTPSHandler(context=ctx)).open] if ctx else []))
+
+
+_OPENERS = tlsretry.Lazy(_make_openers)      # 2.1.17: made at the first request, not at import (as engine/stage3d.py)
 
 
 def _open(url, headers, timeout):
-    return tlsretry.open_with('sgpics', _OPENERS, urllib.request.Request(url, headers=headers, method='GET'), timeout=timeout)
+    return tlsretry.open_with('sgpics', _OPENERS(), urllib.request.Request(url, headers=headers, method='GET'), timeout=timeout)
 
 
 OPEN = _open                           # engine/test_sgpics.py sends it to a loopback server instead

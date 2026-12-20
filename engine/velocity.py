@@ -103,20 +103,42 @@ class Velocity:
         self.saves_closed = False                # True after Velocity refused a save file (VelocityClosed): app.py lets GarlicSaves do it
         self.saves_ok = False                    # True after Velocity unlocked a save: app.need_key lets a download go without GarlicSaves
         self._probe = None                       # (when, answer) of the last saves_open()
-        handlers = [urllib.request.ProxyHandler({'http': self.proxy, 'https': self.proxy})] if self.proxy else []
+        self._handlers = [urllib.request.ProxyHandler({'http': self.proxy, 'https': self.proxy})] if self.proxy else []
         # 2.1.4: users' PCs said "certificate verify failed: certificate has expired" for api.vty.dev (2026-12-18) while its
         # chain is valid (Let's Encrypt YE2 -> Root YE -> ISRG Root X2 -> X1): an old Windows certificate list picks an expired
         # path. So the first way in checks with the list shipped in the program (certifi), the second with Windows' own;
         # the one that worked is kept. Both check certificates; none is ever turned off.
-        self._opens = []
+        # 2.1.17: the two ways are made at the first request (_opens), not here: app.py makes its Velocity when it is
+        # imported, and certifi's list cost every start of the editor about 0.15 s (engine/test_start_light.py)
+        self._ways = None
+        self._ways_lock = threading.Lock()
+        self._open = None                        # the way that worked last; None: the first of _opens
+
+    @property
+    def _opens(self):
+        """The ways in: certifi's list first, then Windows' own (see __init__). Made once, at the first request."""
+        ways = self._ways
+        if ways is None:
+            with self._ways_lock:
+                if self._ways is None:
+                    self._ways = self._make_ways()
+                ways = self._ways
+        return ways
+
+    @_opens.setter
+    def _opens(self, ways):                      # engine/test_vty_fallback.py D: stand-ins for the two ways
+        self._ways = ways
+
+    def _make_ways(self):
+        ways = []
         try:
             import certifi
-            self._opens.append(urllib.request.build_opener(*handlers, urllib.request.HTTPSHandler(
+            ways.append(urllib.request.build_opener(*self._handlers, urllib.request.HTTPSHandler(
                 context=ssl.create_default_context(cafile=certifi.where()))).open)
         except (ImportError, OSError, ssl.SSLError):
             pass
-        self._opens.append(urllib.request.build_opener(*handlers).open)
-        self._open = self._opens[0]
+        ways.append(urllib.request.build_opener(*self._handlers).open)
+        return ways
 
     # ---- HTTP ----------------------------------------------------------------------------------------------------------
     def _call(self, method, path, body=None, token=None, headers=None, timeout=30, binary=False):
@@ -133,7 +155,12 @@ class Velocity:
                 data = json.dumps(body).encode('utf-8')
                 h['Content-Type'] = 'application/json'
         h.update(headers or {})
-        order, last = [self._open] + [o for o in self._opens if o is not self._open], None
+        try:
+            ways = self._opens
+        except Exception as e:                  # noqa: BLE001 - no way in could be made (an SSL error): as no answer
+            raise VelocityError('Velocity could not be reached (%s). Check the internet connection and try again.' % type(e).__name__)
+        first = self._open if self._open is not None else ways[0]
+        order, last = [first] + [o for o in ways if o is not first], None
         for i, opener in enumerate(order):
             req = urllib.request.Request(self.base + path, data=data, headers=h, method=method)
             try:
