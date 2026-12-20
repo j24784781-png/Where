@@ -3393,6 +3393,15 @@ def patch(b, changes, policy=None):
     if want_playtime:
         out, time_log = _play_write(out, want_playtime)
         log.extend(time_log)
+    if log and all(x.get('what') == 'cars_skipped' or (x.get('what') == 'tunecars' and not x.get('tuned')) for x in log) \
+            and any(x.get('what') == 'tunecars' for x in log):     # 2.1.21: the only changes were car changes that do not fit
+        left = [y for x in log if x.get('what') == 'tunecars' for y in x.get('left') or []]
+        e = SaveError(left[0]['why'] if left else 'not_in_catalog')
+        e.detail = '; '.join('Car: %s: %s %s not fit this car' % (y['car'], ', '.join(y['what']), 'does' if len(y['what']) == 1 else 'do')
+                             for y in left) + '. Nothing else was picked, so nothing changed.'
+        if left:
+            e.car = {'key': left[0]['key'], 'name': left[0]['car'], 'reason': left[0]['why'], 'what': left[0]['what']}
+        raise e
     if log and all(x.get('what') == 'cars_skipped' for x in log):   # 0.6.2: every pick was a car the save already has:
         e = SaveError('phone_duplicate')                            # nothing to prepare, and the names say which
         e.detail = 'Already in this save: %s. Nothing else was picked, so nothing changed.' % ', '.join(n for x in log for n in x['cars'])

@@ -4555,13 +4555,123 @@ def _verify_tune(inv_txt, old_veh, new_veh, st, done):
 
 def patch_tune(inv_txt, veh_txt, tunes, policy=None, leaving=()):
     """money.patch's call for tunes: the phone list's own switch (phone_not_enabled) and trials (tunes are trials until the
-    owner's PS5 test: trial_not_allowed while trials are closed). -> (inventory text, vehicle text, log)."""
+    owner's PS5 test: trial_not_allowed while trials are closed). -> (inventory text, vehicle text, log). 2.1.21: a change that
+    does not fit its car is left out and the rest is written (_tune_fitting)."""
     pol = phone_policy(policy)
     if not pol['phone']:
         raise SaveError('phone_not_enabled')
     if not pol['phone_trials']:
         raise SaveError('trial_not_allowed')
-    return _tune_cars(inv_txt, veh_txt, list(tunes), leaving)
+    return _tune_fitting(inv_txt, veh_txt, list(tunes), leaving)
+
+
+# 2.1.21 (the owner, 2026-12-20, a Prepare refused "Car: Pegassi Tempesta (AXOUQXQQ)" with "A pick is not in the editor's
+# list": "let it put it anyway"; then "Yes, build it" to: write every other change and leave out only the one that does not fit,
+# and say which): a refusal of one car's change because it does not fit THAT car (FIT_REFUSALS) no longer stops the whole
+# Prepare. The car's options are tried group by group on their own (FIT_GROUPS, each with _tune_cars' own checks, nothing
+# loosened): the groups that pass go in together, the others are left out and named in the log ('left'); when none passes,
+# the car keeps its own build. A refusal of another kind (plate_taken between two cars, layout_changed, verify_failed, ...)
+# still stops the Prepare, and nothing that does not check is ever written: the result is _tune_cars' own, all its checks
+# run on what is written. tune_cars (tools, tests) keeps the strict all-or-nothing answer.
+FIT_REFUSALS = {'not_in_catalog', 'no_wheels', 'no_wheels_replace', 'aircraft_parts', 'no_plate_parts', 'plate_blank_end',
+                'plate_not_editable', 'paint_pns'}
+FIT_WORDS = {'x': 'saved look', 'b': 'bulletproof', 'r': 'rim', 'l': 'paint job', 'm': 'part', 'f': 'part', 'a': 'part',
+             'd': 'part taken off', 't': 'paint finish', 'p': 'plate'}
+
+
+def _tune_text(key, o):
+    return CUSTOM_SEP.join([key] + ['%s=%s' % (a, o[a]) for a in o])
+
+
+def _fit_name(a, v):
+    """What the page calls an option that does not fit: its kind and, where the editor knows it, the item's own name."""
+    kind = FIT_WORDS.get(a, a)
+    try:
+        if a == 'r':
+            x = rims_data()['rims'].get(int(v, 16)) or {}
+            return '%s %s' % (kind, x.get('name') or x.get('label') or v)
+        if a in ('l', 'm', 'f', 'a', 'd'):
+            return '%s %s' % (kind, car_editor.load()['names'].get(int(v, 16)) or v)
+        if a == 't':
+            return '%s %s' % (kind, car_editor.finish_name(int(v, 16)))
+        if a == 'p':
+            return '%s "%s"' % (kind, v)
+    except (ValueError, KeyError, TypeError, IndexError):
+        pass
+    return kind
+
+
+def _fit_parts(inv_txt, veh_txt, key, o, leaving):
+    """(the options of one car that fit it, [the name of each item that does not]): every option on its own, and each item of
+    a list option (m, f with its a, d) on its own, with _tune_cars' own checks; then what fits, together, once more. When that
+    does not pass, nothing of the car is kept (every item named)."""
+    def ok(opts):
+        try:
+            _tune_cars(inv_txt, veh_txt, [_tune_text(key, opts)], leaving)
+            return True
+        except SaveError:
+            return False
+    keep, bad = {}, []
+    for g in (('x', 'b'), ('r',), ('l',), ('t',), ('p',)):
+        part = {a: o[a] for a in g if a in o}
+        if part and ok(part):
+            keep.update(part)
+        elif part:
+            bad += [_fit_name(a, o[a]) for a in part]
+    for a in ('m', 'd'):
+        if a in o:
+            ws = o[a].split(',')
+            good = [w for w in ws if ok({a: w})]
+            bad += [_fit_name(a, w) for w in ws if w not in good]
+            if good:
+                keep[a] = ','.join(good)
+    if 'f' in o:
+        anyway = set(o['a'].split(',')) if 'a' in o else set()
+        good = []
+        for w in o['f'].split(','):
+            if ok(dict({'f': w}, **({'a': w} if w in anyway else {}))):
+                good.append(w)
+            else:
+                bad.append(_fit_name('f', w))
+        if good:
+            keep['f'] = ','.join(good)
+            if anyway & set(good):
+                keep['a'] = ','.join(w for w in good if w in anyway)
+    if keep and not ok(keep):
+        return {}, [_fit_name(a, w) for a in o if a != 'a' for w in (o[a].split(',') if a in ('m', 'f', 'd') else [o[a]])]
+    return keep, bad
+
+
+def _tune_fitting(inv_txt, veh_txt, tunes, leaving=()):
+    """_tune_cars, leaving out of each car only the items that do not fit it (module text above). log['left']:
+    [{'car': its name, 'key', 'what': [the items, by name], 'why': the refusal's code}] when anything was left out."""
+    tunes, left = list(tunes), []
+    for _ in range(len(tunes) + 1):
+        try:
+            new_inv, new_veh, log = _tune_cars(inv_txt, veh_txt, tunes, leaving)
+        except SaveError as e:
+            car = getattr(e, 'car', None)
+            if str(e) not in FIT_REFUSALS or not isinstance(car, dict) or not car.get('key'):
+                raise
+            i = next((i for i, x in enumerate(tunes) if (tune_entry(x) or (None,))[0] == int(car['key'], 16)), None)
+            if i is None:
+                raise
+            key, o = tunes[i].split(CUSTOM_SEP)[0], tune_entry(tunes[i])[1]
+            keep, bad = _fit_parts(inv_txt, veh_txt, key, o, leaving)
+            if keep == o or not bad:
+                raise                             # nothing of its own to leave out: refused as before
+            left.append({'car': car.get('name') or car['key'], 'key': car['key'], 'what': bad, 'why': str(e)})
+            if keep:
+                tunes[i] = _tune_text(key, keep)
+            else:
+                del tunes[i]
+            if not tunes:                         # every car change left out: nothing of the tunes is written
+                return inv_txt, veh_txt, {'what': 'tunecars', 'tuned': 0, 'partRows': [0, 0], 'cars': [], 'left': left}
+            continue
+        if left:
+            log['left'] = left
+        return new_inv, new_veh, log
+    raise SaveError('verify_failed')
 
 
 def tune_cars(b, tunes):

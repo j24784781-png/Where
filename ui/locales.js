@@ -2073,3 +2073,31 @@ for (const [id,copy] of [
   ["fr",{engineBusy:"L’éditeur est occupé, un instant…",readingLast:"Lecture de votre dernier téléchargement…"}],
   ["ru",{engineBusy:"Редактор занят, минутку…",readingLast:"Читаем ваше последнее скачанное сохранение…"}]
 ]) Object.assign(window.UI_COPY[id],copy);
+
+// 2.1.21: car changes left out of a Prepare because they do not fit that car (the Upload step's note, tuneLine)
+for (const [id,text] of [
+  ["en","Left out because it does not fit that car: {list}. Everything else was prepared."],
+  ["zh","因为不适合那辆车而未写入：{list}。其他改动都已准备好。"],
+  ["zh-TW","因為不適合那輛車而未寫入：{list}。其他變更都已準備好。"],
+  ["ja","その車に合わないため外しました：{list}。ほかの変更はすべて準備できています。"],
+  ["ko","그 차에 맞지 않아 빠졌어요: {list}. 나머지 변경은 모두 준비됐어요."],
+  ["es","Se dejó fuera porque no encaja en ese coche: {list}. Todo lo demás está preparado."],
+  ["pt-BR","Ficou de fora porque não serve nesse carro: {list}. Todo o resto foi preparado."],
+  ["de","Weggelassen, weil es nicht zu diesem Auto passt: {list}. Alles andere ist vorbereitet."],
+  ["fr","Laissé de côté car cela ne va pas sur cette voiture : {list}. Tout le reste est prêt."],
+  ["ru","Не записано, потому что не подходит этой машине: {list}. Всё остальное подготовлено."]
+]) { window.UI_COPY[id].tfLeft = text; }
+
+// 2.1.21: Velocity unlocks and locks too (the owner: "Only use velocity"): the switch's words
+for (const [id,off,on] of [
+  ["en","Free, no account: Velocity (vty.dev) unlocks and locks your saves and makes the PS5 transfer keys. GarlicSaves is only the backup.","Velocity is on: it unlocks and locks your saves and makes the PS5 transfer keys, free and with no account. GarlicSaves is only the backup."],
+  ["zh","免费，无需账号：由 Velocity（vty.dev）解锁和加锁你的存档，并生成 PS5 传输密钥。GarlicSaves 只作备用。","Velocity 已开启：由它解锁和加锁你的存档并生成 PS5 传输密钥，免费且无需账号。GarlicSaves 只作备用。"],
+  ["zh-TW","免費、不需帳號：由 Velocity（vty.dev）解鎖和加鎖你的存檔，並產生 PS5 傳輸金鑰。GarlicSaves 只作備用。","Velocity 已開啟：由它解鎖和加鎖你的存檔並產生 PS5 傳輸金鑰，免費且不需帳號。GarlicSaves 只作備用。"],
+  ["ja","無料・アカウント不要：Velocity（vty.dev）がセーブのロック解除と再ロック、PS5 転送キーの作成を行います。GarlicSaves は予備です。","Velocity がオン：セーブのロック解除と再ロック、PS5 転送キーの作成を無料・アカウント不要で行います。GarlicSaves は予備です。"],
+  ["ko","무료, 계정 필요 없음: Velocity(vty.dev)가 세이브 잠금 해제와 잠금, PS5 전송 키를 맡아요. GarlicSaves는 예비용이에요.","Velocity 켜짐: 세이브 잠금 해제와 잠금, PS5 전송 키를 무료로, 계정 없이 맡아요. GarlicSaves는 예비용이에요."],
+  ["es","Gratis y sin cuenta: Velocity (vty.dev) desbloquea y bloquea tus partidas y crea las claves de transferencia de la PS5. GarlicSaves queda de reserva.","Velocity está activado: desbloquea y bloquea tus partidas y crea las claves de la PS5, gratis y sin cuenta. GarlicSaves queda de reserva."],
+  ["pt-BR","Grátis e sem conta: o Velocity (vty.dev) desbloqueia e bloqueia seus saves e cria as chaves de transferência do PS5. O GarlicSaves fica de reserva.","Velocity ligado: desbloqueia e bloqueia seus saves e cria as chaves do PS5, grátis e sem conta. O GarlicSaves fica de reserva."],
+  ["de","Kostenlos, ohne Konto: Velocity (vty.dev) entsperrt und sperrt deine Spielstände und erstellt die PS5-Übertragungsschlüssel. GarlicSaves ist nur die Reserve.","Velocity ist an: Es entsperrt und sperrt deine Spielstände und erstellt die PS5-Schlüssel, kostenlos und ohne Konto. GarlicSaves ist nur die Reserve."],
+  ["fr","Gratuit, sans compte : Velocity (vty.dev) déverrouille et reverrouille vos sauvegardes et crée les clés de transfert de la PS5. GarlicSaves sert de secours.","Velocity est activé : il déverrouille et reverrouille vos sauvegardes et crée les clés de la PS5, gratuitement et sans compte. GarlicSaves sert de secours."],
+  ["ru","Бесплатно и без аккаунта: Velocity (vty.dev) разблокирует и блокирует ваши сохранения и создаёт ключи передачи PS5. GarlicSaves — только запасной вариант.","Velocity включён: разблокирует и блокирует сохранения и создаёт ключи PS5, бесплатно и без аккаунта. GarlicSaves — только запасной вариант."]
+]) { window.UI_COPY[id].vtyOff = off; window.UI_COPY[id].vtyOn = on; }

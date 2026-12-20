@@ -40,8 +40,17 @@ from garlic import GarlicError
 BASE = 'https://api.vty.dev'
 AGENT = 'GTA6SaveEditor-AstraXO'
 SIDE_DIR = '.velocity'                                     # in an unlocked save folder: what Velocity needs to lock it again
-SIDECARS = ('PS5IMAGE', 'PS5KEY', 'PS5PARAM_SIZE', 'chives.json')
+SIDECARS = ('PS5IMAGE', 'PS5KEY', 'PS5PARAM_SIZE', 'chives.json', 'vty.json')
 NEEDED = ('PS5IMAGE', 'chives.json')                       # without these two Velocity's worker refuses to lock (its encrypt plan)
+GEOMETRY = ('vty.json', 'chives.json')                     # 2.1.21: the worker's image geometry, vty.json since about 2026-12-19
+TEMPLATE = 'ASAV.template'                                 # 2.1.21: the save's own ASAV container, in .velocity only, never sent
+_INNER = re.compile(r'SARC[0-9]{4}|memory\.dat')
+
+
+def can_lock(side):
+    """True when the .velocity folder `side` holds what Velocity needs to lock the save again: the original image and its
+    geometry (vty.json, or chives.json as before 2026-12-19)."""
+    return os.path.isfile(os.path.join(str(side), 'PS5IMAGE')) and any(os.path.isfile(os.path.join(str(side), g)) for g in GEOMETRY)
 DERIVE_TIMEOUT = 170                                       # the transfer side waits 180 s for its key
 JOB_TIMEOUT = 20 * 60                                      # one save job, its wait for a free worker included
 POLL = 1.0                                                 # a save job's result, asked about once a second (as Velocity's app)
@@ -97,6 +106,7 @@ class Velocity:
         self.key = 'velocity'                    # no account, no key: need_key() never refuses
         self.server_down = False
         self.address = None                      # app.py: a function giving (PS5 address, host id) for a transfer key
+        self.asav_keys = None                    # 2.1.21 app.py: a function giving the ASAV keys (xboxsave), fetched when needed
         self.key_log = None                      # app.py: keys.log, one line per transfer key
         self.unlock_log = None                   # app.py: unlocks.log, one line per save job
         self.note = None
@@ -152,7 +162,7 @@ class Velocity:
                 data = body
                 h['Content-Type'] = 'application/octet-stream'
             else:
-                data = json.dumps(body).encode('utf-8')
+                data = json.dumps(body, separators=(',', ':')).encode('utf-8')   # 2.1.21: compact; api.vty.dev refuses a save job with spaces ("save job request is invalid")
                 h['Content-Type'] = 'application/json'
         h.update(headers or {})
         try:
@@ -210,6 +220,10 @@ class Velocity:
         """Velocity has no accounts: nothing to refuse."""
         return None
 
+    def saves_known(self):
+        """What saves_open() said last, with no request (the page's state): True, False, or None when not asked yet."""
+        return None if self._probe is None else self._probe[1]
+
     def saves_open(self):
         """Whether Velocity takes save files from apps now (2.1.1 safety, the owner's test on 2026-12-17: four saves went out
         and were refused). Asked with a 5-byte file and no job, so nothing of a save leaves this PC: False when Velocity says a
@@ -218,10 +232,15 @@ class Velocity:
         now = time.monotonic()
         if self._probe is not None and now - self._probe[0] < PROBE_EVERY:
             return self._probe[1]
+        # 2.1.21: asked with an empty save job (made, then cancelled; no file goes out). Up to 2.1.20 the 5 bytes went with no
+        # job, which Velocity's contract (velocity-api-docs) always answers with "submit token required": it said "closed" for ever
         try:
-            code, raw = self._call('POST', '/v1/artifacts', b'probe', binary=True, headers={'X-Velocity-Name': 'probe.bin'}, timeout=15)
-            said = self._said(self._json(raw), '')
-            ok = not (code in (401, 403) or re.search(r'submit token|token required|not allowed', said, re.I))
+            code, raw = self._call('POST', '/v1/jobs', {'platform': 'ps5', 'operation': 'decrypt',
+                                                       'inputs': [{'id': 'save', 'artifact_id': 'pending'}]}, timeout=15)
+            v = self._json(raw)
+            ok = 200 <= code < 300 and bool(v and v.get('job_id') and v.get('read_token'))
+            if ok:
+                self._cancel(str(v['job_id']), str(v['read_token']))
         except VelocityError:
             ok = False
         self._probe = (now, ok)
@@ -247,6 +266,11 @@ class Velocity:
             why = 'Velocity did not take the job (%s): %s' % (code, self._said(v, 'no reason given'))
             if code == 429:
                 why = 'Velocity is busy (too many requests just now). Wait a few minutes, then try again.'
+            if code in (401, 403) and body.get('operation') != 'pairing-keys' \
+                    and re.search(r'submit token|token required|not allowed', why, re.I):
+                self.saves_closed, self.saves_ok = True, False        # 2.1.21: save jobs closed to apps: said at the job, no file sent
+                self._probe = (time.monotonic(), False)
+                raise VelocityClosed('Velocity does not take save files from apps (%s: %s)' % (code, self._said(v, 'no reason given')))
             if code not in (429, 500, 502, 503, 504):
                 break
         raise VelocityError(why)
@@ -442,6 +466,7 @@ class Velocity:
             raw = self._output(jid, token, res, 'save-tree')
             folder = Path(out_dir) / name
             self._unpack(raw, folder)
+            self._open_inner(folder)
             self.saves_ok, self.saves_closed = True, False
             self._line('unlock ok, %.1f MB, %.0fs' % (len(data) / 1e6, time.monotonic() - t0))
             return str(folder)
@@ -483,6 +508,50 @@ class Velocity:
         return out
 
     # ---- lock ------------------------------------------------------------------------------------------------------------
+    def _keys(self):
+        try:
+            keys = self.asav_keys() if callable(self.asav_keys) else None
+        except Exception as e:                    # app.Fail (no network for the key list), OSError, ...
+            raise VelocityError('the ASAV key list could not be had (%s)' % (getattr(e, 'detail', None) or e))
+        if keys is None:
+            raise VelocityError('no ASAV key list on this PC')
+        return keys
+
+    def _open_inner(self, folder):
+        """2.1.21: Velocity's worker gives the save file as the game keeps it, in its ASAV container; GarlicSaves gives the
+        JSAV inside it, which the editor reads. So the ASAV is opened here (xboxsave.decode, every check of the format), the
+        JSAV takes its place, and the container stays in .velocity as the template the save is sealed in again (_seal_inner).
+        A file that is no ASAV is left as it is. Checked 2026-12-20 on the owner's SARC0001: the JSAV is GarlicSaves' byte for byte."""
+        import xboxsave
+        for f in folder.iterdir():
+            if not (f.is_file() and _INNER.fullmatch(f.name)):
+                continue
+            raw = f.read_bytes()
+            if raw[:4] != b'ASAV':
+                continue
+            try:
+                jsav, _ = xboxsave.decode(raw, self._keys())
+            except xboxsave.XboxSaveError as e:
+                raise VelocityError('the save inside could not be opened (%s)' % getattr(e, 'code', e))
+            side = folder / SIDE_DIR
+            side.mkdir(exist_ok=True)
+            (side / TEMPLATE).write_bytes(raw)
+            f.write_bytes(jsav)
+
+    def _seal_inner(self, name, data, sidecars):
+        """The save file as Velocity locks it: a JSAV sealed in its own ASAV container again (xboxsave.encode with the template
+        _open_inner kept; encode reads its result back), else the bytes as they are."""
+        tpl = os.path.join(str(sidecars), TEMPLATE)
+        if not (_INNER.fullmatch(name) and data[:4] == b'JSAV' and os.path.isfile(tpl)):
+            return data
+        import xboxsave
+        with open(tpl, 'rb') as f:
+            template = f.read()
+        try:
+            return xboxsave.encode(data, template, self._keys())
+        except xboxsave.XboxSaveError as e:
+            raise VelocityError('the edited save could not be sealed again (%s)' % getattr(e, 'code', e))
+
     def _pack(self, workspace_zip, sidecars, dest):
         """The stored zip Velocity locks: the workspace's files without its top folder (and never a .velocity folder),
         and the sidecars at its root."""
@@ -500,7 +569,10 @@ class Velocity:
                 if parts[0] == SIDE_DIR or (len(parts) == 1 and parts[0] in SIDECARS):
                     continue
                 n = '/'.join(parts)
-                out.writestr(zipfile.ZipInfo(n, date_time=(2026, 1, 1, 0, 0, 0)), src.read(i))
+                body = src.read(i)
+                if len(parts) == 1:
+                    body = self._seal_inner(n, body, sidecars)
+                out.writestr(zipfile.ZipInfo(n, date_time=(2026, 1, 1, 0, 0, 0)), body)
                 names.add(n)
             for n in SIDECARS:
                 p = os.path.join(str(sidecars), n)
@@ -519,7 +591,7 @@ class Velocity:
         acc = account_hex(account_id_hex)
         if not acc:
             raise VelocityError('the account id is not 16 hex characters')
-        if not sidecars or not all(os.path.isfile(os.path.join(str(sidecars), n)) for n in NEEDED):
+        if not sidecars or not can_lock(sidecars):
             raise VelocityError(RELOCK)
         t0 = time.monotonic()
         pack = str(out_path) + '.vstore.zip'

@@ -122,6 +122,8 @@ class Api:
                 n = int(self.headers.get('Content-Length') or 0)
                 body = self.rfile.read(n)
                 if self.path == '/v1/jobs':
+                    if api.closed and json.loads(body).get('operation') != 'pairing-keys':
+                        return self._send(401, {'error': {'message': 'submit token required'}})   # save jobs closed to apps
                     if api.submit_code:
                         return self._send(api.submit_code, {'error': {'message': 'slow down'}})
                     v = json.loads(body)
@@ -355,7 +357,7 @@ def main():
             v.decrypt_many([str(imgs[0])], str(tmp / 'dec7'))
         except VV.VelocityClosed as x:
             e = str(x)
-        check(e and 'does not take save files' in e and len(api.cancels) == n + 1, 'H: a save file refused as on 2026-12-17: VelocityClosed, the job cancelled', e)
+        check(e and 'does not take save files' in e and len(api.cancels) == n, 'H: save jobs closed to apps: VelocityClosed at the job, no file sent, nothing to cancel', e)
         e = None
         try:
             v.decrypt_many([str(p) for p in imgs[:3]], str(tmp / 'dec8'))
@@ -388,7 +390,9 @@ def app_checks(api, tmp):
     app.G.server = 'http://127.0.0.1:9'         # velocity_set's network check of GarlicSaves (a thread): loopback, nobody listens
     try:
         app.VELOCITY_FILE.unlink(missing_ok=True)
-        check(app.velocity_on() is False and app.svc() is app.G, 'I: no switch file: off, GarlicSaves works')
+        check(app.velocity_on() is True and app.svc() is app.V, 'I: 2.1.21 no switch file: Velocity on (the owner: "Only use velocity")')
+        app.VELOCITY_FILE.write_text('{"on": false}', 'utf-8')
+        check(app.velocity_on() is False and app.svc() is app.G, 'I: the switch turned off: GarlicSaves works, as before')
         app.G.key = None
         e = None
         try:
@@ -408,11 +412,20 @@ def app_checks(api, tmp):
             ok = False
         check(ok, 'I: ... and no GarlicSaves key is needed for a task of transfer keys only (pairing, Refresh, Upload)')
         e = None
+        api.closed, app.V._probe = True, None       # Velocity takes no save jobs (as on 2026-12-17)
         try:
             app.need_key()
         except app.Fail as x:
             e = x.code
         check(e == 'no_key', 'I: ... but a download still needs it while Velocity unlocks no saves (GarlicSaves does)', e)
+        api.closed, app.V._probe = False, None      # 2.1.21: Velocity takes them
+        try:
+            app.need_key()
+            ok = True
+        except app.Fail:
+            ok = False
+        check(ok, 'I: 2.1.21 ... and needs none while Velocity unlocks and locks (asked with an empty job)')
+        app.V._probe = None
         app.V.saves_ok = True
         try:
             app.need_key()
@@ -463,7 +476,7 @@ def app_checks(api, tmp):
             sent, probes = api.save_bytes, api.probes
             got = app.unlock_files([str(img)], str(tmp / 'udec2'), lambda m: None, lambda m: None)
             check(calls == [('G.decrypt', 1)] and app.V.saves_closed is True, 'I: Velocity refuses save files: GarlicSaves unlocks them, as before', calls)
-            check(api.save_bytes == sent and api.probes == probes + 1, 'I: ... asked with 5 bytes first: not one byte of the save went to Velocity (2.1.1 safety)',
+            check(api.save_bytes == sent, 'I: ... asked with an empty job first (2.1.21): not one byte of the save went to Velocity',
                   (api.save_bytes - sent, api.probes - probes))
             del calls[:]
             n, probes = len(api.bodies), api.probes
@@ -484,12 +497,13 @@ def app_checks(api, tmp):
         finally:
             app.G.encrypt, app.G.decrypt_many = real_enc, real_dec
         st = app.public_state() if hasattr(app, 'public_state') else {}
-        check(st.get('velocity') == {'on': True, 'onlyGarlic': False}, 'I: the page sees the switch (state.velocity)', st.get('velocity'))
+        check({k: v for k, v in (st.get('velocity') or {}).items() if k != 'saves'} == {'on': True, 'onlyGarlic': False}
+              and 'saves' in st.get('velocity', {}), 'I: the page sees the switch (state.velocity, and whether Velocity takes saves)', st.get('velocity'))
         app.velocity_request({'onlyGarlic': True})
         st = app.public_state()
-        check(st.get('velocity') == {'on': False, 'onlyGarlic': True} and app.svc() is app.G, 'I: 2.1.8 GarlicSaves only: the page sees it (state.velocity.onlyGarlic), Velocity off', st.get('velocity'))
+        check({k: v for k, v in (st.get('velocity') or {}).items() if k != 'saves'} == {'on': False, 'onlyGarlic': True} and app.svc() is app.G, 'I: 2.1.8 GarlicSaves only: the page sees it (state.velocity.onlyGarlic), Velocity off', st.get('velocity'))
         app.velocity_request({'on': True})
-        check(app.public_state().get('velocity') == {'on': True, 'onlyGarlic': False}, 'I: 2.1.8 ... and Velocity on turns it off again')
+        check(dict(app.public_state().get('velocity'), saves=None) == {'on': True, 'onlyGarlic': False, 'saves': None}, 'I: 2.1.8 ... and Velocity on turns it off again')
         app.velocity_set(False)
         check(app.velocity_on() is False and app.svc() is app.G and str(app._unlocked('n', 'f')).endswith('f-n'), 'I: off again: GarlicSaves, its cache as before')
         app.JOB['status'] = 'running'
@@ -510,7 +524,7 @@ def app_checks(api, tmp):
             app.sg_switch(True)
         except app.Fail as x:
             e = x.code
-        check(app.BRIDGE_OK is False and st.get('sg') is None and app.bridge_on() is False and e == 'bad_request' and st.get('velocity') == {'on': False, 'onlyGarlic': False},
+        check(app.BRIDGE_OK is False and st.get('sg') is None and app.bridge_on() is False and e == 'bad_request' and dict(st.get('velocity') or {}, saves=None) == {'on': False, 'onlyGarlic': False, 'saves': None},
               'I: this build has no Free key: no switch (state.sg None), off even with an old sg_bridge.json that says on, refused; the Velocity switch is there',
               (app.BRIDGE_OK, st.get('sg'), e, st.get('velocity')))
         # ... and the last download, when the Free key made it, is not opened again (it could go back only through Save Garage)

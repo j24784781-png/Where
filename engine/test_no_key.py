@@ -57,6 +57,10 @@ import axo_limits
 
 PASSED, FAILED, SKIPPED = [], [], []
 TMP = Path(tempfile.mkdtemp(prefix='gse-nokey-'))
+# 2.1.21: Velocity is on by default now; these checks are of the GarlicSaves path (no key), so Velocity is off here, in a
+# switch file of this test's own (never the real api.vty.dev, never the project's data folder)
+app.VELOCITY_FILE = TMP / 'velocity.json'
+app.VELOCITY_FILE.write_text('{"on": false}', 'utf-8')
 HOST, FW, OWNER, OTHER, TITLE = 'A1B2C3D4E5F6', '14230000', '1a2b3c4d', '5e6f7a8b', 'PPSA01547'     # made up
 SLOT = 'sdimg_SAVEDATASARC0001'
 TOKEN = 'test-token-' + 'n' * 20

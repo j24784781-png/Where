@@ -105,7 +105,7 @@ if community is not None and not MAC:
     community.REMEMBER_FILE = DATA / 'community_login.bin'     # 0.7.7b: the free edition remembers its sign-in (DPAPI)
 # GarlicTransfer（Electron）的用户数据目录
 GT_DIR = Path.home() / 'Library' / 'Application Support' / 'garlic-transfer' if MAC else Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
-VERSION = '2.1.20'
+VERSION = '2.1.21'
 PORT = int(os.environ.get('GSE_PORT', '46606'))
 if LINUX:      # 2026-12-10: where GarlicTransfer (Electron) keeps its data on Linux; the GT_DIR line above is Windows and macOS
     _xdg = os.environ.get('XDG_CONFIG_HOME') or ''     # 2026-12-12: a relative one counts as unset (XDG: it is not valid)
@@ -238,8 +238,10 @@ def garlic_only():
 
 
 def velocity_on():
+    """2.1.21 (the owner, 2026-12-20: "from now on you don't have to use garlic save at all. Only use velocity"): on unless
+    the user turned it off (velocity.json {"on": false}) or chose GarlicSaves only. Up to 2.1.20 it was off until turned on."""
     v = _velocity_cfg()
-    return v.get('on') is True and v.get('only_garlic') is not True
+    return v.get('on', True) is True and v.get('only_garlic') is not True
 
 
 def svc():
@@ -554,6 +556,18 @@ def unlock_line(text):
 
 G.unlock_log = unlock_line
 V.key_log, V.unlock_log = key_line, unlock_line
+
+
+def _asav_keys():
+    """2.1.21: the ASAV key list a save Velocity unlocked needs (the Xbox page's, xbox/keys.json), fetched once when missing."""
+    k = xbox_keys()
+    if k is None:
+        xbox_fetch_keys()
+        k = xbox_keys()
+    return k
+
+
+V.asav_keys = _asav_keys
 V.address = lambda: ((STATE.get('console') or {}).get('host'), (STATE.get('console') or {}).get('hostId'))   # for a transfer key
 
 
@@ -665,7 +679,7 @@ def need_key(keys_only=False):
     Velocity is on, not for a task that needs PS5 transfer keys only (keys_only: pairing, Refresh from PS5, Upload: Velocity
     makes those), nor once Velocity unlocked a save in this run (V.saves_ok); a download needs the key otherwise, as GarlicSaves
     unlocks its saves while Velocity takes no save files from apps."""
-    if velocity_on() and (keys_only or V.saves_ok):
+    if velocity_on() and (keys_only or V.saves_ok or V.saves_open()):      # 2.1.21: Velocity unlocks and locks too
         return
     if not G.key:
         raise Fail('no_key', NO_KEY_DETAIL)
@@ -1712,6 +1726,10 @@ def unlock_files(files, out_dir, on_status, on_log):
         except velocity.VelocityClosed as e:
             V.saves_closed = True
             log('%s: GarlicSaves unlocks the saves, as before' % e)
+        except velocity.VelocityError as e:      # 2.1.21: Velocity down or no worker: GarlicSaves is the backup, where this PC has its key
+            if not G.key:
+                raise
+            log('Velocity could not unlock (%s): GarlicSaves unlocks the saves' % str(e)[:160])
     return G.decrypt_many(files, out_dir, on_status=on_status, on_log=on_log)
 
 
@@ -1721,7 +1739,7 @@ def lock_save(z, account, out, tree):
     (GarlicSaves would lock a save without the geometry file its own unlock leaves: not tried), else with GarlicSaves as
     before."""
     side = Path(tree) / velocity.SIDE_DIR
-    if all((side / n).is_file() for n in velocity.NEEDED):
+    if velocity.can_lock(side):
         log('locking with Velocity (Trial)')
         return V.encrypt(str(z), account, str(out), on_status=lambda m: log('encrypt: ' + m), sidecars=side)
     return G.encrypt(str(z), account, str(out), on_status=lambda m: log('encrypt: ' + m))
@@ -3040,6 +3058,12 @@ def _patch_one(slot, changes, pol=None, oe=None, pocket=None, completion=None, t
     # picked twice); the Upload step names them. Each Prepare starts from the save as downloaded, so the list is this one's.
     skipped = [n for x in plog if isinstance(x, dict) and x.get('what') == 'cars_skipped' for n in x.get('cars') or []]
     fits = [_fit_said(x) for x in plog if isinstance(x, dict) and x.get('what') == 'characters' and x.get('fit')]   # 2.1.17
+    # 2.1.21 (the owner: "let it put it anyway"): a car change that does not fit its car was left out, the rest written
+    # (neon_vehicles._tune_fitting); the log and the Upload step say which
+    tune_left = ['%s: %s' % (y['car'], ', '.join(y['what'])) for x in plog if isinstance(x, dict) and x.get('what') == 'tunecars'
+                 for y in x.get('left') or []]
+    for line in tune_left:
+        log('Left out (it does not fit this car): %s' % line)
     for x in plog:                  # 2026-12-11: the clothes that came with a saved outfit, and what was left out of it
         if isinstance(x, dict) and x.get('what') == 'named' and neon_outfits is not None:
             for line in neon_outfits.named_say(x).split('\n'):   # 2026-12-12: a line per outfit let in with Add anyway
@@ -3079,6 +3103,10 @@ def _patch_one(slot, changes, pol=None, oe=None, pocket=None, completion=None, t
             slot['madeRoom'] = nw_room
         else:
             slot.pop('madeRoom', None)
+        if tune_left:                   # 2.1.21: car changes left out because they do not fit that car
+            slot['tuneLeft'] = tune_left
+        else:
+            slot.pop('tuneLeft', None)
         if fits:                        # 2.1.17: a look's clothes, which went on and which not; the Upload step names them
             slot['lookFit'] = fits
         else:
@@ -10066,7 +10094,7 @@ def public_state():
         s['job'] = json.loads(json.dumps(JOB)); s['job']['log'] = s['job']['log'][-40:]
         s['titles'] = GTA_TITLES
         s['garlic'] = {'hasKey': bool(CFG.get('workerKey')), 'login': dict(LOGIN)}
-        s['velocity'] = {'on': velocity_on(), 'onlyGarlic': garlic_only()}   # 2.1.1 Trial: the Velocity switch; 2.1.8 GarlicSaves only
+        s['velocity'] = {'on': velocity_on(), 'onlyGarlic': garlic_only(), 'saves': V.saves_known()}   # 2.1.21 saves: Velocity unlocks and locks (None: not asked yet)   # 2.1.1 Trial: the Velocity switch; 2.1.8 GarlicSaves only
         s['outfitNames'] = outfit_names()
         s['version'] = VERSION
         s['host'] = 'astraxo' if AXO_TOKEN else 'standalone'
@@ -10776,6 +10804,10 @@ def news_seen():
 # What's new: a popup after each update, once. Owner's rule: every update gets notes here; keep them short and organised,
 # only what users notice (no technical details). Newest version first; the popup shows the versions since the last one seen.
 WHATS_NEW = {
+    '2.1.21': [   # 2026-12-20 (the owner: "Only use velocity", "we need to finish velocity and push"; the car fix: "Yes, build it")
+        ('New', 'Velocity (Trial): unlocks and locks your saves and makes the PS5 transfer keys, free and with no account. GarlicSaves is the backup.'),
+        ('Improved', 'Car changes: a part that does not fit its car is now left out by name, and every other change is written.'),
+    ],
     '2.1.20': [   # 2026-12-20: f2117-npcfit (look clothes, room for Lucia+Jason, eyes, chains, inventory refusal)
         ('New', 'Character Swap: “With their clothes” now puts on the pieces that can show; the rest keep your own clothes (Trial).'),
         ('Improved', 'NPC clothes: much more room for Lucia and Jason, “Free this place” when it is full, and clear numbered steps (Trial).'),
@@ -11663,6 +11695,8 @@ def main():
         with LOCK:
             if STATE['network'] is None:
                 STATE['network'] = net_state(ok)
+        if ok and velocity_on():        # 2.1.21: whether Velocity unlocks and locks too (state.velocity.saves, the key card)
+            V.saves_open()
     threading.Thread(target=check_network, daemon=True).start()
     threading.Thread(target=auto_connect, daemon=True).start()
     if FROZEN:

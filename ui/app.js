@@ -477,7 +477,7 @@
   // call made without a key with the error code 'no_key'. Without a key the key card sits on top of every screen (inside
   // the error card for 'no_key'), and Download and Pair wait for it. A: log in through the browser (the card shows the code
   // to approve and turns green by itself when the poll sees hasKey); B: open the dashboard and paste a key already there.
-  const needKey = () => state?.garlic?.hasKey === false;   // 2.1.2: the Free key (Save Garage by NotHGM) is gone from every build
+  const needKey = () => state?.garlic?.hasKey === false && !(state?.velocity?.on === true && state?.velocity?.saves === true);   // 2.1.21: Velocity does it all: no GarlicSaves key needed   // 2.1.2: the Free key (Save Garage by NotHGM) is gone from every build
   // 2.1.1 Velocity (Trial): its switch makes the PS5 transfer keys, so pairing and Refresh from PS5 need no GarlicSaves key then;
   // a download and Prepare still do (GarlicSaves unlocks and locks the saves while Velocity takes no save files from apps)
   const keyFreeFor = a => state?.velocity?.on === true && ['pair','refresh_users'].includes(a);
@@ -2297,6 +2297,8 @@
   // already had (or picked twice) were left out by the engine and the rest went in; it names them (slot.skipped)
   const skippedLine = s => Array.isArray(s.skipped) && s.skipped.length ? `<p class="muted small cars-skipped" role="note">${icon('info')}<span>${esc(tv('carsSkipped',{names:s.skipped.slice(0, 40).map(String).join(', ')}))}</span></p>` : '';
   // 2.1.11: NPC clothes taken out of the wardrobe to make room for new ones (slot.madeRoom, engine/npcwear.py ROOM)
+  // 2.1.21: car changes left out of the Prepare because they do not fit that car (slot.tuneLeft, neon_vehicles._tune_fitting)
+  const tuneLine = s => Array.isArray(s.tuneLeft) && s.tuneLeft.length ? `<p class="muted small cars-skipped" role="note">${icon('info')}<span>${esc(tv('tfLeft',{list:s.tuneLeft.slice(0, 12).map(String).join('; ')}))}</span></p>` : '';
   const roomLine = s => Array.isArray(s.madeRoom) && s.madeRoom.length ? `<p class="muted small cars-skipped" role="note">${icon('info')}<span>${esc(tv('nwMadeRoom',{piece:s.madeRoom.slice(0, 20).map(String).join(', ')}))}</span></p>` : '';
   // 2.1.17: a Character Swap look put on with its clothes (slot.lookFit, engine/characters.py LOOK CLOTHES THAT SHOW): which pieces went
   // on with their drawing data, which were left out, or why none went on (the look did). Review of 69080f3: every refusal the NPC clothes
@@ -2320,7 +2322,7 @@
     if (!mods.length || !state.readyToUpload) return '';
     const row = s=>{ const L = saveLabel(s.file), n = (s.changes || []).length, sw = s.swappedFrom;
       const swapTo = sw ? `<p class="swap-upload">${icon('refresh')}<span>Replaced by <b>“${esc(sw.subtitle || slotLabel(sw.file))}”</b> from ${esc(sw.user || 'another user')}</span></p>` : '';
-      return `<li><span>${icon('save')}<b>${esc(L.name || s.subtitle || slotLabel(s.file))}</b><small>${esc(L.name ? (s.subtitle || slotLabel(s.file)) : slotLabel(s.file))}</small></span><span class="mono">${sw ? 'Swapped' : n ? `${money(n)} ${n === 1 ? 'change' : 'changes'}` : 'Changed'}</span>${swapTo}${wearDone(s)}${skippedLine(s)}${roomLine(s)}${fitLine(s)}${TK?.stayed(s) || ''}</li>`; };
+      return `<li><span>${icon('save')}<b>${esc(L.name || s.subtitle || slotLabel(s.file))}</b><small>${esc(L.name ? (s.subtitle || slotLabel(s.file)) : slotLabel(s.file))}</small></span><span class="mono">${sw ? 'Swapped' : n ? `${money(n)} ${n === 1 ? 'change' : 'changes'}` : 'Changed'}</span>${swapTo}${wearDone(s)}${skippedLine(s)}${tuneLine(s)}${roomLine(s)}${fitLine(s)}${TK?.stayed(s) || ''}</li>`; };
     return `<div class="prepared-saves"><div class="ps-head"><strong>${mods.length === 1 ? '1 save goes up' : `${money(mods.length)} saves go up together`}</strong>${button('+ Change another save too','editAgain','small-btn ghost',blocked(),`title="${esc(`Another save of ${state.user?.name || 'this user'} goes up in the same upload, no new pairing`)}"`)}</div><ul>${mods.map(row).join('')}</ul>${syncTip()}</div>`;
   }
   // The step shown as current: Switch account belongs to Download, Back to edit to Edit save.

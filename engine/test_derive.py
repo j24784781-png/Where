@@ -1204,6 +1204,9 @@ if app:
     clock.wear(garlic)                              # Mac and Linux: app.py put its own curl runner into garlic.py
     use()
     tmp = Path(tempfile.mkdtemp(prefix='gse-keys-'))
+    # 2.1.21: Velocity is on by default now; this part is of GarlicSaves' keys, so Velocity is off (a file of this test's own)
+    app.VELOCITY_FILE = tmp.parent / (tmp.name + '-velocity.json')
+    app.VELOCITY_FILE.write_text('{"on": false}', 'utf-8')
     saved = (app.DATA, app.LOG_MAX, app.G.server, app.G.key, app.G.proxy)
     fake = Fake(plans=[{'status': ['queued', 'running', 'done']}])
     try:
