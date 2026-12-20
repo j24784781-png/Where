@@ -105,7 +105,7 @@ if community is not None and not MAC:
     community.REMEMBER_FILE = DATA / 'community_login.bin'     # 0.7.7b: the free edition remembers its sign-in (DPAPI)
 # GarlicTransfer（Electron）的用户数据目录
 GT_DIR = Path.home() / 'Library' / 'Application Support' / 'garlic-transfer' if MAC else Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
-VERSION = '2.1.17'
+VERSION = '2.1.18'
 PORT = int(os.environ.get('GSE_PORT', '46606'))
 if LINUX:      # 2026-12-10: where GarlicTransfer (Electron) keeps its data on Linux; the GT_DIR line above is Windows and macOS
     _xdg = os.environ.get('XDG_CONFIG_HOME') or ''     # 2026-12-12: a relative one counts as unset (XDG: it is not valid)
@@ -1498,7 +1498,8 @@ def console_answer(c):
 
 
 def use_console(c):
-    """Make `c` the console in use: pairing state, its last session, remembered for the next start."""
+    """Make `c` the console in use: pairing state, its last session, remembered for the next start. 2.1.17: the last
+    download is read on a thread of its own, outside LOCK (restore_async): /api/state answers meanwhile (state.restoring)."""
     # 1.2.7: never a console whose host-id or firmware would name a folder or file outside DATA/consoles (console_answer
     # checks what comes from the network; this guard is for any other way in), before anything is changed
     d = DATA / 'consoles' / str(c.get('hostId') or '')
@@ -1518,13 +1519,11 @@ def use_console(c):
             JOB.update(kind=None, status='idle', stage=None, needPower=False, progress=None, error=None, hint=None, waitUntil=None, log=[], choice=None)
         refresh_paired()
         if keep:
+            session_opened()            # 2.1.17: a restore an earlier Connect started, still reading, never replaces this copy
             STATE.update(keep)
             log('My saves (Trial): your copy %s stays open for this PS5' % Path(keep['session']).name)
         else:
-            try:
-                restore_session()
-            except Exception as e:
-                log('restore skipped: %r' % e)
+            restore_async()             # 2.1.17: only the quick look here; the saves are read outside LOCK (never raises)
         (DATA / 'last_console.json').write_text(json.dumps({'host': c['host']}), 'utf-8')
 
 
@@ -2024,6 +2023,7 @@ def open_decrypted(filename, data, subtitle='', saved_at=None, in_job=False):
         if saved_at:
             slot['savedAt'] = saved_at
         LOCAL_PREVIOUS.update({key: STATE.get(key) for key in SESSION_FIELDS})
+        session_opened()                # 2.1.17: a restore still reading never replaces it
         STATE.update(localEdit=True, session=str(dest), slots=[slot], user=None,
                      entryId=None, title=None, readyToUpload=False, exportDir=None)
         CACHE.clear()
@@ -2101,6 +2101,16 @@ def xbox_sent():
 
 
 RESTORE_HOURS = float(os.environ.get('GSE_RESTORE_HOURS', 6))
+# 2.1.17 (a user's screenshot after 2.1.16: "The app is not running. Please reopen GTA6 Save Editor."): a reconnect read the
+# last download (restore_session: read_slot of every save) while it held LOCK, and /api/state answers under LOCK. On a slow
+# PC or with big saves the page asked 3 times, 5 s each, then said the app was not running, while it was only reading. Now
+# use_console switches the console and takes a quick look (restore_pick: folder names and a few small files) under LOCK;
+# the saves are read on a thread of its own, outside LOCK (restore_async), and go on the page under LOCK only when nothing
+# changed meanwhile (_restore_install): the same PS5, no task started, no session on the page, no newer Connect.
+# RESTORE['gen'] counts the last two: use_console and every action that puts a session on the page add one
+# (session_opened). While it reads, state.restoring is true and the page says "Reading your last download…".
+RESTORE = {'gen': 0, 'reading': None}       # reading: the gen of the restore that reads now (state.restoring), or None
+RESTORE_ARG = threading.local()             # restore_async hands restore_session its ticket here (a test may stand in for it)
 
 
 def got_files(sess):
@@ -2111,26 +2121,113 @@ def got_files(sess):
     return saves.is_dir() and next(saves.iterdir(), None) is not None
 
 
-def restore_session():
+def session_opened():
+    """2.1.17: a session goes on the page, or a newer Connect starts: a restore that is still reading is old news, and what
+    it read is dropped (_restore_install). Every action that puts a session on the page calls it."""
+    with LOCK:
+        RESTORE['gen'] += 1
+        RESTORE['reading'] = None
+
+
+def restore_ticket():
+    """2.1.17, under LOCK: what a restore of the PS5 in use starts from. RESTORE's gen (a restore still reading is old news
+    now), the task's number, the PS5 and the download to open (restore_pick); None when there is none."""
+    with LOCK:
+        session_opened()
+        sess = restore_pick(console_dir())
+        if sess is None:
+            return None
+        RESTORE['reading'] = RESTORE['gen']
+        return {'gen': RESTORE['gen'], 'job': JOB['id'], 'hostId': (STATE.get('console') or {}).get('hostId'), 'sess': sess}
+
+
+def restore_end(t):
+    """2.1.17: the restore of ticket `t` reads no more: state.restoring goes off, unless a newer one reads now."""
+    with LOCK:
+        if t is not None and RESTORE['reading'] == t['gen']:
+            RESTORE['reading'] = None
+
+
+def restore_pick(cdir):
     """App 重启后接上最近一次下载，免得再按电源键重新下载。只读本地文件，不连主机、不联网。
-    已传回过、或超过 RESTORE_HOURS 小时的不接：玩家可能已在游戏里存了新档，改旧档会盖掉新进度。"""
-    sessions = sorted(p for p in (console_dir() / 'sessions').glob('*') if p.is_dir())
+    已传回过、或超过 RESTORE_HOURS 小时的不接：玩家可能已在游戏里存了新档，改旧档会盖掉新进度。
+    2.1.17: restore_session's first look, quick (folder names and a few small files, no save is read): the download of the
+    PS5 folder `cdir` to open again, or None."""
+    sessions = sorted(p for p in (Path(cdir) / 'sessions').glob('*') if p.is_dir())
     while sessions and not got_files(sessions[-1]):
         sessions.pop()                          # a download that stopped before any file came over (power button not
     if not sessions:                            # pressed, PS5 off): skip it so the last real download comes back
-        return
+        return None
     sess = sessions[-1]
     try:
         age = time.time() - time.mktime(time.strptime(sess.name, '%Y%m%d-%H%M%S'))
     except ValueError:
-        return
+        return None
     if age > RESTORE_HOURS * 3600 or (sess / 'uploaded').exists():
-        return
+        return None
     if not (sess / 'account.json').exists():    # made before the account picker: may hold another customer's save
-        return
+        return None
     if not BRIDGE_OK and bridge_note(sess):     # 2.1.2: a download the Free key made goes back only through Save Garage,
         log('the last download was made with the Free key, which this version no longer has: download your saves again')
-        return                                  # which this editor no longer runs: the user downloads again
+        return None                             # which this editor no longer runs: the user downloads again
+    return sess
+
+
+def restore_async():
+    """use_console's restore (2.1.17): the quick look here, under LOCK (restore_ticket); the saves are read on a thread of
+    its own, outside LOCK, so /api/state answers meanwhile, and restore_session puts them on the page when nothing changed.
+    Never raises: a failure is logged ('restore skipped'), as before."""
+    try:
+        t = restore_ticket()
+    except Exception as e:
+        log('restore skipped: %r' % e)
+        return
+    if t is None:
+        return
+    fn = restore_session                        # looked up now: a test's stand-in is the one that runs
+
+    def run():
+        RESTORE_ARG.ticket = t
+        try:
+            fn()
+        except Exception as e:
+            log('restore skipped: %r' % e)
+        finally:
+            RESTORE_ARG.ticket = None
+            restore_end(t)
+    try:
+        threading.Thread(target=run, daemon=True, name='gse-restore').start()
+    except Exception as e:                      # no thread to be had: nothing reads, so the page does not wait for it
+        restore_end(t)
+        log('restore skipped: %r' % e)
+
+
+def restore_session():
+    """The last download on the page again (restore_pick says which), its saves read outside LOCK (2.1.17): on
+    restore_async's thread with its ticket, or here for a direct call, which takes its own. On the page only when nothing
+    changed meanwhile (_restore_install)."""
+    t = getattr(RESTORE_ARG, 'ticket', None)
+    if t is not None:
+        return _restore_install(t, _restore_read(t['sess'], lambda: _restore_stale(t)))
+    t = restore_ticket()
+    try:
+        if t is not None:
+            _restore_install(t, _restore_read(t['sess'], lambda: _restore_stale(t)))
+    finally:
+        restore_end(t)
+
+
+def _restore_stale(t):
+    """2.1.17: something changed since ticket `t` was taken: another PS5, a task started, a session on the page, a newer
+    Connect or session (RESTORE['gen']). What the restore read is then old news."""
+    return RESTORE['gen'] != t['gen'] or JOB['id'] != t['job'] or (STATE.get('console') or {}).get('hostId') != t['hostId'] \
+        or bool(STATE.get('session'))
+
+
+def _restore_read(sess, stop=lambda: False):
+    """restore_session's reading (2.1.17: outside LOCK, STATE is not changed): the saves of the download `sess` as the page
+    shows them, {'resume': its account} for a download whose decrypt did not finish, or None (no GTA VI entry). stop() is
+    asked before each save: true, the rest is not read (_restore_install drops it anyway)."""
     lib = sess / 'lib'
     db = sqlite3.connect((lib / 'Transfer-Metadata' / 'metadata.db').as_uri() + '?mode=ro', uri=True)
     try:
@@ -2150,9 +2247,11 @@ def restore_session():
             owner, title = parts[2], parts[-1]
             break
     else:
-        return
+        return None
     slots = []
     for f in sorted((lib / 'Saves' / owner / title).glob('sdimg_*')):
+        if stop():
+            break
         top = sess / 'dec' / f.name
         if SLOT_RE.fullmatch(f.name) and top.is_dir():
             s = read_slot(f.name, top)
@@ -2172,19 +2271,36 @@ def restore_session():
             slots.append(s)
     if not slots or (chosen and not (sess / 'decrypted').exists()):
         if chosen and accounts:     # downloaded but decrypt did not finish: decrypt again from the files on disk
-            with LOCK:
-                STATE.update(session=str(sess), accounts=accounts, slots=[], user=None)
-            log('resuming decrypt of ' + sess.name)
-            start_job('account', lambda: load_account(sess, chosen))
-        return
+            return {'sess': sess, 'accounts': accounts, 'resume': chosen}
+        return None
     mark_took(slots, owner, title)
+    ex = export_dir(sess, chosen) if chosen else None
+    return {'sess': sess, 'user': {'id': owner, 'name': names.get(owner.lower(), 'user')}, 'entryId': entry_id, 'title': title,
+            'slots': slots, 'accounts': accounts,
+            'ready': any(s['modified'] for s in slots) or (bridge_note(sess) or {}).get('restore') is True,
+            'exportDir': str(ex) if ex is not None and ex.is_dir() else None}
+
+
+def _restore_install(t, got):
+    """Put what _restore_read found on the page (2.1.17, under LOCK), only when nothing changed since ticket `t`
+    (_restore_stale). Else it is dropped and the log says so: what the user did meanwhile wins."""
     with LOCK:
-        STATE.update(session=str(sess), user={'id': owner, 'name': names.get(owner.lower(), 'user')}, entryId=entry_id, title=title,
-                     slots=slots, accounts=accounts,
-                     readyToUpload=any(s['modified'] for s in slots) or (bridge_note(sess) or {}).get('restore') is True)
-    if chosen and export_dir(sess, chosen).is_dir():
-        with LOCK:
-            STATE['exportDir'] = str(export_dir(sess, chosen))
+        if _restore_stale(t):
+            log('the last download (%s) was not opened: another PS5, task or save came first' % t['sess'].name)
+            return
+        if not got:
+            return
+        sess = got['sess']
+        session_opened()
+        if 'resume' in got:         # downloaded but decrypt did not finish: decrypt again from the files on disk
+            STATE.update(session=str(sess), accounts=got['accounts'], slots=[], user=None)
+            log('resuming decrypt of ' + sess.name)
+            start_job('account', lambda: load_account(sess, got['resume']))
+            return
+        STATE.update(session=str(sess), user=got['user'], entryId=got['entryId'], title=got['title'], slots=got['slots'],
+                     accounts=got['accounts'], readyToUpload=got['ready'])
+        if got['exportDir']:
+            STATE['exportDir'] = got['exportDir']
     log('restored session ' + sess.name)
 
 
@@ -2664,6 +2780,7 @@ def load_account(sess, acc):
     mark_took(slots, owner, e['title'])
     (sess / 'decrypted').write_text(owner, 'utf-8')    # lets a restart know this account finished decrypting
     with LOCK:
+        session_opened()                            # 2.1.17: a restore still reading never replaces it
         STATE.update(session=str(sess), user={'id': owner, 'name': uname}, entryId=e['id'], title=e['title'], slots=slots, readyToUpload=False)
     export_saves(sess, acc, slots)
     stage('ready')
@@ -8214,6 +8331,7 @@ def job_download_sg(owner=None):
         raise Fail('no_story_slot')
     mark_took(slots, acc['owner'], acc['title'])
     with LOCK:
+        session_opened()                            # 2.1.17: a restore still reading never replaces it
         STATE.update(session=str(sess), user={'id': acc['owner'], 'name': acc['name']}, entryId=acc['entryId'], title=acc['title'],
                      slots=slots, accounts=[acc], readyToUpload=False)
     export_saves(sess, acc, slots)
@@ -9889,6 +10007,7 @@ def public_state():
         _kick_refresh(sig)
         s.pop('session', None)
         s['hasSession'] = bool(STATE['session'])
+        s['restoring'] = RESTORE['reading'] is not None             # 2.1.17: the last download is read (restore_async)
         if s['console']:
             s['console']['sameSubnet'] = same_subnet(s['console']['host'])
             s['console']['tzGuess'] = tz_guess_view(s['console'].get('hostId'))     # 2026-12-12: the PS5's time zone, from the cache
@@ -10606,6 +10725,9 @@ def news_seen():
 # What's new: a popup after each update, once. Owner's rule: every update gets notes here; keep them short and organised,
 # only what users notice (no technical details). Newest version first; the popup shows the versions since the last one seen.
 WHATS_NEW = {
+    '2.1.18': [   # 2026-12-20: the last download is read outside the lock (restore_async); the page says busy, not 'not running'
+        ('Fixed', 'No more "The app is not running" while the editor reads your last download. It says it is reading.'),
+    ],
     '2.1.17': [   # 2026-12-20: Astra XO keeps a live editor after a slow answer (no reload, never a second editor); a lighter engine start
         ('Fixed', 'Astra XO no longer reloads the editor or starts a second one when the editor answers slowly.'),
         ('Improved', 'The editor starts faster.'),

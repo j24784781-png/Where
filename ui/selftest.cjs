@@ -4132,6 +4132,7 @@ async function main() {
   await xboxChecks();   // Xbox Series X|S cloud saves (Trial, ui/xbox.js)
   await consolePickChecks();   // 2.1.12 Choose your console: the start screen (ui/consolepick.js)
   await consoleSwitchChecks();   // 2.1.13 the left menu's PS5 / Xbox switch: near the top, a sliding thumb, the arrows
+  await stateBusyChecks();   // 2.1.17 the state does not come but the editor answers its ping: busy, not "not running"; Reading your last download…
   await saveTimeChecks();   // 2026-12-12 (the owner: "the game save and in tool should show the same timing!"): times and order as the game lists them
   await takeOutChecks();   // 1.2.7 (a user: "Option to get rid of some items in wardrobe"): Take out on the Clothes page
   await radioChecks();   // 1.2.7 (a user: "Be able to inject radio stations"): the Radio page
@@ -15618,4 +15619,66 @@ async function consolePickChecks() {
     check(fresh && on(a) && !scr(b) && !busy.length,
       'Choose your console 2.1.16 (the real engine): a first start with nothing chosen shows it, once per session; never with a PS5 found or connected, a save open, changes ready, a task running, an error page, or an Xbox account or saves open: ' + busy.join(', '), [fresh, on(a), !scr(b), busy]); }
   console.log('PASS: 2.1.12 Choose your console: the start screen where Xbox can work (the opening, the cards, a click and Enter choose as the left menu\'s switch does), Remember my choice, Show the start screen, never on Mac/Linux/phone/the left part, less movement, safe when a part is missing, 10 languages.');
+}
+// 2.1.17 (a user's screenshot after 2.1.16: "The app is not running. Please reopen GTA6 Save Editor.", while the editor was
+// reading his last download): /api/state failed 3 times in a row. When GET /api/ping (no key, never waits for the engine's
+// lock) still answers from this editor, the page says "The editor is busy, one moment…" (engineBusy), not "not running";
+// "not running" only when the ping fails too, or another program answers it. The state back: the page as before. While the
+// engine reads the last download (state.restoring), the page says "Reading your last download…" (readingLast) where the
+// Download page would be, with no Download button. 10 languages, no request of its own before the 3rd failure.
+async function stateBusyChecks() {
+  const flush = () => new Promise(resolve=>setImmediate(resolve));
+  const LANGS = ['en','zh','zh-TW','ja','ko','es','pt-BR','de','fr','ru'], KEY = 'gta6-save-editor.language';
+  const PING = {app:'gta6-save-editor', version:'2.1.17', mode:'astraxo', kind:'free', session:'', busy:false, readyToUpload:false, job:{kind:null, status:'idle'}, pid:4242};
+  const UI = createHarness().sandbox.UI_COPY, J = x => JSON.parse(JSON.stringify(x));
+  check(LANGS.every(l=>typeof UI[l].engineBusy === 'string' && UI[l].engineBusy.length > 5 && typeof UI[l].readingLast === 'string' && UI[l].readingLast.length > 5
+    && UI[l].engineBusy !== UI[l].offline && (l === 'en' || (UI[l].engineBusy !== UI.en.engineBusy && UI[l].readingLast !== UI.en.readingLast))
+    && !/Save Garage|NotHGM|LotteWS|undefined/.test(UI[l].engineBusy + UI[l].readingLast)) && new Set(LANGS.map(l=>UI[l].engineBusy)).size === 10,
+    '2.1.17: "The editor is busy, one moment…" and "Reading your last download…" in all 10 languages, each its own, short');
+  const make = async lang => { const r = createHarness(false, new Map([[KEY, lang]])); await flush(); return r; };
+  const serve = (r, state, ping) => { const asked = {state:0, ping:0}; r.sandbox.fetch = async(url, options = {})=>{
+    if (url === '/api/ping') { asked.ping++; if (ping === 'fail') throw new Error('Simulated: nothing answers'); return {ok:true, json:async()=>J(ping)}; }
+    if (url === '/api/state') { asked.state++; if (state === 'fail') throw new Error('Simulated: the state timed out'); return {ok:true, json:async()=>J(state)}; }
+    assert.fail('no other request: ' + url); }; return asked; };
+  const poll = async r => { await r.timeouts.pop().fn(); await flush(); };
+  const has = (r, text) => r.root.innerHTML.includes(text), dl = r => r.root.querySelector('[data-action="download"]');
+  for (const lang of LANGS) {
+    const T = UI[lang], r = await make(lang), D = r.sandbox.SaveDemo;
+    let asked = serve(r, 'fail', PING);
+    await poll(r); await poll(r);
+    const twoQuiet = !has(r, T.engineBusy) && !has(r, T.offline) && asked.ping === 0;
+    await poll(r);
+    const busy = has(r, T.engineBusy) && !has(r, T.offline) && !!r.root.querySelector('#screen-title') && r.root.querySelector('.status-orb.running') && asked.ping === 1;
+    await poll(r);
+    const still = has(r, T.engineBusy) && !has(r, T.offline) && asked.ping === 2;
+    asked = serve(r, 'fail', 'fail'); await poll(r);
+    const gone = has(r, T.offline) && !has(r, T.engineBusy) && !r.root.querySelector('.running') && asked.ping === 1;
+    serve(r, 'fail', {app:'another-program'}); await poll(r);
+    const other = has(r, T.offline) && !has(r, T.engineBusy);
+    serve(r, 'fail', PING); await poll(r);
+    const busyAgain = has(r, T.engineBusy) && !has(r, T.offline);
+    const reading = {...J(D.create('download').state), restoring:true};
+    asked = serve(r, reading, PING); await poll(r);
+    const read = has(r, T.readingLast) && !has(r, T.engineBusy) && !has(r, T.offline) && !dl(r) && r.root.querySelector('.status-orb.running') && asked.ping === 0;
+    serve(r, J(D.create('download').state), PING); await poll(r);
+    const page = !has(r, T.readingLast) && !!dl(r);
+    serve(r, J(D.create('edit').state), PING); await poll(r);
+    const edit = !has(r, T.readingLast) && !has(r, T.engineBusy) && !!r.root.querySelector('[data-action="patch"]');
+    check(twoQuiet && busy && still && gone && other && busyAgain && read && page && edit,
+      `${lang} 2.1.17: two failed states say nothing; the 3rd asks /api/ping once: it answers, so "busy, one moment" (not "not running"), asked again each time; ping fails too or another program answers: "not running"; restoring: "Reading your last download…" with no Download button; then the Download page, then the save (${[twoQuiet, busy, still, gone, other, busyAgain, read, page, edit].map(Number).join('')})`);
+  }
+  // a ping that answers only after a newer read of the page got the state does not put "busy" over the page
+  { const r = await make('en'), T = UI.en, D = r.sandbox.SaveDemo; let release = null;
+    serve(r, 'fail', PING); await poll(r); await poll(r);                        // two failed states: nothing said yet
+    r.sandbox.fetch = async url => { if (url === '/api/ping') { await new Promise(ok=>{ release = ok; }); return {ok:true, json:async()=>J(PING)}; } throw new Error('Simulated: the state timed out'); };
+    const third = r.timeouts.pop().fn(); await flush();                          // the 3rd fails too; its ping waits
+    r.sandbox.fetch = async(url, options = {})=>options.method === 'POST' ? {ok:true, json:async()=>({consoles:[]})} : {ok:true, json:async()=>J(D.create('edit').state)};
+    r.click('[data-action="changeConsole"]'); r.click('[data-action="discover"]'); for (let i = 0; i < 5; i++) await flush();   // Search: the page reads the state again, and gets it
+    const back = !has(r, T.engineBusy) && !has(r, T.offline);
+    release?.(); await third; await flush();
+    check(!!release && back && !has(r, T.engineBusy) && !has(r, T.offline), '2.1.17: a ping that answers after a newer read got the state does not put "busy" over the page'); }
+  { const app = fs.readFileSync(path.join(here,'app.js'),'utf8');
+    check(/fetch\('\/api\/ping',\{cache:'no-store',signal:AbortSignal\.timeout\(3000\)\}\)/.test(app) && /\?\.app === 'gta6-save-editor'/.test(app) && (app.match(/\bsetTimeout\s*\(/g) || []).length === 1,
+      '2.1.17: the ping is GET /api/ping with its own 3 s limit, only this editor\'s answer counts; no new timer'); }
+  console.log('PASS: 2.1.17 the state does not come but the editor answers its ping: "The editor is busy, one moment…", not "The app is not running" (that only when the ping fails too); "Reading your last download…" while the engine reads it; 10 languages.');
 }

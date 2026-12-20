@@ -514,6 +514,7 @@ def _load(A, sess, mode):
     slots.sort(key=lambda s: s['file'])
     A.mark_took(slots, owner, title)
     with A.LOCK:
+        A.session_opened()                  # 2.1.17: a restore of the PS5's last download still reading never replaces it
         A.STATE.update(session=str(sess), user={'id': owner, 'name': str(acc.get('name') or 'user')}, entryId=acc.get('entryId'),
                        title=title, slots=slots, accounts=[acc], exportDir=None,
                        readyToUpload=mode == 'send' or any(s['modified'] for s in slots))

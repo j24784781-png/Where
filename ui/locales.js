@@ -2057,3 +2057,19 @@ for (const [id,copy] of [
   ["fr",{vtyOnly:"GarlicSaves uniquement",vtyOnlySub:"Ne jamais utiliser Velocity, pas de bascule automatique.",vtyOnlyMini:"GarlicSaves uniquement : Velocity n’est jamais utilisé, même si GarlicSaves échoue.",vtyTip:"Ça ne marche pas ? Essayez l’autre : désactivez Velocity pour utiliser GarlicSaves, ou réactivez-le."}],
   ["ru",{vtyOnly:"Только GarlicSaves",vtyOnlySub:"Никогда не использовать Velocity, без автопереключения.",vtyOnlyMini:"Только GarlicSaves: Velocity не используется никогда, даже если GarlicSaves не сработал.",vtyTip:"Не работает? Попробуйте другой: выключите Velocity, чтобы использовать GarlicSaves, или включите снова."}]
 ]) Object.assign(window.UI_COPY[id],copy);
+
+// 2.1.17: the page could not read the editor's state 3 times in a row, but the editor still answers (/api/ping): it is busy,
+// not stopped (engineBusy, instead of "not running"); and while the editor reads the last download after Connect or a
+// restart (state.restoring), the page says so (readingLast). Short and plain. Every language, so no key is missing.
+for (const [id,copy] of [
+  ["en",{engineBusy:"The editor is busy, one moment…",readingLast:"Reading your last download…"}],
+  ["zh",{engineBusy:"编辑器正忙，请稍候…",readingLast:"正在读取你上次下载的存档…"}],
+  ["zh-TW",{engineBusy:"編輯器正忙，請稍候…",readingLast:"正在讀取你上次下載的存檔…"}],
+  ["ja",{engineBusy:"エディターは処理中です。少しお待ちください…",readingLast:"前回ダウンロードしたセーブデータを読み込み中…"}],
+  ["ko",{engineBusy:"에디터가 작업 중이에요. 잠시만요…",readingLast:"지난번에 다운로드한 저장 데이터를 읽고 있어요…"}],
+  ["es",{engineBusy:"El editor está ocupado, un momento…",readingLast:"Leyendo tu última descarga…"}],
+  ["pt-BR",{engineBusy:"O editor está ocupado, um momento…",readingLast:"Lendo seu último download…"}],
+  ["de",{engineBusy:"Der Editor ist beschäftigt, einen Moment…",readingLast:"Dein letzter Download wird gelesen…"}],
+  ["fr",{engineBusy:"L’éditeur est occupé, un instant…",readingLast:"Lecture de votre dernier téléchargement…"}],
+  ["ru",{engineBusy:"Редактор занят, минутку…",readingLast:"Читаем ваше последнее скачанное сохранение…"}]
+]) Object.assign(window.UI_COPY[id],copy);
