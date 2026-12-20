@@ -31,6 +31,8 @@ READING (read(who, text))
   'npc': the pieces that can go in, by group as the writer takes them ({'face', 'hair', 'body', 'outfit'}), and 'problems':
   why the whole look cannot go in yet ('no_head': no face; 'own_head': the character's own face, no other character's;
   'two_heads', 'two_eyes', 'two_hair', 'half_body': one hand or one foot only).
+  2.1.17: each clothes piece also says 'shows' (_shows): it goes on with "With their clothes", or it is left out (no drawing data).
+  'eyes' (2.1.17, Trial; a list with a face that is not the character's own): the eyes it can have instead (EYES below).
 
 THE LOOK FOR THE WRITER (custom(who, npc))
   The page sends {'face', 'hair', 'body', 'outfit': [[id, state]], 'name'}; this checks it all again (nothing of the page is
@@ -46,6 +48,7 @@ THE LOOK FOR THE WRITER (custom(who, npc))
 import hashlib
 import json
 import re
+import unicodedata
 
 import characters as CH
 import new_looks
@@ -480,17 +483,139 @@ def _picks(anyway):
     return dict(anyway)
 
 
-def read(who, text, anyway=None, pick=None):
+# ---------------------------------------------------------------- 2.1.17 EYES (Trial)
+# Players proved on a PS5 (2026-12-20, through the owner) that PG Tattoo Artist's eyes became blue when her look was written with
+# Sam Billysgang's eye kit 56fa904d in the place of her own 854153b3: the look writer wore the new kit in the records with a face
+# and in the worn record, with its render-cache entry, as it does for any eye kit of a list (custom(), charlooks). So Build from
+# IDs offers other eyes for a list with a face (not the character's own face: "not yet"):
+#   the choices  the eye kits (role 'eyes') made for this character's body (fr1 Lucia, mr1 Jason): every look that wears the kit
+#                is of that body (none wears one of both; a kit no look wears is left out, its body unknown), it can go in (piece()
+#                'ok'), and its drawing record is known (CL.ALL_CACHE; the writer wears no kit without one). The colour of an eye kit
+#                is the texture of its base state, the Albedo of state 44e21c90 in that record, not a tint: one choice a texture,
+#                its kit the one the best-known character of that texture wears (a look of our Characters page first; then a story
+#                character as the game has it, a look of Save Garage's from saves, the game or the community (Mandy, Billy,
+#                Halifax ...); then another story or cast look; then a street person; then the rest; then the best known as _known
+#                orders our looks, then the page's order), and named after that character ('name', the card's name without
+#                brackets and marks; the page says "<name>'s eyes"). Never a kit of a look written whole (CL.RECIPE: Niko Bellic's
+#                8ef98587, whose record in the confirmed recipe is not the one the writer has for it): another wearer of its
+#                texture stands for it ('n' still counts it); a texture of such kits only is no choice.
+#                No colour is named but the one players saw: the texture of 56fa904d is 'blue', its kit 56fa904d itself on Lucia
+#                ('ps5': seen on a PS5); on Jason a kit of the same texture, if there is one (not tried on a PS5 yet).
+#                [{'kit', 'name', 'blue', 'ps5', 'n' (the eye kits of that texture)}]: blue first, then the most kits first.
+#   read(eyes=)  the kit picked goes in the place of the list's eye kit, as a piece 'picked' with 'was' (the kit it replaces);
+#                another eye kit of the list then stays out (why 'eyes'; a never-seen one put in with Use anyway loses its
+#                'anyway': it would only stay out again); a list without one gets it after its head. Anything but a choice for
+#                this character is a bad request; a list without a face keeps its pieces as they are.
+#   'eyes'       {'now': the eye kit of the look (the pick, else the list's own or None), 'own': the list's own, 'choices'}.
+EYES_BLUE = '56fa904d'                                       # Sam Billysgang's eyes: blue on a PS5 (players, 2026-12-20)
+K_STATES, K_STATE_NAME, K_ASSET, K_ALBEDO = '$0xebacf18c', '$0x3eaddcd7', '$0xe7cb9e1b', '$0xead733fc'   # States, StateName, Asset, Albedo
+RECIPE_KITS = frozenset(k for r in CL.RECIPE.values() for k in getattr(r, 'CACHE_KITS', ()))   # the kits of looks written whole
+_EYES = {}
+
+
+def _albedo(kit):
+    """The texture of a kit's base state: the Albedo of state 44e21c90 in its drawing record (CL.ALL_CACHE), or None."""
+    rec = CL.ALL_CACHE.get(kit)
+    try:
+        d = json.loads(rec) if rec else None
+    except (ValueError, RecursionError):
+        return None
+    states = d.get(K_STATES) if isinstance(d, dict) else None
+    for s in states if isinstance(states, list) else ():
+        if isinstance(s, dict) and s.get(K_STATE_NAME) == {'$data': '0x' + BASE}:
+            a = s.get(K_ASSET).get(K_ALBEDO) if isinstance(s.get(K_ASSET), dict) else None
+            v = a.get('$data') if isinstance(a, dict) else None
+            return v[2:] if isinstance(v, str) and re.fullmatch(r'0x[0-9a-f]{16}', v) and int(v, 16) else None
+    return None
+
+
+def _eye_name(name):
+    """A character's name for "<name>'s eyes": without what is in brackets, emoji and marks (JOH Hostess (blonde, fit): JOH Hostess)."""
+    s = re.sub(r'\s*\([^)]*\)', '', name if isinstance(name, str) else '')
+    return _clean_name(''.join(c for c in s if unicodedata.category(c)[0] in 'LMNZ' or c in "’'.-&"))
+
+
+def _eye_wearers(who):
+    """({eye kit: [(rank, name)] of the looks of this character that wear it}, {eye kit: {the characters whose looks wear it}})."""
+    inv = WHO.index(who)
+    ours = {(x[0], x[2]): (i, x[3], x[4]) for i, x in enumerate(CH._TABLE)}       # (inv, his id): (the page's order, name, seen)
+    wear, bodies = {}, {}
+    for (w, sg), p in CL.PRESETS.items():
+        if sg == 'own':
+            continue
+        for k, _ in p.get('face') or ():
+            if CL.ROLES.get(k) != 'eyes':
+                continue
+            bodies.setdefault(k, set()).add(w)
+            o = ours.get((inv, sg)) if w == who else None
+            name = o[1] if o else re.sub(r'\s*#\d+(?: \([0-9a-f]{8}\))?$|\bGay\b', '', p.get('name') or '')
+            if w != who or not _eye_name(name) or not o and CH._NOT.search(name):
+                continue
+            kind = 0 if p.get('src') in ('save', 'game', 'community') else 1 if p.get('kind') in ('story', 'cast') else 2 if p.get('kind') == 'people' else 3
+            seen = CH.SEEN.index(o[2]) if o and o[2] in CH.SEEN else len(CH.SEEN)
+            wear.setdefault(k, []).append(((o is None, kind, seen, o[0] if o else len(CH._TABLE), _eye_name(name).lower(), k), _eye_name(name)))
+    return wear, bodies
+
+
+def eye_choices(who):
+    """{'choices': [{'kit', 'name', 'blue', 'ps5', 'n'}], 'kits': {kit: its choice}} for one character (module text, EYES); read once."""
+    if who not in _EYES:
+        wear, bodies = _eye_wearers(who)
+        groups = {}
+        for k in wear:
+            if bodies.get(k) == {who} and k not in CD.OWN[who] and k in CL.ALL_CACHE and piece(who, k)['ok']:
+                tex = _albedo(k)
+                if tex:
+                    groups.setdefault(tex, []).append(k)
+        blue, out = _albedo(EYES_BLUE), []
+        for tex, ks in groups.items():
+            can = [k for k in ks if k not in RECIPE_KITS]        # (no kit of a look written whole stands for its texture)
+            if not can:
+                continue
+            (_, name), kit = (min(wear[EYES_BLUE]), EYES_BLUE) if EYES_BLUE in can else min((min(wear[k]), k) for k in can)
+            out.append({'kit': kit, 'name': name, 'blue': tex == blue, 'ps5': kit == EYES_BLUE, 'n': len(ks)})
+        out.sort(key=lambda c: (not c['blue'], -c['n'], c['name'].lower(), c['kit']))
+        _EYES[who] = {'choices': out, 'kits': {c['kit']: c for c in out}}
+    return _EYES[who]
+
+
+def _eyes_put(who, pieces, kit, used):
+    """The pieces with the eye kit picked in the place of the list's eye kit (module text, EYES); `used` (USE ANYWAY) loses an id
+    that was put in as eyes and goes now."""
+    mine, out, done = dict(piece(who, kit), picked=True), [], False
+    for x in pieces:
+        if not (x['ok'] and x['role'] == 'eyes'):
+            out.append(x)
+            continue
+        used.pop(x['id'], None)
+        if done:                                             # (one pair of eyes: the pick; no Use anyway: it would stay out again)
+            x = dict(x, ok=False, why='eyes')
+            x.pop('used', None)
+            x.pop('anyway', None)
+            out.append(x)
+        else:
+            out.append(dict(mine, was=x['id']))
+            done = True
+    if not done:                                             # (no eyes in the list: the pick after its head)
+        out.insert(next((i + 1 for i, x in enumerate(out) if x['ok'] and x['role'] == 'head'), len(out)), mine)
+    return out
+
+
+def read(who, text, anyway=None, pick=None, eyes=None):
     """The pasted text read for character who (module text, READING): {'who', 'pieces', 'counts' {cat: n}, 'npc', 'problems',
     'match', 'left' (how many ids were past MAX_IDS: 0)}. anyway (2.1.4 USE ANYWAY): {id: part} the user picked for never-seen
     pieces: such a piece goes in as that part ('used', 'never' True) when it may ('anyway' of piece()) and is at the base state;
     'npc' then has 'anyway' {id: part}, as custom() takes it.
     2.1.10 SAVED NPCS: a Kerosene file or line, or an NPC dump (people()), is read as the list of the kits of ONE person: the one at
     place pick (0 when none is given; NpcError bad_request past the last), and the answer also has 'people' [{'n', 'model', 'label',
-    'look', 'name', 'count'}] (all of them, for the page to offer), 'pick' and 'src' ('kerosene' or 'dump')."""
+    'look', 'name', 'count'}] (all of them, for the page to offer), 'pick' and 'src' ('kerosene' or 'dump').
+    2.1.17 EYES: eyes, the eye kit picked under Eyes (a choice of eye_choices, else NpcError bad_request), goes in the place of the
+    list's eye kit; a list with a face that is not the character's own has 'eyes' {'now', 'own', 'choices'} (module text, EYES)."""
     if who not in WHO:
         raise NpcError('bad_request')
     picks = _picks(anyway)
+    if eyes is not None and (not isinstance(eyes, str) or eyes not in eye_choices(who)['kits']):
+        raise NpcError('bad_request')
     folks = people(text)
     if folks:
         pick = 0 if pick is None else pick
@@ -513,13 +638,31 @@ def read(who, text, anyway=None, pick=None):
                 used.pop(kit, None)
         pieces.append(x)
     look = _groups(who, pieces)
+    face = not {'no_head', 'own_head'} & set(_problems(who, look, used))     # 2.1.17 EYES: a face of another character
+    own_eyes = next((x['id'] for x in pieces if x['ok'] and x['role'] == 'eyes'), None)
+    if eyes and face:
+        pieces = _eyes_put(who, pieces, eyes, used)
+        look = _groups(who, pieces)
+    _shows(who, pieces, look['outfit'])                      # 2.1.17: which clothes can show (characters.py LOOK CLOTHES THAT SHOW)
     counts = {c: sum(1 for x in pieces if x['cat'] == c) for c in CATS}
     npc = dict(look, anyway=used) if used else look
     out = {'who': who, 'pieces': pieces, 'counts': counts, 'npc': npc, 'problems': _problems(who, look, used), 'match': match(who, look)}
+    if face:                                                 # 2.1.17 EYES
+        out['eyes'] = {'now': eyes or own_eyes, 'own': own_eyes, 'choices': [dict(c) for c in eye_choices(who)['choices']]}
     if folks:                                                # 2.1.10 SAVED NPCS
         out.update(people=[{'n': f['n'], 'model': f['model'], 'label': f['label'], 'look': f['look'], 'name': f['name'],
                             'count': len(f['kits'])} for f in folks], pick=pick, src=folks[pick]['src'])
     return out
+
+
+def _shows(who, pieces, outfit):
+    """2.1.17 (characters.py LOOK CLOTHES THAT SHOW): each clothes piece read gets 'shows': True when it goes on with "With their
+    clothes" (engine/npcwear.py has its drawing record for this body: characters._fit of the look's clothes), else False (left
+    out: no drawing data, so the character's own clothes stay there)."""
+    on = {k for k, _ in CH._fit(WHO.index(who), p={'outfit': outfit})[0]}
+    for x in pieces:
+        if x['cat'] == 'clothes':
+            x['shows'] = bool(x['ok']) and x['id'] in on
 
 
 def _clean_name(name):

@@ -101,7 +101,7 @@
   const S = {n:0, slot:'hair', q:'', filt:'all', more:0, look:[blank(), blank()], locks:[new Set(), new Set()], hist:[[], []], redo:[[], []], put:[{}, {}],
     wear:[null, null], lp:null, lpWait:null, msg:null, busy:false, pop:'', h:null, st:null, el3d:null, failed3d:false, key3d:'', spin:false, cam:'full', board:null, card:'',
     npc:[null, null], npcAsk:[false, false], favs:null, mine:null, nonstop:0, thumbs:new Map(), t3busy:false, lookNo:'', miss3d:[], missInk:[], keyInk:'', names:new Map(), costume:false,
-    untoned:[], ids:{text:'', busy:false, res:null, error:'', name:'', n:0, anyway:{}}, npcs:null, npcCode:'', npcMsg:null, npcShow:0,   // 2.1.3 Build from IDs, My NPCs
+    untoned:[], ids:{text:'', busy:false, res:null, error:'', name:'', n:0, anyway:{}, eyes:null, how:{}}, npcs:null, npcCode:'', npcMsg:null, npcShow:0,   // 2.1.3 Build from IDs, My NPCs (2.1.17 eyes: the eye kit picked under Eyes; how: its How to opened)
     folds:null, foldAt:'', foldQ:{q:'', m:{}}};   // 2.1.11 the rail's fold-outs: kept open/closed (this session), the slot last opened for, a search's own
   function reset() {
     stopNonstop(); S.look = [blank(), blank()]; S.locks = [new Set(), new Set()]; S.hist = [[], []]; S.redo = [[], []]; S.put = [{}, {}];
@@ -186,7 +186,16 @@
   // (body kits or a monster: 'body'; Characters' own-body looks, the alien and three demons: 'own') comes in its own clothes at first,
   // made for that body; a face with hair only ('face') keeps the player's clothes. The app decides; the box changes it
   const lookBody = l => !l ? 'face' : l.ownBody ? 'own' : l.body !== false || l.kind === 'monster' ? 'body' : 'face';
-  const dressFirst = l => !!l?.clothes && lookBody(l) !== 'face';
+  // 2.1.17 (engine/characters.py LOOK CLOTHES THAT SHOW): a look none of whose clothes can show ('fit' {show: 0}) keeps the player's
+  const noFit = f => !!f && !(Number(f.show) > 0);
+  const dressFirst = l => !!l?.clothes && lookBody(l) !== 'face' && !noFit(l.fit);
+  // ... and for an NPC from IDs: the IDs' reading says it per clothes piece ('shows', engine/npc_ids.py), while it is the one read
+  const npcFit = (n, v) => { const R = S.ids.res, have = new Map((R?.pieces || []).filter(x=>x.ok && x.cat === 'clothes').map(x=>[x.id, !!x.shows]));
+    return v && R && S.ids.n === n && v.outfit.length && v.outfit.every(k=>have.has(k[0])) ? {show:v.outfit.filter(k=>have.get(k[0])).length, of:v.outfit.length} : null; };
+  // ... the numbers of the face row's clothes line, for side n as the draft has it (a card's 'fit', an NPC's from IDs), else null; here
+  // and not in rows() (review of 69080f3: rows() stays as it was, another branch adds an Eyes choice to it)
+  const faceFit = (h, n) => { const look = S.look[n]; if (look.face === 'npc') return look.npc ? npcFit(n, look.npc) : null;
+    const l = look.face ? lookOf(h, n, look.face) : null; return l && !l.ownBody ? l.fit || null : null; };
   // the figure's models of the characters' looks (through engine/stage3d.py), read once per character while 3D is on
   function npcMap(n) {
     const S3 = window.Stage3D;
@@ -534,53 +543,87 @@
       dressWith:'With {name}’s clothes', dressWithBody:'With {name}’s own body', dressBodyHe:'His own clothes, made for his body.', dressBodyShe:'Her own clothes, made for her body.',
       dressOwnHe:'His own body, without your clothes.', dressOwnShe:'Her own body, without your clothes.', dressFaceHe:'His own clothes go on too.', dressFaceShe:'Her own clothes go on too.',
       dressKeepBody:'Your clothes stay. They may not fit this body.', dressKeepFace:'Only face and hair. Your clothes stay.',
+      dressFitAll:'Their clothes: all can show ({m}).', dressFitSome:'Their clothes: {n} of {m} can show. No drawing data for the rest ({left}), so your own clothes stay there.', dressFitNone:'Their clothes: none can show ({m} without drawing data), so you keep your own clothes.',
       aLock:'Lock', aLocked:'Locked', aRemove:'Remove', aFav:'Favourite', foldN:'{n} parts', foldHits:'{n} found'},
     zh:{apply:'应用到我的存档', applyNext:'然后按“{button}”，再传回。', keep:'保存到我的造型', keepNote:'留着以后用，只在这台电脑上。不会改变你的存档。',
       dressWith:'穿{name}的衣服', dressWithBody:'用{name}自己的身体', dressBodyHe:'他自己的衣服，为他的身体做的。', dressBodyShe:'她自己的衣服，为她的身体做的。',
       dressOwnHe:'他自己的身体，不穿你的衣服。', dressOwnShe:'她自己的身体，不穿你的衣服。', dressFaceHe:'他自己的衣服也一起穿上。', dressFaceShe:'她自己的衣服也一起穿上。',
       dressKeepBody:'你的衣服保留。可能不合这个身体。', dressKeepFace:'只换脸和头发。你的衣服保留。',
+      dressFitAll:'他们的衣服：{m} 件都能显示。', dressFitSome:'他们的衣服：{m} 件中有 {n} 件能显示。另外 {left} 件没有绘制数据，那里会保留你自己的衣服。', dressFitNone:'他们的衣服：{m} 件都不能显示（没有绘制数据），所以你保留自己的衣服。',
       aLock:'锁定', aLocked:'已锁定', aRemove:'移除', aFav:'收藏', foldN:'{n} 个部件', foldHits:'找到 {n} 个'},
     'zh-TW':{apply:'套用到我的存檔', applyNext:'然後按「{button}」，再傳回。', keep:'儲存到我的造型', keepNote:'留著以後用，只在這台電腦上。不會改變你的存檔。',
       dressWith:'穿{name}的衣服', dressWithBody:'用{name}自己的身體', dressBodyHe:'他自己的衣服，為他的身體做的。', dressBodyShe:'她自己的衣服，為她的身體做的。',
       dressOwnHe:'他自己的身體，不穿你的衣服。', dressOwnShe:'她自己的身體，不穿你的衣服。', dressFaceHe:'他自己的衣服也一起穿上。', dressFaceShe:'她自己的衣服也一起穿上。',
       dressKeepBody:'你的衣服保留。可能不合這個身體。', dressKeepFace:'只換臉和頭髮。你的衣服保留。',
+      dressFitAll:'他們的衣服：{m} 件都能顯示。', dressFitSome:'他們的衣服：{m} 件中有 {n} 件能顯示。另外 {left} 件沒有繪製資料，那裡會保留你自己的衣服。', dressFitNone:'他們的衣服：{m} 件都不能顯示（沒有繪製資料），所以你保留自己的衣服。',
       aLock:'鎖定', aLocked:'已鎖定', aRemove:'移除', aFav:'收藏', foldN:'{n} 個部件', foldHits:'找到 {n} 個'},
     ja:{apply:'セーブに反映', applyNext:'そのあと「{button}」を押して転送してください。', keep:'マイルックに保存', keepNote:'あとで使うために、この PC だけに残します。セーブは変わりません。',
       dressWith:'{name}の服を着る', dressWithBody:'{name}専用の体にする', dressBodyHe:'この体に合わせて作られた、彼自身の服です。', dressBodyShe:'この体に合わせて作られた、彼女自身の服です。',
       dressOwnHe:'彼自身の体です。あなたの服は脱ぎます。', dressOwnShe:'彼女自身の体です。あなたの服は脱ぎます。', dressFaceHe:'彼自身の服も一緒に着ます。', dressFaceShe:'彼女自身の服も一緒に着ます。',
       dressKeepBody:'あなたの服のままです。この体に合わないかもしれません。', dressKeepFace:'顔と髪だけです。服はあなたのままです。',
+      dressFitAll:'このキャラクターの服：{m} 点すべて表示できます。', dressFitSome:'このキャラクターの服：{m} 点中 {n} 点が表示できます。残りの {left} 点は描画データがないので、そこはあなたの服のままです。', dressFitNone:'このキャラクターの服：{m} 点とも表示できません（描画データがありません）。服はあなたのままです。',
       aLock:'ロック', aLocked:'ロック中', aRemove:'外す', aFav:'お気に入り', foldN:'{n} 個のパーツ', foldHits:'{n} 件ヒット'},
     ko:{apply:'내 세이브에 적용', applyNext:'그다음 ‘{button}’ 버튼을 누르고 전송하세요.', keep:'내 룩에 보관', keepNote:'나중을 위해 이 PC에만 둬요. 세이브는 바뀌지 않아요.',
       dressWith:'{name}의 옷 입기', dressWithBody:'{name}의 몸 그대로', dressBodyHe:'그의 몸에 맞게 만든 그 자신의 옷이에요.', dressBodyShe:'그녀의 몸에 맞게 만든 그녀 자신의 옷이에요.',
       dressOwnHe:'그 자신의 몸이에요. 지금 입은 옷은 벗어요.', dressOwnShe:'그녀 자신의 몸이에요. 지금 입은 옷은 벗어요.', dressFaceHe:'그 자신의 옷도 함께 입어요.', dressFaceShe:'그녀 자신의 옷도 함께 입어요.',
       dressKeepBody:'지금 입은 옷은 그대로예요. 이 몸에 맞지 않을 수 있어요.', dressKeepFace:'얼굴과 머리만 바뀌어요. 옷은 그대로예요.',
+      dressFitAll:'그 캐릭터의 옷: {m}개 모두 보일 수 있어요.', dressFitSome:'그 캐릭터의 옷: {m}개 중 {n}개가 보일 수 있어요. 나머지 {left}개는 그리기 데이터가 없어서 그 자리에는 내 옷이 그대로 남아요.', dressFitNone:'그 캐릭터의 옷: {m}개 모두 보일 수 없어요(그리기 데이터 없음). 내 옷이 그대로예요.',
       aLock:'잠금', aLocked:'잠김', aRemove:'빼기', aFav:'즐겨찾기', foldN:'파츠 {n}개', foldHits:'{n}개 찾음'},
     es:{apply:'Aplicar a mi partida', applyNext:'Después pulsa «{button}» y envía.', keep:'Guardar en Mis looks', keepNote:'Para más tarde, en este PC. No cambia tu partida.',
       dressWith:'Con la ropa de {name}', dressWithBody:'Con el cuerpo de {name}', dressBodyHe:'Su propia ropa, hecha para su cuerpo.', dressBodyShe:'Su propia ropa, hecha para su cuerpo.',
       dressOwnHe:'Su propio cuerpo, sin tu ropa.', dressOwnShe:'Su propio cuerpo, sin tu ropa.', dressFaceHe:'También se pone su propia ropa.', dressFaceShe:'También se pone su propia ropa.',
       dressKeepBody:'Tu ropa se queda. Puede que no le quede bien a este cuerpo.', dressKeepFace:'Solo cara y pelo. Tu ropa se queda.',
+      dressFitAll:'Su ropa: se ve toda ({m}).', dressFitSome:'Su ropa: se puede ver una parte ({n} de {m}). Sin datos de dibujo para el resto ({left}), así que ahí se queda tu propia ropa.', dressFitNone:'Su ropa: no se puede ver nada ({m} sin datos de dibujo), así que te quedas con tu propia ropa.',
       aLock:'Bloquear', aLocked:'Bloqueado', aRemove:'Quitar', aFav:'Favorito', foldN:'{n} piezas', foldHits:'{n} encontradas'},
     'pt-BR':{apply:'Aplicar ao meu save', applyNext:'Depois aperte “{button}” e envie.', keep:'Guardar em Meus looks', keepNote:'Para depois, neste PC. Não muda o seu save.',
       dressWith:'Com as roupas de {name}', dressWithBody:'Com o corpo de {name}', dressBodyHe:'As roupas dele, feitas para o corpo dele.', dressBodyShe:'As roupas dela, feitas para o corpo dela.',
       dressOwnHe:'O próprio corpo dele, sem as suas roupas.', dressOwnShe:'O próprio corpo dela, sem as suas roupas.', dressFaceHe:'As roupas dele também vão junto.', dressFaceShe:'As roupas dela também vão junto.',
       dressKeepBody:'Suas roupas ficam. Elas podem não servir neste corpo.', dressKeepFace:'Só rosto e cabelo. Suas roupas ficam.',
+      dressFitAll:'As roupas: tudo pode aparecer ({m}).', dressFitSome:'As roupas: uma parte pode aparecer ({n} de {m}). Sem dados de desenho para o resto ({left}), então ali ficam as suas roupas.', dressFitNone:'As roupas: nada pode aparecer ({m} sem dados de desenho), então você fica com as suas roupas.',
       aLock:'Travar', aLocked:'Travado', aRemove:'Remover', aFav:'Favorito', foldN:'{n} peças', foldHits:'{n} encontradas'},
     de:{apply:'In Spielstand übernehmen', applyNext:'Dann „{button}“ drücken und senden.', keep:'In Meine Looks legen', keepNote:'Für später, auf diesem PC. Dein Spielstand ändert sich nicht.',
       dressWith:'Mit der Kleidung von {name}', dressWithBody:'Mit dem eigenen Körper von {name}', dressBodyHe:'Seine eigene Kleidung, für seinen Körper gemacht.', dressBodyShe:'Ihre eigene Kleidung, für ihren Körper gemacht.',
       dressOwnHe:'Sein eigener Körper, ohne deine Kleidung.', dressOwnShe:'Ihr eigener Körper, ohne deine Kleidung.', dressFaceHe:'Seine eigene Kleidung kommt mit.', dressFaceShe:'Ihre eigene Kleidung kommt mit.',
       dressKeepBody:'Deine Kleidung bleibt. Sie passt vielleicht nicht zu diesem Körper.', dressKeepFace:'Nur Gesicht und Haare. Deine Kleidung bleibt.',
+      dressFitAll:'Die Kleidung: Alles kann zu sehen sein ({m}).', dressFitSome:'Die Kleidung: Teilweise zu sehen ({n} von {m}). Für den Rest ({left}) gibt es keine Zeichendaten, dort bleibt deine eigene Kleidung.', dressFitNone:'Die Kleidung: Nichts davon kann zu sehen sein ({m} ohne Zeichendaten), deine eigene Kleidung bleibt.',
       aLock:'Fixieren', aLocked:'Fixiert', aRemove:'Entfernen', aFav:'Favorit', foldN:'{n} Teile', foldHits:'{n} gefunden'},
     fr:{apply:'Appliquer à ma sauvegarde', applyNext:'Puis appuyez sur « {button} » et envoyez.', keep:'Garder dans Mes looks', keepNote:'Pour plus tard, sur ce PC. Votre sauvegarde ne change pas.',
       dressWith:'Avec les vêtements de {name}', dressWithBody:'Avec le corps de {name}', dressBodyHe:'Ses propres vêtements, faits pour son corps.', dressBodyShe:'Ses propres vêtements, faits pour son corps.',
       dressOwnHe:'Son propre corps, sans vos vêtements.', dressOwnShe:'Son propre corps, sans vos vêtements.', dressFaceHe:'Ses propres vêtements viennent aussi.', dressFaceShe:'Ses propres vêtements viennent aussi.',
       dressKeepBody:'Vos vêtements restent. Ils peuvent ne pas aller à ce corps.', dressKeepFace:'Seulement le visage et les cheveux. Vos vêtements restent.',
+      dressFitAll:'Ses vêtements : tout peut s’afficher ({m}).', dressFitSome:'Ses vêtements : une partie peut s’afficher ({n} sur {m}). Pas de données d’affichage pour le reste ({left}), donc vos vêtements restent à leur place.', dressFitNone:'Ses vêtements : rien ne peut s’afficher ({m} sans données d’affichage), vous gardez donc vos vêtements.',
       aLock:'Bloquer', aLocked:'Bloqué', aRemove:'Retirer', aFav:'Favori', foldN:'{n} pièces', foldHits:'{n} trouvées'},
     ru:{apply:'Применить к сохранению', applyNext:'Затем нажмите «{button}» и отправьте.', keep:'Оставить в «Мои образы»', keepNote:'На потом, на этом ПК. Ваше сохранение не меняется.',
       dressWith:'В одежде персонажа {name}', dressWithBody:'С телом персонажа {name}', dressBodyHe:'Его собственная одежда, сделанная для его тела.', dressBodyShe:'Её собственная одежда, сделанная для её тела.',
       dressOwnHe:'Его собственное тело, без вашей одежды.', dressOwnShe:'Её собственное тело, без вашей одежды.', dressFaceHe:'Его одежда тоже надевается.', dressFaceShe:'Её одежда тоже надевается.',
       dressKeepBody:'Ваша одежда остаётся. Она может не подойти этому телу.', dressKeepFace:'Только лицо и волосы. Ваша одежда остаётся.',
+      dressFitAll:'Одежда персонажа: отображаться могут все вещи ({m}).', dressFitSome:'Одежда персонажа: можно показать {n} из {m}. Для остальных ({left}) нет данных отрисовки, поэтому там остаётся ваша одежда.', dressFitNone:'Одежда персонажа: ни одна вещь ({m}) не может отображаться, нет данных отрисовки. Ваша одежда остаётся.',
       aLock:'Закрепить', aLocked:'Закреплено', aRemove:'Убрать', aFav:'Избранное', foldN:'Деталей: {n}', foldHits:'Найдено: {n}'}};
   for (const [k, v] of Object.entries(CARD_COPY)) Object.assign(NPC_COPY[k], v);
+  // 2.1.17 Eyes (Trial; players saw a character from IDs get blue eyes on a PS5 with Sam Billysgang's eye kit): the row under the
+  // list ("Eyes", the engine's choices: engine/npc_ids.py EYES), the piece picked there and an eye kit it puts out of the list
+  const EYES_COPY = {
+    en:{eyesOwn:'Their own eyes', eyesMine:'{who}’s own eyes', eyesOf:'{name}’s eyes', eyesBlue:'Blue', eyesSeen:'players saw it on a PS5', eyesBlueLike:'Blue (like Sam Billysgang’s, not tested on a PS5 yet)',
+      eyesLine:'Eye colour works on a character built from IDs. Lucia’s and Jason’s own faces: not yet.', eyesPicked:'Picked under Eyes', why_eyes:'Your pick under Eyes is used instead'},
+    zh:{eyesOwn:'原来的眼睛', eyesMine:'{who} 自己的眼睛', eyesOf:'{name} 的眼睛', eyesBlue:'蓝色', eyesSeen:'玩家在 PS5 上看到过', eyesBlueLike:'蓝色（和 Sam Billysgang 的一样，还没在 PS5 上测试过）',
+      eyesLine:'眼睛颜色适用于用 ID 制作的角色。Lucia 和 Jason 自己的脸：暂时还不行。', eyesPicked:'在“眼睛”里选的', why_eyes:'改用你在“眼睛”里选的'},
+    'zh-TW':{eyesOwn:'原來的眼睛', eyesMine:'{who} 自己的眼睛', eyesOf:'{name} 的眼睛', eyesBlue:'藍色', eyesSeen:'玩家在 PS5 上看過', eyesBlueLike:'藍色（和 Sam Billysgang 的一樣，還沒在 PS5 上測試過）',
+      eyesLine:'眼睛顏色適用於用 ID 製作的角色。Lucia 和 Jason 自己的臉：暫時還不行。', eyesPicked:'在「眼睛」裡選的', why_eyes:'改用你在「眼睛」裡選的'},
+    ja:{eyesOwn:'元の目', eyesMine:'{who} 自身の目', eyesOf:'{name}の目', eyesBlue:'青', eyesSeen:'プレイヤーが PS5 で確認', eyesBlueLike:'青（Sam Billysgang と同じ。PS5 ではまだ試していません）',
+      eyesLine:'目の色は ID から作ったキャラクターで使えます。Lucia と Jason 自身の顔：まだです。', eyesPicked:'「目」で選んだもの', why_eyes:'「目」で選んだものを代わりに使います'},
+    ko:{eyesOwn:'원래 눈', eyesMine:'{who} 본인의 눈', eyesOf:'{name}의 눈', eyesBlue:'파란색', eyesSeen:'플레이어가 PS5에서 확인', eyesBlueLike:'파란색 (Sam Billysgang과 같음, 아직 PS5에서 테스트 안 됨)',
+      eyesLine:'눈 색은 ID로 만든 캐릭터에 적용돼요. Lucia와 Jason 본인의 얼굴: 아직 안 돼요.', eyesPicked:'‘눈’에서 고른 것', why_eyes:'‘눈’에서 고른 것을 대신 써요'},
+    es:{eyesOwn:'Sus propios ojos', eyesMine:'Los propios ojos de {who}', eyesOf:'Ojos de {name}', eyesBlue:'Azul', eyesSeen:'los jugadores lo vieron en una PS5', eyesBlueLike:'Azul (como los de Sam Billysgang, aún sin probar en una PS5)',
+      eyesLine:'El color de ojos funciona en un personaje hecho con IDs. Las caras propias de Lucia y Jason: aún no.', eyesPicked:'Elegido en Ojos', why_eyes:'Se usa lo que elegiste en Ojos'},
+    'pt-BR':{eyesOwn:'Os próprios olhos', eyesMine:'Os próprios olhos de {who}', eyesOf:'Olhos de {name}', eyesBlue:'Azul', eyesSeen:'jogadores viram no PS5', eyesBlueLike:'Azul (como os de Sam Billysgang, ainda não testado no PS5)',
+      eyesLine:'A cor dos olhos funciona em um personagem feito com IDs. Os rostos de Lucia e Jason: ainda não.', eyesPicked:'Escolhido em Olhos', why_eyes:'No lugar vai o que você escolheu em Olhos'},
+    de:{eyesOwn:'Eigene Augen', eyesMine:'Eigene Augen von {who}', eyesOf:'Augen von {name}', eyesBlue:'Blau', eyesSeen:'Spieler sahen es auf einer PS5', eyesBlueLike:'Blau (wie bei Sam Billysgang, noch nicht auf einer PS5 getestet)',
+      eyesLine:'Die Augenfarbe geht bei einem Charakter aus IDs. Die eigenen Gesichter von Lucia und Jason: noch nicht.', eyesPicked:'Unter Augen gewählt', why_eyes:'Stattdessen kommt deine Wahl unter Augen'},
+    fr:{eyesOwn:'Leurs propres yeux', eyesMine:'Les propres yeux de {who}', eyesOf:'Yeux de {name}', eyesBlue:'Bleu', eyesSeen:'des joueurs l’ont vu sur PS5', eyesBlueLike:'Bleu (comme ceux de Sam Billysgang, pas encore testé sur PS5)',
+      eyesLine:'La couleur des yeux marche sur un personnage fait d’ID. Les visages de Lucia et de Jason : pas encore.', eyesPicked:'Choisi sous Yeux', why_eyes:'Votre choix sous Yeux est pris à la place'},
+    ru:{eyesOwn:'Свои глаза', eyesMine:'Собственные глаза персонажа {who}', eyesOf:'Глаза персонажа {name}', eyesBlue:'Голубые', eyesSeen:'игроки видели это на PS5', eyesBlueLike:'Голубые (как у Sam Billysgang, на PS5 ещё не проверено)',
+      eyesLine:'Цвет глаз работает для персонажа, собранного из ID. Собственные лица Lucia и Jason: пока нет.', eyesPicked:'Выбрано в «Глаза»', why_eyes:'Вместо этого берётся ваш выбор в «Глаза»'}};
+  for (const [k, v] of Object.entries(EYES_COPY)) Object.assign(NPC_COPY[k], v);
   const nw = (h, k, o) => fill((NPC_COPY[h?.lang?.()] || NPC_COPY.en)[k] ?? NPC_COPY.en[k] ?? k, o || {});
   // a look of ids as the draft keeps it, checked: {name, face, hair, body, outfit: [[id, state]]}, or null
   function cleanNpc(v) {
@@ -651,12 +694,18 @@
     } catch { return {error:'bad'}; }
   }
 
+  // 2.1.17 the owner's rule (2026-12-20: "we need explanation ... this do this, then do this, then do that"): a feature's numbered
+  // steps on its own page, the very words of its answer in Help & errors (ui/help.locales.js faqQ_/faqA_<topic>, one step a line);
+  // one the user opened stays open when the panel is drawn again (a read, a pick: S.ids.how, action lkbHowTo)
+  const howTo = (h, id, topic) => { const q = h.t?.('faqQ_' + topic), a = String(h.t?.('faqA_' + topic) || '').split('\n').map(x=>x.trim()).filter(Boolean);
+    return typeof q === 'string' && q && a.length ? `<details class="lkb-howto" id="lkb-howto-${id}"${S.ids.how?.[id] ? ' open' : ''}><summary data-action="lkbHowTo" data-id="${id}">${h.esc(q)}</summary><ol>${a.map(x=>`<li>${h.esc(x)}</li>`).join('')}</ol></details>` : ''; };
   // the panel: the pasted text, what the engine read, the match, Use / Use as my NPC
   function idsPop(h, n, head) {
     const e = h.esc, X = S.ids, R = X.res && X.n === n ? X.res : null, off = h.blocked(), who = w(WHO_KEY[n]), other = w(WHO_KEY[1 - n]);
     let out = head(nw(h, 'ids')) + `<p class="lkb-popnote"><em class="trial-chip">${e(nw(h, 'trial'))}</em> ${e(nw(h, 'idsNote'))}</p>`
       + `<p class="lkb-popnote" id="lkb-ids-ker">${e(nw(h, 'kerNote'))}</p>`   // 2.1.10 Saved NPCs (engine/npc_ids.py people)
       + `<p class="lkb-popnote lkb-idsfind">${e(nw(h, 'idsFind'))} <button type="button" class="lkb-link" id="lkb-ids-site" data-action="openCredit" data-kind="i" data-id="mics">six.mics.dev</button> (${e(nw(h, 'byMic'))})</p>`
+      + howTo(h, 'eyes', 'ed_eyes') + howTo(h, 'ker', 'ed_kerosene')   // 2.1.17 How to: other eyes; a character from Kerosene (PC)
       + `<p class="lkb-popnote">${e(nw(h, 'npcFor', {who}))}</p><textarea id="lkb-ids-text" class="lkb-idstext" rows="5" maxlength="64000" spellcheck="false" placeholder="${e(nw(h, 'idsPaste'))}" aria-label="${e(nw(h, 'idsPaste'))}">${e(X.text)}</textarea>`
       + `<div class="lkb-cardrow"><button type="button" class="btn primary" id="lkb-ids-read" data-action="lkbIdsRead"${X.busy || !X.text.trim() ? ' disabled' : ''}>${h.icon(X.busy ? 'refresh' : 'check')}<span>${e(X.busy ? nw(h, 'idsReading') : nw(h, 'idsRead'))}</span></button></div>`;
     if (X.error && X.n === n) out += `<p class="lkb-msg bad" id="lkb-ids-msg" role="alert">${e(X.error)}</p>`;
@@ -674,10 +723,20 @@
       out += `<div class="lkb-ids-match" id="lkb-ids-match"><p>${e(m.same ? nw(h, 'match', {name:m.name}) : nw(h, 'near', {name:m.name, p:Math.round(m.share * 100)}))}</p>`
         + (l ? `<button type="button" class="lkb-btn" id="lkb-ids-card" data-action="lkbIdsCard"${off ? ' disabled' : ''}>${facePic(h, n, l)}<span>${e(nw(h, 'useCard', {name:m.name}))}</span></button>` : '') + `</div>`;
     }
+    const E = R.eyes, eyes = Array.isArray(E?.choices) ? E.choices.filter(c=>c && HEX8.test(String(c.kit))) : [];
+    if (eyes.length) {   // 2.1.17 Eyes (Trial): their own eyes, or another character's (the engine's choices, blue first); a pick reads the list again
+      const now = E.now && E.now !== E.own ? E.now : '', label = c => c.blue ? nw(h, c.ps5 ? 'eyesBlue' : 'eyesBlueLike') : nw(h, 'eyesOf', {name:String(c.name || '').slice(0, 40)});
+      const chip = (kit, text, more = '') => `<button type="button" class="lkb-btn small${kit === now ? ' on' : ''}" data-action="lkbIdsEyes" data-kit="${e(kit)}" aria-pressed="${kit === now}"${X.busy ? ' disabled' : ''}><span>${e(text)}</span>${more}</button>`;
+      out += `<div class="lkb-ids-eyes" id="lkb-ids-eyes"><h4>${e(nw(h, 'r_eyes'))} <em class="trial-chip">${e(nw(h, 'trial'))}</em></h4><div class="lkb-cardrow lkb-ids-eyechips" role="group" aria-label="${e(nw(h, 'r_eyes'))}">`
+        + chip('', E.own ? nw(h, 'eyesOwn') : nw(h, 'eyesMine', {who}))   // (a list without an eye kit gets Lucia's or Jason's own: npc_ids.custom)
+        + eyes.map(c=>chip(c.kit, label(c), c.blue && c.ps5 ? ` <small>${e(nw(h, 'eyesSeen'))}</small>` : '')).join('')
+        + `</div><p class="lkb-popnote" id="lkb-ids-eyesline">${e(nw(h, 'eyesLine'))}</p></div>`;
+    }
     if (probs.length) out += `<ul class="lkb-warnlist" id="lkb-ids-probs">${probs.map(c=>`<li>${e(nw(h, 'p_' + c, {who}))}</li>`).join('')}</ul>`;
     else if (!m?.same) out += `<div class="lkb-ids-npc"><label class="lkb-idsname"><span>${e(nw(h, 'npcName'))}</span><input id="lkb-ids-name" maxlength="40" autocomplete="off" value="${e(X.name)}" placeholder="${e(nw(h, 'npcDefault'))}"></label>`
       + `<button type="button" class="btn primary" id="lkb-ids-npc" data-action="lkbIdsNpc"${off ? ' disabled' : ''}>${h.icon('user')}<span>${e(nw(h, 'useNpc'))}</span></button></div>`;
-    const mark = x => x.used ? nw(h, 'anyUsed', {part:nw(h, 'r_' + x.used)}) + ' · ' + nw(h, 'trial')   // 2.1.4 Use anyway
+    const mark = x => x.picked ? nw(h, 'eyesPicked') + ' · ' + nw(h, 'trial')   // 2.1.17 the eyes picked under Eyes
+      : x.used ? nw(h, 'anyUsed', {part:nw(h, 'r_' + x.used)}) + ' · ' + nw(h, 'trial')   // 2.1.4 Use anyway
       : x.why === 'unknown' && x.never ? nw(h, 'anyNever') + (x.role && NPC_COPY.en['r_' + x.role] ? ' · ' + nw(h, 'r_' + x.role) : '')
       : x.why ? nw(h, 'why_' + x.why, {other}) : x.seen === 'looks' && x.by?.length ? nw(h, 'known', {list:x.by.join(', ') + (x.more ? ` +${x.more}` : '')})
       : x.seen === 'own' ? nw(h, 'own', {who}) : x.seen === 'clothes' ? nw(h, 'wear') : x.seen === 'game' ? nw(h, 'game') : nw(h, 'never');
@@ -709,10 +768,13 @@
   const npcLabel = x => String(x?.name || x?.label || x?.model || ('#' + (x?.n ?? ''))).slice(0, 40);
   async function idsRead(h) {
     const n = S.n, X = S.ids, text = X.text, sel = h.selected(), pick = Number.isInteger(X.pick) ? X.pick : null;
+    if (X.n !== n) X.eyes = null;   // 2.1.17 Eyes: a pick is made for one character's body
+    const eyes = typeof X.eyes === 'string' && HEX8.test(X.eyes) ? X.eyes : null;
     X.busy = true; X.error = ''; X.res = null; X.n = n; paint(h);
     try {
       const any = Object.fromEntries(Object.entries(X.anyway || {}).filter(([k])=>text.toLowerCase().includes(k)).slice(0, 8));   // 2.1.4 Use anyway
-      const r = h.MOCK ? window.SaveDemoNpcIds?.(WHO_KEY[n], text, any, pick) : await h.request('npc_ids', {who:WHO_KEY[n], text, ...(Object.keys(any).length ? {anyway:any} : {}), ...(pick !== null ? {pick} : {})});
+      const r = h.MOCK ? window.SaveDemoNpcIds?.(WHO_KEY[n], text, any, pick, eyes)
+        : await h.request('npc_ids', {who:WHO_KEY[n], text, ...(Object.keys(any).length ? {anyway:any} : {}), ...(pick !== null ? {pick} : {}), ...(eyes ? {eyes} : {})});
       if (S.n !== n || h.selected() !== sel) { X.busy = false; return; }
       if (!r || !Array.isArray(r.pieces)) throw new Error('no answer');
       X.res = r.pieces.length ? r : null; X.error = r.pieces.length ? '' : nw(h, 'idsNone');
@@ -865,9 +927,13 @@
       const sw = r.sw ? `<div class="lkb-swatches" role="group" aria-label="${e(r.name)}">${r.sw.slice(0, 24).map((v, i)=>`<button type="button" class="lkb-sw${v.id === r.id ? ' on' : ''}" data-action="lkbTone" data-id="${e(r.id)}" data-to="${e(v.id)}" aria-pressed="${v.id === r.id}" title="${e(v.tone || w('colour', {k:i + 1, n:r.sw.length}))}" aria-label="${e(v.tone || w('colour', {k:i + 1, n:r.sw.length}))}" style="--sw:${swatch(v)}"${off ? ' disabled' : ''}></button>`).join('')}</div>` : '';
       // 2.1.11 the box named with the look, and what it does as it is now: a body of its own (body kits, a monster: 'body'; Characters'
       // own-body looks: 'own') or a face with hair only ('face'); her or his by the side the look is on
-      const say = !r.dress ? '' : look.dressed ? nw(h, (r.body === 'own' ? 'dressOwn' : r.body === 'face' ? 'dressFace' : 'dressBody') + (n === 0 ? 'She' : 'He')) : nw(h, r.body === 'face' ? 'dressKeepFace' : 'dressKeepBody');
-      const dress = r.dress ? `<label class="lkb-dress"><input type="checkbox" id="lkb-dress" data-action="lkbDress" aria-describedby="lkb-dress-say"${look.dressed ? ' checked' : ''}${off ? ' disabled' : ''}><span>${e(nw(h, r.body === 'own' ? 'dressWithBody' : 'dressWith', {name:r.name}))}</span></label>`
-        + `<small class="lkb-dress-say" id="lkb-dress-say">${e(say)}</small>` : '';
+      const rf = r.dress ? faceFit(h, n) : null, none = noFit(rf), on = look.dressed && !none;   // 2.1.17: none can show: the box stays off
+      const say = !r.dress ? '' : on ? nw(h, (r.body === 'own' ? 'dressOwn' : r.body === 'face' ? 'dressFace' : 'dressBody') + (n === 0 ? 'She' : 'He')) : nw(h, r.body === 'face' ? 'dressKeepFace' : 'dressKeepBody');
+      // 2.1.17 LOOK CLOTHES THAT SHOW: how many of its clothes can show (engine 'fit', or the IDs' 'shows'), and what stays where they can't
+      const m = Number(rf?.of) || 0, k = Math.min(m, Number(rf?.show) || 0);
+      const fit = r.dress && m > 0 ? ' ' + nw(h, k >= m ? 'dressFitAll' : k > 0 ? 'dressFitSome' : 'dressFitNone', {n:k, m, left:m - k}) : '';
+      const dress = r.dress ? `<label class="lkb-dress"><input type="checkbox" id="lkb-dress" data-action="lkbDress" aria-describedby="lkb-dress-say"${on ? ' checked' : ''}${off || none ? ' disabled' : ''}><span>${e(nw(h, r.body === 'own' ? 'dressWithBody' : 'dressWith', {name:r.name}))}</span></label>`
+        + `<small class="lkb-dress-say" id="lkb-dress-say">${e(say + fit)}</small>` : '';
       const same = r.same3d ? `<span class="lkb-tag lkb-same3d">${e(w('sameColours'))}</span>` : '';
       return `<li class="lkb-row"><span class="lkb-rart">${r.pic || art(h, n, {t3:r.t3}, 'hanger')}</span><div class="lkb-rtext"><div class="lkb-rslot">${e(r.slot)}</div><div class="lkb-rname">${e(r.name)}</div>${stepper}${sw}${same}<span class="lkb-tag">${e(r.tag)}</span>${dress}</div>`
         + `<div class="lkb-acts"><button type="button" class="lkb-act lkb-lock${locked ? ' on' : ''}" data-action="lkbLock" data-key="${e(r.lock)}" aria-pressed="${locked}" title="${e(w(locked ? 'unlock' : 'lock'))}" aria-label="${e(nw(h, locked ? 'aLocked' : 'aLock') + ': ' + r.name)}">${h.icon('lock')}<span>${e(nw(h, locked ? 'aLocked' : 'aLock'))}</span></button>`
@@ -1045,8 +1111,8 @@
   // what "Put in my save" will hand on, in words, and what is good to know
   function plan(h, n) {
     const look = S.look[n], out = [], l = lookOf(h, n, look.face);
-    if (l) out.push(w('putFace', {name:l.name}) + (look.dressed && l.clothes ? ` (${w('putDress')})` : ''));
-    if (look.face === 'npc' && look.npc) out.push(nw(h, 'putNpc', {name:look.npc.name || nw(h, 'npcDefault')}) + (look.dressed && look.npc.outfit.length ? ` (${w('putDress')})` : ''));   // 2.1.3
+    if (l) out.push(w('putFace', {name:l.name}) + (look.dressed && l.clothes && !noFit(l.fit) ? ` (${w('putDress')})` : ''));   // (2.1.17: some can show)
+    if (look.face === 'npc' && look.npc) out.push(nw(h, 'putNpc', {name:look.npc.name || nw(h, 'npcDefault')}) + (look.dressed && look.npc.outfit.length && !noFit(npcFit(n, look.npc)) ? ` (${w('putDress')})` : ''));   // 2.1.3
     if (!look.face) {
       if (HAIR_PARTS.some(([slot, , tone])=>look.hair[slot]?.src === 'bb' || (tone && look.hair[tone]))) out.push(w('putHair'));
       const parts = HAIR_PARTS.filter(([slot])=>look.hair[slot]?.src === 'lp').length + look.sets.tattoos.length + look.sets.skin.length;
@@ -1157,8 +1223,9 @@
     // 2. a face, alien or monster: Characters' own pick (a click on its card) and its clothes switch; ours goes when the draft has none
     let bad = '';
     if (npc) {
-      if (!ch.npc(n, {...npc, name:npc.name || nw(h, 'npcDefault'), dressed:!!look.dressed})) bad = w('faceNo');
-      else { P.look = 'npc'; done.push(nw(h, 'putNpc', {name:npc.name || nw(h, 'npcDefault')}) + (look.dressed && npc.outfit.length ? ` (${w('putDress')})` : '')); }
+      // (2.1.17, review of 69080f3: none of its clothes can show, as the IDs' reading says: no clothes, so Characters says so too)
+      if (!ch.npc(n, {...npc, name:npc.name || nw(h, 'npcDefault'), dressed:!!look.dressed && !noFit(npcFit(n, npc))})) bad = w('faceNo');
+      else { P.look = 'npc'; done.push(nw(h, 'putNpc', {name:npc.name || nw(h, 'npcDefault')}) + (look.dressed && npc.outfit.length && !noFit(npcFit(n, npc)) ? ` (${w('putDress')})` : '')); }
     } else if (look.face) {
       if (ch.pick(n) === 'npc') ch.npc(n, null);
       // 2.1.11 its switches first, as the draft has them (so a look the save has in other clothes can still be picked): a body of its
@@ -1170,7 +1237,7 @@
       if (ch.pick(n) !== look.face) bad = w('faceNo');
       else {
         P.look = look.face;
-        done.push(w('putFace', {name:l?.name || look.face}) + (look.dressed && l?.clothes ? ` (${w('putDress')})` : ''));
+        done.push(w('putFace', {name:l?.name || look.face}) + (look.dressed && l?.clothes && !noFit(l?.fit) ? ` (${w('putDress')})` : ''));
       }
     } else if (ch && P.look && ch.pick(n) === P.look) { if (P.look === 'npc') ch.npc(n, null); else tap(P.look); P.look = ''; }
     // 3. without a face: the barber's hair (only the kinds this page set: a pick of the Hair editor stays) and the parts of others
@@ -1240,6 +1307,12 @@
       case 'lkbIds': S.pop = 'ids'; redraw(); return true;   // 2.1.3 Build from IDs
       case 'lkbIdsRead': if (!S.ids.busy && S.ids.text.trim()) void idsRead(h); return true;
       case 'lkbIdsPick': if (!S.ids.busy && S.ids.text.trim()) { S.ids.pick = Math.max(0, parseInt(el.dataset.i, 10) || 0); void idsRead(h); } return true;   // 2.1.10 Saved NPCs
+      case 'lkbIdsEyes': { const k = String(d.kit || '');   // 2.1.17 Eyes (Trial): their own eyes ('') or one of the engine's choices; the list is read again with it
+        if (!S.ids.busy && S.ids.text.trim() && S.ids.n === n && (!k || (S.ids.res?.eyes?.choices || []).some(c=>c?.kit === k))) { S.ids.eyes = k || null; void idsRead(h); }
+        return true; }
+      case 'lkbHowTo': { const id = String(d.id || ''), x = el?.closest?.('details');   // 2.1.17 a How to opened or closed (its summary): kept for the
+        if (id === 'eyes' || id === 'ker') { S.ids.how = {...(S.ids.how || {}), [id]:x ? !x.open : !S.ids.how?.[id]}; if (!x) redraw(); }   // next drawing;
+        return true; }   // the browser opens or closes it itself after this click (nothing drawn here, so the keyboard stays on it)
       case 'lkbIdsAnyway': {   // 2.1.4 Use anyway (Trial): the part picked for a never-seen ID, after the warning; the engine reads it again
         const id = String(d.id || ''), x = (S.ids.res?.pieces || []).find(y=>y.id === id), part = h.find('#lkb-any-' + id)?.value || '';
         if (!x || S.ids.busy || h.blocked() || S.ids.n !== n || !(x.anyway || []).includes(part)) { if (x && !part) { S.ids.error = nw(h, 'anyFirst'); S.ids.n = n; paint(h); } return true; }
@@ -1276,10 +1349,11 @@
           l.ink = {add:(v.ink?.add || []).filter(x=>HEX8.test(x)), off:(v.ink?.off || []).filter(x=>HEX8.test(x))}; l.wear = (v.wear || []).filter(ok).slice(0, MAX_LOOK); });
         S.pop = ''; redraw(); return true; }
       case 'lkbIdsCard': { const m = S.ids.res?.match, l = m && S.ids.n === n ? lookOf(h, n, m.id) : null; if (!l) return true;   // 2.1.3 the list is a card's
-        step(x=>{ faceOn(x, l.id); x.dressed = !!m.clothes && !!l.clothes; }); S.pop = ''; cam('full'); redraw(); return true; }
+        step(x=>{ faceOn(x, l.id); x.dressed = !!m.clothes && !!l.clothes && !noFit(l.fit); }); S.pop = ''; cam('full'); redraw(); return true; }   // (2.1.17: none can show: off)
       case 'lkbIdsNpc': { const R = S.ids.res, names = Object.fromEntries((R?.pieces || []).filter(x=>x.ok && x.cat === 'clothes' && x.name).map(x=>[x.id, ADULT.test(x.name) ? nw(h, 'r_garment') : x.name]));
         const v = R && S.ids.n === n && !(R.problems || []).length ? cleanNpc({...R.npc, names, name:S.ids.name.trim() || nw(h, 'npcDefault')}) : null; if (!v) return true;
-        step(x=>{ faceOn(x, 'npc'); x.npc = v; x.dressed = v.outfit.length > 0; }); npcKeep(n, v, v.outfit.length > 0);
+        const dz = v.outfit.length > 0 && !noFit(npcFit(n, v));   // (2.1.17: with its clothes only where some of them can show)
+        step(x=>{ faceOn(x, 'npc'); x.npc = v; x.dressed = dz; }); npcKeep(n, v, dz);
         S.pop = ''; S.msg = {n, kind:'ok', text:nw(h, 'npcSaved')}; cam('full'); redraw(); return true; }
       case 'lkbNpcUse': { const x = npcs().find(y=>String(y.at) === String(d.at) && y.who === n); if (!x) return true;
         step(l=>{ faceOn(l, 'npc'); l.npc = JSON.parse(JSON.stringify(x.npc)); l.dressed = !!x.dressed; }); S.pop = ''; cam('full'); redraw(); return true; }
@@ -1330,7 +1404,7 @@
   function input(el, h) {
     if (el?.id === 'lkb-q') { S.q = String(el.value || '').slice(0, 60); S.more = 0; paint(h); return true; }
     if (el?.id === 'lkb-lookno') { S.lookNo = String(el.value || '').replace(/\D/g, '').slice(0, 5); return true; }
-    if (el?.id === 'lkb-ids-text') { const had = !!S.ids.text.trim(); S.ids.text = String(el.value || '').slice(0, 64000); S.ids.pick = null; S.ids.autoName = true; if (had !== !!S.ids.text.trim()) paint(h); return true; }   // 2.1.10: a whole Kerosene file; a new paste: the name follows its person   // 2.1.3
+    if (el?.id === 'lkb-ids-text') { const had = !!S.ids.text.trim(); S.ids.text = String(el.value || '').slice(0, 64000); S.ids.pick = null; S.ids.eyes = null; S.ids.autoName = true; if (had !== !!S.ids.text.trim()) paint(h); return true; }   // 2.1.10: a whole Kerosene file; a new paste: the name follows its person, their own eyes again (2.1.17)   // 2.1.3
     if (el?.id === 'lkb-ids-name') { S.ids.name = String(el.value || '').slice(0, 40); S.ids.autoName = false; return true; }
     if (el?.id === 'lkb-npc-code') { S.npcCode = String(el.value || '').slice(0, 4000); return true; }
     return false;

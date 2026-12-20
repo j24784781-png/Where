@@ -2298,12 +2298,29 @@
   const skippedLine = s => Array.isArray(s.skipped) && s.skipped.length ? `<p class="muted small cars-skipped" role="note">${icon('info')}<span>${esc(tv('carsSkipped',{names:s.skipped.slice(0, 40).map(String).join(', ')}))}</span></p>` : '';
   // 2.1.11: NPC clothes taken out of the wardrobe to make room for new ones (slot.madeRoom, engine/npcwear.py ROOM)
   const roomLine = s => Array.isArray(s.madeRoom) && s.madeRoom.length ? `<p class="muted small cars-skipped" role="note">${icon('info')}<span>${esc(tv('nwMadeRoom',{piece:s.madeRoom.slice(0, 20).map(String).join(', ')}))}</span></p>` : '';
+  // 2.1.17: a Character Swap look put on with its clothes (slot.lookFit, engine/characters.py LOOK CLOTHES THAT SHOW): which pieces went
+  // on with their drawing data, which were left out, or why none went on (the look did). Review of 69080f3: every refusal the NPC clothes
+  // check can give there in plain words (nwFitWhy with the code only for one not known here), and the piece it named ('piece')
+  const FIT_WHY = {not_worn:'nwNotWorn', saved_differs:'nwDiffers', no_cache_room:'nwWhyRoom', layout:'nwCantRead', items_limit:'nwWhyItems',
+    cache_conflict:'nwWhyCache', row_conflict:'nwWhyRow', too_many:'nwWhyMany', verify_failed:'nwWhyCheck'};
+  const fitLine = s => (Array.isArray(s.lookFit) ? s.lookFit : []).slice(0, 2).map(f=>{
+    const who = String(f?.who || ''), name = String(f?.name || ''), piece = String(f?.piece || '').slice(0, 80), list = v => (Array.isArray(v) ? v : []).slice(0, 24).map(String), on = list(f?.on), out = list(f?.out), why = String(f?.why || '');
+    const head = why ? tv(piece ? 'nwFitNoPiece' : 'nwFitNo', {who, name, piece, why:FIT_WHY[why] ? tv(FIT_WHY[why], {who}) : tv('nwFitWhy', {code:why})})
+      : on.length ? tv('nwFitOn', {who, name, n:on.length, m:on.length + out.length, pieces:on.join(', ')}) : '';
+    const tail = out.length ? tv('nwFitOut', {who, pieces:out.join(', ')}) : '';
+    // 2.1.17 CACHE ROOM (the owner, 2026-12-20: "Just fix it"): no room for their drawing data: what to do, in numbered steps with
+    // the page's own button names (NPC clothes can make room: "Free this place")
+    const how = why === 'no_cache_room' ? `<ol class="look-fit-how">${['nwFitRoom1', 'nwFitRoom2', 'nwFitRoom3'].map(k=>`<li>${esc(t(k))}</li>`).join('')}</ol>` : '';
+    const text = esc([head, tail].filter(Boolean).join(' '));
+    return !head && !tail ? '' : how ? `<div class="muted small cars-skipped look-fit" role="note">${icon('info')}<div class="look-fit-text"><span>${text}</span>${how}</div></div>`
+      : `<p class="muted small cars-skipped look-fit" role="note">${icon('info')}<span>${text}</span></p>`;
+  }).join('');
   function preparedList() {
     const mods = (state.slots || []).filter(s=>s.modified);
     if (!mods.length || !state.readyToUpload) return '';
     const row = s=>{ const L = saveLabel(s.file), n = (s.changes || []).length, sw = s.swappedFrom;
       const swapTo = sw ? `<p class="swap-upload">${icon('refresh')}<span>Replaced by <b>“${esc(sw.subtitle || slotLabel(sw.file))}”</b> from ${esc(sw.user || 'another user')}</span></p>` : '';
-      return `<li><span>${icon('save')}<b>${esc(L.name || s.subtitle || slotLabel(s.file))}</b><small>${esc(L.name ? (s.subtitle || slotLabel(s.file)) : slotLabel(s.file))}</small></span><span class="mono">${sw ? 'Swapped' : n ? `${money(n)} ${n === 1 ? 'change' : 'changes'}` : 'Changed'}</span>${swapTo}${wearDone(s)}${skippedLine(s)}${roomLine(s)}${TK?.stayed(s) || ''}</li>`; };
+      return `<li><span>${icon('save')}<b>${esc(L.name || s.subtitle || slotLabel(s.file))}</b><small>${esc(L.name ? (s.subtitle || slotLabel(s.file)) : slotLabel(s.file))}</small></span><span class="mono">${sw ? 'Swapped' : n ? `${money(n)} ${n === 1 ? 'change' : 'changes'}` : 'Changed'}</span>${swapTo}${wearDone(s)}${skippedLine(s)}${roomLine(s)}${fitLine(s)}${TK?.stayed(s) || ''}</li>`; };
     return `<div class="prepared-saves"><div class="ps-head"><strong>${mods.length === 1 ? '1 save goes up' : `${money(mods.length)} saves go up together`}</strong>${button('+ Change another save too','editAgain','small-btn ghost',blocked(),`title="${esc(`Another save of ${state.user?.name || 'this user'} goes up in the same upload, no new pairing`)}"`)}</div><ul>${mods.map(row).join('')}</ul>${syncTip()}</div>`;
   }
   // The step shown as current: Switch account belongs to Download, Back to edit to Edit save.

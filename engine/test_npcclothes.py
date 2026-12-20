@@ -15,8 +15,9 @@ PART B, real saves (testdata and the editor's own downloads in this home folder)
   character as it was; the same again changes nothing; the way back gives the save back byte for byte; read() finds each piece
   on; the Outfit editor, the Characters page and Save Doctor read it as before (Save Doctor: nothing new). Then every piece
   alone on one save of its character (written, read back, again, the way back).
-PART C: a record the game itself wrote in its own part of the cache (0..11) stays there ('kept'); Lucia's longer caches;
-  the item cap.
+PART C: a record the game itself wrote in its own part of the cache (0..11) stays there ('kept'); Lucia's longer caches (2.1.17
+  PAST ENTRY 22: without an empty entry 12..21 the records go after the last one, up to 45 entries; at 45 no_cache_room); the
+  item cap.
 
 Run: python -I -B -X utf8 engine/test_npcclothes.py   (VIce's files for the generator check: env NPCCLOTHES_VICE, a folder)"""
 import glob
@@ -136,7 +137,15 @@ check(all(all(len(r) == 9 for r in rows) and all(a[0] < b[0] for a, b in zip(row
           for k in diff for rows in lists(W[k])) and not any(r[0] == 0xe0622b84 for k in diff for rows in lists(recs[k]) for r in rows),
       "A: ... each mended list in the game's form (layers rising, 8 words) with a row of the legs skin (e0622b84), which VIce's had in none")
 niko = {CL._kitid(e): e for e in CL.NK_SPLIT}
-check(all(recs[p['kit']] == CL.ALL_CACHE[p['kit']] for p in D2.PIECES if p['src'] == 'sg')
+# 2.1.16: Save Garage's records are 1.64.0's (charlooks.ALL_CACHE), or, for a piece 1.64.0 has none of, the entry his 1.66.0 built
+# (engine/sgx166/charlookscache.py: the NPC chains players reported not showing); never another text
+from sgx166 import charlookscache as C166
+SG = {**{k: r.encode('ascii') for k, r in C166.entries().items()}, **CL.ALL_CACHE}
+NEW166 = {p['kit'] for p in D2.PIECES if p['src'] == 'sg' and p['kit'] not in CL.ALL_CACHE}
+check(NEW166 == {'10591fb9', '9a02f875', '9f6df893', 'a1f5ca2e', 'd59862c3', 'f3b237ff', 'feaf853e'}
+      and all(C166.entries()[k] == CL.CC.entries()[k] for k in CL.CC.entries()),
+      "A: 2.1.16: the 7 NPC chains of Save Garage 1.66.0 are the pieces whose record 1.64.0 lacks; his other built entries are 1.64.0's", sorted(NEW166))
+check(all(recs[p['kit']] == SG[p['kit']] for p in D2.PIECES if p['src'] == 'sg')
       and all(recs[p['kit']] == niko[p['kit']] for p in D2.PIECES if p['src'] == 'niko')
       and recs['958612ae'] == CL.ALL_CACHE['958612ae'],
       "A: Save Garage's records and the Niko recipe's are theirs byte for byte; Kodak's chain is the same text in VIce's and Save Garage's")
@@ -296,11 +305,11 @@ def legs_check(tag, b, out, log, wants):
     return {k: new[k][N.PA.K_KITS] for k in keys if k in new}
 
 
-def full_check(tag, b, wants, deep=False):
-    """apply + every promise of PART B; True when written, else the refusal's code."""
+def full_check(tag, b, wants, deep=False, items_max=N.ITEMS_MAX):
+    """apply + every promise of PART B; True when written, else the refusal's code. items_max: None for the owner build (no cap)."""
     rd = {x['inv']: x for x in N.read(b)}
     try:
-        out, log = N.apply(b, wants)                # the users' item cap (5832): past it Save Doctor would say more (C: the cap)
+        out, log = N.apply(b, wants, items_max=items_max)   # the users' item cap (5832): past it Save Doctor would say more (C: the cap)
     except N.NpcWearError as e:
         return e.code
     e1, s1, ia, ii = parts(b)
@@ -334,15 +343,20 @@ def full_check(tag, b, wants, deep=False):
         c1, c2 = a1['cache'][1], a2['cache'][1]
         changed = [i for i in range(len(c1)) if c1[i] != c2[i]]
         by_at = {p['at']: p for x in log if x['inv'] == n for p in x['pieces']}
-        check(len(c1) == len(c2) and c1[22] == c2[22] and all(
+        past = list(range(len(c1), len(c2)))                  # 2.1.17 PAST ENTRY 22: new entries after the last one
+        check(len(c1) <= len(c2) <= max(len(c1), N.CACHE_MAX) and c1[22] == c2[22] and all(
                   12 <= i < 22 and i in by_at and CL._kitid(c2[i]) == by_at[i]['kit']
                   and ((c1[i] == N.BLANK and by_at[i]['record'] == 'new')
                        or (all(c1[j] != N.BLANK or j in changed for j in range(12, 22)) and by_at[i]['record'] == 'reused'
                            and by_at[i].get('over') == CL._kitid(c1[i]) and CL._kitid(c1[i]) in N.PIECES
                            and CL._kitid(c1[i]) not in {k for k, _ in mine}))
-                  for i in changed),
+                  for i in changed)
+              and all(i in by_at and by_at[i]['record'] == 'new' and c2[i] == W[by_at[i]['kit']] for i in past)
+              and [by_at[i]['kit'] for i in past] == [k for k, _ in mine if any(by_at[i]['kit'] == k for i in past)]
+              and (not past or N.BLANK not in c2[12:22]),
               "%s: %s's cache: only empty entries 12..21 taken (2.1.11: with none left, a record of another piece of ours "
-              "that nothing uses, 'reused', at the entry the log names)" % (tag, who), changed)
+              "that nothing uses, 'reused'; 2.1.17: with neither left, new entries after the last one in the asked order: at the "
+              "entry the log names)" % (tag, who), (changed, past))
         check(all([e for e in c2 if CL._kitid(e) == k] == [W[k]] for k, _ in mine), '%s: %s: each piece has exactly one drawing record, ours (written()) byte for byte' % (tag, who))
         r1 = NO._closet(M._invs(s1[ii])[n], n)['rows']
         r2 = NO._closet(M._invs(s2[ii])[n], n)['rows']
@@ -490,19 +504,23 @@ if kept:
           "C: the game's own record of %s in entry %d stays there; nothing of the cache is written" % (k, i))
 else:
     print('C: no save here holds a record of an NPC piece in the game\'s own part, not worn: not tried')
-# Lucia's longer caches (27, 35, 45 entries in some saves, all written by look tools with no empty entry 12..21 left): never
-# an entry past 21; with room the pieces go on, without it no_cache_room and nothing written
+# Lucia's longer caches (27, 35, 45 entries in some saves, all written by look tools with no empty entry 12..21 left): with room
+# in 12..21 only those empty entries are taken; 2.1.17 PAST ENTRY 22 (until 2.1.16: no_cache_room): without it the records go after
+# the last entry, up to 45 entries in all; at 45 no_cache_room and nothing written
 lng = [(h, b) for h, b in saves if len(CL.worn_state(parts(b)[1][parts(b)[2]], 'lucia')['cache'][1]) > 23
        and {x['inv']: x for x in N.read(b)}[0].get('worn')]
 for h, b in lng[:2]:
     r = {x['inv']: x for x in N.read(b)}[0]
+    n_c = len(CL.worn_state(parts(b)[1][parts(b)[2]], 'lucia')['cache'][1])
     inside = {CL._kitid(e) for e in CL.worn_state(parts(b)[1][parts(b)[2]], 'lucia')['cache'][1]}
     w = [{'inv': 0, 'kit': k, 'state': BASE} for k in [p['kit'] for p in D2.PIECES if p['body'] == 'lucia' and p['kit'] not in inside][:2]]
-    if r['free'] >= len(w):
-        check(full_check("C: save %s, Lucia's cache of %d entries" % (h, len(CL.worn_state(parts(b)[1][parts(b)[2]], 'lucia')['cache'][1])), b, w) is True,
-              "C: Lucia's longer cache: only empty entries 12..21 taken")
+    check(r['past'] == max(0, N.CACHE_MAX - n_c), "C: save %s: read() says how many records can still go after Lucia's last entry (%d)" % (h, r['past']))
+    if r['free'] + r['past'] >= len(w):
+        got = full_check("C: save %s, Lucia's cache of %d entries" % (h, n_c), b, w, items_max=None)    # (as the refusal below: the owner build)
+        check(got is True, "C: Lucia's longer cache: empty entries 12..21 first, then new entries after the last one", got)
     else:
-        check(refused(lambda: N.apply(b, w, items_max=None)) == 'no_cache_room', "C: save %s: Lucia's longer cache with no empty entry 12..21: no_cache_room" % h)
+        check(refused(lambda: N.apply(b, w, items_max=None)) == 'no_cache_room', "C: save %s: Lucia's cache of %d entries, no empty entry 12..21: "
+              "no_cache_room" % (h, n_c))
 if not lng:
     print("C: no save here with Lucia's longer cache: not tried")
 # the item cap (the users' builds): a new row past it is refused, nothing written; the owner build (no cap) goes past it

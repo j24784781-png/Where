@@ -11,8 +11,15 @@ or sent, no PS5 is contacted.
      past MAX_PASTE is read; malformed kits, zero kits and odd models are dropped, never fixed; broken or deep JSON and a text with
      no line read as a plain list (as before); a plain list reads as before (no 'people').
   K4 On real saves: Bella's card as a Kerosene line goes in as a look of its own (the Characters writer): every record with a face
-     holds each piece, the outfit worn her clothes; the same again changes nothing; back with the kept copy gives the save back byte
-     for byte. A man's card for Jason the same way on a few saves.
+     holds each piece, the outfit worn her clothes that can show (2.1.17 LOOK CLOTHES THAT SHOW: only those with a drawing record;
+     none of hers, so the log and the Characters page say no clothes); the same again changes nothing; back with the kept copy gives the save back byte
+     for byte. A man's card for Jason the same way on a few saves. 2.1.17 Eyes: the same line with Blue (56fa904d) picked under Eyes:
+     every record with a face and the worn record hold 56fa904d, the render cache its record, her own eye kit and its entry gone, back
+     byte for byte; on a few saves the man's line for Jason with his Blue the same way (the first 3 saves where his own look is on and
+     the dancer went in: counted, not by place, so a save that fails before does not take one; at least one).
+     An error a writer raises where it should refuse is a FAIL of that save, and the other saves still run (test_npc_build.failed).
+  K5 2.1.17 Eyes (Trial) on a saved NPC: the person picked with Blue reads exactly as the plain list of its kits with Blue (the people
+     and the pick stay); a person without a face has no Eyes and a pick changes nothing; Jason's Blue for Lucia is refused.
 Run: python -B engine/test_npc_kerosene.py [--most N]"""
 import hashlib
 import json
@@ -29,6 +36,7 @@ import test_npc_build as TB  # noqa: E402  (its helpers: saves, holds, change, s
 from sgx164 import charlooks as CL  # noqa: E402
 
 check, T0 = TB.check, time.time()
+JASON = []                                                   # K4: the saves Jason's lines were tried on (at most 3)
 
 
 def kits_of(inv, look):
@@ -132,12 +140,31 @@ def k4(path, k):
         check(False, '%s: the dancer from Kerosene goes in' % name, e)
         return
     p = N.custom('lucia', npc)
-    ok, bad = TB.holds(out, 0, {g: [tuple(x) for x in p[g]] for g in CL.GROUPS}, p['outfit'], True)
-    check(ok and log and log[0].get('npc') == p['id'], '%s: every record with a face holds each piece of the line, the outfit worn its clothes' % name, (bad, log))
+    # 2.1.17 LOOK CLOTHES THAT SHOW (engine/characters.py; this branch has both it and 2.1.17 Eyes): a look whose clothes nobody saw
+    # work brings only those with a drawing record (characters._fit), as test_npc_build A and B check it: none of the dancer's (Bella's
+    # 8) has one, so the outfit worn holds those that can show (none), the log and the Characters page say no clothes (until 2.1.16
+    # the outfit worn held all of them, without drawing data)
+    on = C._fit(0, p=p)[0]
+    ok, bad = TB.holds(out, 0, {g: [tuple(x) for x in p[g]] for g in CL.GROUPS}, on, bool(on))
+    check(ok and log and log[0].get('npc') == p['id'] and log[0].get('clothes') is bool(on) and C.read(out)[0]['clothes'] is bool(on),
+          '%s: every record with a face holds each piece of the line, the outfit worn its clothes that can show (2.1.17: %d of %d)'
+          % (name, len(on), len(p['outfit'])), (bad, log))
     check(C.apply(out, [{'inv': 0, 'look': 'npc', 'npc': npc, 'clothes': True, 'own': own}]) == (out, []), '%s: the same again changes nothing' % name)
     back, _ = C.apply(out, [{'inv': 0, 'look': 'own', 'own': own}])
     check(TB.same_file(back, b), '%s: back with the kept copy: the save byte for byte' % name)
-    if k < 3 and C.read(b)[1]['now'] == 'own':
+    # 2.1.17 Eyes: the dancer's line with Blue picked under Eyes, in the place of her own eye kit
+    rb = N.read('lucia', text, pick=1, eyes=N.EYES_BLUE)
+    own_eye = rb.get('eyes', {}).get('own')
+    try:
+        outb, _ = money.patch(b, [TB.change(0, 'npc', npc=dict(rb['npc'], name='Dancer with Blue eyes'), own=own, here=True)], TB.ROWS)
+        okb, badb = TB.eyes_held(outb, 0, N.EYES_BLUE, own_eye)
+        backb, _ = C.apply(outb, [{'inv': 0, 'look': 'own', 'own': own}])
+    except money.SaveError as e:
+        okb, badb, backb = False, e, None
+    check(okb and own_eye and own_eye != N.EYES_BLUE and backb is not None and TB.same_file(backb, b),
+          '%s: the dancer from Kerosene with Blue: 56fa904d in every record with a face, the worn record and the render cache, her eye kit %s and its entry gone; back byte for byte (2.1.17)' % (name, own_eye), badb)
+    if len(JASON) < 3 and C.read(b)[1]['now'] == 'own':       # (the review of 2.1.17: counted; was k < 3, and the first saves failed)
+        JASON.append(name)
         groups = TB.card_kits(1, 'cal_2')[0]
         jl = line(4, 'cs_cal', [kk for g in CL.GROUPS for kk, _ in groups[g]])
         rj = N.read('jason', jl)
@@ -149,19 +176,51 @@ def k4(path, k):
             check(okj and TB.same_file(C.apply(outj, [{'inv': 1, 'look': 'own', 'own': own1}])[0], b), '%s: a man’s line for Jason holds its pieces, and back byte for byte' % name, badj)
         except (C.PlayAsError, N.NpcError) as e:
             check(False, '%s: a man’s line for Jason goes in' % name, e)
+        # 2.1.17 Eyes: the same line with his Blue (a kit of his body with 56fa904d's texture, not tried on a PS5 yet)
+        jb = N.eye_choices('jason')['choices'][0]
+        rjb = N.read('jason', jl, eyes=jb['kit'])
+        own_j = rjb.get('eyes', {}).get('own')
+        try:
+            outjb, _ = C.apply(b, [{'inv': 1, 'look': 'npc', 'npc': dict(rjb['npc'], name='Cal with blue eyes'), 'clothes': False, 'own': own1}])
+            okjb, badjb = TB.eyes_held(outjb, 1, jb['kit'], own_j)
+            backjb = C.apply(outjb, [{'inv': 1, 'look': 'own', 'own': own1}])[0]
+        except (C.PlayAsError, N.NpcError) as e:
+            okjb, badjb, backjb = False, e, None
+        check(jb['blue'] and okjb and own_j and own_j != jb['kit'] and backjb is not None and TB.same_file(backjb, b),
+              '%s: a man’s line for Jason with his Blue %s: in every record with a face, the worn record and the render cache, his eye kit %s and its entry gone; back byte for byte (2.1.17)'
+              % (name, jb['kit'], own_j), badjb)
+
+
+def k5():
+    """2.1.17 Eyes on a saved NPC (module text, K5)."""
+    bella = kits_of(0, 'bella')
+    text = line(1, 'cs_vicki', ['9e2dd625']) + '\n' + line(2, 'a_f_y_joh_dancer_00', bella)
+    r, rb = N.read('lucia', text, pick=1), N.read('lucia', text, pick=1, eyes=N.EYES_BLUE)
+    pl = N.read('lucia', plain(bella), eyes=N.EYES_BLUE)
+    check(r['eyes']['own'] == '9489247f' and rb['eyes'] == pl['eyes'] and rb['eyes']['now'] == N.EYES_BLUE and same_read(rb, pl)
+          and (rb['people'], rb['pick'], rb['src']) == (r['people'], 1, 'kerosene'),
+          'K5 a saved NPC with Blue reads exactly as the plain list of its kits with Blue; the people and the pick stay', rb.get('eyes', {}).get('now'))
+    check(any(x[0] == N.EYES_BLUE for x in rb['npc']['face']) and not any(x[0] == '9489247f' for x in rb['npc']['face']), 'K5 its look has 56fa904d in the place of 9489247f')
+    r0, r0b = N.read('lucia', text), N.read('lucia', text, pick=0, eyes=N.EYES_BLUE)
+    check('eyes' not in r0 and r0b == r0, 'K5 a person without a face has no Eyes, and a pick changes nothing')
+    check(TB.raised(N.read, 'lucia', text, None, 1, N.eye_choices('jason')['choices'][0]['kit']) == 'bad_request' and TB.raised(N.read, 'lucia', text, None, 1, 'nothex') == 'bad_request',
+          'K5 refused: Jason’s Blue for Lucia, a text that is no kit')
 
 
 def main():
     k1()
     k2()
     k3()
+    k5()
     paths = TB.saves(int(sys.argv[sys.argv.index('--most') + 1]) if '--most' in sys.argv else 8)
     print('saves: %d (%.0f s)' % (len(paths), time.time() - T0), flush=True)
     check(len(paths) >= (6 if '--most' not in sys.argv else 1), 'real saves of this PC were found', len(paths))
     for k, p in enumerate(paths):
         sha = hashlib.sha256(Path(p).read_bytes()).hexdigest()
-        k4(p, k)
+        TB.failed(k4, p, k)
         check(hashlib.sha256(Path(p).read_bytes()).hexdigest() == sha, 'the save on disk is as it was')
+    print('Jason’s lines tried on: %s' % (', '.join(JASON) or 'none'), flush=True)
+    check(JASON or '--most' in sys.argv, 'K4 Jason’s lines (and his Blue) were tried on at least one save')
     print('%d passed, %d failed (%.0f s)' % (len(TB.OK), len(TB.BAD), time.time() - T0))
     sys.exit(1 if TB.BAD else 0)
 

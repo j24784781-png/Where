@@ -3198,6 +3198,9 @@ html.phone .swap-src>.swap-pick{padding-bottom:50px}
 /* 0.6.2: cars left out because the save already had them (slot.skipped) */
 .cars-skipped{flex-basis:100%;display:flex;align-items:flex-start;gap:8px;margin:2px 0 0;padding:7px 10px;border-radius:9px;background:rgba(255,196,64,.08);box-shadow:inset 0 0 0 1px rgba(255,196,64,.25);font-size:13px;color:var(--ink-2)}
 .cars-skipped .ico{width:16px;height:16px;flex:none;color:#FFC440;margin-top:1px}
+/* 2.1.17 CACHE ROOM: a look's clothes with no room for their drawing data: the numbered steps under the line (ui/app.js fitLine) */
+.look-fit-text{flex:1 1 auto;min-width:0}
+.look-fit-how{margin:4px 0 0;padding-inline-start:18px;line-height:1.45}
 
 /* 0.6.3: Join our Discord welcome, once per PC (app.js discordWelcome) */
 .dcw-scrim{position:fixed;inset:0;z-index:92;background:radial-gradient(120% 90% at 50% 40%,rgba(40,44,120,.55),rgba(4,6,16,.78));backdrop-filter:blur(7px);animation:wnFade .35s ease both}

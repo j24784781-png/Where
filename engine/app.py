@@ -105,7 +105,7 @@ if community is not None and not MAC:
     community.REMEMBER_FILE = DATA / 'community_login.bin'     # 0.7.7b: the free edition remembers its sign-in (DPAPI)
 # GarlicTransfer（Electron）的用户数据目录
 GT_DIR = Path.home() / 'Library' / 'Application Support' / 'garlic-transfer' if MAC else Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
-VERSION = '2.1.19'
+VERSION = '2.1.20'
 PORT = int(os.environ.get('GSE_PORT', '46606'))
 if LINUX:      # 2026-12-10: where GarlicTransfer (Electron) keeps its data on Linux; the GT_DIR line above is Windows and macOS
     _xdg = os.environ.get('XDG_CONFIG_HOME') or ''     # 2026-12-12: a relative one counts as unset (XDG: it is not valid)
@@ -3039,6 +3039,7 @@ def _patch_one(slot, changes, pol=None, oe=None, pocket=None, completion=None, t
     # 0.6.2 (the owner: "how can I know which car is added"): cars left out because the save already has them (or they were
     # picked twice); the Upload step names them. Each Prepare starts from the save as downloaded, so the list is this one's.
     skipped = [n for x in plog if isinstance(x, dict) and x.get('what') == 'cars_skipped' for n in x.get('cars') or []]
+    fits = [_fit_said(x) for x in plog if isinstance(x, dict) and x.get('what') == 'characters' and x.get('fit')]   # 2.1.17
     for x in plog:                  # 2026-12-11: the clothes that came with a saved outfit, and what was left out of it
         if isinstance(x, dict) and x.get('what') == 'named' and neon_outfits is not None:
             for line in neon_outfits.named_say(x).split('\n'):   # 2026-12-12: a line per outfit let in with Add anyway
@@ -3078,6 +3079,10 @@ def _patch_one(slot, changes, pol=None, oe=None, pocket=None, completion=None, t
             slot['madeRoom'] = nw_room
         else:
             slot.pop('madeRoom', None)
+        if fits:                        # 2.1.17: a look's clothes, which went on and which not; the Upload step names them
+            slot['lookFit'] = fits
+        else:
+            slot.pop('lookFit', None)
     if any(isinstance(c, dict) and SRC_KIND.get(c.get('src')) for c in changes):
         _check_size(slot, data)         # 0.4.0 edits only: an edit with nothing new runs exactly as in 0.3.3
         _log_items(raw, data, changes, pol)
@@ -3857,6 +3862,7 @@ NPCWEAR_SAY = {'layout': "this save's clothes are not laid out as expected",
                'saved_differs': "{who} wears a saved outfit, but another editor changed the clothes worn in this save. "
                                 'In the game, change one piece at a wardrobe, save, download again and try again',
                'no_cache_room': 'the save has no free place left for the drawing data. Pick fewer pieces',
+               'not_free': 'this place can not be freed any more (the save changed). Read the save again',
                'slot_twice': 'two pieces would go in the same place', 'cache_conflict': 'the drawing data of this piece is in a place the game uses',
                'row_conflict': 'the wardrobe has this piece in another place', 'too_many': 'the outfit would hold too many pieces',
                'items_limit': 'the save holds too many items to add more', 'wrong_body': 'that piece is made for the other character',
@@ -3897,8 +3903,31 @@ def _npcwear_apply(data, wants, pol=None):
         for p in x['pieces']:
             if p.get('over'):
                 log('NPC clothes: made room on %s: %s taken out. Put it on here again any time.' % (x['who'].capitalize(), p['overName']))
-    return (out, sum(len(x['pieces']) + (x.get('legs') in ('slim', 'own')) for x in done),
+        for f in x.get('freed') or ():               # 2.1.15 FREE A PLACE: each place freed, in words
+            log('NPC clothes (Trial): place freed on %s: %s %s.' % (x['who'].capitalize(), f['name'], ' and '.join(
+                (['taken off'] if f['off'] else []) + (['taken out of saved outfit %s' % ', '.join(map(str, f['savedIn']))] if f['savedIn'] else []))))
+    return (out, sum(len(x['pieces']) + (x.get('legs') in ('slim', 'own')) + len(x.get('freed') or ()) for x in done),
             [p['overName'] for x in done for p in x['pieces'] if p.get('over')], next((x for x in done if x.get('legs')), None))
+
+
+def _fit_said(x):
+    """2.1.17 LOOK CLOTHES THAT SHOW (engine/characters.py): a look put on with its clothes, which of them went on and which were
+    left out (no drawing data), or why none went on (npcwear's refusal: the look went on without them). Logged; -> what the
+    Upload step names ({'who', 'name', 'on', 'out', 'why': npcwear's code or '', 'piece': the piece that refusal named, or ''
+    (review of 69080f3: the page says which piece and why, in its own words for every code)})."""
+    f, who = x.get('fit') or {}, str(x.get('who') or '').capitalize()
+    on, out, why = [str(n) for _, n in f.get('on') or []], [str(n) for _, n in f.get('out') or []], f.get('why') or ''
+    piece = str(f.get('piece') or '') if why else ''
+    if why:
+        log('Character Swap (Trial): %s as %s: the look went on, their clothes did not: %s%s.' % (
+            who, x.get('name'), NPCWEAR_SAY.get(why, why).replace('{who}', who),
+            ' (%s %s)' % (piece, f['kit'].upper()) if piece and f.get('kit') else ' (%s)' % f['kit'].upper() if f.get('kit') else ''))
+    elif on:
+        log('Character Swap (Trial): %s as %s: %d of their %d clothes pieces went on with their drawing data: %s.' % (
+            who, x.get('name'), len(on), len(on) + len(out), ', '.join(on)))
+    if out:
+        log("Character Swap: left out, no drawing data (%s's own clothes stay there): %s." % (who, ', '.join(out)))
+    return {'who': who, 'name': str(x.get('name') or ''), 'on': on[:24], 'out': out[:24], 'why': why, 'piece': piece[:80]}
 
 
 def _legs_say(x):
@@ -6374,7 +6403,7 @@ def job_backup_restore(backup_id, slot_file):
             Path(slot['base']).unlink(missing_ok=True)
             _use_base(slot, None)
         with LOCK:
-            slot['modified'] = False; slot['changes'] = []; slot.pop('editedAt', None); slot.pop('skipped', None); slot.pop('madeRoom', None); slot.pop('stayed', None)
+            slot['modified'] = False; slot['changes'] = []; slot.pop('editedAt', None); slot.pop('skipped', None); slot.pop('madeRoom', None); slot.pop('lookFit', None); slot.pop('stayed', None)
             STATE['readyToUpload'] = True
         if bridge_note(STATE['session']):           # 2026-12-14: Save Garage sends it as downloaded, and gets ready again
             for end in ('.json', '.dat'):
@@ -7435,7 +7464,7 @@ def job_restore():
         if s['modified']:
             run_tool(['poc.dt_local_saves', 'import', str(sess / 'lib'), str(STATE['entryId']), s['file'], str(sess / 'orig' / s['file'])])
             with LOCK:
-                s['modified'] = False; s['changes'] = []; s.pop('editedAt', None); s.pop('skipped', None); s.pop('madeRoom', None); s.pop('stayed', None)
+                s['modified'] = False; s['changes'] = []; s.pop('editedAt', None); s.pop('skipped', None); s.pop('madeRoom', None); s.pop('lookFit', None); s.pop('stayed', None)
         if s.get('base'):                         # a Save Swap is undone too: the page shows the slot's own save again
             Path(s['base']).unlink(missing_ok=True)
             _use_base(s, None)
@@ -8485,7 +8514,7 @@ def bridge_restore(sess):
         for end in ('.json', '.dat'):
             (sess / 'mod' / (s['file'] + end)).unlink(missing_ok=True)
         with LOCK:
-            s['modified'] = False; s['changes'] = []; s.pop('editedAt', None); s.pop('skipped', None); s.pop('madeRoom', None)
+            s['modified'] = False; s['changes'] = []; s.pop('editedAt', None); s.pop('skipped', None); s.pop('madeRoom', None); s.pop('lookFit', None)
         if s.get('base'):
             Path(s['base']).unlink(missing_ok=True)
             _use_base(s, None)
@@ -9925,20 +9954,21 @@ def characters_looks():
     return _CH_LOOKS
 
 
-def npc_ids_read(who, text, anyway=None, pick=None):
+def npc_ids_read(who, text, anyway=None, pick=None, eyes=None):
     """POST /api/npc_ids (2.1.3 Build from IDs in the Look builder, Trial): a pasted list of piece ids read for Lucia or Jason
     (engine/npc_ids.py: each piece sorted into Face, Hair, Body, Skin, Tattoos, Clothes, what is known of it, whether it can go
     in, the look of the cards it matches). Reads no save and writes nothing; only where the Characters category is on (the look
     is written by its writer, characters.apply, look 'npc'). 2.1.4 Use anyway (Trial): 'anyway' {id: part}, the parts the user
     picked for never-seen pieces, checked again by npc_ids (and once more by its writer). 2.1.10 Saved NPCs: a Kerosene
-    saved_npcs.ini (or some of its lines) or a PS5 menu's NPC dump is read as one person's kits; 'pick' is the person (npc_ids.read)."""
+    saved_npcs.ini (or some of its lines) or a PS5 menu's NPC dump is read as one person's kits; 'pick' is the person (npc_ids.read).
+    2.1.17 Eyes (Trial): 'eyes' is the eye kit picked under Eyes, checked by npc_ids (EYES)."""
     if not money_policy(policy_now()).get('characters'):
         raise Fail('bad_request', 'The Character Swap category is off.')
     import npc_ids
     if who not in ('lucia', 'jason') or not isinstance(text, str) or len(text) > npc_ids.MAX_PASTE:
         raise Fail('bad_request', 'npc_ids')
     try:
-        return npc_ids.read(who, text, anyway, pick)
+        return npc_ids.read(who, text, anyway, pick, eyes)
     except npc_ids.NpcError as e:
         raise Fail('bad_request', e.code)
 
@@ -10518,7 +10548,7 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/characters_looks':  # 2026-12-14 Trial: the looks of the Characters category, asked for once
                 return self._send(200, characters_looks() if money_policy(policy_now()).get('characters') else {'key': '', 'looks': []})
             if path == '/api/npc_ids':           # 2.1.3 Trial: Build from IDs, a pasted list of piece ids read (no save read)
-                return self._send(200, npc_ids_read(body.get('who'), body.get('text'), body.get('anyway'), body.get('pick')))
+                return self._send(200, npc_ids_read(body.get('who'), body.get('text'), body.get('anyway'), body.get('pick'), body.get('eyes')))
             if path == '/api/share_picks':       # 0.8.9 Trial: the ready shared builds
                 return self._send(200, share_picks())
             # ---- 2.1.8 HOOK (Paste a code and Share, Trial): engine/share_route.py, read only
@@ -10746,6 +10776,13 @@ def news_seen():
 # What's new: a popup after each update, once. Owner's rule: every update gets notes here; keep them short and organised,
 # only what users notice (no technical details). Newest version first; the popup shows the versions since the last one seen.
 WHATS_NEW = {
+    '2.1.20': [   # 2026-12-20: f2117-npcfit (look clothes, room for Lucia+Jason, eyes, chains, inventory refusal)
+        ('New', 'Character Swap: “With their clothes” now puts on the pieces that can show; the rest keep your own clothes (Trial).'),
+        ('Improved', 'NPC clothes: much more room for Lucia and Jason, “Free this place” when it is full, and clear numbered steps (Trial).'),
+        ('New', 'NPC clothes: 7 more chains and bracelets (Roxy, Sexyy Red, Bae-Luxe, Boobie Ike, S4S, Kodak) (Trial).'),
+        ('New', 'Build from IDs: pick the eye colour, like Blue (Trial).'),
+        ('Fixed', 'Character Swap: a save whose inventory can’t be read now says so plainly; nothing is changed.'),
+    ],
     '2.1.19': [   # 2026-12-20: swap_out drops an emptied garage's entry (+ Save Doctor fix), Copy all my outfits, bandage names + San4San tattoos
         ('Fixed', 'Replacing or removing a car that was alone in its garage no longer leaves the empty garage listed.'),
         ('New', 'Save Doctor: a Fix for saves where an empty garage is still listed (Lucia’s clothes and looks work again).'),

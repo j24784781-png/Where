@@ -48,6 +48,13 @@ PART 3, the editor, on every save (money.py): the two rows, only where the polic
   gets its own back, and a save of a third game gets neither; the copy of another slot, no copy, a damaged file, a copy sent
   by the page, a folder that cannot be written, a refused Prepare; what the page is told about the copy.
 
+2.1.17 LOOK CLOTHES THAT SHOW (characters.py): a look whose clothes nobody saw work brings only its clothes with a drawing record,
+  the way NPC clothes puts a piece on (engine/npcwear.py): the checks of such a look with its clothes say that now (fit_of: this
+  test's own reading of which can show; the log line names them; the outfit worn holds them, none of the others, her own clothes
+  where none of them goes; their rows at the end of her wardrobe, marked worn, each with its own GUID (review of 69080f3: made from
+  the game and the piece, characters._fit_guid; until then a random one): calm, grown, same_rows
+  and marks_right read them so); a look none of whose clothes can show has no clothes. engine/test_lookfit.py checks the rest.
+
 Run: python -B engine/test_characters.py            (about 5 minutes)
      python -B engine/test_characters.py --all      (also reads every save on this PC: which look does each one have?)"""
 import functools
@@ -86,6 +93,12 @@ def ward_max_only(x, y):
 
 
 from sgx import charlooks as CL0, charlooksdata as CD, guns, items, jsonedit as je  # noqa: E402
+import npcwear as NWEAR  # noqa: E402
+# 2.1.17 LOOK CLOTHES THAT SHOW (characters.py): a look whose clothes nobody saw work brings those with a drawing record, the way NPC
+# clothes puts a piece on (engine/npcwear.py): their rows go at the end of the character's wardrobe, marked worn, each with a new
+# GUID (review of 69080f3: made from the game and the piece, characters._fit_guid). This test reads them on its own: the items of NPC
+# clothes of each body
+NPC_ITEMS = tuple(frozenset(int(k, 16) for k, p in NWEAR.PIECES.items() if p['body'] == w) for w in ('lucia', 'jason'))
 from sgx164 import barber as BB, charlooks as CL, charlookscache as CC, charlooksworn as CW, nikolookdata as NK  # noqa: E402
 
 PASS, FAIL = [], []
@@ -248,8 +261,10 @@ def colours(b, inv):
     return out
 
 
-def calm(b, inv):
-    """inventory(b)[inv] with the item and GUID of the barber colour rows, and the wardrobe's worn marks, as None."""
+def calm(b, inv, cut=0):
+    """inventory(b)[inv] with the item and GUID of the barber colour rows, and the wardrobe's worn marks, as None. 2.1.17: and the
+    GUIDs of the rows of NPC clothes at the end of the wardrobe (npc_tail: a look's clothes add them with random numbers); cut: that
+    many of them out (the ones a look added: grown), with their Items entries."""
     rows, rest, n = inventory(b)[inv]
     main, _ = _cols(b, inv)
     keys = list(main)
@@ -259,7 +274,32 @@ def calm(b, inv):
     w = rest.get(money.K_SUBLISTS[2])
     if isinstance(w, dict) and money.K_FLAG in w:
         w[money.K_FLAG] = None
-    return rows, rest, n
+    tail = npc_tail(b, inv)
+    if isinstance(w, dict) and (tail or cut):
+        for k, v in w.items():
+            col = v if isinstance(v, list) else v.get('$data') if isinstance(v, dict) else None
+            if isinstance(col, list) and len(col) >= tail:
+                if k == money.K_GUID:
+                    col[len(col) - tail:] = [None] * tail
+                del col[len(col) - cut:]
+    return rows, rest, n - cut
+
+
+def npc_tail(b, inv):
+    """2.1.17: how many rows at the end of the character's wardrobe are NPC clothes (this test's own reading)."""
+    _, w = _cols(b, inv)
+    its, n = [x & 0xffffffff for x in w[money.K_ITEM]], 0
+    while n < len(its) and its[-1 - n] in NPC_ITEMS[inv]:
+        n += 1
+    return n
+
+
+def grown(b, out, inv):
+    """2.1.17: how many rows of NPC clothes out's wardrobe has at its end beyond b's (the rows a look's clothes added: their items
+    NPC clothes of this body, every row before them as in b), else 0."""
+    (_, w0), (_, w1) = _cols(b, inv), _cols(out, inv)
+    i0, i1 = [x & 0xffffffff for x in w0[money.K_ITEM]], [x & 0xffffffff for x in w1[money.K_ITEM]]
+    return len(i1) - len(i0) if len(i1) > len(i0) and i1[:len(i0)] == i0 and all(x in NPC_ITEMS[inv] for x in i1[len(i0):]) else 0
 
 
 def worn_now(b, inv):
@@ -273,7 +313,11 @@ def marks_right(b, out, inv):
     _, w0 = _cols(b, inv)
     _, w1 = _cols(out, inv)
     it, sl, f0, f1 = [x & 0xffffffff for x in w0[money.K_ITEM]], [x & 0xffffffff for x in w0[money.K_SLOT]], w0[money.K_FLAG], list(w1[money.K_FLAG])
-    if [x & 0xffffffff for x in w1[money.K_ITEM]] != it or [x & 0xffffffff for x in w1[money.K_SLOT]] != sl:
+    g = grown(b, out, inv)                                           # 2.1.17: rows a look's clothes added at the end: marked worn
+    if g and not all(f1[len(it):]):
+        return False
+    f1 = f1[:len(f1) - g]
+    if [x & 0xffffffff for x in w1[money.K_ITEM]][:len(w1[money.K_ITEM]) - g] != it or [x & 0xffffffff for x in w1[money.K_SLOT]][:len(w1[money.K_SLOT]) - g] != sl:
         return False
     a, z = {int(k, 16) for k in worn_now(b, inv)}, {int(k, 16) for k in worn_now(out, inv)}
     want = list(f0)
@@ -287,6 +331,11 @@ def marks_right(b, out, inv):
                 if s == sl[first] and n != first and want[n] and j not in z:
                     want[n] = False
             want[first] = True
+        elif g and '%08x' % i in NWEAR.PIECES:              # 2.1.17: a piece of NPC clothes with its new row at the end (npcwear): every
+            slot = int(NWEAR.PIECES['%08x' % i]['slot'], 16)  # other row of its slot marked worn is no longer (npcwear's own rule)
+            for n, (j, s) in enumerate(zip(it, sl)):
+                if s == slot and want[n] and j not in z:
+                    want[n] = False
     return f1 == want
 
 
@@ -339,13 +388,31 @@ def no_colour_guids(b):
 def inv_moved(x, y, inv, like=None):
     """y's inventories are x's but for the worn marks, which moved with the outfit worn (marks_right), and the colour rows, which
     have the colours of `like` (a save; default x itself). Used where a check compared whole inventories before 2026-12-16."""
-    return inventory(x)[1 - inv] == inventory(y)[1 - inv] and calm(x, inv) == calm(y, inv) and marks_right(x, y, inv) \
+    return inventory(x)[1 - inv] == inventory(y)[1 - inv] and calm(x, inv) == calm(y, inv, grown(x, y, inv)) and marks_right(x, y, inv) \
         and colours(y, inv) == colours(like if like is not None else x, inv)
 
 
 def same_rows(x, y):
-    """The same bytes, but for the GUID numbers of the barber colour rows (above, 1)."""
-    return x == y or no_colour_guids(x) == no_colour_guids(y)
+    """The same bytes, but for the GUID numbers of the barber colour rows (above, 1). 2.1.17: and of the rows of NPC clothes at the
+    end of each wardrobe (a look's clothes add them, each with a random number)."""
+    return x == y or no_colour_guids(x) == no_colour_guids(y) or no_npc_guids(no_colour_guids(x)) == no_npc_guids(no_colour_guids(y))
+
+
+def no_npc_guids(b):
+    """2.1.17: the save with the GUID of every row of NPC clothes at the end of each character's wardrobe as 0 (same_rows)."""
+    import neon_outfits as NO
+    ents, secs, gaps, head, tail = money._load(b)
+    i = money._sec(ents, money.SEC_INV)
+    t = secs[i]
+    for inv in (0, 1):
+        n = npc_tail(b, inv)
+        if n:
+            s, e = money._list_bounds(t, inv, NO.K_WARD_LIST)
+            a, q = NO._array_span(t, s, e, NO.K_GUID)
+            vals = NO._tokens(t, a, q)
+            t = t[:a] + b','.join(vals[:len(vals) - n] + [b'0'] * n) + t[q:]
+    secs[i] = t
+    return money._rebuild(head, [list(e) for e in ents], secs, gaps, tail)
 
 
 # ---- 2.1.9 BARBER HAIR (characters.py; the owner's PS5, 2026-12-19, BELLA TEST 1-6: a look's own hair kit drew as a bald head with a
@@ -357,9 +424,9 @@ def slot_items(b, inv, kind):
     return ['%08x' % (it & 0xffffffff) for it, sl in zip(main[money.K_ITEM], main[money.K_SLOT]) if sl & 0xffffffff == BB.SLOT[kind]]
 
 
-def barber_rows(b, inv):
-    """calm(b, inv) without the hairstyle rows and with the item and GUID of the beard row as None too."""
-    rows, rest, n = calm(b, inv)
+def barber_rows(b, inv, cut=0):
+    """calm(b, inv) without the hairstyle rows and with the item and GUID of the beard row as None too (2.1.17: cut, as calm)."""
+    rows, rest, n = calm(b, inv, cut)
     main, _ = _cols(b, inv)
     keys, slots = list(main), [sl & 0xffffffff for sl in main[money.K_SLOT]]
     rows = [tuple(None if slots[k] == BB.SLOT['beard'] and keys[c] in (money.K_ITEM, money.K_GUID) else v for c, v in enumerate(r))
@@ -378,7 +445,7 @@ def barber_sections(b, out, inv, look, name, where):
     check(diff <= {money.SEC_INV}, '%s: beside PlayerAppearance only the inventory changes' % name, (where, ['%08x' % x for x in diff]))
     want, had, got = LH.rows(inv, look), colours(b, inv), colours(out, inv)
     beard = slot_items(b, inv, 'beard')
-    check(inventory(b)[1 - inv] == inventory(out)[1 - inv] and barber_rows(b, inv) == barber_rows(out, inv) and marks_right(b, out, inv)
+    check(inventory(b)[1 - inv] == inventory(out)[1 - inv] and barber_rows(b, inv) == barber_rows(out, inv, grown(b, out, inv)) and marks_right(b, out, inv)
           and slot_items(out, inv, 'style') == [bh['style']] and got == {k: want.get(k, v) for k, v in had.items()}
           and (not bh.get('beard') or len(beard) != 1 or slot_items(out, inv, 'beard') == [bh['beard']]),
           '%s: the barber’s rows: its hairstyle, and its colours and beard where the save has those rows; nothing else' % name,
@@ -403,7 +470,7 @@ def other_sections(b, out, inv, look, clothes, name, where):
           (where, colours(b, inv), colours(out, inv)))
     if money.SEC_INV in diff:
         a, z = inventory(b), inventory(out)
-        ca, cz = calm(b, inv), calm(out, inv)
+        ca, cz = calm(b, inv), calm(out, inv, grown(b, out, inv))      # (2.1.17: the rows of NPC clothes a look's clothes added)
         out_ = colours(b, inv).keys() - colours(out, inv).keys()              # 2.1.8: the hair colour's row with it (colours_right)
         slot = list(_cols(b, inv)[0]).index(money.K_SLOT)
         crow = [r for r in ca[0] if r[slot] is not None and int(r[slot]) & 0xffffffff == BB.SLOT['colour']] if out_ else []
@@ -452,6 +519,20 @@ def same_but(b, out, inv, name, where, look=None, clothes=None):
     check(list(r0) == list(r1) and all({k: v for k, v in x.items() if k != PA.K_KITS} == {k: v for k, v in y.items() if k != PA.K_KITS}
                                        for x, y in zip(ent0[PA.K_RECS], ent1[PA.K_RECS])), '%s: the look records are the same ones, only kits differ' % name, where)
     return {k for k in r0 if r0[k] != r1[k]}
+
+
+def fit_of(inv, look):
+    """2.1.17 LOOK CLOTHES THAT SHOW, this test's own reading: ([(kit, state)] of the look's clothes that npcwear has a drawing record
+    for on this body, one a wardrobe slot, at the look's state where that record has it, else base; [(kit, state)] the others)."""
+    who, on, out, slots = C.WHO[inv], [], [], set()
+    for k, st in (tuple(x) for x in C._worn_too(inv, look)):
+        p = NWEAR.PIECES.get(k)
+        if p and p['body'] == who and p['slot'] not in slots:
+            on.append((k, st if st in p['states'] else NWEAR.BASE))
+            slots.add(p['slot'])
+        else:
+            out.append((k, st))
+    return on, out
 
 
 def kits_right(b, out, inv, look, clothes, name, where):
@@ -506,9 +587,20 @@ def kits_right(b, out, inv, look, clothes, name, where):
     drawn = [tuple(x) for x in p.get('worn') or () if x[0] not in bare and x[0] not in hers]        # (2.1.9: not its own hair)
     outfit = [] if p.get('kind') == 'people' else [k for k, _ in p.get('pieces') or p['outfit'] if CL.group_of(who, k) is None]
     if look not in PROVEN and look != 'nicole' and clothes and outfit and not p.get('pieces'):
-        own = [x for x in r1[PA.MAIN] if x[0] not in outfit]
-        check([x for x in r1[PA.MAIN] if x not in own] == [(k, CL.BASE) for k in outfit] and all(CL.group_of(who, k) or k in cast or (k, st) in drawn for k, st in own),
-              '%s: the outfit worn is the look’s outfit, every kit at BASE' % name, where)
+        # 2.1.17 LOOK CLOTHES THAT SHOW (until 2.1.16: the look's outfit, every kit at BASE, her own clothes out): the pieces that can
+        # show, each at its state, after her own outfit's kits (the record the Preferred pointer named), minus those of the slots they
+        # take; none of the left-out ones that she did not wear before
+        fit_on, fit_out = fit_of(inv, look)
+        slots = {int(NWEAR.PIECES[k]['slot'], 16) for k, _ in fit_on}
+        _, w0 = _cols(b, inv)
+        slot_of = {i & 0xffffffff: s & 0xffffffff for i, s in zip(w0[money.K_ITEM], w0[money.K_SLOT])}
+        pref = r0.get(int(e0[PA.K_PREF]['$data'], 16)) or r0[PA.MAIN]
+        kept = [x for x in pref if not CL.group_of(who, x[0]) and slot_of.get(int(x[0], 16)) is not None and slot_of[int(x[0], 16)] not in slots
+                and not CL.shop_piercing(x[0])]
+        check(set(fit_on) <= set(r1[PA.MAIN]) and not ({k for k, _ in fit_out} - {k for k, _ in r0[PA.MAIN]} - {k for k, _ in pref}) & {k for k, _ in r1[PA.MAIN]}
+              and all(x in r1[PA.MAIN] for x in kept),
+              '%s: the outfit worn holds the look’s clothes that can show, none of those left out, her own clothes where none of them goes (2.1.17)' % name,
+              (where, fit_on, [x for x in kept if x not in r1[PA.MAIN]]))
     if look not in PROVEN and p.get('src') != 'story':
         # what the older writer did not do, and why its looks did not show: the drawn pieces are in the outfit worn, each with
         # the game's drawing data in the cache where Save Garage has it
@@ -612,9 +704,15 @@ def one_save(job):
         for clothes in (True, False) if lk['clothes'] or not fresh else (False,):
             name = '%s %s' % (look, 'with clothes' if clothes else 'without')
             out, log = C.apply(b, [{'inv': inv, 'look': look, 'clothes': clothes}])
-            on = clothes and lk['clothes'] or lk.get('whole', False)
-            check(len(log) == 1 and log[0] == {'what': 'characters', 'who': C.WHO[inv], 'look': look, 'was': 'own', 'trial': True, 'name': lk['name'], 'clothes': on},
-                  '%s: the log line' % name, (n, log))
+            # 2.1.17 LOOK CLOTHES THAT SHOW: a look whose clothes nobody saw work brings those with a drawing record ('fit', this
+            # test's own count: fit_of); with none of them it has no clothes; npcwear may refuse them on a save ('why'): then neither
+            fit_on, fit_out = fit_of(inv, look) if lk.get('try') and not lk.get('ownBody') else (None, None)
+            said = log[0].get('fit') if log else None
+            on = (clothes and lk['clothes'] or lk.get('whole', False)) and fit_on != [] and not (said or {}).get('why')
+            check(len(log) == 1 and {k: v for k, v in log[0].items() if k != 'fit'} == {'what': 'characters', 'who': C.WHO[inv], 'look': look, 'was': 'own', 'trial': True, 'name': lk['name'], 'clothes': on}
+                  and (said is None) == (not (clothes and fit_on)) and (said is None or [k for k, _ in said['on']] == [k for k, _ in fit_on]
+                                                                         and [k for k, _ in said['out']] == [k for k, _ in fit_out]),
+                  '%s: the log line (2.1.17: with the clothes that went on and those left out)' % name, (n, log))
             changed = same_but(b, out, inv, name, n, look, clothes)
             check(changed <= set(C.FIVE), '%s: only the five known look records change here' % name, (n, ['%08x' % k for k in changed]))
             kits_right(b, out, inv, look, clothes, name, n)
@@ -720,6 +818,10 @@ def readers(b, out, inv, name, where):
     g0, g1 = NO.garments(b, inv), NO.garments(out, inv)
     less = len(inventory(b)[inv][0]) - len(inventory(out)[inv][0])                  # the hairstyle's row (other_sections; 2.1.9: or one more)
     unworn = lambda g: dict(g, rows=[{k: v for k, v in r.items() if k != 'worn'} for r in g.get('rows', [])])     # the worn marks move
+    add = grown(b, out, inv)                     # 2.1.17 LOOK CLOTHES THAT SHOW: the rows of the clothes that can show, at the end, owned
+    if add:
+        g1 = dict(g1, rows=g1['rows'][:len(g1['rows']) - add], owned=g1['owned'] - add, items=g1['items'] - add,
+                  catalogOwned=g0.get('catalogOwned'))
     check(unworn(g1) == unworn(dict(g0, items=g0['items'] - less)) and less in ((-1, 0) if C._barber_of(inv, C.read(out)[inv]['now']) else (0, 1)) and marks_right(b, out, inv),        # (2026-12-16)
           '%s: the wardrobe reads the same, but for the worn marks, which follow the outfit worn' % name, where)
     d0, d1 = SD.scan(b), SD.scan(out)
@@ -785,6 +887,14 @@ def kits_alike(x, y, inv, look=None):
     return {k: sorted(v) for k, v in r0.items()} == {k: sorted(v) for k, v in r1.items()} and all(e0[k] == e1[k] for k in e0 if k != PA.K_RECS) \
         and entry(x, 1 - inv)[1] == entry(y, 1 - inv)[1] and all(p == q for i, p, q in zip(ids, s0, s1) if i not in (PA.SEC, money.SEC_INV)) \
         and inventory(x)[1 - inv] == inventory(y)[1 - inv] and calm(x, inv) == calm(y, inv) and colours(x, inv) == colours(y, inv)
+
+
+def recs_but_worn(x, y, inv, look):
+    """2.1.17: the same kits in every record of the character but the outfit worn (their order aside; the barber's hairstyle's state
+    not compared, as kits_alike)."""
+    style = (C._barber_of(inv, look) or {}).get('style')
+    norm = lambda r: {k: sorted((a, CL.BASE if a == style else st) for a, st in v) for k, v in r.items() if k != PA.MAIN}   # noqa: E731
+    return norm(entry(x, inv)[3]) == norm(entry(y, inv)[3])
 
 
 def by_218(b, inv, look, clothes=False, own=None):
@@ -875,16 +985,27 @@ def older_version(b, copies, whole, n):
         # ... with its clothes, as 1.1.1 did unless told otherwise
         worn = by_older(b, inv, look, True)
         r = C.read(worn)[inv]
-        check((r['now'], r['clothes'], r['again']) == (look, True, True), '%s with clothes: the save says it can be put on again' % name, (n, r))
+        shows = bool(fit_of(inv, look)[0])      # 2.1.17 LOOK CLOTHES THAT SHOW: its clothes read as on only where some can show (Andrea's ring)
+        check((r['now'], r['clothes'], r['again']) == (look, shows, True), '%s with clothes: the save says it can be put on again' % name, (n, r))
         want = C.apply(b, [{'inv': inv, 'look': look}])[0]
         other = {'own': old_copy, 'here': False}
         for what, c, asked in (('no copy', {}, False), ('no copy', {}, True), ('another slot’s copy', other, False), ('another slot’s copy', other, True), ('its own copy', {'own': copies[inv]}, True)):
             now, log = C.apply(worn, [dict({'inv': inv, 'look': look, 'clothes': asked}, **c)])
             r = C.read(now)[inv]
             bh = C._barber_of(inv, look)                     # (2.1.9 BARBER HAIR: the barber's hairstyle row in place of none)
-            check(log and (r['now'], r['clothes'], r['again']) == (look, True, False) and slot_items(now, inv, 'style') == ([bh['style']] if bh else []) and (bh or not style_rows(now, inv)),
-                  '%s with clothes, picked again (%s, clothes %s): repaired, the clothes stay on' % (name, what, asked), (n, r, log))
-            check('own' not in c or kits_alike(now, C.apply(b, [dict({'inv': inv, 'look': look}, **c)])[0], inv, look), '%s with clothes, picked again (%s): every piece as put on now' % (name, what), n)
+            check(log and (r['now'], r['clothes'], r['again']) == (look, shows, False) and slot_items(now, inv, 'style') == ([bh['style']] if bh else []) and (bh or not style_rows(now, inv)),
+                  '%s with clothes, picked again (%s, clothes %s): repaired, the clothes stay on (2.1.17: those that can show)' % (name, what, asked), (n, r, log))
+            direct = C.apply(b, [dict({'inv': inv, 'look': look}, **c)])[0] if 'own' in c else None
+            if 'own' in c and c.get('here') is False and fit_of(inv, look)[1]:
+                # 2.1.17 LOOK CLOTHES THAT SHOW: the clothes of it that cannot show, which an older version put into the outfit worn,
+                # come off only with this save's own copy (characters._old_clothes): another slot's copy does not know her own
+                # clothes, so they stay there; every look record is as put on now
+                gone = {k for k, _ in fit_of(inv, look)[1]} - {k for k, _ in entry(b, inv)[3][PA.MAIN]}
+                check(recs_but_worn(now, direct, inv, look) and gone <= {k for k, _ in entry(now, inv)[3][PA.MAIN]},
+                      '%s with clothes, picked again (%s): every look record as put on now; the clothes of it that cannot show stay in '
+                      'the outfit worn (2.1.17: only this save\'s own copy takes them off)' % (name, what), n)
+            else:
+                check('own' not in c or kits_alike(now, direct, inv, look), '%s with clothes, picked again (%s): every piece as put on now' % (name, what), n)
         check(C.apply(C.apply(worn, [{'inv': inv, 'look': look, 'own': copies[inv]}])[0], [{'inv': inv, 'look': 'own', 'own': copies[inv]}])[0] == whole, '%s with clothes, picked again, then back: the whole save' % name, n)
         # no copy of this save, only what it has of the other parts (own_looks.py keeps that): that comes back
         kept = C.rest(was, inv)
@@ -1634,7 +1755,12 @@ def part3_app(path):
         app._use_base(on, friend, {'user': 'friend', 'subtitle': 'theirs'})
         check(theirs['game'] != her['game'] and kept_for(on) is None, 'a friend’s save in the slot: no copy of the user’s own Lucia is offered for it')
         got = job(on, pick(0, 'andrea'))
-        check(got == ('none', C.apply(b4, [{'inv': 0, 'look': 'andrea'}])[0]) and [c['kind'] for c in made[0][1]] == ['swap', 'characters'], 'the friend’s save gets a look: from the friend’s save')
+        direct = C.apply(b4, [{'inv': 0, 'look': 'andrea'}])[0]
+        # 2.1.17 LOOK CLOTHES THAT SHOW: Andrea's ring, the one of her clothes that can show, goes on with a new wardrobe row. Review of
+        # 69080f3: its GUID is no random number any more but made from the game and the piece (characters._fit_guid), the same with each
+        # write: so the whole save is compared byte for byte again, as before 2.1.17 (until then those GUIDs were set aside here)
+        check(got == ('none', direct) and npc_tail(got[1], 0) == npc_tail(direct, 0)
+              and [c['kind'] for c in made[0][1]] == ['swap', 'characters'], 'the friend’s save gets a look: from the friend’s save')
         check([(x['slot'], x['look']) for x in OL.copies(folder, acct, 0)] == [(one, her), (one, theirs)], 'both Lucias are kept for the slot, the user’s own one as it was')
         app._use_base(on, None)
         kept = kept_for(on)

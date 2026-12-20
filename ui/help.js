@@ -29,6 +29,11 @@
     {id: 'ed_trial', sec: 'edit', see: ['sv_restore']},
     {id: 'ed_refused', sec: 'edit', logs: ['nothing was changed'], see: ['ed_trial']},
     {id: 'ed_back', sec: 'edit', see: ['sv_load']},
+    // 2.1.17: the How to of a look with its clothes and of NPC clothes (the same steps as on their pages)
+    {id: 'ed_lookclothes', sec: 'edit', logs: ['no drawing data', 'their clothes did not'], see: ['ed_npcclothes', 'sv_load']},
+    {id: 'ed_npcclothes', sec: 'edit', logs: ['npc clothes'], see: ['ed_lookclothes', 'sv_load']},
+    {id: 'ed_eyes', sec: 'edit', see: ['ed_kerosene', 'ed_trial', 'sv_load']},   // 2.1.17 the How to of Build from IDs (the same lines there)
+    {id: 'ed_kerosene', sec: 'edit', logs: ['saved_npcs'], see: ['ed_eyes', 'sv_load']},
     {id: 'up_how', sec: 'up', see: ['sv_delete', 'sv_sync', 'order']},
     {id: 'up_zero', sec: 'up', logs: ['nothing to transfer', '0 of '], see: ['ce120064', 'net_private', 'net_ipv6']},
     {id: 'up_old', sec: 'up', see: ['sv_load', 'sv_sync']},

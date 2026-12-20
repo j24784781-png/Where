@@ -256,6 +256,15 @@ button.lkb-card:hover:not(:disabled){box-shadow:inset 0 0 0 2px rgb(var(--lkb-c)
 .lkb-npcadd{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .lkb-npcadd input{flex:1 1 260px}
 .lkb-npcface{background:conic-gradient(from 210deg,rgba(var(--lkb-c),.85),rgba(255,181,71,.75),rgba(var(--lkb-c),.85))}
+/* 2.1.17 Build from IDs: its How to (numbered steps, the words of Help & errors) and the Eyes row (Trial) */
+.lkb-howto{margin:6px 0;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.035);box-shadow:inset 0 0 0 1px rgba(var(--lkb-c),.35)}
+.lkb-howto summary{cursor:pointer;font-weight:800;color:var(--ink,#fff)}
+.lkb-howto summary:focus-visible,.lkb-ids-eyechips .lkb-btn:focus-visible{outline:2px solid rgb(var(--lkb-c));outline-offset:2px}
+.lkb-howto ol{margin:6px 0 2px;padding-left:22px;display:flex;flex-direction:column;gap:4px;line-height:1.45}
+.lkb-ids-eyes{margin:8px 0;padding:8px 12px;border-radius:12px;box-shadow:inset 0 0 0 1px rgba(var(--lkb-c),.45)}
+.lkb-ids-eyes h4{margin-top:2px}
+.lkb-ids-eyechips{justify-content:flex-start}
+.lkb-ids-eyechips small{font-weight:600;opacity:.8}
 @keyframes lkb-in{from{opacity:0;transform:translateY(3px)}}
 @keyframes lkb-fade{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){.lkb *,.lkb-pop{transition:none!important;animation:none!important}.lkb-tile:hover{transform:none}}

@@ -23,12 +23,37 @@ config.json are never opened), READ ONLY: every edit is made in memory, nothing 
      body, a stale change.
   E  Reading texts: the states after a piece ('· base', '· 0x', '.0x', 'state'), decorations and prints after '->' and 'print',
      each id once, the cap on ids.
+  2.1.17 LOOK CLOTHES THAT SHOW (characters.py): a look whose clothes nobody saw work brings only those with a drawing record.
+     None of Bella's 8 has one: with her clothes she is written and read as without them (A, B: the outfit worn holds none of
+     them); engine/test_lookfit.py checks looks and lists whose clothes can show.
+  F  2.1.17 Eyes (Trial; npc_ids EYES: players saw PG Tattoo Artist's eyes blue on a PS5 with Sam Billysgang's eye kit 56fa904d in the
+     place of her own 854153b3). The choices of each character: each has its drawing record, can go in and is made for that body (no
+     look of the other body wears it), no two share a texture, every eye kit of that body has its texture among them, Blue is the
+     texture of 56fa904d (on Lucia 56fa904d itself, seen on a PS5; on Jason a kit of that texture, not tried); no choice is a kit of a
+     look written whole (Niko Bellic's 8ef98587: its texture is offered with another wearer's kit). read(eyes=): the pick in the place
+     of the list's eye kit and nothing else changed; a second eye kit stays out (a never-seen one put in with Use anyway too, with no
+     Use anyway left); a list without one gets it after its head; no face, no Eyes; anything but a choice of that character refused.
+     On every save: Bella's list with 854153b3, then with Blue (Prepare's money.patch): every record with a face and the worn record
+     hold 56fa904d, the render cache its record (its bytes), 854153b3 and its entry gone (with her own eyes: 854153b3 and its entry
+     there); on a few saves: in the render cache only the eye entry differs, in the same place, the same length; Blue picked on the
+     save that holds the list with her own eyes gives the very bytes of Blue at once, and her own eyes again the very bytes of those;
+     the readers read it; the same again changes nothing; back with the kept copy gives the save back byte for byte.
+  G  2.1.17 CLEAN REFUSAL (characters.py _INV_CODES): on the saves among these whose Lucia inventory sgx's reader refuses (the
+     owner's SARC0001 downloads of 2026-12-20: a car Replace/Remove left an entry in her ParentGuids with nothing under it) and on
+     the first other save with such an entry put in (in memory): Bella's list with a shirt that can show (its rows make the look's
+     check read her inventory) is refused, money.patch playas_inventory and characters.apply 'inventory', and so is Bella's card
+     (the Barber's part, until then 'layout'); no error gets out (until then FeatureError items_layout, 2.1.16 too); nothing is
+     written, the save on disk as it was; on the save before the damage the same look goes in. Bella's card in A stays refused
+     on those saves (their inventory can't be read: now 'playas_inventory', in 2.1.16 'playas_layout').
+  An error a writer raises where it should refuse (no refusal: an exception) is a FAIL of that save, and the other saves still run.
 Run: python -B engine/test_npc_build.py     (some minutes)"""
 import glob
 import hashlib
 import os
+import re
 import sys
 import time
+import traceback
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -70,6 +95,9 @@ Tattoos (kit -> decoration preset, tag d9f1087b)
 - 0x2F1B9CE7 -> 0xBCFB1049 heart, dagger and roses with a banner (tintable)
 - 0xCBC16C0C -> 0x7361AAAA full-colour snake'''
 LEFT_OUT = {'83129b21', '2f1b9ce7', 'cbc16c0c', 'a5c67adc'}  # 2.1.3 to 2.1.7 left these out (MIC_LEFT_OUT); 2.1.8 places them by role (MIC_ROLES)
+OLD_EYES = '854153b3'                                        # 2.1.17 F: PG Tattoo Artist's own eye kit (players: blue with 56fa904d instead)
+EYES_TEXT = BELLA_TEXT.replace('0x9489247F', '0x854153B3')   # Bella's list with her eye kit
+NIKO_EYES = '8ef98587'                                       # 2.1.17 F: Niko Bellic's eye kit, a kit of his recipe (a look written whole)
 
 
 def check(ok, name, detail=''):
@@ -132,7 +160,7 @@ def state(b, inv):
 
 def holds(b, inv, groups, outfit, dressed):
     """Every record with a face holds each piece of the groups (with its state); with the clothes, the outfit worn holds them
-    (at the state the look writer gives clothes) and is worn."""
+    (at the state the look writer gives clothes) and is worn. 2.1.17: outfit is the look's clothes that can show (characters._fit)."""
     s = state(b, inv)
     want = {x for g in CL.GROUPS for x in groups[g]}
     bad = [('%08x' % k) for k in s['faces'] if not want <= set(map(tuple, s['kits'][k]))]
@@ -141,6 +169,35 @@ def holds(b, inv, groups, outfit, dressed):
         if not {x for x, _ in outfit} <= worn or PA._hash(s['ent'][PA.K_ACTIVE]) != PA.MAIN:
             bad.append('outfit worn')
     return not bad and bool(s['faces']), bad
+
+
+def eyes_held(b, inv, kit, gone):
+    """2.1.17 F: every record with a face holds the eye kit `kit` (base state) and none `gone`; the worn record wears `kit`, not `gone`;
+    the render cache holds `kit`'s drawing record (CL.ALL_CACHE, its very bytes) and no entry of `gone`. (ok, what is wrong)"""
+    s = state(b, inv)
+    bad = ['%08x' % f for f in s['faces'] if (kit, CL.BASE) not in set(map(tuple, s['kits'][f])) or any(x == gone for x, _ in s['kits'][f])]
+    worn = set(map(tuple, s['kits'].get(PA.MAIN, [])))
+    if (kit, CL.BASE) not in worn or any(x == gone for x, _ in worn):
+        bad.append('worn record')
+    cache = (CL.worn_state(C._section(b), C.WHO[inv])['cache'] or (None, []))[1]
+    if CL.ALL_CACHE[kit] not in cache or any(CL._kitid(e) == gone for e in cache):
+        bad.append('render cache')
+    return not bad and bool(s['faces']), bad
+
+
+def eye_entry(b, inv, kit):
+    """2.1.17 F: (the place of `kit`'s entry in the render cache of the outfit worn or None, the cache's entries)."""
+    cache = list((CL.worn_state(C._section(b), C.WHO[inv])['cache'] or (None, []))[1])
+    at = [CL._kitid(e) for e in cache]
+    return (at.index(kit) if kit in at else None), cache
+
+
+def written(b, inv, npc, own):
+    """2.1.17 F: the save with the look of ids npc written (characters.apply, with her clothes), or why it was refused."""
+    try:
+        return C.apply(b, [{'inv': inv, 'look': 'npc', 'npc': npc, 'clothes': True, 'own': own}])[0]
+    except (C.PlayAsError, money.SaveError, N.NpcError) as e:
+        return 'refused %s' % e
 
 
 def doctor(b):
@@ -186,10 +243,18 @@ def per_save(path, k):
             check(False, '%s: Bella goes in (clothes %s)' % (name, dressed), e)
             continue
         r = C.read(out)[0]
-        check((r['now'], r['clothes'], r['again'], r['fell']) == ('bella', dressed, False, None),
-              '%s: reads as Bella, %s her clothes' % (name, 'with' if dressed else 'without'), r)
-        ok, bad = holds(out, 0, dict(groups, hair=[]) if bh else groups, outfit, dressed)          # (2.1.9: her hair below)
-        check(ok, '%s: every record with a face holds Bella’s pieces%s' % (name, ', the outfit worn her clothes' if dressed else ''), bad)
+        # 2.1.17 LOOK CLOTHES THAT SHOW (characters.py): a look whose clothes nobody saw work brings only those with a drawing record;
+        # none of Bella's 8 has one, so "with her clothes" is no choice for her: she reads (and is written) as without them (until
+        # 2.1.16 her clothes went into the outfit worn without drawing data); the outfit worn holds those that can show: none
+        on = C._fit(0, 'bella')[0]
+        shows = dressed and bool(on)
+        check(not on and (r['now'], r['clothes'], r['again'], r['fell']) == ('bella', shows, False, None),
+              '%s: reads as Bella, %s her clothes (2.1.17: none of hers can show, so never with them)' % (name, 'with' if shows else 'without'), r)
+        ok, bad = holds(out, 0, dict(groups, hair=[]) if bh else groups, on, shows)          # (2.1.9: her hair below)
+        check(ok, '%s: every record with a face holds Bella’s pieces%s' % (name, ', the outfit worn her clothes that can show' if shows else ''), bad)
+        if dressed and k < 6:
+            check(out == money.patch(b, [change(0, 'bella', clothes=False, own=own, here=True)], ROWS)[0],
+                  '%s: Bella with her clothes is byte for byte without them (2.1.17: none of hers can show)' % name)
         if bh:
             s1 = state(out, 0)
             check(all([x for x, _ in s1['kits'][f] if CL.is_style_kit('lucia', x)] == [bh['style']] for f in s1['faces'])
@@ -221,7 +286,8 @@ def per_save(path, k):
         check(False, '%s: the list goes in as a look of its own' % name, e)
         return
     p = N.custom('lucia', npc)
-    ok, bad = holds(out, 0, {g: [tuple(x) for x in p[g]] for g in CL.GROUPS}, p['outfit'], True)
+    on = C._fit(0, p=p)[0]                                   # 2.1.17: only its clothes that can show go on (none of Bella's list)
+    ok, bad = holds(out, 0, {g: [tuple(x) for x in p[g]] for g in CL.GROUPS}, on, bool(on))
     check(ok and log and log[0].get('npc') == p['id'], '%s: the look from ids: every record with a face holds each piece, the outfit worn its clothes' % name, (bad, log))
     check(C.apply(out, [{'inv': 0, 'look': 'npc', 'npc': npc, 'clothes': True, 'own': own}]) == (out, []), '%s: the look from ids again changes nothing' % name)
     if k < 8:
@@ -260,6 +326,40 @@ def per_save(path, k):
             except C.PlayAsError as e:
                 mine, his = 'refused %s' % e, 'x'
             check(mine == his, '%s: the writer for a look of ids = his apply() (%s)' % (name, look))
+    # F. 2.1.17 EYES: Bella's list with PG Tattoo Artist's eye kit 854153b3, and the same list with Blue (56fa904d) picked under Eyes,
+    # put in the editor's own way (Prepare's money.patch, the own look kept first)
+    r0, r1 = N.read('lucia', EYES_TEXT), N.read('lucia', EYES_TEXT, eyes=N.EYES_BLUE)
+    npc1 = dict(r1['npc'], name='Blue eyes')
+    try:
+        out1, log1 = money.patch(b, [change(0, 'npc', npc=npc1, own=own, here=True)], ROWS)
+    except money.SaveError as e:
+        check(False, '%s: the list with Blue goes in (2.1.17)' % name, e)
+        return
+    ok, bad = eyes_held(out1, 0, N.EYES_BLUE, OLD_EYES)
+    check(ok and log1 and log1[0].get('npc') == N.custom('lucia', npc1)['id'],
+          '%s: Blue: every record with a face and the worn record hold 56fa904d, the render cache its record; 854153b3 and its entry gone (2.1.17)' % name, (bad, log1))
+    if k < 6:
+        npc0 = dict(r0['npc'], name='Blue eyes')
+        try:
+            out0, _ = money.patch(b, [change(0, 'npc', npc=npc0, own=own, here=True)], ROWS)
+            ok0, bad0 = eyes_held(out0, 0, OLD_EYES, N.EYES_BLUE)
+        except money.SaveError as e:
+            out0, ok0, bad0 = None, False, e
+        check(ok0, '%s: the same list with her own eyes: 854153b3 and its record there, 56fa904d nowhere (the writer wears the list’s eye kit)' % name, bad0)
+        if out0 is not None:
+            # (the review of 2.1.17) the pick made on a save that holds the list with her own eyes (the page's usual way: their eyes
+            # first, then Blue), and back: the very bytes of each written at once; in the render cache only the eye entry differs
+            i0, c0 = eye_entry(out0, 0, OLD_EYES)
+            i1, c1 = eye_entry(out1, 0, N.EYES_BLUE)
+            check(i0 is not None and i0 == i1 and len(c0) == len(c1) and c0[:i0] + c0[i0 + 1:] == c1[:i1] + c1[i1 + 1:],
+                  '%s: the render cache with Blue and with her own eyes: only the eye entry differs, in the same place, the same length (2.1.17)' % name,
+                  (i0, i1, len(c0), len(c1)))
+            check(written(out0, 0, npc1, own) == out1, '%s: Blue picked on the save that holds the list with her own eyes: the very bytes of Blue written at once (2.1.17)' % name)
+            check(written(out1, 0, npc0, own) == out0, '%s: and her own eyes picked again: the very bytes of her own eyes written at once (2.1.17)' % name)
+        readers(b, out1, 0, name + ' Blue eyes')
+    check(C.apply(out1, [{'inv': 0, 'look': 'npc', 'npc': npc1, 'clothes': True, 'own': own}]) == (out1, []), '%s: Blue again changes nothing' % name)
+    back, _ = C.apply(out1, [{'inv': 0, 'look': 'own', 'own': own}])
+    check(same_file(back, b), '%s: back from Blue with the kept copy: the save byte for byte' % name)
 
 
 # ---- D ----
@@ -344,19 +444,206 @@ def texts():
           'for Jason the list is Lucia’s: her face, hair and clothes are refused as hers, and no look goes in', (j['problems'], {k: jb[k].get('why') for k in ('a392aad2', '9e2dd625', '7ed2fc44')}))
 
 
+# ---- F (the reading; the saves are in per_save) ----
+
+def eyes():
+    bodies = {}
+    for (w, sg), p in CL.PRESETS.items():
+        for kit, _ in p.get('face') or ():
+            if CL.ROLES.get(kit) == 'eyes' and sg != 'own':
+                bodies.setdefault(kit, set()).add(w)
+    blue_tex = N._albedo(N.EYES_BLUE)
+    check(blue_tex and N._albedo(OLD_EYES) and N._albedo(OLD_EYES) != blue_tex and N._albedo('00000000') is None,
+          'F eyes: 56fa904d and 854153b3 have a texture of their own (the Albedo of their base state), no record no texture', blue_tex)
+    recipe = {k for r in CL.RECIPE.values() for k in getattr(r, 'CACHE_KITS', ())}       # the kits of looks written whole (Niko Bellic)
+    check(N.RECIPE_KITS == recipe and NIKO_EYES in recipe and CL.ROLES.get(NIKO_EYES) == 'eyes',
+          'F eyes: the kits of looks written whole are known (Niko Bellic’s eye kit 8ef98587 among them)', sorted(N.RECIPE_KITS))
+    for who in C.WHO:
+        got = N.eye_choices(who)['choices']
+        kits = [c['kit'] for c in got]
+        tex = [N._albedo(c['kit']) for c in got]
+        wrong = [c['kit'] for c in got if c['kit'] not in CL.ALL_CACHE or not N.piece(who, c['kit'])['ok'] or N.piece(who, c['kit'])['role'] != 'eyes'
+                 or bodies.get(c['kit']) != {who} or c['kit'] in C.CD.OWN[who]]
+        check(len(got) >= 5 and not wrong and all(tex) and len(set(tex)) == len(tex) and len(set(kits)) == len(kits),
+              'F eyes %s: %d choices; each has its drawing record, can go in as eyes and is made for this body (only looks of %s wear it); no two share a texture'
+              % (who, len(got), who), wrong)
+        # every eye kit of this body that could go in has its texture among the choices, and each choice counts the kits of its texture
+        mine = [kit for kit, w in bodies.items() if w == {who} and kit in CL.ALL_CACHE and kit not in C.CD.OWN[who] and N.piece(who, kit)['ok']
+                and any(named_ok(who, kit, sg) for (w2, sg), p in CL.PRESETS.items() if w2 == who and any(x == kit for x, _ in p['face']))]
+        per = {}
+        for kit in mine:
+            per.setdefault(N._albedo(kit), []).append(kit)
+        # (the review of 2.1.17: a kit of a look written whole never stands for its texture, so a texture of such kits only is no choice;
+        # this check said set(per) == set(tex) and now says exactly that; no texture of this data is of such kits only)
+        offered = {t for t, ks in per.items() if set(ks) - recipe}
+        check(set(tex) == offered and all(c['n'] == len(per[t]) for c, t in zip(got, tex)) and not any(k in kits for k, w in bodies.items() if w != {who}),
+              'F eyes %s: every eye kit of this body has its texture among the choices (%d kits, %d textures), n is the kits of each texture; no kit of the other body' % (who, len(mine), len(per)))
+        check(not recipe & set(kits), 'F eyes %s: no choice is a kit of a look written whole (its confirmed record is not the one the writer has)' % who, sorted(recipe & set(kits)))
+        if who == 'jason':
+            nt = N._albedo(NIKO_EYES)
+            nc = [c for c, t in zip(got, tex) if t == nt]
+            check(NIKO_EYES in per.get(nt, ()) and len(nc) == 1 and nc[0]['kit'] != NIKO_EYES and nc[0]['name'] != 'Niko Bellic' and nc[0]['n'] == len(per[nt]),
+                  'F eyes jason: the texture of Niko Bellic’s eye kit is offered with another wearer’s kit, named after that wearer (n counts his kit too)', nc)
+        blue = [c for c in got if c['blue']]
+        names = [c['name'] for c in got]
+        check(all(n and not re.search(r'[()<>]', n) for n in names) and got[1:] == sorted(got[1:], key=lambda c: (-c['n'], c['name'].lower(), c['kit'])) if blue else True,
+              'F eyes %s: blue first, then the most kits first; every choice named after a character (no brackets)' % who, names)
+        if who == 'lucia':
+            check(got[0] == {'kit': N.EYES_BLUE, 'name': 'Sam Billysgang', 'blue': True, 'ps5': True, 'n': len(per[blue_tex])} and len(blue) == 1
+                  and all(not c['ps5'] for c in got[1:]) and {'Mandy', 'Vicki', 'Valentina', 'Andrea'} <= set(names),
+                  'F eyes lucia: Blue first is 56fa904d itself, Sam Billysgang’s, seen on a PS5; the other choices are named after the best-known characters (Mandy, Vicki, ...)', got[:3])
+        else:
+            check(len(blue) == 1 and blue[0] is got[0] and not blue[0]['ps5'] and N._albedo(blue[0]['kit']) == blue_tex and blue[0]['kit'] != N.EYES_BLUE
+                  and not any(c['ps5'] for c in got), 'F eyes jason: his Blue is a kit of his body with the texture of 56fa904d, not tried on a PS5 (ps5 False)', blue)
+    # read(eyes=): the pick in the place of the list's eye kit
+    r0, r1 = N.read('lucia', EYES_TEXT), N.read('lucia', EYES_TEXT, eyes=N.EYES_BLUE)
+    at = [x['id'] for x in r0['pieces']].index(OLD_EYES)
+    p1 = r1['pieces'][at]
+    same = [x for i, x in enumerate(r0['pieces']) if i != at] == [x for i, x in enumerate(r1['pieces']) if i != at]
+    check(r0['eyes'] == {'now': OLD_EYES, 'own': OLD_EYES, 'choices': N.eye_choices('lucia')['choices']} and r1['eyes']['now'] == N.EYES_BLUE and r1['eyes']['own'] == OLD_EYES
+          and p1['id'] == N.EYES_BLUE and p1['ok'] and p1['picked'] and p1['was'] == OLD_EYES and p1['role'] == 'eyes' and p1['state'] == CL.BASE and same and not r0['problems'] and not r1['problems'],
+          'F eyes read: Blue in the place of the list’s eye kit 854153b3 ("picked", "was"), every other piece as it was; no problem', (r0.get('eyes', {}).get('now'), p1))
+    fa0, fa1 = r0['npc']['face'], r1['npc']['face']
+    check(len(fa0) == len(fa1) and fa1[fa0.index([OLD_EYES, CL.BASE])] == [N.EYES_BLUE, CL.BASE] and not any(x[0] == OLD_EYES for x in fa1)
+          and all(r0['npc'][g] == r1['npc'][g] for g in ('hair', 'body', 'outfit')) and r1['counts'] == r0['counts'],
+          'F eyes read: the look has 56fa904d at the place of 854153b3 and nothing else changes', fa1)
+    p = N.custom('lucia', dict(r1['npc'], name='Blue eyes'))
+    check([N.EYES_BLUE, CL.BASE] in p['face'] and [N.EYES_BLUE, CL.BASE] in p['worn'] and not any(x[0] == OLD_EYES for g in ('face', 'worn') for x in p[g]),
+          'F eyes: the writer’s look (npc_ids.custom) holds 56fa904d in its face and in what the outfit worn wears, 854153b3 nowhere', p['worn'])
+    check(N.read('lucia', EYES_TEXT, eyes=N.EYES_BLUE) == r1 and N.read('lucia', EYES_TEXT, None, None, None) == r0, 'F eyes read: the same list and pick read the same; no pick is the list as it is')
+    # a second eye kit stays out; a list without one gets the pick after its head
+    two = N.read('lucia', EYES_TEXT + '\nmore eyes 0x9489247F')
+    two1 = N.read('lucia', EYES_TEXT + '\nmore eyes 0x9489247F', eyes=N.EYES_BLUE)
+    x2 = next(x for x in two1['pieces'] if x['id'] == '9489247f')
+    check('two_eyes' in two['problems'] and not two1['problems'] and not x2['ok'] and x2['why'] == 'eyes' and [x[0] for x in two1['npc']['face'] if C._role('lucia', x[0]) == 'eyes'] == [N.EYES_BLUE],
+          'F eyes read: a list with two eye kits: the pick in the place of the first, the second stays out (why eyes), one pair of eyes', (two['problems'], two1['problems'], x2.get('why')))
+    # (the review of 2.1.17) a never-seen ID put in as eyes with Use anyway beside the pick: it stays out as the second eye kit, and offers
+    # no Use anyway any more (it would only stay out again); it is not in the look, nor in its 'anyway'
+    nv, tx = N.piece('lucia', 'deadbeef'), EYES_TEXT + '\nnever seen 0xDEADBEEF'
+    u0, u1 = N.read('lucia', tx, {'deadbeef': 'eyes'}), N.read('lucia', tx, {'deadbeef': 'eyes'}, None, N.EYES_BLUE)
+    xu = next(x for x in u1['pieces'] if x['id'] == 'deadbeef')
+    check(nv.get('never') and 'eyes' in (nv.get('anyway') or ()) and 'two_eyes' in u0['problems'] and not u1['problems'] and not xu['ok'] and xu['why'] == 'eyes'
+          and xu.get('never') and 'anyway' not in xu and 'used' not in xu and 'deadbeef' not in (u1['npc'].get('anyway') or {}) and not any(x[0] == 'deadbeef' for x in u1['npc']['face']),
+          'F eyes read: a never-seen ID put in as eyes (Use anyway) beside the pick stays out (why eyes), with no Use anyway left; not in the look', xu)
+    none = BELLA_TEXT.replace('Eyes 0x9489247F ;', '')
+    n0, n1 = N.read('lucia', none), N.read('lucia', none, eyes=N.EYES_BLUE)
+    ids1 = [x['id'] for x in n1['pieces']]
+    check(n0['eyes']['own'] is None and n0['eyes']['now'] is None and n1['eyes']['now'] == N.EYES_BLUE and ids1[ids1.index('a392aad2') + 1] == N.EYES_BLUE
+          and len(n1['pieces']) == len(n0['pieces']) + 1 and [N.EYES_BLUE, CL.BASE] in n1['npc']['face'],
+          'F eyes read: a list without an eye kit gets the pick right after its head', ids1[:6])
+    # no face (another character's list, or a list of hair only): no Eyes, the pick changes nothing
+    j0, j1 = N.read('jason', BELLA_TEXT), N.read('jason', BELLA_TEXT, eyes=N.eye_choices('jason')['choices'][0]['kit'])
+    h0 = N.read('lucia', '0x9E2DD625', eyes=N.EYES_BLUE)
+    check('eyes' not in j0 and j0 == j1 and 'eyes' not in h0 and not any(x.get('picked') for x in h0['pieces']), 'F eyes read: a list without a face of this character has no Eyes and a pick changes nothing')
+    own_head = next(k for k, r in sorted(C.CD.OWN['lucia'].items()) if r == 'head' and k not in N.CHILD)
+    oh = N.read('lucia', EYES_TEXT.replace('0xA392AAD2', '0x' + own_head.upper()), eyes=N.EYES_BLUE)
+    check('own_head' in oh['problems'] and 'eyes' not in oh and not any(x.get('picked') for x in oh['pieces']), 'F eyes read: her own face: no Eyes ("not yet"), the pick changes nothing')
+    # refused: anything but a choice of this character
+    jb = N.eye_choices('jason')['choices'][0]['kit']
+    for bad, why in ((jb, 'Jason’s Blue for Lucia'), (OLD_EYES, 'an eye kit that is no choice'), ('56FA904D', 'upper case'), ('0x56fa904d', 'with 0x'), (5, 'a number'),
+                     (True, 'a bool'), ('', 'empty'), (['56fa904d'], 'a list'), ('9e2dd625', 'a hairstyle')):
+        check(raised(N.read, 'lucia', EYES_TEXT, None, None, bad) == 'bad_request', 'F eyes refused: %s (bad_request)' % why)
+    check(raised(N.read, 'jason', BELLA_TEXT, None, None, N.EYES_BLUE) == 'bad_request', 'F eyes refused: Lucia’s Blue for Jason (bad_request)')
+    check(raised(N.read, 'jason', BELLA_TEXT, None, None, NIKO_EYES) == 'bad_request', 'F eyes refused: Niko Bellic’s eye kit for Jason, no choice (bad_request)')
+
+
+def failed(fn, path, k):
+    """fn(path, k), the checks of one save. (The review of 2.1.17) an error a writer raises where it should refuse (no refusal: an
+    exception, as FeatureError items_layout on two saves of 2026-12-20) is a FAIL of that save, with where it was raised, and the
+    other saves still run (the run fails all the same)."""
+    try:
+        fn(path, k)
+    except Exception as e:                                   # noqa: BLE001 - every error is a FAIL here, none is passed over
+        check(False, '%s/%s: an error, no refusal: %s %s' % (Path(path).parent.name[-14:], Path(path).name, type(e).__name__, e),
+              ' | '.join(x.strip() for x in traceback.format_exc().replace(str(HERE) + os.sep, '').strip().splitlines()[-7:-1]))
+
+
+def named_ok(who, kit, sg):
+    """F: a look the choices may be named after (our Characters page's, or one not left out by name)."""
+    return (C.WHO.index(who), sg) in C._OURS or not C._NOT.search(CL.PRESETS[(who, sg)].get('name') or '')
+
+
+# ---- G: 2.1.17 CLEAN REFUSAL ----
+
+def lucia_bad(b):
+    """What sgx's inventory reader says of Lucia's inventory: its FeatureError code (guns._view refuses it), or None."""
+    from sgx import featurelib as fl, guns
+    try:
+        ents, secs, *_ = money._load(b)
+        guns._view(guns._inventories(secs[money._sec(ents, money.SEC_INV)])[1][0], 'lucia')
+    except fl.FeatureError as e:
+        return str(e)
+    return None
+
+
+def damaged(b):
+    """b with one entry at the end of Lucia's ParentGuids that no row is under (the GUID of a row of hers that is no parent), as a
+    car Replace/Remove left the owner's SARC0001 downloads of 2026-12-20 (guns._view: inventory_damaged). Made in memory only."""
+    ents, secs, gaps, head, tail = money._load(b)
+    ii = money._sec(ents, money.SEC_INV)
+    v = money._inventory(secs[ii], 0)
+    g = next(x for x in v['guid'] if x not in v['parents'])
+    s2 = list(secs)
+    s2[ii] = money._parent_index(secs[ii], 0, g)[0]
+    return money._rebuild(head, [list(e) for e in ents], s2, gaps, tail)
+
+
+def clean_refusal(paths):
+    """G (2.1.17 CLEAN REFUSAL, engine/characters.py _INV_CODES): on a save whose Lucia inventory sgx's reader refuses (the owner's
+    SARC0001 downloads of 2026-12-20 among these saves, and the first other save with such an entry put in, in memory), a look for
+    Lucia whose clothes can show (Bella's list from IDs with a shirt that has a drawing record: its rows make characters._check_side
+    read her inventory) is refused with 'inventory' (money.patch: playas_inventory, words in 10 languages on the page), and so is
+    Bella's card (the Barber's part: until then 'layout'); nothing is written; until then a FeatureError items_layout got out of
+    characters.apply and money.patch (2.1.16 too). The same look goes in on the save before the damage."""
+    import npcwear as NW
+    shirt = '60fe8202'                                      # Casual shirt, style 7 (Lucia's): a piece with a drawing record
+    rd = N.read('lucia', BELLA_TEXT)
+    npc = dict(rd['npc'], name='Bella with a shirt', outfit=[[shirt, CL.BASE]])
+    real = [(p, Path(p).read_bytes()) for p in paths]
+    bad = [(p, b) for p, b in real if lucia_bad(b)]
+    good = next(((p, b) for p, b in real if not lucia_bad(b)), None)
+    check(NW.PIECES.get(shirt, {}).get('body') == 'lucia' and [tuple(x) for x in C._fit(0, p=N.custom('lucia', npc))[0]] == [(shirt, CL.BASE)] and good is not None,
+          'G: a look for Lucia whose one piece of clothing can show (the shirt), and a save to damage in memory')
+    cases = [('%s/%s' % (Path(p).parent.name[-14:], Path(p).name), b, None, p) for p, b in bad]
+    if good:
+        cases.append(('%s/%s with an empty ParentGuids entry put in' % (Path(good[0]).parent.name[-14:], Path(good[0]).name), damaged(good[1]), good[1], None))
+    if not bad:
+        print('G: no save of this PC among these has an inventory sgx refuses (the owner\'s SARC0001 of 2026-12-20): only the one made here')
+    for name, b, before, path in cases:
+        own = C.own(b, 0)
+        why = lucia_bad(b)
+        got = [raised(money.patch, b, [change(0, 'npc', npc=npc, own=own, here=True)], ROWS),
+               raised(C.apply, b, [{'inv': 0, 'look': 'npc', 'npc': npc, 'clothes': True, 'own': own}], items_max=None),
+               raised(C.apply, b, [{'inv': 0, 'look': 'bella', 'clothes': True, 'own': own}])]
+        check(why in ('inventory_damaged', 'guns_layout') and got == ['playas_inventory', 'inventory', 'inventory']
+              and (path is None or Path(path).read_bytes() == b),
+              '%s: Lucia\'s inventory can\'t be read (%s): a look whose clothes can show and Bella\'s card are refused cleanly (money.patch '
+              'playas_inventory, characters.apply inventory), no error gets out, nothing written (the save on disk as it was; 2.1.17)'
+              % (name, why), got)
+        if before is not None:
+            check(raised(money.patch, before, [change(0, 'npc', npc=npc, own=C.own(before, 0), here=True)], ROWS) == 'none',
+                  '%s: on the save before the damage the same look goes in' % name)
+
+
 def main():
     texts()
+    eyes()
     paths = saves(int(sys.argv[sys.argv.index('--most') + 1]) if '--most' in sys.argv else 20)
     print('saves: %d (%.0f s)' % (len(paths), time.time() - T0), flush=True)
     check(len(paths) >= (15 if '--most' not in sys.argv else 1), 'about 20 real saves of this PC were found', len(paths))
     for k, p in enumerate(paths):
         t = time.time()
         sha = hashlib.sha256(Path(p).read_bytes()).hexdigest()
-        per_save(p, k)
+        failed(per_save, p, k)
         check(hashlib.sha256(Path(p).read_bytes()).hexdigest() == sha, 'the save on disk is as it was')
         print('  %2d %s  %.1f s' % (k + 1, Path(p).name, time.time() - t), flush=True)
     if paths:
         refusals(Path(paths[0]).read_bytes())
+    try:                                                     # 2.1.17 CLEAN REFUSAL
+        clean_refusal(paths)
+    except Exception as e:                                   # noqa: BLE001 - every error is a FAIL here
+        check(False, 'G: the clean refusal could not be checked: %s %s' % (type(e).__name__, e),
+              ' | '.join(x.strip() for x in traceback.format_exc().replace(str(HERE) + os.sep, '').strip().splitlines()[-7:-1]))
     print('%d passed, %d failed (%.0f s)' % (len(OK), len(BAD), time.time() - T0))
     sys.exit(1 if BAD else 0)
 

@@ -13,13 +13,17 @@
 // code card, and sends body(). PICTURES: ctx.pic(n, piece, icon) draws a piece's picture the page's way (picBox: our own
 // picture, piece.pic, when the engine names one; 2.1.11: piece.art, the one ui/npcwear-art.js names (artOf); Save Garage's
 // where the build shows them; else the group's drawn icon). 2.1.11: picks(n), name(kit) and pic(n, hex) for the Create page
-// (its 3D figure wears the picks, its item ID box shows the picture).
+// (its 3D figure wears the picks, its item ID box shows the picture). 2.1.17: the room counts the records that can still go after
+// the last cache entry (read()'s 'past', engine/npcwear.py PAST ENTRY 22, for Lucia and Jason alike: CACHE ROOM); a "How to" box
+// gives the steps (the owner: "we need explanation ... do this, then do this"); FREE A PLACE's list names the places past 22 too,
+// and with no room left numbered steps say what to do (free a place, or take a Character Swap look off, then "Put it on" again).
 window.NpcWearTab = ctx => {
   const {esc, icon, t, tv} = ctx;
   const WHO = ['Lucia', 'Jason'], KEY = ['lucia', 'jason'];
   const GROUP_ICON = {tops:'shirt', jackets:'jacket', bottoms:'trousers', shoes:'shoe', hats:'cap', glasses:'glasses', jewellery:'gem', gloves:'glove', under:'briefs', armour:'shield'};
   const S = {for:'', loading:false, error:'', data:null, who:null, q:'', group:'all', legs:false};
   const pick = [new Map(), new Map()];                       // per character: kit -> state
+  const frees = [new Set(), new Set()];                      // 2.1.15 per character: the kits whose place is freed
   const x = (k, v) => esc(v ? tv(k, v) : t(k));
   const trial = () => `<em class="trial-chip">${esc(t('trialTag'))}</em>`;
 
@@ -41,8 +45,14 @@ window.NpcWearTab = ctx => {
   const needs = n => [...pick[n].keys()].filter(k=>!(save(n)?.on || []).some(o=>o.kit === k && o.record !== 'none')).length;
   // 2.1.11 ROOM: a piece on now gives its place back when a pick of its slot goes on instead and nothing else uses its
   // record (engine read()'s 'frees')
-  const swapped = n => (save(n)?.on || []).filter(o=>o.frees && [...pick[n].keys()].some(k=>k !== o.kit && piece(k)?.slot === piece(o.kit)?.slot)).length;
-  const room = n => (save(n)?.free || 0) - needs(n) + swapped(n);
+  const swapped = n => (save(n)?.on || []).filter(o=>o.frees && [...pick[n].keys()].some(k=>k !== o.kit && piece(k)?.slot === piece(o.kit)?.slot)).map(o=>o.kit);
+  // 2.1.15 FREE A PLACE: each place the user frees (engine read()'s 'places', a row's "Free this place") is one more
+  // 2.1.17 PAST ENTRY 22 (engine/npcwear.py): with the 10 places taken, a record goes after the last cache entry ('past': how many
+  // more can go there, 45 entries in all), so those count as room too
+  const room = n => (save(n)?.free || 0) + (save(n)?.past || 0) - needs(n) + new Set([...swapped(n), ...frees[n]]).size;
+  // the save's places in all (2.1.17 CACHE ROOM): 12..21, the entries past 22 the list names (records put there before), and those
+  // that can still go after the last one
+  const placesOf = n => places() + (save(n)?.places || []).filter(p=>p.at > 22).length + (save(n)?.past || 0);
   // the room for picking p: one more when p goes on in place of a piece on now whose place is then free (ROOM)
   const roomFor = (n, p) => room(n) + (p && ![...pick[n].keys()].some(k=>piece(k)?.slot === p.slot)
     && (save(n)?.on || []).some(o=>o.frees && o.kit !== p.kit && piece(o.kit)?.slot === p.slot) ? 1 : 0);
@@ -79,6 +89,7 @@ window.NpcWearTab = ctx => {
   function put(n, kit, state) {               // one piece per wardrobe slot: a pick for the same slot takes the other one's place
     const p = piece(kit);
     if (!p) return;
+    frees[n].delete(kit);                     // 2.1.15: a piece picked again is not freed
     for (const k of [...pick[n].keys()]) if (piece(k)?.slot === p.slot) pick[n].delete(k);
     if (!onNow(n, kit) || onNow(n, kit).state !== state) pick[n].set(kit, state);
   }
@@ -87,7 +98,7 @@ window.NpcWearTab = ctx => {
     return !first ? t('nwOthers') : more ? tv('nwMore', {who:first, n:more}) : first;
   }
   // why a piece's "Put it on" cannot be pressed now ('' when it can)
-  const stopWhy = (n, on, now, p) => ctx.blocked() ? t('nwBusy') : why(n) || (!on && !now && roomFor(n, p) < 1 ? tv('nwNoRoom', {who:WHO[n], m:places()}) : '');
+  const stopWhy = (n, on, now, p) => ctx.blocked() ? t('nwBusy') : why(n) || (!on && !now && roomFor(n, p) < 1 ? tv('nwNoRoom', {who:WHO[n], m:placesOf(n)}) : '');
   // the search: every word in the name, the code, a wearer's name, the slot or the group
   const norm = s => String(s || '').toLowerCase();
   function hits(p, q) {
@@ -129,12 +140,55 @@ window.NpcWearTab = ctx => {
       : `<div class="bx-none">${icon('search')}<b>${x('nwNoHit')}</b>${S.q || S.group !== 'all' ? `<button type="button" class="row-btn" data-action="nwQClear">${x('nwShowAll')}</button>` : ''}</div>`;
     return `${fits ? `<div class="nw-fits nwp-fits">${fits}</div>` : ''}${list}<p class="muted small nwp-credit">${x('nwCredit')}</p>`;
   }
+  // 2.1.15 FREE A PLACE (the owner: no dead end): with no room left, what uses each place in plain words, and one button
+  // where the engine says freeing is safe ('free': a piece of ours worn now or in saved outfits, nothing else naming it).
+  // The game's own, a story outfit's and a Character Swap look's places are never offered
+  const PLACE_ICON = {empty:'plus', unused:'check', worn:'shirt', saved:'hanger', worn_saved:'shirt', story:'lock', look:'user', game:'lock', other:'lock'};
+  function placeWords(n, p) {
+    const name = p.name || '', saved = (p.saved || []).join(', ');
+    return p.kind === 'empty' ? t('nwPlEmpty') : p.kind === 'unused' ? tv('nwPlUnused', {name}) : p.kind === 'worn' ? tv('nwPlWorn', {name})
+      : p.kind === 'saved' ? tv('nwPlSaved', {name, n:saved}) : p.kind === 'worn_saved' ? tv('nwPlWornSaved', {name, n:saved})
+      : p.kind === 'story' ? tv('nwPlStory', {name}) : p.kind === 'look' ? (name ? tv('nwPlLookPiece', {name}) : t('nwPlLook'))
+      : p.kind === 'other' ? tv('nwPlOther', {name}) : t('nwPlGame');
+  }
+  // 2.1.17 CACHE ROOM: the list is shown when no room is left at all (the 10 places and the room after the last entry) or a place
+  // is freed; it names every entry past 22 too ({m}: how many it names)
+  const listShown = n => !!(save(n)?.places || []).length && !why(n) && !(room(n) > 0 && !frees[n].size);
+  // a Character Swap look's face, hair or body uses places (no piece of ours: no name); "Back to {who}" takes them out
+  const lookIn = n => (save(n)?.places || []).some(p=>p.kind === 'look' && !p.name);
+  function placesHtml(n) {
+    const list = save(n)?.places || [], m = list.length;
+    if (!listShown(n)) return '';
+    const rows = list.map(p=>{
+      const on = frees[n].has(p.kit), can = p.free && !pick[n].has(p.kit);
+      const hint = p.kind === 'worn' ? t('nwFreeOff') : p.kind === 'saved' ? tv('nwFreeOut', {n:(p.saved || []).join(', ')}) : tv('nwFreeBoth', {n:(p.saved || []).join(', ')});
+      const btn = can ? `<button type="button" class="row-btn nw-free${on ? ' on' : ''}" data-action="nwFree" data-who="${n}" data-kit="${esc(p.kit)}" aria-pressed="${on}" title="${esc(hint)}" ${ctx.blocked() ? 'disabled' : ''}>${icon(on ? 'check' : 'minus')}<span>${x(on ? 'nwFreed' : 'nwFree')}</span></button>` : '';
+      return `<li class="nw-place ${esc(p.kind)}${on ? ' on' : ''}">${icon(PLACE_ICON[p.kind] || 'lock')}<span>${esc(placeWords(n, p))}</span>${btn}</li>`;
+    }).join('');
+    // nothing to free: one plain line (2.1.17: with a look's places, not a dead end: taking the look off makes room, the steps say so)
+    const none = list.some(p=>p.free || p.kind === 'empty' || p.kind === 'unused') ? ''
+      : `<p class="nw-place-none" role="note">${esc(list.every(p=>p.kind === 'game') ? tv('nwNoFreeGame', {m}) : lookIn(n) ? tv('nwNoFreeLook', {m}) : tv('nwNoFree', {who:WHO[n], m}))}</p>`;
+    return `<div class="nw-places" id="nw-places"><b>${x('nwPlHead', {m})}</b><ul>${rows}</ul>${none}</div>`;
+  }
+  // 2.1.17 (the owner, 2026-12-20: "Just fix it"): with no room left, what to do in numbered steps with the real button names: free a
+  // place below (only where the engine says it is safe), or take a Character Swap look off, then "Put it on" again. Nothing to do
+  // (the game's own drawing data, a story outfit's ...): no steps, the list's plain line says so
+  function roomHowHtml(n) {
+    if (!listShown(n)) return '';
+    const can = (save(n)?.places || []).some(p=>p.free), look = lookIn(n);
+    if (!can && !look) return '';
+    const steps = [can ? x('nwRoomHow1') : '', look ? x(can ? 'nwRoomHow2' : 'nwRoomHowLook', {who:WHO[n]}) : '', x('nwRoomHow3')].filter(Boolean);
+    return `<div class="ch-steps nw-roomhow" id="nw-roomhow"><p class="ch-bsub">${x('nwRoomHowTitle')}</p><ol>${steps.map(s=>`<li>${s}</li>`).join('')}</ol></div>`;
+  }
   function sayHtml(n) {
     const stop = why(n), left = room(n);
     if (stop) return `<p class="nwp-say bad" id="nw-say" role="status">${icon('alert')}<span>${esc(stop)}</span></p>`;
-    const line = left > 0 ? tv('nwRoom', {n:left, who:WHO[n], m:places()}) : tv(pick[n].size ? 'nwNoRoomPick' : 'nwNoRoom', {who:WHO[n], m:places()});
+    const line = left > 0 ? tv('nwRoom', {n:left, who:WHO[n], m:placesOf(n)}) : tv(pick[n].size ? 'nwNoRoomPick' : 'nwNoRoom', {who:WHO[n], m:placesOf(n)});
     return `<p class="nwp-say${left > 0 ? '' : ' full'}" id="nw-say" role="status">${trial()}<span>${esc(line)}</span></p>`;
   }
+  // 2.1.17 (the owner, 2026-12-20: "we need explanation ... do this, then do this"): the steps, the real button names in quotes,
+  // the game's step last (Help & errors has the same: faqA_ed_npcclothes)
+  const howTo = () => `<div class="ch-steps nw-howto" id="nw-howto"><p class="ch-bsub">${x('nwHowTitle')}</p><ol>${['nwHow1', 'nwHow2', 'nwHow3', 'nwHow4', 'nwHow5'].map(k=>`<li>${x(k)}</li>`).join('')}</ol></div>`;
   function pane() {
     fresh();
     if (!ctx.file()) return '';
@@ -145,7 +199,7 @@ window.NpcWearTab = ctx => {
     const n = whoNow();
     const who = [0, 1].map(w=>`<button type="button" class="cl-w${w === n ? ' on' : ''}" data-action="nwWho" data-who="${w}" aria-pressed="${w === n}">${ctx.face ? ctx.face(w) : ''}${esc(WHO[w])} <small>${pick[w].size ? '+' + pick[w].size : ''}</small></button>`).join('');
     const search = `<div class="bx-search">${icon('search')}<input id="nw-q" type="search" placeholder="${x('nwSearch')}" aria-label="${x('nwSearch')}" autocomplete="off" spellcheck="false" value="${esc(S.q)}">${S.q ? `<button type="button" class="cl-x" data-action="nwQClear" aria-label="${x('nwQClear')}">${icon('x')}</button>` : ''}</div>`;
-    return `<div class="nwp" id="nw-page"><div class="bx-top cl-top nwp-top"><div class="cl-who" role="group" aria-label="${esc(t('whoLabel'))}">${who}</div>${search}</div>${sayHtml(n)}${took(n)}${legsHtml(n)}`
+    return `<div class="nwp" id="nw-page"><div class="bx-top cl-top nwp-top"><div class="cl-who" role="group" aria-label="${esc(t('whoLabel'))}">${who}</div>${search}</div>${sayHtml(n)}${roomHowHtml(n)}${took(n)}${legsHtml(n)}${placesHtml(n)}${howTo()}`
       + `<div class="bx nwp-bx"><div class="bx-side nwp-side" id="nw-groups" role="group" aria-label="${x('nwGroups')}">${groupsHtml(n)}</div><div class="bx-main" id="nw-main">${mainHtml(n)}</div></div></div>`;
   }
   // its group among the Clothes page's groups (the page's own look: an icon, the name, how many pieces): it opens the tab
@@ -192,6 +246,13 @@ window.NpcWearTab = ctx => {
     if (action === 'nwGroup') { S.group = el.dataset.group || 'all'; ctx.render(); return true; }
     if (action === 'nwQClear') { S.q = ''; S.group = 'all'; ctx.render(); ctx.focus?.('nw-q'); return true; }
     if (action === 'nwLegs') { if (!ctx.blocked() && save(1)?.legsBack) S.legs = !legsOn(); ctx.render(); return true; }
+    if (action === 'nwFree') {                // 2.1.15: one place freed when the user prepares; pressed again: not
+      const n = Number(el.dataset.who) === 0 ? 0 : 1, kit = String(el.dataset.kit || '');
+      const p = (save(n)?.places || []).find(q=>q.kit === kit);
+      if (!ctx.blocked() && p) { if (frees[n].has(kit)) frees[n].delete(kit); else if (p.free && !pick[n].has(kit)) frees[n].add(kit); }
+      ctx.render();
+      return true;
+    }
     if (action !== 'nwPick' && action !== 'nwOutfit') return false;
     const n = Number(el.dataset.who) === 0 ? 0 : 1;
     if (ctx.blocked() || !S.data) return true;
@@ -218,14 +279,16 @@ window.NpcWearTab = ctx => {
     if (ctx.part) { ctx.part('nw-groups', groupsHtml(n)); ctx.part('nw-main', mainHtml(n)); } else ctx.render();
     return true;
   }
-  const count = () => pick[0].size + pick[1].size + (legsOn() ? 1 : 0);
-  const body = () => [...[0, 1].flatMap(n=>[...pick[n]].map(([kit, state])=>({inv:n, kit, state}))), ...(legsOn() ? [{inv:1, legs:'own'}] : [])];
+  const count = () => pick[0].size + pick[1].size + (legsOn() ? 1 : 0) + frees[0].size + frees[1].size;
+  const body = () => [...[0, 1].flatMap(n=>[...pick[n]].map(([kit, state])=>({inv:n, kit, state}))), ...(legsOn() ? [{inv:1, legs:'own'}] : []),
+    ...[0, 1].flatMap(n=>[...frees[n]].map(kit=>({inv:n, free:kit})))];
   function review() {
     return [0, 1].map(n=>pick[n].size ? `<li><span>${x('nwReview', {who:WHO[n]})} <small>· ${[...pick[n].keys()].map(k=>esc(piece(k)?.name || k.toUpperCase())).join(', ')} <span class="trial">${esc(t('reviewTrial'))}</span></small></span><span class="mono"><b>${pick[n].size}</b></span></li>`
       + (room(n) < 0 ? `<li class="basket-items tt-warn"><span>${esc(WHO[n])}: ${x('nwFull')}</span></li>` : '') : '').join('')
-      + (legsOn() ? `<li><span>${x('nwLegsBack', {who:WHO[1]})} <small><span class="trial">${esc(t('reviewTrial'))}</span></small></span><span class="mono"><b>1</b></span></li>` : '');
+      + (legsOn() ? `<li><span>${x('nwLegsBack', {who:WHO[1]})} <small><span class="trial">${esc(t('reviewTrial'))}</span></small></span><span class="mono"><b>1</b></span></li>` : '')
+      + [0, 1].map(n=>frees[n].size ? `<li><span>${x('nwFreeReview', {who:WHO[n]})} <small>· ${[...frees[n]].map(k=>esc(piece(k)?.name || k.toUpperCase())).join(', ')} <span class="trial">${esc(t('reviewTrial'))}</span></small></span><span class="mono"><b>${frees[n].size}</b></span></li>` : '').join('');
   }
-  function clear() { pick[0].clear(); pick[1].clear(); S.legs = false; }
+  function clear() { pick[0].clear(); pick[1].clear(); S.legs = false; frees[0].clear(); frees[1].clear(); }
   function reset() { clear(); S.for = ''; S.data = null; S.error = ''; S.loading = false; S.q = ''; S.group = 'all'; }
   // 2.1.11 (the owner: "make the 3D like of the jeans on him"): what the Create page's 3D figure needs. picks(n): the pieces
   // picked for that character, [{kit, state, slot, name, group}] (they go on over what is worn now, one per slot, as the engine

@@ -27,11 +27,10 @@ WHAT IT WRITES, in the character's one entry of PlayerAppearance (section 9653b3
     Without them she keeps her own outfit: where the pointers name another one, its kits go into 9d26590d first, because
     the look needs the pointers there. An outfit that is on for a while only (a mission's: the Active pointer names it, the
     Preferred one does not) never goes into it (_wear);
-  * for the other looks their clothes go into 9d26590d, every kit at BASE, with both pointers on it: the place and the
-    state in which all four working saves hold clothes. Save Garage's page puts them into a free saved outfit instead;
-    ours was chosen so that the look and the clothes come and go together. Not tried on a PS5 (_dress). The render cache
-    stays as the game wrote it, as with every "wear it now" of this editor; only a piece that a working save holds too
-    (one: Andrea's 335d8185, from Valentina's) gets its entry from there.
+  * for the other looks, until 2.1.16, their clothes went into 9d26590d, every kit at BASE, with both pointers on it, and the
+    render cache stayed as the game wrote it, but for a piece a working save holds too (_dress). Since 2.1.17 only their clothes
+    that can show go on, the way NPC clothes puts a piece on (LOOK CLOTHES THAT SHOW below); a body of its own still takes the
+    player's clothes off (_dress with none).
   One look to another: the one that is on comes off first (the kept copy, else the start look), because the four
   looks above keep some of her own pieces (teeth, skin) that the other looks take out.
 
@@ -71,8 +70,9 @@ THE NEW LOOKS (2026-12-14, Save Garage 1.61.0 by NotHGM; since 2.1.8 his 1.64.0:
   'one' one player did, 'part' players saw it with something wrong (Cal's hair colour, Viper's skin), '' nobody told.
   CLOTHES ('clothes', 'try', 'whole' of looks()): the looks of working saves have clothes that are known to show; Kodak brings
   his chain; Niko Bellic is one recipe, clothes and all ('whole'). The clothes of the other story people are pieces of their own
-  that the game may leave out ('try': one such piece showed for a player, six did not), so the page offers them apart. The
-  clothes of the people of the streets did not show at all: none are offered.
+  that the game may leave out ('try': one such piece showed for a player, six did not), so the page offers them apart (2.1.17:
+  only those with a drawing record go on, LOOK CLOTHES THAT SHOW). The clothes of the people of the streets did not show at all:
+  none are offered.
 
 WHAT ELSE IN THE SAVE (2026-12-14; since 2.1.9 a look with hair of its own gives these rows its own barber hair instead, BARBER
   HAIR below: what follows is still so for a look without hair, the hidden ones, and for a look built from ids)
@@ -210,8 +210,48 @@ BARBER HAIR (Trial, editor 2.1.9; the owner's PS5, 2026-12-19, BELLA TEST 1-6: a
   writer cannot leave its hair out), the JOH Hostess (her own barber hair, hostess.py), a look built from ids. looks() gives each
   look's barber hair for its card ('hair', look_hair.line).
 
+LOOK CLOTHES THAT SHOW (Trial, editor 2.1.17; the owner's lead, 2026-12-20: of seven such pieces only one showed, and without its
+  drawing record a piece shows as something else, camo shorts, or not at all)
+  An NPC-only garment draws on a console only when the save also holds its drawing record (the render cache $0xcabbe057):
+  engine/npcwear.py puts a piece on that way (Dook's jeans C3EEC7E4 showed on the owner's PS5, 2026-12-19). So a look whose
+  clothes nobody has seen work (_tried: a card's 'try' clothes, or a look built from ids) goes on "with its clothes" like this:
+  the look goes on as without them (her own outfit kept in 9d26590d, _wear), then its clothes that npcwear has a drawing record
+  for on this body (_fit: its PIECES, what NPC clothes offers that character) go on through npcwear's own plan, write and
+  read-back (_clothes_on: every check of NPC clothes; at the look's state where the record has it, else base; room False: no
+  record of another piece is taken over, so a look never takes the player's wardrobe rows out; with 12..21 full the record goes
+  after the last cache entry, npcwear's PAST ENTRY 22), each in place of her piece of its wardrobe slot; the others are left out
+  and her own piece stays there. The look's writer then goes over it once more (it puts the cache in its own order: the same
+  again changes nothing); for a piece it has a record of its own it writes that one, in npcwear's place: the same text but for
+  Niko's cargo pants 0e88fd75 and sneakers c13e6c56, where it is the record of Niko's look (players saw it work on a PS5), one
+  record either way (_drawn; Lucia's uncle and Moses Watkins wear those cargo pants). Dook's card: all 7 of his pieces have a record (his jeans 4928BA55 among the two pieces VIce Studio's
+  author saw on a PS5). Of the 325 cards with such clothes 56 have pieces that can show (69 of their 1,814 pieces), the others
+  none: for those "with their clothes" is no choice (_dressed False); looks() 'fit' {'show', 'of'} tells the page, npc_ids
+  'shows' each piece of a list. The log line says which went on and which were left out ('fit'), and why when npcwear refused
+  them (Jason wears clothes the game gave for the moment, the item cap ...): the look goes on without them then ('clothes'
+  False; the page names the piece npcwear named, 'piece'). The item cap is the Prepare's own, as NPC clothes has it (apply's
+  items_max). read() says 'clothes' when the pieces that can show are worn.
+  The way back with this save's own copy: PlayerAppearance comes back from the copy as always, and the wardrobe rows the look's
+  clothes added go again (_rows_off), so the save comes back byte for byte (a row the player had of such a piece keeps the
+  look's style: npcwear marks it worn in that style; and a wardrobe root npcwear had to add to ParentGuids for a character
+  without any clothes row stays: never seen). Which rows those are, the rows themselves say: each row npcwear adds for a look
+  gets a GUID made from the game, the character, the piece and its slot (_fit_guid), where every other row has a random one
+  (the game's, NPC clothes', the editor's), and only such rows after the copy's own (the copy's checksum of the rows is the
+  proof) go. Review of 69080f3: until then every row at the end that was a piece of npcwear went, so a cap bought in the game
+  while the look was on (57 of npcwear's pieces are the game's own caps and hats) or a piece of the NPC clothes tab went too,
+  also with a working save's look; such a row stays now (_check_side allows only rows with such a GUID to come or go:
+  _look_rows_only). Without that copy her clothes stay, as before, the NPC pieces with their records. Such a look written by
+  2.1.16 or before (all its clothes in the outfit worn) picked again with this save's own copy comes off first (_old_clothes):
+  the clothes that cannot show go, hers come back, those that can go on with their records; without that copy they stay. The
+  working saves' looks, Kodak's chain, Niko Bellic's recipe and a body of its own stay as they were. NOT KNOWN: whether the game
+  draws these pieces with a look on: the owner's PS5 test (Jason as Dook with his own outfit) decides it; and whether the game
+  keeps such a row's GUID when it saves the game again (if it does not, those rows just stay with the way back, as before).
+
 Errors are play_as.PlayAsError with its codes ('layout' | 'unknown' | 'verify_failed'): money.patch and the page already know
-them, and the rules with saved outfits (playas_with_outfits, playas_look_on) are the same for every look.
+them, and the rules with saved outfits (playas_with_outfits, playas_look_on) are the same for every look. 2.1.17 CLEAN REFUSAL:
+'inventory' (the page: "This save's inventory can't be read, so its looks can't change. Nothing was changed.") when the
+character's inventory can't be read where the edit or its checks read it (_INV_CODES: the owner's SARC0001 downloads of
+2026-12-20, where a car Replace/Remove left an entry in Lucia's ParentGuids with nothing under it); until then the Barber's
+part said 'layout' and _check_side's _main_rows let a FeatureError out of apply and money.patch (2.1.16 too).
 """
 import hashlib
 import json
@@ -398,9 +438,114 @@ def _known(p):
 
 def _dressed(inv, look, asked):
     """Whether the look goes on with clothes: asked for and it has some, or it always comes with them. A character with a body of
-    its own ('ownBody': the alien) has none: there 'with clothes' is that body, without the player's clothes over it."""
+    its own ('ownBody': the alien) has none: there 'with clothes' is that body, without the player's clothes over it. 2.1.17 (LOOK
+    CLOTHES THAT SHOW): a look whose clothes nobody has seen work and none of which can show has none either."""
     p = _preset(inv, look)
-    return bool(asked) if p.get('ownBody') else bool(_worn_too(inv, look)) and bool(asked or p.get('whole'))
+    if p.get('ownBody'):
+        return bool(asked)
+    if _tried(p) and not _fit(inv, look)[0]:
+        return False
+    return bool(_worn_too(inv, look)) and bool(asked or p.get('whole'))
+
+
+def _tried(p):
+    """2.1.17 LOOK CLOTHES THAT SHOW: its clothes go on through engine/npcwear.py, the pieces that can show alone: a look whose
+    clothes nobody has seen work ('try'), and a look built from ids; not a working save's look ('cw'), Kodak's chain ('pieces'),
+    Niko Bellic's recipe ('whole') or a body of its own ('ownBody')."""
+    return not _known(p) and not p.get('whole') and not p.get('ownBody')
+
+
+def _fit(inv, look=None, p=None):
+    """2.1.17 LOOK CLOTHES THAT SHOW (module text): (on, out), [(kit, state)] each in the look's order. on: its clothes that
+    engine/npcwear.py has a drawing record for, made for this body (npcwear.PIECES, what its offers() has for the character), at
+    the look's own state where that record has it, else the base state; one a wardrobe slot (a second one there would push the
+    first out). out: the others, which have no drawing data here (in the game they showed as other clothes or not at all). p: a
+    look built from ids (its 'outfit'); else the look of the cards (_worn_too)."""
+    import npcwear as NW
+    who, on, out, slots = WHO[inv], [], [], set()
+    for k, st in (p['outfit'] if p is not None else _worn_too(inv, look)):
+        x = NW.PIECES.get(k)
+        if x and x['body'] == who and x['slot'] not in slots:
+            on.append((k, st if st in x['states'] else NW.BASE))
+            slots.add(x['slot'])
+        else:
+            out.append((k, st))
+    return on, out
+
+
+def _fit_guid(game_, who, item, slot):
+    """2.1.17 LOOK CLOTHES THAT SHOW: the GUID of the wardrobe row a look's clothes add for a piece (npcwear writes the row with it:
+    _clothes_on), made from the game (game()), the character, the piece and its slot: 1..2**63-1, as money._fresh draws one. So the
+    way back knows the rows this added (_rows_off, _look_rows_only) without keeping anything on this PC, and never takes another
+    row: one the player bought in the game, one NPC clothes or another part of the editor added (their GUIDs are random)."""
+    h = hashlib.sha256(b'astra-xo look clothes %s %s %08x %08x' % (str(game_).encode(), str(who).encode(), item & fl.M32, slot & fl.M32))
+    return int.from_bytes(h.digest()[:8], 'big') % (2 ** 63 - 1) + 1
+
+
+def _game_root(x, inv):
+    """game() from the character's inventory x as parsed (money._invs(...)[inv]), or None (2.1.17: _look_rows_only)."""
+    try:
+        root = money._character_root(x, inv)
+    except (money.SaveError, ValueError, KeyError, TypeError, IndexError, AttributeError):
+        return None
+    return hashlib.sha256(b'%d' % root).hexdigest()[:16] if type(root) is int else None
+
+
+def _old_clothes(inv, look, s, c):
+    """2.1.17 LOOK CLOTHES THAT SHOW: the look on (s) wears clothes of its own that cannot show (_fit's 'out': 2.1.16 and before put
+    them all into the outfit worn) that this save's own copy c did not wear: picked again, it comes off first, so her own clothes
+    come back where they were. False without that copy (her own clothes are not known then: they stay as they are). What she wore
+    is the copy's outfit worn together with the records its two pointers name (review of 69080f3: a saved outfit worn then goes
+    into 9d26590d with the look, _wear; such a piece of hers that a look also has is no piece of the look: else the same again
+    would take the look off and put it on once more). A record the copy does not hold (a saved outfit) is read in the save:
+    no look changes those."""
+    p = _preset(inv, look)
+    if not c or not _tried(p):
+        return False
+
+    def kits(k):
+        if k in c['records']:
+            return _kits({PA.K_KITS: json.loads(c['records'][k])})
+        return s['kits'].get(int(k, 16), []) if HEX.fullmatch(k) else []
+    mine = {x for k in {'%08x' % PA.MAIN, c['active'], c['last']} for x, _ in kits(k)}
+    return bool({k for k, _ in _fit(inv, look)[1]} & ({k for k, _ in s['kits'].get(PA.MAIN, [])} - mine))
+
+
+def _fit_name(inv, kit):
+    """2.1.17: a piece's name for the log and the page: npcwear's for one of its pieces, else the one Build from IDs shows (npc_ids),
+    else its code."""
+    import npcwear as NW
+    if kit in NW.PIECES:
+        return NW.PIECES[kit]['name']
+    try:
+        import npc_ids
+        return npc_ids.piece(WHO[inv], kit).get('name') or kit.upper()
+    except Exception:  # noqa: BLE001 - a name is only words: the code then
+        return kit.upper()
+
+
+def _wears(t, inv, on):
+    """2.1.17: the outfit worn (9d26590d, the one the Active pointer names) holds each piece of `on` with its state, and the cache
+    one drawing record of it (_drawn): the look's clothes that can show are on as asked."""
+    import npcwear as NW
+    try:
+        st = CL.worn_state(t, WHO[inv])
+    except fl.FeatureError:
+        return False
+    worn, have = (st['kits'] or (None, None))[1], (st['cache'] or (None, []))[1]
+    return worn is not None and set(on) <= set(worn) and st['ptr'].get(CL.K_ACTIVE, (None, None))[1] == NW.WORN \
+        and all(_drawn(k, have) for k, _ in on)
+
+
+def _drawn(kit, cache):
+    """2.1.17: the cache ([entry]) holds exactly one record of this piece, and it is drawing data that goes on with a look:
+    npcwear's (as it writes it, or as the game writes it back: npcwear._ours), or the look writer's own (charlooks ALL_CACHE). The
+    look writer goes over the clothes worn after npcwear (_clothes_on) and writes its own record for a piece it knows: the same as
+    npcwear's for all but Niko's cargo pants 0e88fd75 and sneakers c13e6c56, where it is the record his look (seen working on the
+    PS5) writes, in the place of npcwear's."""
+    import npcwear as NW
+    at = [e for e in cache if CL._kitid(e) == kit]
+    return len(at) == 1 and (NW._ours(kit, at[0]) or at[0] == CL.ALL_CACHE.get(kit))
 
 
 _DRAWN = ('head', 'eyes', 'hair', 'hands', 'feet')
@@ -694,7 +839,8 @@ def _shape_ok(who, old, new, pick):
 def looks():
     """Every look: [{'id', 'inv' (0 on Lucia, 1 on Jason), 'name', 'seen' (one of SEEN), 'clothes' (it can bring clothes),
     'body' (False: face and hair only), 'kind' ('story' | 'people' | 'monster'), and where it is so 'try': True (its clothes are
-    not known to show), 'whole': True (the clothes always come with it), 'ownBody': True (its 'clothes' are none: the player's
+    not known to show; 2.1.17 with 'fit': {'show': how many of them can show, 'of': how many it has}, LOOK CLOTHES THAT SHOW),
+    'whole': True (the clothes always come with it), 'ownBody': True (its 'clothes' are none: the player's
     come off and its own body shows), 'aka' (other words to find it by), 'shape' (look_shape, where it has some), 'noShape' with
     'shapeRead' and 'shapeTwice' (1.2.7, look_shape_read) where it has two kits on one control, 'hair' (2.1.9, the barber's hair
     it gets: {'hair': 'Straight Classic, Bleach Blonde', 'beard': ...}, look_hair.line)}], the best known first."""
@@ -706,6 +852,9 @@ def looks():
               'kind': p['kind'] if p.get('kind') in ('people', 'monster') else 'story'}
         if clothes and not _known(p):
             lk['try'] = True
+            if _tried(p):                                    # 2.1.17: how many of its clothes can show (LOOK CLOTHES THAT SHOW)
+                on, off = _fit(inv, i)
+                lk['fit'] = {'show': len(on), 'of': len(on) + len(off)}
         if p.get('whole'):
             lk['whole'] = True
         if p.get('ownBody'):
@@ -831,9 +980,11 @@ def _state(t, inv):
         now = 'mixed' if have & _MARKS[inv] else 'own'       # her own head, but pieces of a look are left
     clothes = False
     if now not in ('own', 'mixed'):
-        out, worn = {x for x, _ in _worn_too(inv, now)}, {x for x, _ in kits[PA.MAIN]}
-        clothes = (all(CL.group_of(who, x) for x in worn) if _preset(inv, now).get('ownBody') else bool(out) and out <= worn) \
-            and PA._hash(ent[PA.K_ACTIVE]) == PA.MAIN
+        p = _preset(inv, now)
+        out, worn = {x for x, _ in (_fit(inv, now)[0] if _tried(p) else _worn_too(inv, now))}, {x for x, _ in kits[PA.MAIN]}
+        clothes = (all(CL.group_of(who, x) for x in worn) if p.get('ownBody') else bool(out) and out <= worn) \
+            and PA._hash(ent[PA.K_ACTIVE]) == PA.MAIN                # (2.1.17: of a look whose clothes nobody has seen work, the
+        #                                                             ones that can show: LOOK CLOTHES THAT SHOW)
     return {'li': li, 'ent': ent, 'recs': recs, 'kits': kits, 'faces': faces, 'now': now, 'clothes': clothes,
             'fell': _fell(inv, ent) if now in ('own', 'mixed') else None}
 
@@ -1554,11 +1705,11 @@ def _put_on(b, t, inv, look, clothes):
             t = _wear(t, _state(t, inv))
         t = _look_on(b, t, inv, look, list(CL.GROUPS) + (['outfit'] if clothes else []))
         return t if p.get('cw') else _tidy(t, inv, p)        # (a working save's look stays as that save holds it)
-    if clothes:                                              # first: charlooks then also writes the cache entry of a piece that
-        t = _dress(t, inv, _state(t, inv), _worn_too(inv, look))     # one of the four working saves holds too (Andrea's 335d8185)
-    elif p.get('worn'):
-        t = _wear(t, _state(t, inv))                         # the look's drawn pieces go into 9d26590d, and that one is worn then
-    return _tidy(_look_on(b, t, inv, look, list(CL.GROUPS)), inv, p)
+    if clothes and p.get('ownBody'):                         # its own body: the player's clothes come off (none of its own)
+        t = _dress(t, inv, _state(t, inv), [])
+    elif p.get('worn'):                                      # 2.1.17 LOOK CLOTHES THAT SHOW: with its clothes too; those that can
+        t = _wear(t, _state(t, inv))                         # show go on after it through npcwear (_step, _clothes_on). The look's
+    return _tidy(_look_on(b, t, inv, look, list(CL.GROUPS)), inv, p)     # drawn pieces go into 9d26590d, and that one is worn then
 
 
 def _look_on(b, t, inv, look, parts):
@@ -1626,31 +1777,34 @@ def _write_look(t, inv, p, parts=CL.GROUPS):
 
 
 def _npc_on(b, t, inv, p, clothes):
-    """A look built from ids on the section t, the way _put_on writes a look of the cards whose clothes nobody has seen work: its
-    clothes (when asked) into the outfit she wears, else her own outfit kept there; the look; the beard after the sliders."""
-    if clothes:
-        t = _dress(t, inv, _state(t, inv), p['outfit'])
-    elif p.get('worn'):
+    """A look built from ids on the section t, the way _put_on writes a look of the cards whose clothes nobody has seen work: her
+    own outfit kept in the outfit she wears; the look; the beard after the sliders. 2.1.17 (LOOK CLOTHES THAT SHOW): its clothes
+    (when asked) go on after it, those that can show, through npcwear (_step, _clothes_on); until 2.1.16 all of them went into
+    the outfit she wears here, without drawing data (_dress)."""
+    if p.get('worn'):
         t = _wear(t, _state(t, inv))
     return _tidy(_write_look(t, inv, p), inv, p)
 
 
 def _npc_one(b, t, w, s, line, off):
-    """_one for a look built from ids: on already as asked (the same write changes nothing), or the look that is on comes off first
-    (the kept copy, else the start look), then this one goes on."""
+    """_one for a look built from ids: on already as asked (the same write changes nothing, and its clothes that can show are on
+    when asked: _wears), or the look that is on comes off first (the kept copy, else the start look), then this one goes on.
+    2.1.17: 'clothes' only where some of its clothes can show (_fit); the look on already without them: a line, and _step puts
+    them on (or says why not)."""
     inv, p = w['inv'], w['p']
-    clothes = w['clothes'] = bool(w['clothes']) and bool(p['outfit'])
+    on = _fit(inv, p=p)[0]
+    clothes = w['clothes'] = bool(w['clothes']) and bool(on)
+    said = dict(line, name=p['name'], npc=p['id'], clothes=clothes, pieces=sum(len(p[g]) for g in CL.GROUPS) + (len(on) if clothes else 0))
     if _npc_on(b, t, inv, p, clothes) == t:
-        return t, None
+        return t, (said if clothes and not _wears(t, inv, on) else None)
     new = off() if s['now'] != 'own' else t
-    out = _npc_on(b, new, inv, p, clothes)
-    return out, dict(line, name=p['name'], npc=p['id'], clothes=clothes,
-                     pieces=sum(len(p[g]) for g in CL.GROUPS) + (len(p['outfit']) if clothes else 0))
+    return _npc_on(b, new, inv, p, clothes), said
 
 
 def _npc_holds(s, w):
     """The section's state s holds the look built from ids as asked (_check's "reads as asked" for it): every record with a face
-    holds each of its pieces with its state and no head but its own; with its clothes, the outfit worn holds them and is worn."""
+    holds each of its pieces with its state and no head but its own; with its clothes, the outfit worn holds those that can show
+    (2.1.17: _fit; not the ones left out) and is worn."""
     p, who = w['p'], WHO[w['inv']]
     mine = {(k, st) for g in CL.GROUPS for k, st in p[g]}
     head = next(k for k, _ in p['face'] if _role(who, k) == 'head')
@@ -1659,8 +1813,8 @@ def _npc_holds(s, w):
         if not mine <= kits or {x for x, _ in kits if _role(who, x) == 'head'} != {head}:
             return False
     if w['clothes']:
-        worn = {x for x, _ in s['kits'].get(PA.MAIN, [])}
-        if not {x for x, _ in p['outfit']} <= worn or PA._hash(s['ent'][PA.K_ACTIVE]) != PA.MAIN:
+        worn = set(map(tuple, s['kits'].get(PA.MAIN, [])))
+        if not set(_fit(w['inv'], p=p)[0]) <= worn or PA._hash(s['ent'][PA.K_ACTIVE]) != PA.MAIN:
             return False
     return bool(s['faces'])
 
@@ -1787,8 +1941,8 @@ def _barber_on(b, txt, w, bh):
         for part in ({k: v for k, v in pick.items() if k != 'beardColour'}, {k: v for k, v in pick.items() if k == 'beardColour'}):
             if part:
                 cur, _ = barber_shop.apply(BB_, cur, {who: part})
-    except fl.FeatureError as e:
-        raise PlayAsError('verify_failed' if str(e) == 'verify_failed' else 'layout')
+    except fl.FeatureError as e:                             # (2.1.17 CLEAN REFUSAL: an inventory the Barber can't read: 'inventory')
+        raise PlayAsError('verify_failed' if str(e) == 'verify_failed' else 'inventory' if str(e) in _INV_CODES else 'layout')
     txt[SEC], txt[INV] = _section(cur), _text_of(cur, INV)
     if pick.get('beard') or pick.get('beardColour'):
         txt[SEC] = _tidy(txt[SEC], inv, {})
@@ -2010,7 +2164,11 @@ def _one(b, t, w):
             return t, None
         base = got or dict(line, look=None, name=NAME[inv], clothes=now['clothes'])
         return out, dict(base, body=sum(1 for v in pick.values() if v), sliders=len(pick), reset=w['shape'] == 'reset')
-    off = ((lambda: _restore(t, inv, s, mine)) if mine else (lambda: _start(b, t, inv, copy, _kept(w))))
+    def off():
+        if mine:                                             # (2.1.17: the inventory then goes back to this copy's rows too:
+            w['_restored'] = True                            # _step, _rows_off)
+            return _restore(t, inv, s, mine)
+        return _start(b, t, inv, copy, _kept(w))
     if look == NPC:                                          # 2.1.3 BUILD FROM IDS (module text)
         return _npc_one(b, t, w, s, line, off)
     if look == 'own':
@@ -2022,8 +2180,10 @@ def _one(b, t, w):
     if s['now'] == look and s['clothes'] and not clothes and not mine:
         clothes = w['clothes'] = True                        # her own clothes are not known here (a wardrobe in the game has them):
     new = t                                                  # the look's stay on, and a look of an older version is still repaired
-    if s['now'] != 'own' and not (s['now'] == look and clothes >= s['clothes']):
-        new = off()                                          # another look (or this one's clothes) comes off first
+    if s['now'] != 'own' and (not (s['now'] == look and clothes >= s['clothes']) or s['now'] == look and _old_clothes(inv, look, s, mine)):
+        new = off()                                          # another look (or this one's clothes) comes off first; 2.1.17: and this
+        #                                                      one with clothes of it that cannot show (written by 2.1.16 or before),
+        #                                                      where this save's own copy brings her own back (_old_clothes)
     out = _put_on(b, new, inv, look, clothes)
     if s['now'] == look and new == t != out and copy:        # written by an older version, which took the own skin marks out: they
         new = _write(t, s['li'], [_set(s, k, _as_own(inv, s['kits'][k], _mine(copy, inv, k))) for k in s['faces']])     # come back first
@@ -2058,6 +2218,11 @@ def _step(b, txt, w, s):
     """One choice w into txt ({section: its text}), from the state s of its character: the log line, or None."""
     t_inv = txt.get(INV) or _text_of(b, INV)                # (the inventory before this step: what the look coming off put in)
     txt[SEC], line = _one(b, txt[SEC], w)
+    mk = _kept(w).get('marks') if line and w.pop('_restored', False) and w['here'] and w['own'] else None
+    if mk and t_inv:                                         # 2.1.17: this save's own copy came back: the rows a look's clothes
+        gone = _rows_off(t_inv, w['inv'], mk, w['own'].get('game'))     # added go again first (the kept rows below go back to
+        if gone != t_inv:                                    # their places in the inventory as the copy counts them): LOOK
+            txt[INV] = gone                                  # CLOTHES THAT SHOW
     lost = _side(b, txt, w, s['now'], s['fell'], _their_rows(w['inv'], s, t_inv),
                  _gave(w['inv'], s, t_inv) if w['look'] == 'own' and t_inv else None) if line else False
     if line and w.get('_info'):                              # 2.1.8 JOH HOSTESS: what its hair, body and tattoos did (hostess.py)
@@ -2076,7 +2241,84 @@ def _step(b, txt, w, s):
             new = WM.put(new, WHO[w['inv']], k)
         if new != t_inv:
             txt[INV] = new
+        _clothes_on(b, txt, w, line)                         # 2.1.17 LOOK CLOTHES THAT SHOW: its clothes that can show
     return line
+
+
+def _rows_off(t, inv, kept, game_):
+    """2.1.17 LOOK CLOTHES THAT SHOW, the way back with this save's own copy: the wardrobe rows a look's clothes added go again
+    (engine/npcwear.py wrote them at the end of the clothing table, one a piece, each with the GUID _fit_guid gives for this game,
+    game_). Only rows after the copy's own, where the copy's 'marks' (worn_marks.kept: a checksum of every row's item and slot) are
+    the proof that the rows before them are the copy's, and of those only the ones whose GUID says that a look's clothes added
+    them: any other row stays, one bought in the game or added by NPC clothes while the look was on (review of 69080f3: with the
+    rule before, "every row at the end that is a piece of npcwear", such a row went too). Each goes the way npcwear's own way back
+    takes its rows out (not worn, state 0, then neon_outfits._remove_garments), checked by neon_outfits._check_garments. With no
+    other row added since, the wardrobe is the copy's again and its marks go back too (_step: WM.put). t as it is when there is
+    none, or the table is laid out another way or changed before those rows (then they stay, as before)."""
+    import neon_outfits as NO
+    import npcwear as NW
+    who = WHO[inv]
+    got = WM.rows(t, who)
+    if got is None or not WM.kept_ok(kept) or not game_:
+        return t
+    rs, n = got[1], len(kept['flags'])
+    if n >= len(rs) or WM._sum(rs[:n]) != kept['sum']:
+        return t
+    try:
+        cl = NO._closet(money._invs(t)[inv], inv)
+        rows = [[x['guid'], x['item'], x['slot']] for x in cl['rows'] if x['row'] >= n and x['where'] == 'wardrobe' and x['qty'] == 1
+                and x['guid'] == _fit_guid(game_, who, x['item'], x['slot']) and x['guid'] not in cl['parents']]
+        if not rows:
+            return t
+        mine = {g for g, _, _ in rows}
+        toks = {(NO.K_FLAG, x['row']): (None, b'false') for x in cl['rows'] if x['guid'] in mine and x['worn']}
+        toks.update({(NO.K_WEAR, x['row']): (None, b'0') for x in cl['rows'] if x['guid'] in mine and x['state']})
+        mid = NW._set_tokens(t, inv, NW._old_tokens(t, inv, toks))
+        new, _ = NO._remove_garments(mid, inv, rows)
+    except (money.SaveError, KeyError, IndexError, TypeError, ValueError, AttributeError):
+        return t
+    try:                                                     # every column, Items and ParentGuids: exactly these rows gone
+        NO._check_garments(mid, new, inv, removed=rows)
+    except (money.SaveError, KeyError, IndexError, TypeError, ValueError):
+        raise PlayAsError('verify_failed')
+    return new
+
+
+def _clothes_on(b, txt, w, line):
+    """2.1.17 LOOK CLOTHES THAT SHOW (module text): after a look whose clothes nobody has seen work went on with its clothes (a card's
+    'try' clothes, or a look built from ids), its clothes that can show go on through engine/npcwear.py, its own plan, write and
+    read-back (every check of NPC clothes; no record of another piece taken over: room False), at the look's state where the
+    record has it, else base; the others are left out, and her own clothes stay where none of its pieces goes. The look's writer
+    then goes over it once more (it puts the cache in its own order: the same again changes nothing). line 'fit': {'on', 'out':
+    [[kit, name]]}, and when npcwear refused them, 'why' (its code), 'kit' and 'piece' (the piece it named and its name, or ''):
+    the look stays on without them then, and line 'clothes' says False. Review of 69080f3: each row npcwear adds gets the GUID
+    _fit_guid gives (the way back takes out only those, _rows_off); the item cap is the Prepare's own (apply's items_max, the
+    same rule as NPC clothes: w '_imax'), npcwear's ITEMS_MAX where none is given; with the body sliders alone on a look whose
+    clothes are on as asked (_one: line 'look' None) nothing is done here (the look's writer is not run again over the sliders)."""
+    inv, look = w['inv'], w['look']
+    p = w.get('p') if look == NPC else _preset(inv, look) if (inv, look) in _SG else None
+    if p is None or not line.get('clothes') or not _tried(p):
+        return
+    import npcwear as NW
+    on, out = _fit(inv, look, p if look == NPC else None)
+    if line.get('look') is None and _wears(txt[SEC], inv, on):
+        return
+    line['fit'] = {'on': [[k, _fit_name(inv, k)] for k, _ in on], 'out': [[k, _fit_name(inv, k)] for k, _ in out]}
+    cur = _file(b, {k: v for k, v in txt.items() if v is not None})
+    g = game(cur, inv)
+    try:
+        new, _ = NW._put_on(cur, NW._wants([{'inv': inv, 'kit': k, 'state': st} for k, st in on]), w.get('_imax', NW.ITEMS_MAX),
+                            room=False, guid=lambda nth, it, sl: _fit_guid(g, WHO[nth], it, sl))
+    except NW.NpcWearError as e:
+        line['clothes'] = False
+        kit = e.detail if e.detail in NW.PIECES else ''
+        line['fit'].update(why=e.code, kit=kit, piece=NW.PIECES[kit]['name'] if kit else '')
+        return
+    if new != cur:
+        txt[SEC], txt[INV] = _section(new), _text_of(new, INV)
+    txt[SEC] = _npc_on(b, txt[SEC], inv, p, True) if look == NPC else _put_on(b, txt[SEC], inv, look, True)
+    if w.get('shape') is not None:                           # body sliders in the same edit: the writer put the look's own body
+        txt[SEC] = _shape(txt[SEC], inv, _pick(inv, _state(txt[SEC], inv)['now'], w['shape']))    # back: the sliders over it again
 
 
 def _worn(s):
@@ -2187,12 +2429,38 @@ def _check_side(old, new, sec, wants, before):
         if ho and not (_inks(z, w['inv']) <= _inks(a, w['inv']) if w['look'] == HOSTESS else _inks(a, w['inv']) <= _inks(z, w['inv'])):
             return False                                     # tattoo rows only go with it, and only come back without it
         wa, wz = WM.rows(old, WHO[w['inv']]), WM.rows(new, WHO[w['inv']])
-        if (wa is None) != (wz is None) or wa and [x[:2] for x in wa[1]] != [x[:2] for x in wz[1]] or w['look'] is None and wa != wz:
-            return False                                     # the wardrobe: only worn marks, and only with a look
+        if (wa is None) != (wz is None) or wa and [x[:2] for x in wa[1]] != [x[:2] for x in wz[1]] and not (
+                w['look'] is not None and _look_rows_only(a[guns.NTH[WHO[inv]]], z[guns.NTH[WHO[inv]]], inv)) or w['look'] is None and wa != wz:
+            return False                                     # the wardrobe: only worn marks, and only with a look (2.1.17: and the
+            #                                                  rows of a look's clothes that can show, told by their GUID:
+            #                                                  _clothes_on, _rows_off)
         want = _rows_of(w['inv'], w['look'], w['clothes'], w.get('p'))
         if w['look'] is None and c0 != c1 or any(len(x) == 1 and k in want and x != [want[k]] for k, x in c1.items()):
             return False
     return True
+
+
+def _look_rows_only(x, y, inv):
+    """2.1.17 LOOK CLOTHES THAT SHOW: the character's wardrobe in two inventories (x before, y after, as parsed) differs only in rows
+    that a look's clothes added, told by their GUID (_fit_guid, for this game; npcwear's pieces of this body, each in its own
+    slot): those _clothes_on adds, and those the way back takes out again (_rows_off). Every other row is in both, in the same
+    order, with its GUID, item and slot (review of 69080f3: before, any row of an npcwear piece at the end passed, so a cap bought
+    in the game or a piece of NPC clothes could go with the way back)."""
+    import neon_outfits as NO
+    import npcwear as NW
+    who, g = WHO[inv], _game_root(x, inv)
+    ca, cz = NO._closet(x, inv), NO._closet(y, inv)
+    if not g or ca is None or cz is None:
+        return False
+
+    def ours(r):
+        return r['guid'] == _fit_guid(g, who, r['item'], r['slot'])
+
+    def rest(c):
+        return [(r['guid'], r['item'], r['slot']) for r in c['rows'] if not ours(r)]
+    return rest(ca) == rest(cz) and all(NW.PIECES.get('%08x' % r['item'], {}).get('body') == who
+                                       and NW.PIECES['%08x' % r['item']]['slot'] == '%08x' % r['slot']
+                                       for r in ca['rows'] + cz['rows'] if ours(r))
 
 
 def _check(b, out, wants, before):
@@ -2227,6 +2495,12 @@ def _check(b, out, wants, before):
             dressed = w['look'] != 'own' and _dressed(w['inv'], w['look'], w['clothes'])
             if s['now'] != w['look'] or dressed and not s['clothes'] or (was['li'], was['recs']) != (s['li'], s['recs']):
                 raise PlayAsError('verify_failed')           # it must read as asked
+        if w['clothes'] and (w.get('fit') or {}).get('on'):  # 2.1.17 LOOK CLOTHES THAT SHOW: each piece that went on is worn there
+            import npcwear as NW                             # with one drawing record (_drawn) and its row marked worn, as NPC
+            got = {o['kit']: o for o in ({x['inv']: x for x in NW.read(out, legs=False)}.get(w['inv']) or {}).get('on', [])}
+            have = (CL.worn_state(_section(out), WHO[w['inv']])['cache'] or (None, []))[1]       # clothes reads them
+            if any((got.get(k) or {}).get('row') != 'worn' or not _drawn(k, have) for k, _ in w['fit']['on']):
+                raise PlayAsError('verify_failed')
         if w.get('shape') is not None:                       # 1.2.6: the sliders asked for, in every record with a face
             pick = _pick(w['inv'], s['now'], w['shape'])
             if any(_shape_of(s['kits'][k]).get(x, '') != v for k in s['faces'] for x, v in pick.items()) \
@@ -2248,7 +2522,15 @@ def _check(b, out, wants, before):
         raise PlayAsError('verify_failed')                   # the rest of the section keeps its bytes, the other character too
 
 
-def apply(b, wants):
+_NW_CAP = object()                                           # apply's items_max not given: npcwear.ITEMS_MAX (_clothes_on)
+# 2.1.17 CLEAN REFUSAL: the codes of a FeatureError raised where an inventory is read (engine/sgx guns._view and _inventories,
+# items._State, sgx164 barber._state): apply refuses with 'inventory' then, nothing written (the owner's three SARC0001 downloads
+# of 2026-12-20: a car Replace/Remove left Lucia's ParentGuids with an entry nothing is under, guns._view 'inventory_damaged',
+# barber._state 'items_layout'; _check_side's _main_rows let it out of apply and money.patch as an error, 2.1.16 too)
+_INV_CODES = frozenset({'items_layout', 'inventory_damaged', 'guns_layout'})
+
+
+def apply(b, wants, items_max=_NW_CAP):
     """b, [{'inv' (0 Lucia, 1 Jason), 'look' (a look's id, or 'own': the own look back, or NPC with 'npc': {'face', 'hair', 'body',
     'outfit': [[id, state]], 'name'}: 2.1.3, a look built from ids, module text BUILD FROM IDS), 'clothes' (with the look's clothes;
     default True), 'own' (the kept copy, own(), or None), 'here' (it is this save slot's own copy; default True. False: of
@@ -2260,14 +2542,27 @@ def apply(b, wants):
     A log line: {'what': 'characters', 'who', 'look', 'name', 'was', 'clothes', 'trial', and for the own look 'back':
     'copy' | 'part' | 'start' (module text, THE WAY BACK), and 'lost': 'hairstyle' when the kept row could not go back (1.2.7: with
     'stays': 'hairstyle' when that is because a hairstyle bought while the look was on holds its place); with
-    sliders 'body' (how many layers get a kit), 'sliders' (how many were asked for), 'reset'; 'look' None: the sliders alone}."""
-    todo = _wants(b, wants)
-    txt, log, before = _edit(b, todo)
-    if not log:
-        return b, []
-    out = _file(b, txt)
-    done = {x['who']: x['clothes'] for x in log}             # a repair can leave the look's clothes on (_one): then they must be
-    _check(b, out, [dict(w, clothes=done[WHO[w['inv']]]) for w in todo if WHO[w['inv']] in done], before)
-    if _edit(out, todo)[1]:                                  # settled: the same choices again change nothing
-        raise PlayAsError('verify_failed')
+    sliders 'body' (how many layers get a kit), 'sliders' (how many were asked for), 'reset'; 'look' None: the sliders alone}.
+    items_max (2.1.17 LOOK CLOTHES THAT SHOW, review of 69080f3): the item cap for the rows a look's clothes add, the rule NPC clothes
+    has in the same Prepare (money.patch passes the policy's 'items_max_new'; None: no cap); not given: npcwear.ITEMS_MAX.
+    2.1.17 CLEAN REFUSAL: an inventory that can't be read (a FeatureError of _INV_CODES wherever the edit or its checks read one)
+    is refused with 'inventory', nothing written; until then _check_side let it out as an error."""
+    try:
+        todo = _wants(b, wants)
+        if items_max is not _NW_CAP:
+            for w in todo:
+                w['_imax'] = items_max
+        txt, log, before = _edit(b, todo)
+        if not log:
+            return b, []
+        out = _file(b, txt)
+        done = {x['who']: x for x in log}                    # a repair can leave the look's clothes on (_one): then they must be;
+        _check(b, out, [dict(w, clothes=done[WHO[w['inv']]]['clothes'], fit=done[WHO[w['inv']]].get('fit'))     # 2.1.17: and the
+                        for w in todo if WHO[w['inv']] in done], before)                 # ones of npcwear that went on ('fit')
+        if _edit(out, todo)[1]:                              # settled: the same choices again change nothing
+            raise PlayAsError('verify_failed')
+    except fl.FeatureError as e:
+        if str(e) in _INV_CODES:
+            raise PlayAsError('inventory') from e
+        raise
     return out, log

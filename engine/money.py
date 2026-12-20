@@ -3369,8 +3369,8 @@ def patch(b, changes, policy=None):
         log.extend(plog)
     if want_looks:                               # 2026-12-11 Trial: another character's look on Lucia or Jason, or the own
         import characters                        # look back; checks itself, all or nothing, as play_as does
-        try:
-            out, plog = characters.apply(out, want_looks)
+        try:                                     # (2.1.17: a look's clothes add rows under the same item rule as NPC clothes)
+            out, plog = characters.apply(out, want_looks, items_max=(policy if isinstance(policy, dict) else {}).get('items_max_new'))
         except characters.PlayAsError as e:
             raise SaveError('playas_%s' % e)
         log.extend(plog)

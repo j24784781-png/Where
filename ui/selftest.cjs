@@ -1959,13 +1959,15 @@ async function charactersChecks() {
     if (HAVE) { new vm.Script(fs.readFileSync(FILE,'utf8'),{filename:'characters.js'}).runInContext(q.sandbox); q.doc.asked[0].onload();
       check(tiles(q).includes('characters') && q.doc.asked.length === 1,'The file has come: the tile is there'); } }
   // the error texts (ui/locales.js, every build): every language has them, translated
-  const CODES = ['save_playas_layout','save_playas_with_outfits','save_playas_verify_failed','save_playas_unknown','save_playas_look_on','look_not_kept'];
+  // (2.1.17 CLEAN REFUSAL: save_playas_inventory, an inventory that can't be read, engine/characters.py _INV_CODES)
+  const CODES = ['save_playas_layout','save_playas_with_outfits','save_playas_verify_failed','save_playas_unknown','save_playas_look_on','look_not_kept','save_playas_inventory'];
   for (const lang of Object.keys(h.sandbox.UI_LANGUAGES)) { const T = h.sandbox.UI_COPY[lang];
     check(CODES.every(k=>typeof T.errors[k] === 'string' && T.errors[k].trim() && !/Play as|Mandy/.test(T.errors[k]) && (lang === 'en' || T.errors[k] !== EN.errors[k])) && T.kindCharacters && (lang === 'en' || T.kindCharacters !== EN.kindCharacters),`${lang}: the Characters error texts and its name in History are there and translated`); }
   check(EN.errors.save_playas_with_outfits === 'The look of another character cannot go into one save together with saved outfits or “Wear it now” for the same person. Turn one of them off and prepare again. Nothing was changed.'
     && EN.errors.save_playas_layout === 'This save keeps the look of Lucia or Jason in a way this editor does not know. Nothing was changed.'
     && EN.errors.save_playas_look_on === 'In this save, Lucia or Jason has the look of another character. Saved outfits and “Wear it now” would mix their own look into it, so they are off for that person here. Nothing was changed.'
-    && EN.errors.look_not_kept === 'Their own look could not be kept on this PC first, so nothing was changed. Check the free space on this PC and try again.','The Characters error texts in English, as written');
+    && EN.errors.look_not_kept === 'Their own look could not be kept on this PC first, so nothing was changed. Check the free space on this PC and try again.'
+    && EN.errors.save_playas_inventory === 'This save’s inventory can’t be read, so its looks can’t change. Nothing was changed.','The Characters error texts in English, as written');
   // About & credits: no line in a users' build
   h.scenario('about');
   { const a = deep(h.root.querySelector('.main-card')); check(a.includes('Exploration pack (Trial)') && !a.includes('Characters (Trial)') && !a.includes('Character Swap (Trial)') && !a.includes('Mandy'),'About, a users’ build: the credits are drawn, with no line for Characters'); }
@@ -2191,6 +2193,54 @@ async function charactersChecks() {
       check(T && Object.keys(T).sort().join() === K && !bad.length,`${lang}: every word of Characters is there and translated`, (bad || []).join()); }
     check(!/customer/i.test(JSON.stringify(CT)) && !/Save Garage|NotHGM/.test(JSON.stringify(CT)),'Characters: "user" words only, and no credit on the cards');
     g.language('de'); go(g, 'characters'); check(deep(pane()).includes(CT.de.warnText) && deep(el(g, 'cat-characters')).includes('Charaktertausch') && deep(el(g, 'ch-h-0')).includes('Für Lucia'),'The language of the page is used'); g.language('en'); }
+  // 2.1.17 (the owner, 2026-12-20: "we need explanation ... do this, then do this, then do that"): the How to box on top of the page, five
+  // steps with the page's own button names, the game's step last, in every language; and after Prepare, the Upload step says which of a
+  // look's clothes went on and which were left out (slot 'lookFit', engine/characters.py LOOK CLOTHES THAT SHOW)
+  { go(g, 'characters'); const ht = el(g, 'ch-howto'), li = ht ? ht.querySelectorAll('li') : [], U = g.sandbox.UI_COPY;
+    check(ht && deep(ht.querySelector('.ch-bsub')).trim() === C.howTitle && li.length === 5 && ['how1', 'how2', 'how3', 'how4', 'how5'].every((k, i)=>deep(li[i]).trim() === C[k])
+      && C.how1.includes(C.name) && C.how3.includes(C.clothesOf.replace('{name}', 'Dook')) && C.how4.includes(U.en.generate) && C.how4.includes(U.en.upload) && /Load Game/.test(C.how5),
+      'Characters: the How to box on top: 5 steps with the real names (Character Swap, the switch as it reads with a look picked: With Dook\u2019s clothes, Prepare changes, Start upload), the game\'s step last', ht && deep(ht));
+    const bad = Object.keys(g.sandbox.UI_LANGUAGES).filter(l=>!(CT[l].how1.includes(CT[l].name) && CT[l].how3.includes(CT[l].clothesOf.replace('{name}', 'Dook')) && CT[l].how4.includes(U[l].generate) && CT[l].how4.includes(U[l].upload)));
+    check(!bad.length, 'Characters: the How to steps name the page\'s own buttons in every language', bad.join());
+    const u = createHarness(); u.scenario('upload'); const lf = u.root.querySelector('.prepared-saves .look-fit'), fit = u.sandbox.SaveDemo.create('upload').state.slots.find(x=>x.lookFit)?.lookFit[0];
+    const fillU = (s, v) => Object.entries(v).reduce((a, [k, x])=>a.split('{' + k + '}').join(String(x)), s), E = u.sandbox.UI_COPY.en;
+    check(lf && fit && deep(lf).replace(/\s+/g, ' ').trim() === fillU(E.nwFitOn, {who:fit.who, name:fit.name, n:fit.on.length, m:fit.on.length + fit.out.length, pieces:fit.on.join(', ')}) + ' ' + fillU(E.nwFitOut, {who:fit.who, pieces:fit.out.join(', ')}),
+      'Upload step: a look put on with its clothes says which pieces went on and which were left out (no drawing data)', lf && deep(lf));
+    const badU = [];
+    for (const l of Object.keys(u.sandbox.UI_LANGUAGES)) { u.language(l); const x = u.root.querySelector('.prepared-saves .look-fit'); if (!x || /undefined|\{\w+\}/.test(deep(x)) || !deep(x).includes('Crowex watch')) badU.push(l); }
+    u.language('en'); check(!badU.length, 'Upload step: that line in all 10 languages, nothing missing', badU.join());
+    // review of 69080f3: when the NPC clothes check refuses a look's clothes, the line says why in the page's own words for every code
+    // the engine can give there (not "said no (items_limit)"), and names the piece it named (engine 'piece', app._fit_said)
+    let want = [];
+    const R = createHarness(), mk = R.sandbox.SaveDemo.create;
+    R.sandbox.SaveDemo = {...R.sandbox.SaveDemo, create:id=>{ const f = mk(id); for (const s of f.state?.slots || []) if (s.lookFit) s.lookFit = want; return f; }};
+    const lines = () => R.root.querySelectorAll('.prepared-saves .look-fit').map(x=>deep(x).replace(/\s+/g, ' ').trim());
+    want = [{who:'Jason', name:'Bush', on:['Crowex watch'], out:[], why:'items_limit', piece:''},
+            {who:'Lucia', name:'Andrea', on:['Chain necklace, style 5'], out:['Earpiece'], why:'cache_conflict', piece:'Chain necklace, style 5'}];
+    R.scenario('upload'); const got = lines();
+    check(got.length === 2 && got[0] === fillU(E.nwFitNo, {who:'Jason', name:'Bush', why:E.nwWhyItems})
+      && got[1] === fillU(E.nwFitNoPiece, {who:'Lucia', name:'Andrea', piece:'Chain necklace, style 5', why:E.nwWhyCache}) + ' ' + fillU(E.nwFitOut, {who:'Lucia', pieces:'Earpiece'}),
+      'Upload step: a look\'s clothes refused: the item cap, and drawing data the game uses with the piece named, in plain words', got.join(' | '));
+    const badR = [];
+    for (const l of Object.keys(R.sandbox.UI_LANGUAGES)) { R.language(l); const x = lines(); if (x.length !== 2 || x.some(y=>/undefined|\{\w+\}|items_limit|cache_conflict|\bnw[A-Z]\w*/.test(y)) || !x[1].includes('Chain necklace, style 5')) badR.push(l); }
+    R.language('en'); check(!badR.length, 'Upload step: those refusals in all 10 languages, in words, the piece named', badR.join());
+    const CODES = ['not_worn', 'saved_differs', 'no_cache_room', 'layout', 'items_limit', 'cache_conflict', 'row_conflict', 'too_many', 'verify_failed'], coded = [];
+    for (const why of CODES) { want = [{who:'Jason', name:'Dook', on:['Chrome Hearts jeans (cross patches)'], out:[], why, piece:''}]; R.scenario('upload');
+      const x = lines()[0] || ''; if (!x.startsWith(fillU(E.nwFitNo, {who:'Jason', name:'Dook', why:''}).trim()) || x.includes(why) || x.includes(fillU(E.nwFitWhy, {code:why}))) coded.push(why + ': ' + x); }
+    check(!coded.length, 'Upload step: every refusal the engine can give for a look\'s clothes has words of its own (none falls back to its code)', coded.join(' | '));
+    // 2.1.17 CACHE ROOM (the owner, 2026-12-20: "Just fix it"): no room for a look's clothes: under the line, what to do in numbered
+    // steps with the page's own button names (NPC clothes can make room); the other refusals have no steps
+    const how = () => R.root.querySelectorAll('.prepared-saves .look-fit .look-fit-how li').map(x=>deep(x).replace(/\s+/g, ' ').trim());
+    want = [{who:'Lucia', name:'Andrea', on:['Chain necklace, style 5'], out:[], why:'no_cache_room', piece:'Chain necklace, style 5'}]; R.scenario('upload');
+    check(how().join('|') === [E.nwFitRoom1, E.nwFitRoom2, E.nwFitRoom3].join('|') && (lines()[0] || '').startsWith(fillU(E.nwFitNoPiece, {who:'Lucia', name:'Andrea', piece:'Chain necklace, style 5', why:E.nwWhyRoom}))
+      && E.nwFitRoom1 === 'Press “← Back to edit” and open “NPC clothes”.' && E.nwFitRoom1.includes(E.nwTab) && E.nwFitRoom2.includes(E.nwPut) && E.nwFitRoom2.includes(E.nwFree) && E.nwFitRoom3.includes(E.generate),
+      'Upload step: a look\'s clothes with no room for their drawing data: the line, then 3 numbered steps with the real button names (← Back to edit, NPC clothes, Put it on, Free this place, Prepare changes)', how().join(' | '));
+    const badH = [];
+    for (const l of Object.keys(R.sandbox.UI_LANGUAGES)) { R.language(l); const U = R.sandbox.UI_COPY[l], h = how();
+      if (h.length !== 3 || h.some(y=>/undefined|\{\w+\}|\bnw[A-Z]\w*/.test(y)) || !h[0].includes(U.nwTab) || !h[1].includes(U.nwPut) || !h[1].includes(U.nwFree) || !h[2].includes(U.generate)) badH.push(l); }
+    R.language('en'); check(!badH.length, 'Upload step: those steps in all 10 languages, each with its own language\'s button names', badH.join());
+    want = [{who:'Jason', name:'Bush', on:['Crowex watch'], out:[], why:'items_limit', piece:''}]; R.scenario('upload');
+    check(lines().length === 1 && !how().length, 'Upload step: no steps under the other refusals (here the item cap)'); }
   // About & credits: Save Garage is named for it in this build
   { const a = deep((await withLook('about', '', {owner:true})).root.querySelector('.main-card')); check(a.includes('Character Swap (Trial)') && !a.includes('come from Save Garage by NotHGM, GPL-3.0 (engine/sgx164: its writer and its tables of looks of 1.64.0, unchanged but for two fixes of his 1.65.0: a face-and-hair look keeps the player’s own skin tone, and which look a save holds).')   /* 2.1.4: his looks' tables of 1.64.0; 2.1.8: his writer too, and two fixes of 1.65.0 ported (engine/sgx164/SOURCE.txt) */ && a.includes('VIce Studio by Loomirr, GPL-3.0 (engine/new_looks_data.py)') && !a.includes('JOH Hostess (blonde, fit), 2.1.8: her face is Save Garage 1.65.0’s “Bella (JOH Hostess)” by NotHGM')   /* 2.1.8: the owner's PS5-tested card */ && a.includes('Nicole is from a community save by 1djj.') && !a.includes('Mandy'),'About, the owner’s build: the Characters lines name 1djj, Loomirr and Mic, no Save Garage paragraph');
     // 2.1.4: Save Garage 1.64.0's game data and the GTA 6 hash database (MIT) are credited
@@ -2242,17 +2292,30 @@ async function charactersChecks() {
     kind(1, 'fPeople'); check(count(1) === '300 looks' && ids(1).every(i=>i.startsWith('g_x_')),'Filter: the people of the streets'); kind(1, 'fStory'); check(count(1) === `${all(1).length - 300} looks` && !ids(1).some(i=>i.startsWith('g_x_')),'Filter: the people of the story'); kind(1, 'fAll');
     // what is known of each, and only that
     const mk = (n, id) => deep(el(q, `ch-${n}-${id}`).querySelector('.ch-mark')).replace(/\s+/g,' ').trim();
-    check(mk(0, 'andrea') === `${C.players} · ${C.tryMark}` && mk(1, 'cal') === `${C.part} · ${C.tryMark}` && mk(1, 'hitman') === `${C.players} · ${C.whole}` && mk(0, 'g_x_0_7') === `${C.one} · ${C.face}` && mk(0, 'andy') === C.never,
-      'The marks: players, one player, with small faults, comes with clothes, never tried (2.1.9: a look with a body of its own comes with its clothes, so clothes nobody has tried say so)', [mk(0, 'andrea'), mk(1, 'cal'), mk(1, 'hitman'), mk(0, 'g_x_0_7')].join(' | '));
+    // (2.1.17 LOOK CLOTHES THAT SHOW: none of Cal's 5 pieces can show ('fit' 0 of 5, as the engine says), so no clothes of his go on and
+    // his card no longer says "Clothes never tried"; Andrea's ring can)
+    check(mk(0, 'andrea') === `${C.players} · ${C.tryMark}` && mk(1, 'cal') === C.part && mk(1, 'hitman') === `${C.players} · ${C.whole}` && mk(0, 'g_x_0_7') === `${C.one} · ${C.face}` && mk(0, 'andy') === C.never,
+      'The marks: players, one player, with small faults, comes with clothes, never tried (2.1.9: a look with a body of its own comes with its clothes, so clothes nobody has tried say so; 2.1.17: not where none can show)', [mk(0, 'andrea'), mk(1, 'cal'), mk(1, 'hitman'), mk(0, 'g_x_0_7')].join(' | '));
     // clothes nobody has tried: 2.1.9 (the owner: Farm Monster Man without its clothes, Jason's shirt through his body) a look with a
     // body of its own comes with them until the switches are used; the second switch takes them off and puts them on; Niko always has his
-    q.click('#ch-1-cal'); check(el(q, 'ch-try-1').checked && /Jason → Cal\s+· with their clothes/.test(rl(q).replace(/\s+/g,' ')) && mk(1, 'cal') === `${C.part} · ${C.tryMark}`,'2.1.9: clothes nobody has tried, on a look with a body of its own: on at first, the Review says so, and the card says they were never tried');
+    // (2.1.17: on Bush, 2 of whose 7 pieces can show, one line under the switch says so; until 2.1.16 this was Cal, none of whose can)
+    const fillC = (s, v) => Object.entries(v).reduce((a, [k, x])=>a.split('{' + k + '}').join(String(x)), s), fit = n => deep(el(q, `ch-fit-${n}`)).trim();
+    q.click('#ch-1-bush'); check(el(q, 'ch-try-1').checked && /Jason → Bush\s+· with their clothes/.test(rl(q).replace(/\s+/g,' ')) && fit(1) === fillC(C.fitSome, {n:2, m:7, left:5}),
+      '2.1.9: clothes nobody has tried, on a look with a body of its own: on at first, the Review says so; 2.1.17: one line says 2 of his 7 can show and his own stay where the other 5 would go', fit(1));
     { const t2 = el(q, 'ch-try-1'); t2.checked = false; q.dispatch('change', t2); }
-    check(on(q, 'cal', 1) && !el(q, 'ch-try-1').checked && !el(q, 'ch-clothes-1').checked && deep(el(q, 'ch-cline-1')).trim() === C.clothesYours && /Jason → Cal\s+· without their clothes/.test(rl(q).replace(/\s+/g,' ')),
-      'The second switch takes them off: the switch named with Cal and its line say so, and the Review too');
+    check(on(q, 'bush', 1) && !el(q, 'ch-try-1').checked && !el(q, 'ch-clothes-1').checked && deep(el(q, 'ch-cline-1')).trim() === C.clothesYours && /Jason → Bush\s+· without their clothes/.test(rl(q).replace(/\s+/g,' ')),
+      'The second switch takes them off: the switch named with Bush and its line say so, and the Review too');
     { const t2 = el(q, 'ch-try-1'); t2.checked = true; q.dispatch('change', t2); }
-    check(on(q, 'cal', 1) && /Jason → Cal\s+· with their clothes/.test(rl(q).replace(/\s+/g,' ')) && mk(1, 'cal') === `${C.part} · ${C.tryMark}`,'... and puts them on again, and the card says they were never tried');
-    type(1, 'golfer'); check(ids(1)[0] === 'cal' && on(q, 'cal', 1) && ids(1).length > 1,'The picked look stays in view whatever is searched'); type(1, '');
+    check(on(q, 'bush', 1) && /Jason → Bush\s+· with their clothes/.test(rl(q).replace(/\s+/g,' ')),'... and puts them on again');
+    type(1, 'golfer'); check(ids(1)[0] === 'bush' && on(q, 'bush', 1) && ids(1).length > 1,'The picked look stays in view whatever is searched'); type(1, '');
+    // 2.1.17 LOOK CLOTHES THAT SHOW: Cal, none of whose 5 pieces can show: the switch is off and cannot be used, one line says why, the
+    // Review says without; Dook, all 7 of whose can: the line says so
+    q.click('#ch-1-cal'); check(on(q, 'cal', 1) && el(q, 'ch-clothes-1').disabled && !el(q, 'ch-clothes-1').checked && fit(1) === fillC(C.fitNone, {m:5})
+      && /Jason → Cal\s+· without their clothes/.test(rl(q).replace(/\s+/g,' ')), '2.1.17: Cal, none of whose clothes can show: the switch is off and cannot be used, the line says his own clothes stay, the Review says without', fit(1));
+    q.click('#ch-1-dook'); check(on(q, 'dook', 1) && !on(q, 'cal', 1) && el(q, 'ch-clothes-1').checked && !el(q, 'ch-clothes-1').disabled && fit(1) === fillC(C.fitAll, {m:7})
+      && /Jason → Dook\s+· with their clothes/.test(rl(q).replace(/\s+/g,' ')), '2.1.17: Dook, all 7 of whose clothes can show: on, and the line says so', fit(1));
+    { const sent = await sendAfter([r=>card(r, 'cal', 1)], s=>{ Object.assign(s.characters.looks.find(l=>l.inv === 1 && l.id === 'cal'), {seen:'part', try:true, fit:{show:0, of:5}}); });
+      check(sent?.length === 1 && sent[0].look === 'cal' && sent[0].clothes === false, '2.1.17: Prepare sends Cal without clothes (none can show)', JSON.stringify(sent)); }
     for (const id of ['ch-clothes-1', 'ch-try-1']) { const t2 = el(q, id); t2.checked = false; q.dispatch('change', t2); }
     q.click('#ch-1-hitman'); check(on(q, 'hitman', 1) && !on(q, 'cal', 1) && /Jason → Niko Bellic\s+· with their clothes/.test(rl(q).replace(/\s+/g,' ')),'Niko Bellic comes with his clothes, both switches off too');
     check(deep(el(q, 'ch-load-1')).includes('Niko Bellic: in the game, open Load Game and pick this save by hand.') && deep(el(q, 'ch-load-1')).includes('Jason may show instead') && !el(q, 'ch-load-0'),'Niko picked: how to load the save in the game is there, for Jason only');
@@ -2321,15 +2384,17 @@ async function charactersChecks() {
     const find = v => { const b = el(r2, 'ch-q-1'); if (!b) return []; b.value = v; r2.dispatch('input', b); return r2.root.querySelectorAll('.ch-part')[1].querySelectorAll('.ch-card').map(c=>c.attrs['data-look']); };
     check(['hulk', 'farm', 'monster', 'Farm Monster Man'].every(v=>find(v).includes('kyle_monster')) && !find('hulk').includes('alien'), 'Hulk is found by “hulk”, “farm”, “monster” and his old name', find('hulk')); find(''); }
   // a look an older version wrote: the part says so, and the same look can be picked again (else it is "now" and shut)
-  { const look = (again, clothes = false) => withLook('edit', '', {}, r=>{ const D = r.sandbox.SaveDemo; r.sandbox.SaveDemo = {...D, create:id=>{ const f = D.create(id); Object.assign(f.state.slots[0].items.find(i=>i.kind === 'characters' && i.inv === 0), {now:'celine',clothes,again}); return f; }}; }, 2);
-    const a = await look(true), b = await look(false, true), c = await look(false); go(a, 'characters'); go(b, 'characters'); go(c, 'characters');
+  { const look = (again, clothes = false, id = 'celine') => withLook('edit', '', {}, r=>{ const D = r.sandbox.SaveDemo; r.sandbox.SaveDemo = {...D, create:id2=>{ const f = D.create(id2); Object.assign(f.state.slots[0].items.find(i=>i.kind === 'characters' && i.inv === 0), {now:id,clothes,again}); return f; }}; }, 2);
+    const a = await look(true), b = await look(false, true), c = await look(false, false, 'andrea'), d = await look(false); go(a, 'characters'); go(b, 'characters'); go(c, 'characters'); go(d, 'characters');
     check(deep(el(a, 'ch-again-0')).includes('Celine') && !el(a, 'ch-0-celine').disabled && deep(el(a, 'ch-0-celine')).includes(C.again) && deep(el(a, 'ch-now-0')).includes('Now: Celine'),'A look an older version wrote: the part says what to do, and its card says "Put it on again"');
     a.click('#ch-0-celine'); check(on(a, 'celine') && rl(a).includes('Lucia → Celine'),'... and it is picked');
     check(!el(b, 'ch-again-0') && el(b, 'ch-0-celine').disabled && deep(el(b, 'ch-0-celine')).includes(C.onNow),'The same look written by this version: on now, nothing to pick');
     // 2.1.9: on without its clothes, a look with a body of its own offers them (the app's default), until the switch says otherwise
-    check(!el(c, 'ch-again-0') && !el(c, 'ch-0-celine').disabled && deep(el(c, 'ch-0-celine')).includes(C.dress),'2.1.9: the same look on without its clothes: its card offers to add them (a body of its own comes with its clothes)');
+    // (2.1.17: on Andrea, one of whose clothes can show; until 2.1.16 this was Celine)
+    check(!el(c, 'ch-again-0') && !el(c, 'ch-0-andrea').disabled && deep(el(c, 'ch-0-andrea')).includes(C.dress),'2.1.9: the same look on without its clothes: its card offers to add them (a body of its own comes with its clothes)');
     { const x = el(c, 'ch-clothes-0'); x.checked = false; c.dispatch('change', x); }
-    check(el(c, 'ch-0-celine').disabled && deep(el(c, 'ch-0-celine')).includes(C.onNow),'... with the switch off: on now, nothing to pick'); }
+    check(el(c, 'ch-0-andrea').disabled && deep(el(c, 'ch-0-andrea')).includes(C.onNow),'... with the switch off: on now, nothing to pick');
+    check(!el(d, 'ch-again-0') && el(d, 'ch-0-celine').disabled && deep(el(d, 'ch-0-celine')).includes(C.onNow),'2.1.17: Celine on without her clothes, none of which can show: on now, nothing to add'); }
   // ... such a look is repaired as it is: with its clothes when they are on, without them when they are not, whatever the switch
   // says (the engine cannot take an older version's clothes off without the own copy)
   { const was = clothes => s=>{ Object.assign(s.slots[0].items.find(i=>i.kind === 'characters' && i.inv === 0), {now:'celine', clothes, again:true}); };
@@ -6236,6 +6301,7 @@ async function moneyPageChecks() {
   { const t = await start([bank(5, 5, 'standard', [5,null,null,null])]), app = read('app.js'); check(/x\.name \? String\(x\.name\) : /.test(app) && !t.text('#mny').includes('undefined'),'Inspect save takes the name of a money row when the engine gives one'); }
   console.log('PASS: 2026-12-11 Money page (Trial parts: Make it spendable, BuckMe pending, bed stash): the boxes fill in the game’s order, Max is what shops can spend, 999,999,999 behind its switch, the fix is a change even with the same amount and is sent with repair:true, undone everywhere, drawn in place, 10 languages.');
   await npcWearChecks();   // 2026-12-16 Clothes of characters (Trial)
+  await npcRoomChecks();   // 2.1.15 FREE A PLACE (Trial): no dead end when the drawing-data places are full
   await npcArtChecks();   // 2.1.11 NPC clothes pictures and the 3D figure (Trial)
   await npcDressChecks();   // 2.1.8 Wear now over a look (Trial)
   await lookWhoChecks();    // 2.1.8 the look's name and face, one plain line on each page, nothing off because of a look
@@ -11281,7 +11347,7 @@ async function lookBuilderCardChecks() {
   const LB = g.sandbox.LookBuilder, NW = LB.npcWords(), EN = NW.en, W = LB.words(), UI = g.sandbox.UI_COPY, CHW = g.sandbox.CharactersTab.COPY.en;
   const el = id => g.doc.getElementById(id), rl = () => deep(el('review-list')), L = n => LB._state.look[n], fill = (s, o) => s.replace(/\{(\w+)\}/g, (m, k)=>o[k] ?? m);
   const NEW = ['apply', 'applyNext', 'keep', 'keepNote', 'dressWith', 'dressWithBody', 'dressBodyHe', 'dressBodyShe', 'dressOwnHe', 'dressOwnShe', 'dressFaceHe', 'dressFaceShe', 'dressKeepBody', 'dressKeepFace',
-    'aLock', 'aLocked', 'aRemove', 'aFav', 'foldN', 'foldHits'];
+    'aLock', 'aLocked', 'aRemove', 'aFav', 'foldN', 'foldHits', 'dressFitAll', 'dressFitSome', 'dressFitNone'];   // (2.1.17: the clothes line's count)
   const langs = Object.keys(g.sandbox.UI_LANGUAGES), marks = s => (String(s).match(/\{\w+\}/g) || []).sort().join();
   check(langs.length === 10 && langs.every(l=>NEW.every(k=>NW[l]?.[k] && (l === 'en' || NW[l][k] !== EN[k]) && marks(NW[l][k]) === marks(EN[k]))),
     'Look builder 2.1.11: the new words (the box, its lines, Apply to my save and its next step, Keep in My looks, Lock / Remove / Favourite, the counts) in the ten languages, translated',
@@ -11348,7 +11414,21 @@ async function lookBuilderCardChecks() {
     && label() === fill(NW.de.dressWithBody, {name:'Farm Monster Man'}) && say() === NW.de.dressOwnHe && txt(bt('lkb-x')) === NW.de.aRemove,
     'Look builder 2.1.11: in German the buttons, the next step (with the German Prepare button), the box and its line', txt(el('lkb-next')) + ' | ' + label());
   g.language('en'); await settle();
-  console.log('PASS: Look builder 2.1.11 the picked look’s card: the box named with the look, ticked at first for a body of its own, its line as it is, Characters gets it, Lock / Remove / Favourite words, Apply to my save by the look and on the bar, the next step, Keep in My looks, ten languages');
+  // 2.1.17 LOOK CLOTHES THAT SHOW (engine/characters.py): the box's line also says how many of the look's clothes can show (looks()'
+  // 'fit', ?ch=2: the demo's numbers are the engine's): Bush 2 of 7, his own clothes where the other 5 would go; Cal none of 5: the box
+  // is off and cannot be ticked; Dook all 7
+  { const k = createHarness(true, new Map(), false, '&ch=2', false, [], STUDIO_JS); k.scenario('edit'); await settle();
+    const e2 = id => k.doc.getElementById(id), say2 = () => txt(e2('lkb-dress-say')), L2 = () => k.sandbox.LookBuilder._state.look[1];
+    k.click('[data-action="edCat"][data-cat="lookbuilder"]'); await settle(); k.click('#lkb-who-1'); await settle(); k.click('#lkb-s-face'); await settle();
+    k.click('#lkb-c-ch-bush'); await settle();
+    check(L2().face === 'bush' && L2().dressed === true && e2('lkb-dress')?.checked && say2() === EN.dressBodyHe + ' ' + fill(EN.dressFitSome, {n:2, m:7, left:5}),
+      'Look builder 2.1.17: Bush ticked at first, and the line says 2 of his 7 pieces can show and your own clothes stay where the other 5 would go', say2());
+    k.click('#lkb-c-ch-cal'); await settle();
+    check(L2().face === 'cal' && L2().dressed === false && e2('lkb-dress') && !e2('lkb-dress').checked && e2('lkb-dress').disabled && say2() === EN.dressKeepBody + ' ' + fill(EN.dressFitNone, {m:5}),
+      'Look builder 2.1.17: Cal, none of whose 5 pieces can show: not ticked, the box is off, the line says why', say2());
+    k.click('#lkb-c-ch-dook'); await settle();
+    check(L2().face === 'dook' && L2().dressed === true && say2() === EN.dressBodyHe + ' ' + fill(EN.dressFitAll, {m:7}), 'Look builder 2.1.17: Dook: all 7 of his pieces can show', say2()); }
+  console.log('PASS: Look builder 2.1.11 the picked look’s card: the box named with the look, ticked at first for a body of its own, its line as it is, Characters gets it, Lock / Remove / Favourite words, Apply to my save by the look and on the bar, the next step, Keep in My looks, ten languages; 2.1.17 how many of its clothes can show');
 }
 // 2026-12-16 Body Editor (Trial, 1.2.7; ui/body-page.js): a category of its own after Characters, with a live 3D figure (ui/body3d/stage.js,
 // loaded as a module: this harness has none, so the page must say so in one line and work without it), Lucia | Jason, the tabs Body,
@@ -12912,6 +12992,15 @@ async function helpChecks() {
   const h = createHarness(), Q = s=>h.root.querySelector(s), A = s=>h.root.querySelectorAll(s), HP = h.sandbox.HelpPage, UI = h.sandbox.UI_COPY, EN = UI.en;
   const LANGS = Object.keys(h.sandbox.UI_LANGUAGES), cls = e => (e?.attrs.class || '').split(/\s+/);
   check(HP && LANGS.length === 10, 'Help & errors: its page is there (window.HelpPage), 10 languages');
+  // 2.1.17 (the owner, 2026-12-20: "we need explanation ... do this, then do this, then do that"): the two How to answers are the
+  // very steps of the boxes on the Characters and NPC clothes pages, in every language, five each, and they are found by their words
+  { const CT = h.sandbox.CharactersTab?.COPY, bad = [];
+    for (const l of LANGS) {
+      if (!CT || UI[l].faqA_ed_lookclothes !== ['how1', 'how2', 'how3', 'how4', 'how5'].map(k=>CT[l][k]).join('\n')) bad.push(l + ':ed_lookclothes');
+      if (UI[l].faqA_ed_npcclothes !== ['nwHow1', 'nwHow2', 'nwHow3', 'nwHow4', 'nwHow5'].map(k=>UI[l][k]).join('\n')) bad.push(l + ':ed_npcclothes');
+      if (HP.entry(UI[l], 't-ed_lookclothes')?.steps.length !== 5 || HP.entry(UI[l], 't-ed_npcclothes')?.steps.length !== 5) bad.push(l + ':steps');
+    }
+    check(!bad.length, 'Help & errors 2.1.17: "How do I put a character on with their clothes?" and the NPC clothes one: the steps of the page boxes, 5 each, in every language', bad.join()); }
   // the words: every code the page knows (its error words, the engine codes with words here, Testing's), every topic, every language
   { const bad = [], same = [], OWN_SAME = /^(faqHealth|faqS_vty|faqS_dl|faqS_saves|faqS_unix|faqQ_vty_cert|faqA_net_linux)$/;
     for (const l of LANGS) {
@@ -14887,10 +14976,10 @@ async function npcArtChecks() {
   const A = box.window.NpcWearArt, dir = path.join(here,'npcwear'), files = fs.readdirSync(dir);
   const kits = new Map([...['npcwear_data.py', 'npcclothes_data.py'].map(f=>fs.readFileSync(path.join(here,'..','engine',f),'utf8')).join('\n').matchAll(/\{'kit': '([0-9a-f]{8})'[^\n]*?'body': '(lucia|jason)'/g)].map(m=>[m[1], m[2]]));
   const d3 = Object.entries(A?.d3 || {}).flatMap(([w, x])=>Object.entries(x).map(([k, e])=>({w, k, e}))), pics = Object.entries(A?.pics || {});
-  check(A && Object.isFrozen(A) && A.format === 'astra-npcwear-art/1' && kits.size === 135 && Object.keys(A.d3).every(w=>w === 'lucia' || w === 'jason')
+  check(A && Object.isFrozen(A) && A.format === 'astra-npcwear-art/1' && kits.size === 142 && Object.keys(A.d3).every(w=>w === 'lucia' || w === 'jason')
       && d3.every(({w, k, e})=>kits.get(k) === w && Array.isArray(e.use) && e.use.length >= 1 && e.use.length <= 3 && e.use.every(u=>HEX8.test(u)) && !e.use.includes(k)
         && (e.tint === null || (Array.isArray(e.tint) && e.tint.length === 3 && e.tint.every(v=>Number.isInteger(v) && v >= 0 && v < 256))) && typeof e.same === 'boolean' && typeof e.own === 'boolean' && (!e.same || e.own)),
-    'NPC clothes art: the data file (format, frozen) names only pieces of the engine\'s lists (135), for their own character: up to 3 Save Garage items each, a colour or none, same only for its own model', [kits.size, d3.length]);
+    'NPC clothes art: the data file (format, frozen) names only pieces of the engine\'s lists (142; 2.1.16: 7 chains of Save Garage 1.66.0), for their own character: up to 3 Save Garage items each, a colour or none, same only for its own model', [kits.size, d3.length]);
   const used = new Set(pics.map(([, v])=>v).filter(v=>v.startsWith('npcwear/')).map(v=>v.slice(8)));
   const webp = f => { const b = fs.readFileSync(path.join(dir, f)); return b.length <= 65536 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP' && b.readUInt32LE(4) + 8 === b.length; };
   check(pics.length >= 100 && pics.every(([k, v])=>kits.has(k) && (/^npcwear\/(lucia|jason)-[0-9a-f]{8}\.webp$/.test(v) && v.slice(8).startsWith(kits.get(k) + '-') && files.includes(v.slice(8))
@@ -14982,6 +15071,137 @@ async function npcArtChecks() {
 // that cannot be pressed with its reason; the review and the Trial count; the Clothes page's group opens the tab; the code
 // card of a typed code; Jason's outfit the game gave (and the saved outfit taken over); what Prepare sends (npcWear); the
 // words in 10 languages.
+// 2.1.15 FREE A PLACE (Trial; users still saw "No room left on Jason" as a dead end): with no room left, the NPC clothes tab lists
+// what uses each of the 10 places in plain words, and "Free this place" only where the engine says it is safe ('free': ours, worn
+// or in saved outfits); pressed, that place counts, the review names it, Prepare sends {inv, free}; pressed again, it doesn't. The
+// game's own, a story outfit's and a Character Swap look's places never get the button; with nothing to free, one plain line.
+// 2.1.17 CACHE ROOM (the owner, 2026-12-20, "Just fix it": the same room for Lucia and Jason): a full 12..21 leaves room after the
+// last cache entry ('past') for both, so "No room left" and the list come only at the cap; the list names the places past 22 too;
+// with no room left, numbered steps say what to do (free a place below, or take a Character Swap look off, then "Put it on" again).
+async function npcRoomChecks() {
+  const flush = () => new Promise(resolve=>setImmediate(resolve));
+  const deep = el => el ? el.textContent + ' ' + el.children.map(deep).join(' ') : '';
+  const J = x => JSON.parse(JSON.stringify(x));
+  const settle = async (k = 4) => { for (let i = 0; i < k; i++) await flush(); };
+  const P = (at, kind, kit, name, free, saved) => ({at, kit, name, kind, saved:saved || [], free:!!free});
+  const MIXED = [P(12, 'worn', 'c3eec7e4', 'Chrome Hearts jeans (cross patches)', true), P(13, 'saved', 'f612293f', 'Chain necklace', true, [3]),
+    P(14, 'worn_saved', 'fe65abc4', 'Gold chain bracelet', false, [2, 5]), P(15, 'story', '8f35d980', 'The Cartel Heist dress trousers (costume)'),
+    P(16, 'look', 'aaaa0001', null), P(17, 'look', '6e642a0a', 'Iced rings'), P(18, 'game', 'bbbb0001', null), P(19, 'game', '4ecb3285', 'Cap, style 8 (D)'),
+    P(20, 'other', '8d05cdc0', 'Square sunglasses'), P(21, 'game', 'bbbb0002', null)];
+  // 2.1.17 CACHE ROOM: past (the room after the last cache entry) is 0 here unless asked: no room left means the 10 places AND the
+  // cap (until 2.1.17 the 10 places alone; the demo's save has 22 after the last entry, for both characters, so these cases set 0)
+  async function open(places, free = 0, past = 0, who = 1) {
+    const sent = [], r = createHarness(false), D = r.sandbox.SaveDemo, server = J(D.create('edit').state), wear = J(r.sandbox.SaveDemoNpcWear());
+    Object.assign(wear.save.find(c=>c.inv === who), {free, places, past});
+    await flush();
+    r.sandbox.fetch = async (url, options = {}) => { if (options.method === 'POST') { sent.push({url, body:JSON.parse(options.body || '{}')}); if (url === '/api/npcwear') return {ok:true,json:async()=>J(wear)}; if (url === '/api/wardrobe_list') return {ok:true,json:async()=>({items:J(D.wardrobe(JSON.parse(options.body).inv, server))})}; if (url === '/api/patch') return {ok:true,json:async()=>({job:1})}; return {ok:true,json:async()=>({})}; }
+      return {ok:true,json:async()=>J(server)}; };
+    await r.timeouts.pop().fn(); await flush();
+    r.click('#cat-npcclothes'); await settle(6);
+    r.click(`[data-action="nwWho"][data-who="${who}"]`); await settle();
+    return {r, sent};
+  }
+  const EN = createHarness(false).sandbox.UI_COPY.en;
+  const fill = (s, v) => Object.entries(v).reduce((a, [k, x])=>a.split('{' + k + '}').join(String(x)), s);
+  const text = el => deep(el).replace(/\s+/g,' ').trim();      // (2.1.17: the new blocks use it; the older ones keep their own)
+  { const {r, sent} = await open(MIXED), Q = s => r.root.querySelector(s), QA = s => r.root.querySelectorAll(s), text = el => deep(el).replace(/\s+/g,' ').trim();
+    const rows = () => QA('#nw-places .nw-place'), btns = () => QA('#nw-places [data-action="nwFree"]');
+    check(Q('#nw-places') && text(Q('#nw-say')).includes(fill(EN.nwNoRoom, {who:'Jason', m:10})) && text(Q('#nw-places b')) === fill(EN.nwPlHead, {m:10}) && rows().length === 10,
+      'FREE A PLACE: with no room left, under the line, what uses each of the 10 places', Q('#nw-places') && text(Q('#nw-places')).slice(0, 300));
+    const said = rows().map(text);
+    check(said[0].includes(fill(EN.nwPlWorn, {name:'Chrome Hearts jeans (cross patches)'})) && said[1].includes(fill(EN.nwPlSaved, {name:'Chain necklace', n:3}))
+      && said[2].includes(fill(EN.nwPlWornSaved, {name:'Gold chain bracelet', n:'2, 5'})) && said[3].includes(fill(EN.nwPlStory, {name:'The Cartel Heist dress trousers (costume)'}))
+      && said[4].includes(EN.nwPlLook) && said[5].includes(fill(EN.nwPlLookPiece, {name:'Iced rings'})) && said[6].includes(EN.nwPlGame) && said[7].includes(EN.nwPlGame)
+      && said[8].includes(fill(EN.nwPlOther, {name:'Square sunglasses'})) && EN.nwPlGame === 'The game’s own – can’t be freed',
+      'FREE A PLACE: each place in plain words (worn now, in saved outfit 3, both, a story outfit, a Character Swap look, the game’s own, used elsewhere)', said.join(' | '));
+    check(btns().length === 2 && btns().map(x=>x.attrs['data-kit']).join() === 'c3eec7e4,f612293f' && btns().every(x=>x.attrs['aria-pressed'] === 'false' && text(x) === EN.nwFree)
+      && btns()[0].attrs.title === EN.nwFreeOff && btns()[1].attrs.title === fill(EN.nwFreeOut, {n:3}) && !Q('#nw-places .nw-place-none') && EN.nwFree === 'Free this place',
+      'FREE A PLACE: one "Free this place" button, only where the engine says it is safe (never the game’s own, a story outfit’s, a look’s, or used elsewhere)', btns().map(x=>x.attrs['data-kit']).join());
+    r.click('[data-action="nwFree"][data-kit="c3eec7e4"]'); await settle();
+    check(text(Q('#nw-say')).includes(fill(EN.nwRoom, {n:1, who:'Jason', m:10})) && Q('[data-action="nwFree"][data-kit="c3eec7e4"]').attrs['aria-pressed'] === 'true'
+      && text(Q('[data-action="nwFree"][data-kit="c3eec7e4"]')) === EN.nwFreed && text(r.doc.getElementById('review-list')).includes(fill(EN.nwFreeReview, {who:'Jason'}))
+      && text(r.doc.getElementById('review-list')).includes('Chrome Hearts jeans (cross patches)') && Q('#nw-places'),
+      'FREE A PLACE: pressed, that place counts (room for 1 more), the button says it is freed when you prepare, the review names it', text(Q('#nw-say')));
+    r.click('[data-action="nwPick"][data-kit="4928ba55"]'); await settle();
+    r.click('[data-action="patch"]'); await flush();
+    const body = sent.find(x=>x.url === '/api/patch')?.body;
+    check(body && Array.isArray(body.npcWear) && body.npcWear.some(w=>w.inv === 1 && w.free === 'c3eec7e4' && Object.keys(w).length === 2)
+      && body.npcWear.some(w=>w.inv === 1 && w.kit === '4928ba55'), 'FREE A PLACE: Prepare sends {inv, free} with the new piece', JSON.stringify(body?.npcWear));
+  }
+  { const {r} = await open(MIXED), Q = s => r.root.querySelector(s), text = el => deep(el).replace(/\s+/g,' ').trim();
+    r.click('[data-action="nwFree"][data-kit="f612293f"]'); await settle();
+    r.click('[data-action="nwFree"][data-kit="f612293f"]'); await settle();
+    check(Q('[data-action="nwFree"][data-kit="f612293f"]').attrs['aria-pressed'] === 'false' && text(Q('#nw-say')).includes(fill(EN.nwNoRoom, {who:'Jason', m:10}))
+      && !text(r.doc.getElementById('review-list')).includes(fill(EN.nwFreeReview, {who:'Jason'})), 'FREE A PLACE: pressed again, the place is not freed (no room, nothing in the review)');
+  }
+  { const all = Array.from({length:10}, (_, i)=>P(12 + i, 'game', 'cccc00' + String(i).padStart(2, '0'), null));
+    const {r} = await open(all), Q = s => r.root.querySelector(s), text = el => deep(el).replace(/\s+/g,' ').trim();
+    check(Q('#nw-places') && !Q('[data-action="nwFree"]') && text(Q('#nw-places .nw-place-none')) === fill(EN.nwNoFreeGame, {m:10})
+      && EN.nwNoFreeGame === 'All {m} are the game’s own drawing data; this save can’t take more NPC pieces.' && !Q('#nw-roomhow'),
+      'FREE A PLACE: all 10 the game’s own: no button, one plain line says the save can’t take more NPC pieces', Q('#nw-places') && text(Q('#nw-places')).slice(-160));
+    const looks = Array.from({length:10}, (_, i)=>P(12 + i, i < 7 ? 'look' : 'game', 'dddd00' + String(i).padStart(2, '0'), null));
+    const {r: r2} = await open(looks), Q2 = s => r2.root.querySelector(s);
+    // 2.1.17 (on purpose; until then nwNoFree here, "this save can't take more NPC pieces"): a Character Swap look's face, hair and
+    // body use places, and taking the look off frees them, so the plain line says that and the steps say how (no dead end)
+    check(Q2('#nw-places') && !Q2('[data-action="nwFree"]') && text(Q2('#nw-places .nw-place-none')) === fill(EN.nwNoFreeLook, {m:10})
+      && EN.nwNoFreeLook === 'None of the {m} can be freed here, but a Character Swap look uses some of them.'
+      && r2.root.querySelectorAll('#nw-roomhow li').map(text).join('|') === [fill(EN.nwRoomHowLook, {who:'Jason'}), EN.nwRoomHow3].join('|'),
+      'FREE A PLACE: nothing can be freed (a look and the game’s own): no button; the plain line says a Character Swap look uses some (2.1.17), and two steps: take the look off with “Back to Jason”, then “Put it on” again', Q2('#nw-places') && text(Q2('#nw-page')).slice(0, 400));
+    const nolook = Array.from({length:10}, (_, i)=>P(12 + i, i < 7 ? 'story' : 'game', 'eeee00' + String(i).padStart(2, '0'), i < 7 ? 'Story piece ' + i : null));
+    const {r: r5} = await open(nolook), Q5 = s => r5.root.querySelector(s);
+    check(Q5('#nw-places') && !Q5('[data-action="nwFree"]') && text(Q5('#nw-places .nw-place-none')) === fill(EN.nwNoFree, {who:'Jason', m:10}) && !Q5('#nw-roomhow'),
+      'FREE A PLACE: nothing can be freed and no look (story outfits’ pieces and the game’s own): no button, no steps, one plain line says so for Jason');
+    const {r: r3} = await open(MIXED, 2);
+    check(!r3.root.querySelector('#nw-places'), 'FREE A PLACE: with room left, no list (the page stays as it was)');
+  }
+  // 2.1.17 the "No room left" steps (the owner: "Just fix it"): numbered, under the line, the real button names; Lucia and Jason by name
+  { const {r} = await open(MIXED), Q = s => r.root.querySelector(s), li = () => r.root.querySelectorAll('#nw-roomhow li').map(x=>text(x));
+    const CT = r.sandbox.CharactersTab?.COPY?.en;
+    check(Q('#nw-roomhow') && text(Q('#nw-roomhow .ch-bsub')) === EN.nwRoomHowTitle && li().join('|') === [EN.nwRoomHow1, fill(EN.nwRoomHow2, {who:'Jason'}), EN.nwRoomHow3].join('|')
+      && EN.nwRoomHow1 === 'Press “Free this place” next to a piece you no longer need (below).' && EN.nwRoomHow1.includes(EN.nwFree) && EN.nwRoomHow3.includes(EN.nwPut)
+      && (!CT || (EN.nwRoomHow2.includes(CT.back) && EN.nwRoomHow2.includes(CT.name) && EN.nwRoomHowLook.includes(CT.back)))
+      && (ids => ids.indexOf('nw-say') >= 0 && ids.indexOf('nw-say') < ids.indexOf('nw-roomhow') && ids.indexOf('nw-roomhow') < ids.indexOf('nw-places'))(r.root.querySelector('#nw-page').children.map(x=>x.attrs?.id || '')),
+      'No room left (2.1.17): under the line, 3 numbered steps with the real button names: “Free this place” (below), or “Back to Jason” in Character Swap (a look uses places), then “Put it on” again', li().join(' | '));
+    r.click('[data-action="nwFree"][data-kit="c3eec7e4"]'); await settle();
+    check(Q('#nw-roomhow') && li().length === 3, 'No room left (2.1.17): the steps stay while the list is shown (a place freed)'); }
+  { const {r} = await open(MIXED, 0, 0, 0), li = () => r.root.querySelectorAll('#nw-roomhow li').map(x=>text(x));
+    check(text(r.root.querySelector('#nw-say')).includes(fill(EN.nwNoRoom, {who:'Lucia', m:10})) && li().join('|') === [EN.nwRoomHow1, fill(EN.nwRoomHow2, {who:'Lucia'}), EN.nwRoomHow3].join('|'),
+      'No room left on Lucia (2.1.17): the same list and steps, by her name', li().join(' | ')); }
+  // 2.1.17 CACHE ROOM: the 10 places taken but room after the last entry: the same for Jason as for Lucia, no list, no steps
+  for (const who of [1, 0]) { const {r} = await open(MIXED, 0, 22, who), Q = s => r.root.querySelector(s), name = who ? 'Jason' : 'Lucia';
+    check(!Q('#nw-places') && !Q('#nw-roomhow') && text(Q('#nw-say')).includes(fill(EN.nwRoom, {n:22, who:name, m:32})),
+      `CACHE ROOM (2.1.17): ${name}'s 10 places taken, 22 more after the last entry: room for 22, no list, no steps (both characters alike)`, text(Q('#nw-say'))); }
+  // at the cap with records put after entry 22: the list names those places too ({m} 32), one of ours there can be freed and is sent
+  { const PAST = Array.from({length:22}, (_, i)=>i === 21 ? P(44, 'worn', '74147033', 'Stud earrings', true) : P(23 + i, 'game', 'ffff00' + String(i).padStart(2, '0'), null));
+    const {r, sent} = await open([...MIXED, ...PAST]), Q = s => r.root.querySelector(s), QA = s => r.root.querySelectorAll(s);
+    check(QA('#nw-places .nw-place').length === 32 && text(Q('#nw-places b')) === fill(EN.nwPlHead, {m:32}) && text(Q('#nw-say')).includes(fill(EN.nwNoRoom, {who:'Jason', m:32}))
+      && QA('#nw-places [data-action="nwFree"]').map(x=>x.attrs['data-kit']).join() === 'c3eec7e4,f612293f,74147033'
+      && text(QA('#nw-places .nw-place').at(-1)).includes(fill(EN.nwPlWorn, {name:'Stud earrings'})),
+      'CACHE ROOM (2.1.17): at the cap the list names the 10 places and the 22 past entry 22 (32), a piece of ours there worn: “Free this place”', text(Q('#nw-places')).slice(0, 200));
+    r.click('[data-action="nwFree"][data-kit="74147033"]'); await settle();
+    r.click('[data-action="nwPick"][data-kit="4928ba55"]'); await settle();
+    r.click('[data-action="patch"]'); await flush();
+    const body = sent.find(x=>x.url === '/api/patch')?.body;
+    check(body && body.npcWear.some(w=>w.inv === 1 && w.free === '74147033' && Object.keys(w).length === 2) && body.npcWear.some(w=>w.inv === 1 && w.kit === '4928ba55'),
+      'CACHE ROOM (2.1.17): freeing a place past entry 22 counts, and Prepare sends {inv, free} with the new piece', JSON.stringify(body?.npcWear)); }
+  { const C = createHarness(false).sandbox.UI_COPY, LANGS = ['en','zh','zh-TW','ja','ko','es','pt-BR','de','fr','ru'];
+    const KEYS = ['nwPlHead','nwPlEmpty','nwPlUnused','nwPlWorn','nwPlSaved','nwPlWornSaved','nwPlStory','nwPlLook','nwPlLookPiece','nwPlGame','nwPlOther',
+      'nwFree','nwFreed','nwFreeOff','nwFreeOut','nwFreeBoth','nwNoFreeGame','nwNoFree','nwFreeReview',
+      // 2.1.17 the "No room left" steps, a look's places, and the Upload step's steps for a look's clothes
+      'nwRoomHowTitle','nwRoomHow1','nwRoomHow2','nwRoomHowLook','nwRoomHow3','nwNoFreeLook','nwFitRoom1','nwFitRoom2','nwFitRoom3'];
+    const marks = s => (String(s).match(/\{\w+\}/g) || []).sort().join();
+    check(LANGS.every(l=>KEYS.every(k=>typeof C[l][k] === 'string' && C[l][k] && marks(C[l][k]) === marks(C.en[k]) && (l === 'en' || C[l][k] !== C.en[k])))
+      && KEYS.every(k=>!/Save Garage|NotHGM|LotteWS/.test(LANGS.map(l=>C[l][k]).join(' '))),
+      'FREE A PLACE: its 19 words in all 10 languages (2.1.17: and the 9 of the steps), the same {name}/{n}/{m}/{who} in each, translated');
+    const CT = createHarness(false).sandbox.CharactersTab?.COPY, APP = fs.readFileSync(path.join(here, 'app.js'), 'utf8');
+    const own = l => { const c = C[l], ch = CT?.[l]; return c.nwRoomHow1.includes(c.nwFree) && c.nwRoomHow3.includes(c.nwPut) && (!ch || [c.nwRoomHow2, c.nwRoomHowLook].every(x=>x.includes(ch.back) && x.includes(ch.name)))
+      && c.nwFitRoom1.includes('← Back to edit') && c.nwFitRoom1.includes(c.nwTab) && c.nwFitRoom2.includes(c.nwPut) && c.nwFitRoom2.includes(c.nwFree) && c.nwFitRoom3.includes(c.generate); };
+    check(APP.includes("button('← Back to edit','editAgain'") && LANGS.every(own) && !/keep your backup/i.test(LANGS.map(l=>KEYS.map(k=>C[l][k]).join(' ')).join(' ')),
+      'No room left (2.1.17): the steps name the page’s own buttons in every language (Free this place, Put it on, Back to {who}, Character Swap, ← Back to edit, NPC clothes, Prepare changes); no "keep your backup" line', LANGS.filter(l=>!own(l)).join());
+  }
+  console.log('PASS: 2.1.15 FREE A PLACE (Trial): with no room left, what uses the 10 places in plain words; "Free this place" only where safe; pressed: counted, reviewed, sent as {inv, free}; nothing to free: one plain line; 10 languages. 2.1.17 CACHE ROOM: the same room for Lucia and Jason, the places past 22 listed, the numbered steps with the real button names.');
+}
+
 async function npcWearChecks() {
   const flush = () => new Promise(resolve=>setImmediate(resolve));
   const deep = el => el ? el.textContent + ' ' + el.children.map(deep).join(' ') : '';
@@ -15006,12 +15226,17 @@ async function npcWearChecks() {
   // Lucia first (the Clothes page's character), her pieces; then Jason
   const who = () => QA('#nw-page .cl-w').map(b=>[text(b), b.attrs['aria-pressed']]);
   check(who().length === 2 && who()[0][0].startsWith('Lucia') && who()[0][1] === 'true' && Q('#nw-q') && Q('#nw-q').attrs.placeholder === EN.nwSearch && cards().length === wear.offers.characters.lucia.length
-      && text(Q('#nw-say')).includes(fill(EN.nwRoom, {n:8, who:'Lucia', m:10})) && Q('#nw-say .trial-chip'),
-    'NPC clothes: Lucia first, her pieces, the search, the room in one line with the Trial chip', text(page()).slice(0, 300));
+      && text(Q('#nw-say')).includes(fill(EN.nwRoom, {n:30, who:'Lucia', m:32})) && Q('#nw-say .trial-chip'),
+    'NPC clothes: Lucia first, her pieces, the search, the room in one line with the Trial chip (2.1.17: her 8 free places and the 22 after the last cache entry)', text(page()).slice(0, 300));
+  // 2.1.17 (the owner, 2026-12-20: "we need explanation ... do this, then do this"): the How to box, the real button names, the game last
+  { const ht = Q('#nw-howto'), li = ht ? ht.querySelectorAll('li') : [];
+    check(ht && text(ht.querySelector('.ch-bsub')) === EN.nwHowTitle && li.length === 5 && ['nwHow1','nwHow2','nwHow3','nwHow4','nwHow5'].every((k, i)=>text(li[i]) === EN[k])
+      && EN.nwHow1.includes(EN.nwTab) && EN.nwHow3.includes(EN.nwPut) && EN.nwHow4.includes(EN.generate) && EN.nwHow4.includes(EN.upload) && /Load Game/.test(EN.nwHow5),
+      'NPC clothes: the How to box: 5 steps with the real names (NPC clothes, Put it on, Prepare changes, Start upload), the game\'s step last', ht && text(ht)); }
   r.click('[data-action="nwWho"][data-who="1"]'); await settle();
   const jason = wear.offers.characters.jason;
   check(who()[1][1] === 'true' && cards().length === jason.length && text(cards()[0]).includes('Chrome Hearts jeans (cross patches)') && text(cards()[0]).includes('Worn by Dook')
-      && text(cards()[0]).includes('C3EEC7E4') && !page().querySelector('img') && cards().every(c=>c.querySelector('.bx-pic svg')) && text(Q('#nw-say')).includes(fill(EN.nwRoom, {n:9, who:'Jason', m:10})),
+      && text(cards()[0]).includes('C3EEC7E4') && !page().querySelector('img') && cards().every(c=>c.querySelector('.bx-pic svg')) && text(Q('#nw-say')).includes(fill(EN.nwRoom, {n:31, who:'Jason', m:32})),
     'NPC clothes: Jason: a card per piece, the cross-patch jeans first, who wears them, the code; the drawn icon (no picture of our own)', cards().length);
   // the groups by slot: All and each group of his pieces, with counts
   const groups = () => QA('#nw-groups [data-action="nwGroup"]').map(b=>b.attrs['data-group']);
@@ -15031,7 +15256,7 @@ async function npcWearChecks() {
   r.click('#nw-main [data-action="nwQClear"]'); await settle(); check(cards().length === jason.length && Q('#nw-q').value === '', 'Show all: the search is cleared');
   // Put it on, one per slot, Dook's outfit
   r.click('[data-action="nwPick"][data-kit="c3eec7e4"]'); await settle();
-  check(card('c3eec7e4').attrs.class.includes(' on') && rv().includes(fill(EN.nwReview, {who:'Jason'})) && rv().includes('Chrome Hearts jeans (cross patches)') && text(Q('#nw-say')).includes(fill(EN.nwRoom, {n:8, who:'Jason', m:10}))
+  check(card('c3eec7e4').attrs.class.includes(' on') && rv().includes(fill(EN.nwReview, {who:'Jason'})) && rv().includes('Chrome Hearts jeans (cross patches)') && text(Q('#nw-say')).includes(fill(EN.nwRoom, {n:30, who:'Jason', m:32}))
       && text(card('c3eec7e4').querySelector('[data-action="nwPick"]')).includes(EN.nwBack), 'Put it on: the card is picked, Take back, the review names it, one place less', rv());
   check(/Trial pick/.test(rv()) || /\d+ Trial/.test(rv()) || QA('.basket-trial').length > 0, 'Put it on: it counts as a Trial pick', rv());
   check(text(Q('#cat-npcclothes .mn-n')) && /1/.test(text(Q('#cat-npcclothes .mn-n'))), 'Put it on: its sub tab counts the pick', Q('#cat-npcclothes') && text(Q('#cat-npcclothes')));
@@ -15044,12 +15269,14 @@ async function npcWearChecks() {
   check(picked() === 9 && card('c3eec7e4').attrs.class.includes(' on') && !card('005cc7ba').attrs.class.includes(' on') && Q('[data-action="nwOutfit"][data-id="dook"]').attrs['aria-pressed'] === 'true',
     "Dook's outfit in one click: its 9 pieces, the cross-patch jeans among them", picked());
   const off = QA('#nw-page [data-action="nwPick"]').filter(b=>!b.attrs.class.includes(' on'));
-  check(text(Q('#nw-say')).includes(fill(EN.nwNoRoomPick, {who:'Jason', m:10})) && off.length === jason.length - 9 && off.every(b=>b.disabled && b.attrs.title === fill(EN.nwNoRoom, {who:'Jason', m:10})),
-    'All 9 free places taken: the line says so, and every other Put it on is off with its reason', text(Q('#nw-say')));
+  // 2.1.17 PAST ENTRY 22 (until 2.1.16: no room left here): Dook's 9 pieces take the 9 free places, and 22 more records can still go
+  // after the last cache entry, so every other Put it on stays on (the cap of 45 entries: below, with the save's 'past' at 0)
+  check(text(Q('#nw-say')).includes(fill(EN.nwRoom, {n:22, who:'Jason', m:32})) && off.length === jason.length - 9 && off.every(b=>!b.disabled),
+    'Dook\'s 9 pieces in the 9 free places: room for 22 more after the last cache entry, every other Put it on still on (2.1.17)', text(Q('#nw-say')));
   // Lucia: her own pieces, her own room
   r.click('[data-action="nwWho"][data-who="0"]'); await settle();
   r.click(`[data-action="nwPick"][data-kit="${wear.offers.characters.lucia[0].kit}"]`); await settle();
-  check(rv().includes(fill(EN.nwReview, {who:'Lucia'})) && rv().includes(wear.offers.characters.lucia[0].name) && text(Q('#nw-say')).includes(fill(EN.nwRoom, {n:7, who:'Lucia', m:10}))
+  check(rv().includes(fill(EN.nwReview, {who:'Lucia'})) && rv().includes(wear.offers.characters.lucia[0].name) && text(Q('#nw-say')).includes(fill(EN.nwRoom, {n:29, who:'Lucia', m:32}))
       && who()[0][0].includes('+1') && who()[1][0].includes('+9'), 'Lucia: Put it on for her, the review names her, her room, the switch counts each one', rv());
   // the Clothes page: its group opens the tab; the code card of a typed code (the demo: its clothes lists are there)
   r.click('[data-action="edCat"][data-cat="clothing"]'); await settle(6);
@@ -15090,16 +15317,25 @@ async function npcWearChecks() {
       check(bx && text(bx.querySelector('#nw-say')).includes(say(key)) && bx.querySelector('#nw-say').attrs.class.includes('bad') && text(bx).includes('wardrobe') && !text(bx).includes(say('nwSaved')) && stopped(bx),
         'Jason ' + what + ': the line says what to do in the game, nothing can be picked (each button says why)', bx && text(bx).slice(0, 400)); }
     const {r2, bx} = await open2({worn:false, saved:'ca6379ea', why:null}), picks = bx ? bx.querySelectorAll('[data-action="nwPick"]') : [];
-    check(bx && text(bx).includes(say('nwSaved')) && !bx.querySelector('#nw-say.bad') && text(bx.querySelector('#nw-say')).includes(fill(EN.nwRoom, {n:9, who:'Jason', m:10})) && picks.length === jason.length && picks.every(x=>!x.disabled)
+    check(bx && text(bx).includes(say('nwSaved')) && !bx.querySelector('#nw-say.bad') && text(bx.querySelector('#nw-say')).includes(fill(EN.nwRoom, {n:31, who:'Jason', m:32})) && picks.length === jason.length && picks.every(x=>!x.disabled)
       && bx.querySelectorAll('[data-action="nwOutfit"]').every(x=>!x.disabled), 'Jason in a saved outfit: no step in the game, every piece can be picked, one line says the saved outfit stays', bx && text(bx).slice(0, 400));
     r2.click('[data-action="nwPick"][data-kit="c3eec7e4"]'); for (let k = 0; k < 3; k++) await flush();
-    check(text(r2.doc.getElementById('review-list')).includes('Chrome Hearts jeans (cross patches)') && text(r2.root.querySelector('#nw-say')).includes(fill(EN.nwRoom, {n:8, who:'Jason', m:10})),
-      'Jason in a saved outfit: Put it on picks the jeans (one place less)'); }
+    check(text(r2.doc.getElementById('review-list')).includes('Chrome Hearts jeans (cross patches)') && text(r2.root.querySelector('#nw-say')).includes(fill(EN.nwRoom, {n:30, who:'Jason', m:32})),
+      'Jason in a saved outfit: Put it on picks the jeans (one place less)');
+    // the cap (45 cache entries: read()'s 'past' 0): the 9 free places only; Dook's 9 pieces take all of them, the line says so and every
+    // other Put it on is off with its reason (as before 2.1.17 for every full save)
+    const {r2: rc} = await open2({past:0}); rc.click('[data-action="nwOutfit"][data-id="dook"]'); for (let k = 0; k < 3; k++) await flush();
+    const bc = rc.root.querySelector('#nw-page'), offc = bc ? bc.querySelectorAll('[data-action="nwPick"]').filter(b=>!b.attrs.class.includes(' on')) : [];
+    check(bc && text(bc.querySelector('#nw-say')).includes(fill(EN.nwNoRoomPick, {who:'Jason', m:10})) && offc.length === jason.length - 9 && offc.every(b=>b.disabled && b.attrs.title === fill(EN.nwNoRoom, {who:'Jason', m:10})),
+      'At the cap of 45 cache entries, all 9 free places taken: the line says so, and every other Put it on is off with its reason', bc && text(bc.querySelector('#nw-say'))); }
   // the words: the same keys in the 10 languages, the line under the menu, and the page in each of them without a missing word
   { const C = r.sandbox.UI_COPY, keys = l => Object.keys(C[l]).filter(k=>/^nw/.test(k)).sort().join();
     const LANGS = ['en','zh','zh-TW','ja','ko','es','pt-BR','de','fr','ru'];
     check(LANGS.every(l=>keys(l) === keys('en') && C[l].errors?.npcwear_refused && C[l].mnSay_npcclothes && C[l].nwTab && (C[l].nwTab !== C.en.nwTab) === (l !== 'en'))
       && keys('en').split(',').length >= 60, 'NPC clothes: its words in all 10 languages, the line under the menu and the refusal too');
+    check(LANGS.every(l=>C[l].nwHow1.includes(C[l].nwTab) && C[l].nwHow3.includes(C[l].nwPut) && C[l].nwHow4.includes(C[l].generate) && C[l].nwHow4.includes(C[l].upload)
+      && ['nwHowTitle','nwHow1','nwHow2','nwHow3','nwHow4','nwHow5','nwFitOn','nwFitOut','nwFitNo','nwFitWhy','nwFitNoPiece','nwWhyRoom','nwWhyItems','nwWhyCache','nwWhyRow','nwWhyMany','nwWhyCheck'].every(k=>l === 'en' || C[l][k] !== C.en[k])),   // (review of 69080f3: the refusals' words too)
+      '2.1.17: the How to steps name the tab\'s own buttons in every language, and they and the words for a look\'s clothes are translated');
     for (const l of LANGS) { r.language(l); await settle(); const x = text(page()), y = text(Q('#mn-say'));
       check(x && y === C[l].mnSay_npcclothes && !/undefined|\{\w+\}|\bnw[A-Z]\w*/.test(x + y) && x.includes('Loomirr') && !x.includes('NotHGM'), 'NPC clothes in ' + l + ': no missing word, its line under the menu, Loomirr\'s credit stays (no NotHGM: the owner, 2.1.11)', x.slice(0, 160)); }
     r.language('en'); }
@@ -15162,8 +15398,11 @@ async function npcBuildChecks() {
     'Build from IDs: the list IS Bella’s card: it offers her card (no NPC of its own)', deep(el(g, 'lkb-ids-sum')));
   g.click('#lkb-ids-card'); await settle();
   const L = () => LB._state.look[0];
-  check(!pop() && L().face === 'bella' && L().dressed === true && !L().npc && el(g, 'lkb-dress')?.checked !== false && g.root.querySelectorAll('#lkb-app .lkb-row').some(r=>deep(r).includes('Bella, Jack of Hearts dancer')),
-    'Build from IDs: Use Bella: her card is the face of the draft, with her clothes');
+  // (2.1.17 LOOK CLOTHES THAT SHOW: none of Bella's 8 clothes has drawing data ('fit' 0 of 8, as the engine says), so her card goes in
+  // without them: the box is off and cannot be ticked, its line says why; until 2.1.16 she came with her clothes here)
+  check(!pop() && L().face === 'bella' && L().dressed === false && !L().npc && el(g, 'lkb-dress')?.checked === false && el(g, 'lkb-dress').disabled
+    && deep(el(g, 'lkb-dress-say')).replace(/\s+/g, ' ').includes(EN.dressFitNone.replace('{m}', '8')) && g.root.querySelectorAll('#lkb-app .lkb-row').some(r=>deep(r).includes('Bella, Jack of Hearts dancer')),
+    'Build from IDs: Use Bella: her card is the face of the draft (2.1.17: none of her clothes can show: the box is off, its line says why)', deep(el(g, 'lkb-dress-say')));
   g.click('#lkb-make'); await settle(); g.click('#lkb-put'); await settle(); await settle();
   check(rl(g).includes('Lucia → Bella, Jack of Hearts dancer') && g.sandbox.LookBuilder && deep(el(g, 'lkb-msg')).includes('In your changes now'), 'Build from IDs: put in, Bella is Characters’ own pick', rl(g).slice(0, 200));
   g.click('#lkb-close'); await settle();
@@ -15174,21 +15413,35 @@ async function npcBuildChecks() {
     'Build from IDs: another list: the closest card, and Use as my NPC with a name', deep(el(g, 'lkb-ids-match')));
   const nm = el(g, 'lkb-ids-name'); nm.value = 'Neon Bella'; g.dispatch('input', nm); g.click('#lkb-ids-npc'); await settle();
   const kept = () => JSON.parse(storage.get('axo.lookBuilder.npcs.v1') || '[]');
-  check(!pop() && L().face === 'npc' && L().npc?.name === 'Neon Bella' && L().npc.face.length === 6 && L().npc.body.length === 17 && L().npc.outfit.length === 8 && L().dressed === true
-    && kept().length === 1 && kept()[0].npc.name === 'Neon Bella' && deep(el(g, 'lkb-msg')).includes(EN.npcSaved),
-    'Build from IDs: Use as my NPC: the draft’s face is the NPC, with its clothes; it is kept in My NPCs on this PC', JSON.stringify(L().npc || null).slice(0, 200));
+  // (review of 69080f3, on purpose: none of the NPC's 8 clothes can show (the IDs' reading says so for each), so it goes in without them,
+  // and so it is kept; until then it was kept and sent "with its clothes", and Characters said so, while the engine put none on)
+  check(!pop() && L().face === 'npc' && L().npc?.name === 'Neon Bella' && L().npc.face.length === 6 && L().npc.body.length === 17 && L().npc.outfit.length === 8 && L().dressed === false
+    && kept().length === 1 && kept()[0].npc.name === 'Neon Bella' && kept()[0].dressed === false && deep(el(g, 'lkb-msg')).includes(EN.npcSaved),
+    'Build from IDs: Use as my NPC: the draft’s face is the NPC, without its clothes (none of them can show); it is kept in My NPCs on this PC', JSON.stringify(L().npc || null).slice(0, 200));
   const npcRow = g.root.querySelectorAll('#lkb-app .lkb-row').find(r=>deep(r).includes(EN.npcRow));
   check(npcRow && deep(npcRow).includes('Neon Bella') && deep(npcRow).includes('pieces') && el(g, 'lkb-picks').querySelector('#lkb-dress'), 'Build from IDs: Your look has the NPC’s row, its pieces and the clothes switch');
+  // 2.1.17: the IDs' reading says of each clothes piece whether it can show ('shows'); none of these 8 can: the switch is off, its line
+  // says so, and Put in my save no longer says "with their clothes"
+  check(el(g, 'lkb-dress').disabled && !el(g, 'lkb-dress').checked && deep(el(g, 'lkb-dress-say')).replace(/\s+/g, ' ').includes(EN.dressFitNone.replace('{m}', '8'))
+    && LB._state.ids.res?.pieces.filter(x=>x.cat === 'clothes').every(x=>x.shows === false),
+    'Build from IDs 2.1.17: each clothes piece read says whether it can show; none of the NPC’s 8 can: the switch is off and its line says why', deep(el(g, 'lkb-dress-say')));
   g.click('#lkb-make'); await settle();
-  check(deep(pop()).includes('the NPC Neon Bella (with their clothes)') && deep(pop()).includes(EN.npcWarn), 'Build from IDs: Put in my save says the NPC goes in, and what to know', deep(pop()).slice(0, 300));
+  check(deep(pop()).includes('the NPC Neon Bella') && !deep(pop()).includes('the NPC Neon Bella (with their clothes)') && deep(pop()).includes(EN.npcWarn),
+    'Build from IDs: Put in my save says the NPC goes in (2.1.17: not "with their clothes": none of them can show), and what to know', deep(pop()).slice(0, 300));
   g.click('#lkb-put'); await settle(); await settle();
   const CH = () => g.sandbox.CharactersTab;
   check(rl(g).includes('Lucia → Neon Bella') && rl(g).includes('NPC from IDs') && !rl(g).includes('Lucia → Bella, Jack of Hearts dancer'),
     'Build from IDs: put in, the NPC takes the card’s place as Characters’ own pick, in the Review', rl(g).slice(0, 300));
+  // review of 69080f3: none of its clothes can show, so the Review says "without their clothes" (not "with"), and the card counts no clothes
+  { const said = rl(g).replace(/\s+/g, ' ');
+    check(said.includes('Lucia → Neon Bella · NPC from IDs · without their clothes') && !said.includes('Neon Bella · NPC from IDs · with their clothes'),
+      'Build from IDs: the Review says the NPC goes in without its clothes (none of them can show)', said.slice(0, 300)); }
+  const NK = L().npc.face.length + L().npc.hair.length + L().npc.body.length;   // (review of 69080f3: what Characters' card counts, no clothes)
   g.click('#lkb-close'); await settle();
   // Characters: the NPC is its pick there, with the way to take it out; the change it sends
   g.click('[data-action="edCat"][data-cat="characters"]'); await settle();
   check(el(g, 'ch-npc-0') && deep(el(g, 'ch-npc-0')).includes('Lucia → Neon Bella, an NPC from IDs') && el(g, 'ch-npc-off-0'), 'Build from IDs: Characters shows the NPC picked for Lucia, and Take it out of this edit');
+  check(deep(el(g, 'ch-npc-0')).replace(/\s+/g, ' ').includes('Built in the Look builder from ' + NK + ' pieces.'), 'Build from IDs: Characters\' card of the NPC counts its face, hair and body, no clothes (none can show: ' + NK + ')', deep(el(g, 'ch-npc-0')));
   check(!g.root.querySelector('#ch-npc-1'), 'Build from IDs: nothing for Jason');
   g.click('#ch-npc-off-0'); await settle();
   check(!el(g, 'ch-npc-0') && !rl(g).includes('Neon Bella'), 'Build from IDs: taken out, the Review has no NPC any more');
@@ -15197,7 +15450,7 @@ async function npcBuildChecks() {
   check(deep(pop()).includes(EN.myNpcs) && pop().querySelector('[data-action="lkbNpcUse"]') && el(g, 'lkb-npc-code'), 'My NPCs: under My looks, with Use, Copy code, Delete and Add a code');
   g.click('#lkb-pop [data-action="lkbNpcCode"]'); await settle();
   const code = (el(g, 'lkb-npc-out')?.textContent || '').trim(), back = LB.npcCode.read(code);
-  check(/^AXNPC1-[0-9A-Z]{4}(-[0-9A-Z]{1,4})+$/.test(code) && back.who === 0 && back.npc?.name === 'Neon Bella' && JSON.stringify(back.npc) === JSON.stringify({...kept()[0].npc, names:undefined}) && kept()[0].npc.names?.['7ed2fc44'] === 'Base Tops Tights' && kept()[0].npc.names?.['1b02918e'] === EN.r_garment && back.dressed === true && deep(el(g, 'lkb-npc-msg')).includes(EN.npcCopied),
+  check(/^AXNPC1-[0-9A-Z]{4}(-[0-9A-Z]{1,4})+$/.test(code) && back.who === 0 && back.npc?.name === 'Neon Bella' && JSON.stringify(back.npc) === JSON.stringify({...kept()[0].npc, names:undefined}) && kept()[0].npc.names?.['7ed2fc44'] === 'Base Tops Tights' && kept()[0].npc.names?.['1b02918e'] === EN.r_garment && back.dressed === false /* (review of 69080f3: kept without its clothes, above) */ && deep(el(g, 'lkb-npc-msg')).includes(EN.npcCopied),
     'My NPCs: Copy code shows the AXNPC1 code; it reads back as the very same NPC', code.slice(0, 40));
   const box = () => el(g, 'lkb-npc-code');
   box().value = 'look at my npc: ' + code + ' have fun'; g.dispatch('input', box()); g.click('#lkb-npc-add'); await settle();
@@ -15268,6 +15521,97 @@ async function npcBuildChecks() {
   ta().value = 'npc.7=cs_vicki|look:1,=7ed2fc44:e42fa6f7'; g.dispatch('input', ta()); await settle(); g.click('#lkb-ids-read'); await settle();
   check(!el(g, 'lkb-ids-people') && deep(el(g, 'lkb-ids-who')).includes(EN.kerOne.replace('{name}', 'Vicki')), 'Saved NPCs: one person: named, nothing to pick', deep(el(g, 'lkb-ids-who')));
   g.click('#lkb-close'); await settle();
+  // 2.1.17 Eyes (Trial; players saw a character from IDs get blue eyes on a PS5 with Sam Billysgang's eye kit 56fa904d): a list with a face
+  // has an "Eyes" row (Trial): their own eyes first and pressed, then the engine's choices (engine/npc_ids.py EYES; the demo: mock.js
+  // NPC_EYES), Blue first ("players saw it on a PS5" on Lucia), the others "<name>'s eyes"; one plain line says Lucia's and Jason's own
+  // faces are not yet. A pick reads the list again with it (as the people chips do with pick): the pick stands in Face in the place of the
+  // list's eye kit, "Picked under Eyes"; Use as my NPC takes it, Prepare sends it; "Their own eyes" and a new paste go back to the list's
+  // own. The owner's rule (2026-12-20: "we need explanation ... so people know what to do"): the panel's numbered How to are the very
+  // lines of Help & errors (ed_eyes, ed_kerosene: 3 to 6 steps, the real button names of each language, the game step last)
+  const EYES_TEXT = BELLA_TEXT.replace(/- Skin [^\n]*\n/, '');
+  { const row = () => el(g, 'lkb-ids-eyes'), chipsE = () => row() ? row().querySelectorAll('[data-action="lkbIdsEyes"]') : [];
+    const pressed = () => chipsE().filter(b=>b.attrs['aria-pressed'] === 'true').map(b=>b.attrs['data-kit']).join();
+    const faceRows = () => el(g, 'lkb-ids-face') ? el(g, 'lkb-ids-face').querySelectorAll('.lkb-idrow') : [], faceIds = () => faceRows().map(r=>deep(r.querySelector('code')).trim());
+    g.click('#lkb-ids'); await settle(); ta().value = EYES_TEXT; g.dispatch('input', ta()); await settle(); g.click('#lkb-ids-read'); await settle();
+    const ch0 = chipsE();
+    check(row() && row().querySelector('.trial-chip') && deep(row()).includes(EN.r_eyes) && ch0.length === 15 && ch0[0].attrs['data-kit'] === '' && deep(ch0[0]).includes(EN.eyesOwn)
+      && ch0[1].attrs['data-kit'] === '56fa904d' && deep(ch0[1]).includes(EN.eyesBlue) && deep(ch0[1]).includes(EN.eyesSeen) && deep(ch0[2]).includes(EN.eyesOf.replace('{name}', 'Mandy'))
+      && !ch0.slice(2).some(b=>deep(b).includes(EN.eyesBlue + ' ') || deep(b).includes(EN.eyesSeen)) && pressed() === '' && deep(el(g, 'lkb-ids-eyesline')).includes(EN.eyesLine) && faceIds().includes('9489247f') && el(g, 'lkb-ids-npc'),
+      'Eyes (Build from IDs): a list with a face has the Eyes row (Trial): their own eyes first and pressed, Blue next ("players saw it on a PS5"), then "Mandy’s eyes" and the others; the line about Lucia’s and Jason’s own faces', row() && deep(row()).slice(0, 300));
+    g.click('#lkb-ids-eyes [data-kit="56fa904d"]'); await settle();
+    const pickedRow = faceRows().find(r=>deep(r).includes('56fa904d')), R1 = LB._state.ids.res;
+    check(LB._state.ids.eyes === '56fa904d' && pressed() === '56fa904d' && faceIds().includes('56fa904d') && !faceIds().includes('9489247f') && faceIds().length === 6 && pickedRow && deep(pickedRow).includes(EN.eyesPicked)
+      && R1?.eyes?.now === '56fa904d' && R1.eyes.own === '9489247f' && R1.npc.face.some(k=>k[0] === '56fa904d' && k[1] === '44e21c90') && !R1.npc.face.some(k=>k[0] === '9489247f') && el(g, 'lkb-ids-npc'),
+      'Eyes: Blue reads the list again with it: Blue pressed, in Face 56fa904d "Picked under Eyes" in the place of her eyes 9489247f, the NPC holds it', faceIds().join());
+    const nm5 = el(g, 'lkb-ids-name'); nm5.value = 'Blue Bella'; g.dispatch('input', nm5); g.click('#lkb-ids-npc'); await settle();
+    check(!pop() && L().face === 'npc' && L().npc?.name === 'Blue Bella' && L().npc.face.some(k=>k[0] === '56fa904d' && k[1] === '44e21c90') && !L().npc.face.some(k=>k[0] === '9489247f') && kept()[0]?.npc.face.some(k=>k[0] === '56fa904d'),
+      'Eyes: Use as my NPC takes the eyes picked (the draft and My NPCs)', JSON.stringify(L().npc?.face));
+    g.click('#lkb-ids'); await settle();
+    g.dispatch('click', chipsE()[0]); await settle();
+    check(LB._state.ids.eyes === null && pressed() === '' && faceIds().includes('9489247f') && !faceIds().includes('56fa904d') && LB._state.ids.res?.eyes?.now === '9489247f', 'Eyes: "Their own eyes" reads the list again without a pick: her eyes 9489247f again');
+    g.click('#lkb-ids-eyes [data-kit="9342c964"]'); await settle();
+    check(LB._state.ids.eyes === '9342c964' && pressed() === '9342c964' && faceIds().includes('9342c964'), 'Eyes: another choice ("Mandy’s eyes") the same way');
+    ta().value = EYES_TEXT + '\n'; g.dispatch('input', ta()); await settle();
+    check(LB._state.ids.eyes === null, 'Eyes: a new paste goes back to their own eyes');
+    g.click('#lkb-ids-read'); await settle();
+    check(pressed() === '' && faceIds().includes('9489247f') && !faceIds().includes('9342c964'), 'Eyes: read again: their own eyes pressed, her eyes in Face');
+    ta().value = '- Hair 0x9E2DD625 ; Hands 0x6675A3A8 ; Feet 0x06BED6F8'; g.dispatch('input', ta()); await settle(); g.click('#lkb-ids-read'); await settle();
+    check(!row() && deep(el(g, 'lkb-ids-probs')).includes(EN.p_no_head), 'Eyes: a list without a face has no Eyes row');
+    // (the review of 2.1.17) a list with a face but no eye kit: the writer gives the NPC Lucia's own eyes (npc_ids.custom), so the first
+    // chip says so ("Lucia's own eyes", not "Their own eyes")
+    ta().value = EYES_TEXT.replace(' ; Eyes 0x9489247F', ''); g.dispatch('input', ta()); await settle(); g.click('#lkb-ids-read'); await settle();
+    check(EYES_TEXT.includes(' ; Eyes 0x9489247F') && chipsE().length === 15 && chipsE()[0].attrs['data-kit'] === '' && deep(chipsE()[0]).includes(EN.eyesMine.replace('{who}', 'Lucia'))
+      && !deep(chipsE()[0]).includes(EN.eyesOwn) && pressed() === '' && LB._state.ids.res?.eyes?.own === null && !faceIds().includes('9489247f'),
+      'Eyes: a list with a face but no eye kit: the first chip says "Lucia’s own eyes" (the writer gives her own), pressed', chipsE()[0] && deep(chipsE()[0]));
+    // (the review of 2.1.17) a never-seen ID put in as eyes with Use anyway beside the pick: it stays out (why eyes), and no Use anyway is
+    // offered on it any more (it would only stay out again)
+    g.sandbox.confirm = () => true;
+    ta().value = EYES_TEXT + '\n- Unknown piece 0x0BADC0DE'; g.dispatch('input', ta()); await settle(); g.click('#lkb-ids-read'); await settle();
+    const anyNv = el(g, 'lkb-any-0badc0de'); if (anyNv) anyNv.value = 'eyes';
+    g.click('#lkb-anybtn-0badc0de'); await settle();
+    const usedNv = LB._state.ids.anyway?.['0badc0de'];
+    g.click('#lkb-ids-eyes [data-kit="56fa904d"]'); await settle();
+    const rowNv = (el(g, 'lkb-ids-out')?.querySelectorAll('.lkb-idrow') || []).find(r=>deep(r).includes('0badc0de'));
+    check(anyNv && usedNv === 'eyes' && pressed() === '56fa904d' && rowNv && deep(rowNv).includes(EN.why_eyes) && !el(g, 'lkb-any-0badc0de') && !el(g, 'lkb-anybtn-0badc0de')
+      && faceIds().includes('56fa904d') && !faceIds().includes('9489247f') && !faceIds().includes('0badc0de') && !LB._state.ids.res?.npc?.anyway?.['0badc0de'],
+      'Eyes: a never-seen ID used as eyes beside Blue stays out ("Your pick under Eyes is used instead"), with no Use anyway on it', rowNv && deep(rowNv));
+    // a saved NPC of a Kerosene file: the person picked keeps the eyes picked (both go to the engine)
+    ta().value = KER; g.dispatch('input', ta()); await settle(); g.click('#lkb-ids-read'); await settle();
+    check(!row(), 'Eyes: the first person of the file has no face here: no Eyes row');
+    g.click('#lkb-ids-people [data-i="1"]'); await settle(); g.click('#lkb-ids-eyes [data-kit="56fa904d"]'); await settle();
+    check(LB._state.ids.res?.pick === 1 && pressed() === '56fa904d' && faceIds().includes('56fa904d') && !faceIds().includes('9489247f') && chips()[1]?.attrs['aria-pressed'] === 'true',
+      'Eyes: on a saved NPC (Kerosene), the person picked and Blue together', faceIds().join());
+    // Jason: his choices are his body's (the demo's), the blue one "not tested on a PS5 yet"; a pick of hers is refused by the engine
+    const J = g.sandbox.SaveDemoNpcIds('jason', '0x9E2DD625'), Jb = (() => { try { g.sandbox.SaveDemoNpcIds('jason', 'x', null, null, '56fa904d'); return 'none'; } catch (e) { return e.message; } })();
+    check(!J.eyes && Jb === 'bad_request', 'Eyes (demo): no face, no Eyes; Lucia’s Blue for Jason is refused (bad_request)', Jb);
+    // the How to: the lines of Help & errors, numbered; the same in every language (below)
+    const HP = g.sandbox.HelpPage, U = g.sandbox.UI_COPY, W2 = LB.words(), steps = (l, t) => String(U[l]['faqA_' + t] || '').split('\n');
+    // (the review of 2.1.17: the steps are read from inside the <ol>, so they are numbered; the harness has no 'ol li', so ol, then its li)
+    const how = (id, t, l) => { const d = el(g, 'lkb-howto-' + id), s = d?.querySelector('summary'), ol = d?.querySelector('ol'), li = ol ? ol.querySelectorAll('li').map(x=>deep(x).trim()) : [];
+      return !!d && d.tagName === 'DETAILS' && !!ol && deep(s).trim() === U[l]['faqQ_' + t] && JSON.stringify(li) === JSON.stringify(steps(l, t)); };
+    check(how('eyes', 'ed_eyes', 'en') && how('ker', 'ed_kerosene', 'en') && ['ed_eyes', 'ed_kerosene'].every(t=>HP.topics.includes(t) && HP.entry(U.en, 't-' + t)?.sec === 'edit'),
+      'How to (Build from IDs): two numbered How to, other eyes and a character from Kerosene (PC), the very lines of their answers in Help & errors (Edit)');
+    // (the review of 2.1.17) closed at first; its summary tells the page when it is opened (kept for the next drawing: the live page below)
+    check(!('open' in el(g, 'lkb-howto-eyes').attrs) && !('open' in el(g, 'lkb-howto-ker').attrs) && ['eyes', 'ker'].every(id=>el(g, 'lkb-howto-' + id).querySelector('summary')?.attrs['data-action'] === 'lkbHowTo'),
+      'How to: both closed at first, each summary tells the page it was opened');
+    const GAME = 'In the game, open “Load Game” and pick this save by hand.';
+    // (the review of 2.1.17: the Kerosene steps also say where Build from IDs is, in Look builder: W2.name is asked of both now)
+    const real = (l, t) => { const a = U[l]['faqA_' + t], T = NW[l]; return [T.ids, T.idsRead, T.useNpc, T.apply, U[l].generate, U[l].upload, W2.putGo, W2.name].every(x=>x && a.includes(x)) && (t !== 'ed_eyes' || [T.r_eyes, T.eyesBlue].every(x=>a.includes(x))); };
+    const badHow = langs.flatMap(l=>['ed_eyes', 'ed_kerosene'].filter(t=>{ const s = steps(l, t); return s.length < 3 || s.length > 6 || s.some(x=>!x.trim()) || !real(l, t) || s.at(-1) !== steps(l, 'ed_eyes').at(-1); }).map(t=>l + ':' + t));
+    check(!badHow.length && steps('en', 'ed_eyes').at(-1) === GAME && steps('en', 'ed_kerosene').at(-1) === GAME && steps('en', 'ed_kerosene')[0].includes('“Save Person You\'re Facing”') && steps('en', 'ed_kerosene')[1].includes('saved_npcs.ini')
+      && steps('en', 'ed_kerosene')[2].includes('“Build from IDs” (in “Look builder”)'),
+      'How to: 3 to 6 steps, each with the real button names of its language (Look builder, Build from IDs, Read the IDs, Use as my NPC, Apply to my save, Put it in, Prepare changes, Start upload; Eyes and Blue for the eyes), the game step last (Load Game, by hand)', badHow.join());
+    for (const lang of langs) {
+      g.language(lang); await settle(); g.click('[data-action="edCat"][data-cat="lookbuilder"]'); await settle(); g.click('#lkb-ids'); await settle();
+      const T = NW[lang], c = chipsE();
+      check(how('eyes', 'ed_eyes', lang) && how('ker', 'ed_kerosene', lang) && deep(row()).includes(T.r_eyes) && deep(c[0]).includes(T.eyesOwn) && deep(c[1]).includes(T.eyesBlue) && deep(c[1]).includes(T.eyesSeen)
+        && c.slice(2).some(b=>deep(b).includes(T.eyesOf.replace('{name}', 'Mandy'))) && deep(el(g, 'lkb-ids-eyesline')).includes(T.eyesLine) && deep(faceRows().find(r=>deep(r).includes('56fa904d'))).includes(T.eyesPicked),
+        `${lang}: the Eyes row, the pick and both How to in its own words`);
+      g.click('#lkb-close'); await settle();
+    }
+    g.language('en'); await settle(); g.click('[data-action="edCat"][data-cat="lookbuilder"]'); await settle();
+    g.click('#lkb-mine'); await settle(); g.click('#lkb-pop [data-action="lkbNpcDel"]'); await settle(); g.click('#lkb-close'); await settle();
+    check(!kept().length, '(Eyes: the NPC taken off this PC again)'); }
   // every language: the panel and Characters' NPC card in its own words
   const P0 = LB._state.look[0];
   for (const lang of langs) {
@@ -15296,16 +15640,56 @@ async function npcBuildChecks() {
     r.click('#lkb-make'); await settle(); r.click('#lkb-put'); await settle(); await settle(); r.click('#lkb-close'); await settle();
     r.click('[data-action="patch"]'); await settle();
     const ch = (sent.find(x=>x.url === '/api/patch')?.body.changes || []).find(c=>c.src === 'characters' && c.inv === 0);
-    check(ch && ch.look === 'npc' && ch.clothes === true && ch.now === 'own' && ch.npc?.name === 'Neon Bella' && ch.npc.face.length === 6 && ch.npc.hair.length === 4 && ch.npc.body.length === 17 && ch.npc.outfit.length === 8
+    // (review of 69080f3, on purpose: none of the NPC's 8 clothes can show, so it is sent without them: clothes false; its list of
+    // clothes still goes with it, as every NPC's; until then clothes was true here and the engine put none of them on)
+    check(ch && ch.look === 'npc' && ch.clothes === false && ch.now === 'own' && ch.npc?.name === 'Neon Bella' && ch.npc.face.length === 6 && ch.npc.hair.length === 4 && ch.npc.body.length === 17 && ch.npc.outfit.length === 8
       && Object.keys(ch.npc).sort().join() === 'body,face,hair,name,outfit' && ch.npc.outfit.some(k=>k[0] === '932b8c0a' && k[1] === 'ed8cf9c6') && !('shape' in ch),
-      'Build from IDs: Prepare sends the NPC as the Characters row’s change: look "npc", its pieces by group, its name and its clothes (no sliders)', JSON.stringify(ch).slice(0, 300));
+      'Build from IDs: Prepare sends the NPC as the Characters row’s change: look "npc", its pieces by group, its name, its clothes list, and clothes false (none of them can show; no sliders)', JSON.stringify(ch).slice(0, 300));
     // 2.1.10 Saved NPCs: the person picked goes to the engine as 'pick' (the text as typed)
     r.click('[data-action="edCat"][data-cat="lookbuilder"]'); await settle(); r.click('#lkb-ids'); await settle();
     const t3 = el(r, 'lkb-ids-text'); t3.value = 'npc.1=cs_vicki|look:2,=7ed2fc44:e42fa6f7\nnpc.2=cs_vicki|look:3,=9e2dd625:e42fa6f7'; r.dispatch('input', t3); r.click('#lkb-ids-read'); await settle();
     r.click('#lkb-ids-people [data-i="1"]'); await settle();
     const asks = sent.filter(x=>x.url === '/api/npc_ids'), last = asks[asks.length - 1];
     check(last && last.body.pick === 1 && last.body.text === t3.value && !('pick' in asks[asks.length - 2].body), 'Saved NPCs: the first read sends no pick, the person picked goes to the engine as pick 1', last && last.body); }
-  console.log('PASS: 2.1.3 Bella (a card of Characters and the Look builder) and Build from IDs (Trial): the panel, a list that is a card, an NPC of its own, Characters’ pick, My NPCs and their codes, 10 languages; 2.1.10 saved NPCs (Kerosene files, picking a person).');
+  // 2.1.17 Eyes, real transport (memory only): the pick goes to the engine as 'eyes' with the text as typed, and Prepare sends the NPC
+  // with that eye kit in the place of the list's own
+  { const r = createHarness(false, new Map(), false, '&ch=1', false, [], STUDIO_JS); await flush();
+    const D = r.sandbox.SaveDemo, srv = D.create('edit').state, sent = [];
+    r.sandbox.fetch = async (url, options = {}) => {
+      if (options.method !== 'POST') return {ok:true, json:async()=>JSON.parse(JSON.stringify(srv))};
+      const body = JSON.parse(options.body || '{}'); sent.push({url, body});
+      if (url === '/api/npc_ids') return {ok:true, json:async()=>JSON.parse(JSON.stringify(r.sandbox.SaveDemoNpcIds(body.who, body.text, body.anyway, body.pick, body.eyes)))};
+      return {ok:true, json:async()=>url === '/api/patch' ? {job:srv.job?.id || 'j-x'} : {}}; };
+    await r.timeouts.pop().fn(); await settle();
+    r.click('[data-action="edCat"][data-cat="lookbuilder"]'); await settle(); r.click('#lkb-ids'); await settle();
+    const t4 = el(r, 'lkb-ids-text'); t4.value = EYES_TEXT; r.dispatch('input', t4); r.click('#lkb-ids-read'); await settle();
+    r.click('#lkb-ids-eyes [data-kit="56fa904d"]'); await settle();
+    const asks = sent.filter(x=>x.url === '/api/npc_ids');
+    check(asks.length === 2 && !('eyes' in asks[0].body) && asks[1].body.eyes === '56fa904d' && asks[1].body.text === t4.value && asks[1].body.who === 'lucia',
+      'Eyes: the first read sends no eyes; the pick goes to the engine as eyes 56fa904d, with the text as typed', JSON.stringify(asks.map(x=>x.body.eyes)));
+    const nm6 = el(r, 'lkb-ids-name'); nm6.value = 'Blue Bella'; r.dispatch('input', nm6); r.click('#lkb-ids-npc'); await settle();
+    r.click('#lkb-make'); await settle(); r.click('#lkb-put'); await settle(); await settle(); r.click('#lkb-close'); await settle();
+    r.click('[data-action="patch"]'); await settle();
+    const ch = (sent.find(x=>x.url === '/api/patch')?.body.changes || []).find(c=>c.src === 'characters' && c.inv === 0);
+    check(ch && ch.look === 'npc' && ch.npc?.name === 'Blue Bella' && ch.npc.face.length === 6 && ch.npc.face.some(k=>k[0] === '56fa904d' && k[1] === '44e21c90') && !ch.npc.face.some(k=>k[0] === '9489247f'),
+      'Eyes: Prepare sends the NPC with the eyes picked (56fa904d in the place of 9489247f)', JSON.stringify(ch?.npc?.face)); }
+  // (the review of 2.1.17) the How to on the live page, drawn as a browser draws it (app.js changes only what differs, and a <details>
+  // takes its open state from the new HTML): one the user opened stays open when the panel is drawn again (Read the IDs, a pick under
+  // Eyes); closed again, it stays closed; the other one stays as it was. A browser opens or closes a <details> itself after the click on
+  // its summary: the harness has no such default, so toggle() does it by hand after the click
+  { const q = createHarness(true, new Map(), false, '&ch=1&npc=1', true, [], STUDIO_JS); q.scenario('edit'); await settle();
+    q.click('[data-action="edCat"][data-cat="lookbuilder"]'); await settle(); q.click('#lkb-ids'); await settle();
+    const d = id => q.root.querySelector('#lkb-howto-' + id), toggle = id => { const x = d(id); q.click('#lkb-howto-' + id + ' summary'); x.open = !x.open; };
+    const t5 = q.root.querySelector('#lkb-ids-text'); t5.value = EYES_TEXT; q.dispatch('input', t5); await settle();
+    const first = !!d('eyes') && !!d('ker') && !d('eyes').open && !d('ker').open;
+    toggle('eyes'); await settle(); q.click('#lkb-ids-read'); await settle();
+    const read1 = d('eyes')?.open === true && d('ker')?.open === false;
+    q.click('#lkb-ids-eyes [data-kit="56fa904d"]'); await settle();
+    check(first && read1 && d('eyes')?.open === true && d('ker')?.open === false && q.sandbox.LookBuilder._state.ids.res?.eyes?.now === '56fa904d',
+      'How to (live page): opened, it stays open when the panel is drawn again (Read the IDs, then Blue under Eyes); the other stays closed', [first, read1, d('eyes')?.open]);
+    toggle('eyes'); await settle(); q.click('#lkb-ids-eyes [data-kit="9342c964"]'); await settle();
+    check(d('eyes')?.open === false && d('ker')?.open === false && q.sandbox.LookBuilder._state.ids.res?.eyes?.now === '9342c964', 'How to (live page): closed again, it stays closed when the panel is drawn again'); }
+  console.log('PASS: 2.1.3 Bella (a card of Characters and the Look builder) and Build from IDs (Trial): the panel, a list that is a card, an NPC of its own, Characters’ pick, My NPCs and their codes, 10 languages; 2.1.10 saved NPCs (Kerosene files, picking a person); 2.1.17 Eyes (Trial) and the How to of Build from IDs.');
 }
 // Xbox Series X|S cloud saves (Trial, ui/xbox.js; ported from Save Garage by NotHGM, with LotteWS's Xbox flow): the PS5 / Xbox
 // switch of the left menu, the Xbox Connect and Download pages, the editor with the Xbox saves, Send to Xbox and Restore backup,

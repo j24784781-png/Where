@@ -14,7 +14,9 @@ saves are read into memory only and nothing on disk changes.
                unless a piece the look put on is worn in a way only the look wrote (the game never wore it so in this
                save): then it gets the refusal it gets without the look (unknown_state), which "Allow" does not lift;
                before the rule it was written (on Jason: the Layered necklace 63bdda43, the Earpiece 3023c5cd). The same
-               copy without that piece (or the two of them) goes in with "Allow", the same bytes as before
+               copy without that piece (or the two of them) goes in with "Allow", the same bytes as before. 2.1.17 (characters.py
+               LOOK CLOTHES THAT SHOW): a look brings only its clothes with a drawing record; no such piece has one, so no look
+               puts one on any more, and none is refused for one
   C his saves  saves given on the command line (copies of real saves with a look on): the same, for each character
 
 python engine/test_look_copy.py [--all] [save ...]   (--all: B2 with the clothes of every look)"""
@@ -211,7 +213,7 @@ else:
     }
     b0 = open(os.path.join(HERE, '..', 'testdata', 'outfits', 'save01.dat'), 'rb').read()
     worn0 = [{k['id'] for k in c['current']['kits']} for c in OE.read(b0)['characters']]   # worn before a look
-    tried, kept, hard, bad, cases = 0, 0, 0, [], {}
+    tried, kept, hard, bad, cases, every = 0, 0, 0, [], {}, set()
     # 2026-12-14: 301 looks have clothes. Every one of the first 33, every one whose clothes are known to show, and every
     # eighth of the others (--all: every one)
     dressed = [x for x in looks if x['clothes']]
@@ -238,13 +240,20 @@ else:
             bad.append((L['id'], new[:150], old[:60]))
         if came & {p for w, p in KNOWN if w == who}:                          # the two known pieces: always checked
             cases.setdefault(L['id'], (who, b1, e, free, now, new, old, came))
+        every |= {(who, p) for p in came}
     check(not bad and kept + hard == tried,
           'save01.dat, %d looks with their clothes: with "Allow" a whole copy of what is worn goes in as before the rule (%d), or is '
           'refused for a piece the look put on in a way only the look wrote (%d)' % (tried, kept, hard), bad)
     tried_ids = {x['id'] for x in (dressed if ALL else sure + [x for x in dressed if x not in sure][::8])}
-    check(set(cases) == set(EXPECT) & tried_ids, 'save01.dat: exactly the looks known to have such a piece (%d)' % len(cases),
-          (sorted(set(cases) - set(EXPECT)), sorted(set(EXPECT) & tried_ids - set(cases))))
-    check({(c[0], p) for c in cases.values() for p in c[7]} >= KNOWN, 'save01.dat, jason: looks put on the Layered necklace 63bdda43 and the Earpiece 3023c5cd',
+    # 2.1.17 LOOK CLOTHES THAT SHOW (characters.py): a look whose clothes nobody saw work brings only its clothes with a drawing record
+    # (engine/npcwear.py has one for none of the pieces of EXPECT), so no look puts such a piece on any more and none is refused for one
+    # (until 2.1.16: exactly the looks of EXPECT, the two KNOWN pieces among them)
+    import npcwear
+    want = {lid for lid, v in EXPECT.items() if any(p in npcwear.PIECES for _, p in v)}      # (the looks whose such piece could still go on)
+    check(not want and set(cases) == want & tried_ids, 'save01.dat: exactly the looks known to have such a piece (%d; since 2.1.17 none: no such piece has '
+          'a drawing record, so none goes on)' % len(cases), (sorted(set(cases) - want), sorted(want & tried_ids - set(cases))))
+    check(not (every & KNOWN) and not {(c[0], p) for c in cases.values() for p in c[7]} & KNOWN,
+          'save01.dat, jason: no look puts on the Layered necklace 63bdda43 or the Earpiece 3023c5cd any more (2.1.17: no drawing data, left out)',
           sorted(cases))
     for lid, (who, b1, e, free, now, new, old, came) in sorted(cases.items()):
         tag = 'save01.dat, %s, the look %s with its clothes' % (who, lid)
