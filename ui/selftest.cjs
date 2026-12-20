@@ -4102,6 +4102,7 @@ async function main() {
   await shareCodesChecks();
   await sharePostChecks();   // 2026-12-16 Easy sharing (Trial): paste anything, Ctrl+V anywhere, Copy for Discord, Make a picture
   await shareHubChecks();   // 2.1.8 Paste a code and Share (Trial): the top bar, the one paste box, Share a look, piece and part codes, Copy for Discord
+  await copyOutfitsChecks();   // 2.1.19 Copy all my outfits (Trial): every saved outfit's code at once, or the ones ticked, ready for Discord
   await outfitsPageChecks();
   await maskWheelChecks();   // 2026-12-16 Mask wheel (Trial)
   await closeBlockChecks();   // 2.0.2 X closes Astra XO again
@@ -6497,6 +6498,139 @@ async function shareHubChecks() {
       'Paste a code: a hostile answer is shown as text only; an unknown kind is a card with no button');
     h.click('#shx-x'); await flush(); h.sandbox.SaveDemoShareHub = keep; }
   console.log('PASS: 2.1.8 Paste a code and Share (Trial): the top bar in 10 languages, the first-time hint once, one paste window (outfit, car, clothing id, look, bad text), Ctrl+V anywhere, Share a look, piece codes and Copy all, Copy for Discord, part codes, the Car Editor\'s Paste and Share (a parts code goes on the car being edited, its own Undo), plain words.');
+}
+// 2.1.19 Copy all my outfits (Trial; ui/sharehub.js outfitsBar and outfitsText, its words, its demo answer, its hook in share.js).
+// A user: "add a feature where we can copy multiple outfit codes at once". In Share codes' My outfits, each character with two or
+// more saved outfits has ONE button that copies the code of every saved outfit (the row's own Copy code's code, the short one as
+// Copy for Discord takes it), one line each with its number and name, ready for Discord; "Pick outfits" shows a tick box for each,
+// to copy only those. Pasted back into Paste a code, each outfit is a card of its own. Nothing is written. 10 languages.
+async function copyOutfitsChecks() {
+  const flush = () => new Promise(resolve=>setImmediate(resolve)), settle = async (n = 12) => { for (let i = 0; i < n; i++) await flush(); };
+  const deep = el => el ? el.textContent + ' ' + el.children.map(deep).join(' ') : '', say = el => deep(el).replace(/\s+/g, ' ').trim();
+  const read = f => fs.readFileSync(path.join(here, f), 'utf8'), fill = (s, v) => String(s).replace(/\{(\w+)\}/g, (m, k) => k in v ? String(v[k]) : m);
+  const LANGS = ['en','zh','zh-TW','ja','ko','es','pt-BR','de','fr','ru'], HOSTILE = '<img src=x onerror=alert(1)>"\'';
+  const FILES = ['share-post.locales.js', 'share-post.js', 'share-pic.js', 'share.js', 'share-parts.js', 'sharehub.locales.js', 'sharehub-demo.js', 'sharehub.js'];
+  const load = h => { for (const f of FILES) new vm.Script(read(f), {filename:f}).runInContext(h.sandbox); return h; };
+  const KEYS = ['ocAll', 'ocPick', 'ocSub', 'ocCopy', 'ocPickAll', 'ocPickNone', 'ocMaking', 'ocDone', 'ocLeft', 'ocOld', 'ocLabel', 'ocHead', 'ocName', 'ocHow'];
+  const base = load(createHarness()).sandbox, C = base.SHARE_HUB_COPY, W = C.en;
+
+  // ---- the words: all 10 languages, translated, the same {marks}, short and plain; each one used; the hook marked
+  { const marks = s => (String(s).match(/\{\w+\}/g) || []).sort().join(), src = read('sharehub.js');
+    const bad = LANGS.flatMap(l=>KEYS.filter(k=>typeof C[l]?.[k] !== 'string' || !C[l][k].trim() || marks(C[l][k]) !== marks(W[k]) || (l !== 'en' && C[l][k] === W[k])
+      || /customer|backup|save ?garage|nothgm|lottews/i.test(C[l][k])).map(k=>l + ':' + k));
+    check(!bad.length, 'Copy all my outfits: its words in all 10 languages, translated, with the same {marks}; no "customer", no "backup", no other tool\'s name' + (bad.length ? ': ' + bad.slice(0, 8).join() : ''));
+    check(KEYS.every(k=>W[k].length <= 110 && !/\b(hash|kits?|slots?|states?|engine|json)\b/i.test(W[k])) && KEYS.every(k=>src.includes(`'${k}'`) || src.includes('w.' + k)),
+      'Copy all my outfits: short, plain words (no "slot", "kit", "hash" or "engine"), and each one is used');
+    check(W.ocAll === 'Copy all my outfits ({n})' && W.ocPick === 'Pick outfits' && W.ocCopy === 'Copy picked outfits ({n})','Copy all my outfits: the buttons say "Copy all my outfits (n)", "Pick outfits" and "Copy picked outfits (n)"');
+    check(/\/\/ 2\.1\.19 HOOK[^\n]*\n\s*const all = window\.ShareHub\?\.outfitsBar\?\.\(h, n, /.test(read('share.js')) && /share_outfit_codes/.test(read('sharehub-demo.js')) && /\.shx-oc\{/.test(read('sharehub.css')),
+      'Copy all my outfits: its hook in share.js (My outfits) is marked and small; the demo answers its request; it has its style'); }
+
+  // ---- the text for Discord: pure, the same shape in every language
+  { const SH = base.ShareHub, list = [{name:'Bird in the Hand', label:'5f04e6e1', code:'SG2-L-AAAAA'}, {name:'Outfit', label:'cbe62f7c', code:'SG2-L-BBBBB'}, {name:'Mo**re** `x`|y\nz', label:'12345678', code:'SG1-L-CCC'}];
+    const bad = LANGS.filter(l=>SH.outfitsText({whoName:'Lucia', outfits:list}, l) !== `**${fill(C[l].ocHead, {who:'Lucia', n:3})}**\n1. Bird in the Hand: \`SG2-L-AAAAA\`\n2. ${fill(C[l].ocName, {n:2})}: \`SG2-L-BBBBB\`\n3. Mo re x y z: \`SG1-L-CCC\`\n${C[l].ocHow}`);
+    check(!bad.length, 'Copy all my outfits, the text for Discord (10 languages): the character\'s outfits in bold, one line per outfit with its number, its name (no Markdown from it; the game\'s plain "Outfit" by its number) and its code in a code box, then how to use it ' + bad.join());
+    check(SH.outfitsText({whoName:'Jason', outfits:[{name:'x', code:''}, null, {name:'y', code:'SG2-J-Q'}]}, 'en') === `**${fill(W.ocHead, {who:'Jason', n:1})}**\n1. y: \`SG2-J-Q\`\n${W.ocHow}`,'Copy all my outfits, the text: an outfit with no code is left out'); }
+
+  // ---- the page (the demo, with more saved outfits: Lucia 4, one in the place the game does not list and one with a hostile name; Jason 2)
+  const more = D => () => { const o = JSON.parse(JSON.stringify(D.outfitEditor())), [L, J] = o.characters;
+    const put = (c, slot, kits, label, labelName) => Object.assign(c.slots.find(s=>s.slot === slot), {kits, label, labelName, empty:false});
+    put(L, '563e915a', L.pieces.slice(4, 6), '5f04e6e1', 'Bird in the Hand'); put(L, 'a1205245', L.pieces.slice(6, 7), 'cbe62f7c', 'Outfit'); put(L, 'fefd631d', L.pieces.slice(0, 1), 'deadbeef', HOSTILE);
+    put(J, '6d89bedc', J.pieces.slice(0, 2), 'cbe62f7c', 'Outfit'); put(J, '9c0b9d3b', J.pieces.slice(2, 3), '5f04e6e1', 'Bird in the Hand');
+    return o; };
+  const page = async (extra = true) => { const h = load(createHarness()), D = h.sandbox.SaveDemo, H = h.sandbox.SaveDemoShareHub;
+    if (extra) h.sandbox.SaveDemo = {...D, outfitEditor:more(D)};
+    h.asked = []; h.sandbox.SaveDemoShareHub = {...H, share_outfit_codes:b=>{ h.asked.push(JSON.parse(JSON.stringify(b))); return H.share_outfit_codes(b); }};
+    h.copied = []; h.sandbox.navigator.clipboard = {writeText:async t=>{ h.copied.push(t); }, readText:async()=>''};
+    h.scenario('edit'); await settle(); h.click('[data-action="edCat"][data-cat="share"]'); await settle(20); return h; };
+  const h = await page(), Q = s=>h.root.querySelector(s), QA = s=>h.root.querySelectorAll(s), EN = h.sandbox.UI_COPY.en, toasts = () => say(h.doc.getElementById('toasts'));
+  const codes = (n, slots) => slots.map(s=>h.sandbox.SaveDemoShare.outfitCode({who:n, outfit:s}).short), C4 = codes(0, ['563e915a', '880274e1', 'a1205245', 'fefd631d']);
+  { const boxes = QA('.shc-sec-outfits .shc-whobox'), kids = boxes[0]?.children || [];
+    check(boxes.length === 2 && boxes[0].querySelector('#shx-oc-0') && boxes[1].querySelector('#shx-oc-1') && say(Q('#shx-oc-all-0')) === fill(W.ocAll, {n:4}) && say(Q('#shx-oc-all-1')) === fill(W.ocAll, {n:2})
+      && Q('#shx-oc-pick-0').attrs['aria-expanded'] === 'false' && say(Q('#shx-oc-pick-0')) === W.ocPick && Q('#shx-oc-0 .trial-chip') && say(Q('#shx-oc-0')).includes(W.ocSub) && !Q('#shx-oc-list-0'),
+      'Share codes, My outfits: in each character\'s box ONE "Copy all my outfits (4)" (Jason: 2) and "Pick outfits", with the Trial chip and one plain line; no tick boxes until asked');
+    check(kids.findIndex(c=>c.attrs?.id === 'shx-oc-0') >= 0 && kids.findIndex(c=>c.attrs?.id === 'shx-oc-0') < kids.findIndex(c=>c.matches?.('.shc-list')) && boxes[0].querySelectorAll('[data-action="shcMakeOutfit"]').length === 5,
+      'Copy all my outfits: it stands above the outfits, and every outfit keeps its own Copy code'); }
+  h.click('#shx-oc-all-0'); await settle();
+  const all0 = `**${fill(W.ocHead, {who:'Lucia', n:4})}**\n1. Bird in the Hand: \`${C4[0]}\`\n2. ${fill(W.ocName, {n:2})}: \`${C4[1]}\`\n3. ${fill(W.ocName, {n:3})}: \`${C4[2]}\`\n4. <img src=x onerror=alert(1) "': \`${C4[3]}\`\n${W.ocHow}`;
+  check(C4.every(c=>/^SG2-L-/.test(c)) && h.copied.at(-1) === all0,'Copy all my outfits: one press copies the code of every saved outfit (the short code Copy for Discord takes), one line each with its number and name, ready for Discord: ' + JSON.stringify(String(h.copied.at(-1)).slice(0, 140)));
+  check(h.asked.length === 1 && h.asked[0].who === 'lucia' && h.asked[0].outfits === null && h.asked[0].slot === h.sandbox.SaveDemo.create('edit').state.slots[0].file,'Copy all my outfits: one ask for all of that character\'s codes (the open save, the character, all)', h.asked);
+  check(toasts().includes(fill(W.ocDone, {n:4})) && Q('#shx-oc-text-0')?.textContent === all0 && 'readonly' in Q('#shx-oc-text-0').attrs && say(Q('#shx-oc-0')).includes(fill(W.ocLabel, {n:4})) && !QA('img').length,
+    'Copy all my outfits: it says "4 outfit codes copied" and shows the text it copied in a read-only box; a hostile name is only text');
+  h.click('#shx-oc-all-0'); await settle();
+  check(h.asked.length === 1 && h.copied.length === 2 && h.copied[1] === all0,'Copy all my outfits again: the same text is copied at once, nothing is asked again');
+  // pasted back: one card per outfit, as several codes pasted at once today
+  h.click('#shx-paste'); await settle(); { const box = Q('#shx-text'); box.value = all0; h.dispatch('input', box); await flush(); h.click('#shx-read'); await settle(); }
+  { const cards = QA('.shx-card');
+    check(cards.length === 4 && cards.every(c=>c.attrs['data-kind'] === 'outfit' && say(c).includes(fill(W.kOutfit, {who:'Lucia'})) && c.querySelector('[data-action="shxAdd"]')) && say(cards[0]).includes('Bird in the Hand') && !QA('img').length,
+      'Copy all my outfits, pasted back into Paste a code: one outfit card per outfit, in order, each with its name and its own "Add to my outfits"'); }
+  h.click('#shx-x'); await flush();
+  // Pick outfits: a tick box for each, Copy picked outfits copies only those
+  h.click('#shx-oc-pick-0'); await settle(4);
+  const ticks = () => QA('#shx-oc-list-0 input'), on = () => ticks().filter(t=>'checked' in t.attrs).map(t=>t.attrs['data-slot']).join(), cp = () => Q('#shx-oc-copy-0');
+  check(Q('#shx-oc-pick-0').attrs['aria-expanded'] === 'true' && ticks().length === 4 && ticks().every(t=>t.attrs.type === 'checkbox' && t.attrs['data-action'] === 'shxOcTick') && !on() && cp().disabled && say(cp()) === fill(W.ocCopy, {n:0})
+    && QA('#shx-oc-list-0 label').every(l=>l.attrs.for === l.querySelector('input').attrs.id) && say(Q('#shx-oc-list-0')).includes(fill(EN.shcPlace, {n:1}) + ' · Bird in the Hand') && say(Q('#shx-oc-list-0')).includes(EN.ozHidden + ' · Outfit')
+    && say(Q('#shx-oc-every-0')) === W.ocPickAll,'Pick outfits: a tick box for each saved outfit, named as its row below; "Copy picked outfits" is off until one is ticked');
+  h.click('#shx-oc-0-fefd631d'); await settle(2); h.click('#shx-oc-0-880274e1'); await settle(2);
+  check(on() === '880274e1,fefd631d' && !cp().disabled && say(cp()) === fill(W.ocCopy, {n:2}),'Pick outfits: a tick marks that outfit; "Copy picked outfits (2)"');
+  h.click('#shx-oc-copy-0'); await settle();
+  check(h.copied.at(-1) === `**${fill(W.ocHead, {who:'Lucia', n:2})}**\n1. ${fill(W.ocName, {n:1})}: \`${C4[1]}\`\n2. <img src=x onerror=alert(1) "': \`${C4[3]}\`\n${W.ocHow}` && JSON.stringify(h.asked.at(-1).outfits) === '["880274e1","fefd631d"]' && toasts().includes(fill(W.ocDone, {n:2})),
+    'Copy picked outfits: only the ticked ones, in the list\'s order, numbered again; only those are asked for');
+  h.click('#shx-oc-0-880274e1'); await settle(2);
+  check(on() === 'fefd631d','Pick outfits: a second tick takes it off again');
+  h.click('#shx-oc-every-0'); await settle(2);
+  check(on() === '563e915a,880274e1,a1205245,fefd631d' && say(Q('#shx-oc-every-0')) === W.ocPickNone,'Tick all ticks every outfit, then says "Untick all"');
+  h.click('#shx-oc-every-0'); await settle(2);
+  check(!on() && cp().disabled,'Untick all takes every tick off');
+  h.click('#shx-oc-pick-0'); await settle(2);
+  check(!Q('#shx-oc-list-0') && Q('#shx-oc-pick-0').attrs['aria-expanded'] === 'false','Pick outfits again closes the tick boxes');
+  h.click('#shx-oc-all-1'); await settle();
+  { const C2 = codes(1, ['6d89bedc', '9c0b9d3b']);
+    check(h.copied.at(-1) === `**${fill(W.ocHead, {who:'Jason', n:2})}**\n1. ${fill(W.ocName, {n:1})}: \`${C2[0]}\`\n2. Bird in the Hand: \`${C2[1]}\`\n${W.ocHow}` && h.asked.at(-1).who === 'jason','Jason has his own "Copy all my outfits", with his outfits only'); }
+  // 10 languages: the buttons and the line; the text copied in the language the page is in
+  { const bad = [];
+    for (const l of LANGS) { h.language(l); await settle(4); const T = C[l];
+      if (say(Q('#shx-oc-all-0')) !== fill(T.ocAll, {n:4}) || say(Q('#shx-oc-pick-0')) !== T.ocPick || !say(Q('#shx-oc-0')).includes(T.ocSub)) bad.push(l); }
+    h.language('de'); await settle(4); h.click('#shx-oc-all-0'); await settle();
+    const de = h.copied.at(-1) || '';
+    check(!bad.length && de.startsWith('**' + fill(C.de.ocHead, {who:'Lucia', n:4}) + '**\n') && de.includes('\n2. Outfit Nr. 2: `') && de.endsWith('\n' + C.de.ocHow),'Copy all my outfits in all 10 languages: its buttons and its line; the text is copied in the language of the page ' + bad.join());
+    h.language('en'); await settle(4); }
+  { const r = await page(false);
+    check(!r.root.querySelector('#shx-oc-0') && !r.root.querySelector('#shx-oc-1') && r.root.querySelector('[data-action="shcMakeOutfit"][data-slot="880274e1"]'),'Copy all my outfits: not shown for a character with fewer than two saved outfits (the row\'s own Copy code is there)'); }
+
+  // ---- what it asks and what it does with the answer (a stand-in page, so every way is seen)
+  { const SH = load(createHarness()).sandbox.ShareHub, sent = [], clip = [];
+    let answer = null, sel = 's1', rev = '1';
+    const host = {esc:s=>String(s).replace(/[&<>"']/g, c=>'&#' + c.charCodeAt(0) + ';'), icon:()=>'', t:k=>({trialTag:'Trial'})[k] || '', who:['Lucia', 'Jason'], lang:()=>'en', render:()=>{}, find:()=>null, here:()=>true, blocked:()=>false,
+      selected:()=>sel, rev:()=>rev, copy:async t=>{ clip.push(t); }, toast:()=>{}, outfitWaits:(n, s)=>s === '00000002',
+      request:async (route, body)=>{ sent.push([route, JSON.parse(JSON.stringify(body))]); const a = answer; if (a instanceof Error) throw a; return typeof a === 'function' ? a(body) : a; }};
+    const list = [1, 2, 3].map(i=>({slot:'0000000' + i, pos:i, name:'Fit ' + i, label:'1234567' + i, n:2, title:'Place ' + i + ' · Fit ' + i}));
+    const run = async (name, d) => { SH.action(name, {dataset:d}, host); for (let k = 0; k < 8; k++) await flush(); }, bar = () => SH.outfitsBar(host, 0, list);
+    check(SH.outfitsBar(host, 0, list.slice(0, 1)) === '' && bar().includes('data-action="shxOcAll"'),'Copy all my outfits: only for two or more saved outfits');
+    answer = {outfits:[{slot:'00000001', code:'SG1-L-one', short:'SG2-L-ONE'}, {slot:'00000002', code:'', short:null, problem:'share_unsupported'}, {slot:'00000003', code:'SG1-L-three', short:null}]};
+    await run('shxOcAll', {who:'0'});
+    check(JSON.stringify(sent[0]) === JSON.stringify(['share_outfit_codes', {slot:'s1', who:'lucia', outfits:null}]),'Copy all my outfits asks POST /api/share_outfit_codes {slot, who, outfits: null}, once', sent[0]);
+    check(clip[0] === `**${fill(W.ocHead, {who:'Lucia', n:2})}**\n1. Fit 1: \`SG2-L-ONE\`\n2. Fit 3: \`SG1-L-three\`\n${W.ocHow}`,'Copy all my outfits: the short code where there is one, else the long one; an outfit with no code is left out', clip[0]);
+    check(bar().includes(fill(W.ocLeft, {n:1})) && bar().includes(W.ocOld),'Copy all my outfits: it says how many outfits could not be made into a code, and that a change picked here is not in the codes yet');
+    rev = '2'; bar(); answer = Object.assign(new Error('no'), {code:'bad_slot'});
+    await run('shxOcAll', {who:'0'});
+    check(clip.length === 1 && bar().includes('shx-said bad') && !bar().includes('shx-oc-text'),'Copy all my outfits: an ask that fails says why and copies nothing');
+    rev = '3'; bar(); let open; answer = () => new Promise(res=>{ open = res; });
+    SH.action('shxOcAll', {dataset:{who:'0'}}, host); await flush(); await flush();
+    check(bar().includes(W.ocMaking) && /id="shx-oc-all-0"[^>]*disabled/.test(bar()),'Copy all my outfits: while the codes are made it says so and the button is off');
+    sel = 's2'; bar(); open({outfits:[{slot:'00000001', code:'SG1-L-old', short:null}, {slot:'00000003', code:'SG1-L-old3', short:null}]}); for (let k = 0; k < 8; k++) await flush();
+    check(clip.length === 1 && !bar().includes('SG1-L-old') && !bar().includes(W.ocMaking),'Copy all my outfits: another save picked meanwhile: nothing of the save before is copied or shown');
+    answer = {outfits:[{slot:'00000001', code:HOSTILE, short:HOSTILE}, {slot:'00000003', code:'SG1-L-ok', short:'<b>x</b>'}, 'x', null, {slot:HOSTILE, code:'SG1-L-x'}]};
+    await run('shxOcAll', {who:'0'});
+    check(clip.at(-1) === `**${fill(W.ocHead, {who:'Lucia', n:1})}**\n1. Fit 3: \`SG1-L-ok\`\n${W.ocHow}` && !bar().includes('<b>') && !bar().includes('<img'),'Copy all my outfits: a hostile answer: only real outfit codes are copied, and nothing of it is HTML');
+    sel = 's3'; bar(); answer = b => ({outfits:b.outfits.map(s=>({slot:s, code:'SG1-L-' + s, short:null}))});
+    await run('shxOcPick', {who:'0'}); await run('shxOcTick', {who:'0', slot:'00000003'}); await run('shxOcTick', {who:'0', slot:'00000001'}); await run('shxOcTick', {who:'0', slot:'deadbeef'});
+    await run('shxOcCopy', {who:'0'});
+    check(JSON.stringify(sent.at(-1)[1].outfits) === '["00000001","00000003"]' && clip.at(-1).split('\n').length === 4,'Copy picked outfits: only the ticked places (a place that is not in the list is no tick), in the list\'s order');
+    check(!SH.outfitsBar(host, 0, [{...list[0], title:HOSTILE}, list[1]]).includes('<img'),'Pick outfits: a hostile name in the list is only text');
+    host.blocked = () => true; const n0 = sent.length; sel = 's4'; bar();
+    await run('shxOcAll', {who:'0'});
+    check(sent.length === n0 && /id="shx-oc-all-0"[^>]*disabled/.test(bar()),'Copy all my outfits: off while a task runs (nothing is asked)'); }
+  console.log('PASS: 2.1.19 Copy all my outfits (Trial): ONE button in each character\'s box copies every saved outfit\'s code for Discord, one line each with its number and name; Pick outfits with tick boxes copies only some; pasted back, one card per outfit; 10 languages.');
 }
 main().catch(error=>{console.error(error);process.exitCode = 1;});
 

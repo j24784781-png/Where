@@ -70,6 +70,10 @@ What it looks for, and the evidence (research on the 283 distinct saves on the o
  8. A car this editor added before 1.2.7 with no trunk row (kind 'trunk', a problem; fix: give it its model's trunk) and
  9. an aircraft or military vehicle holding aircraft_tracker / military_tracker (kind 'miltrack', a tip; fix: take the word
     out): both Trial and never in Fix all, see engine/vehicle_doctor.py for the evidence.
+10. 2.1.19: empty garages still listed (kind 'broken', what 'homes', a problem; fix: take their entries out; Trial, in Fix
+    all). A Replace or Remove of a car that stood alone in its garage (2.1.18 and older) left the garage's ParentGuids entry
+    with nothing under it, which no game-written save has (neon_vehicles.drop_empty_homes, the evidence there). The game
+    still loads the save and writes it without the entry; this editor closes Lucia's looks, clothes and gear until then.
 
 "Stuck on a mission?" (STUCK) puts the same findings under the mission or situation they can block.
 Our own code; only the facts above were taken from Save Garage (credited in NOTICE.md)."""
@@ -673,6 +677,11 @@ def _read(b, room=None):
         for found, more in (vdoc.trunks(st), vdoc.mil_trackers(st), vdoc.numbers(st)):   # 1.2.7 (Trial, never in Fix all)
             problems += found
             plans.update(more)
+        homes = nv._empty_homes(st) if st['why'] != 'layout' and st.get('cols') else []
+        if homes:                                # 2.1.19 (10. at the top): empty garages a Replace or Remove left listed
+            problems.append({'id': 'broken:homes:0', 'kind': 'broken', 'level': 'problem', 'who': 0, 'inv': 0, 'what': 'homes',
+                             'n': len(homes), 'fix': True, 'auto': True, 'trial': True})
+            plans['broken:homes:0'] = {'homes': True, 'nth': 0, 'what': 'homes'}
     except M.SaveError:
         pass
     plans.update(bplans)
@@ -712,8 +721,8 @@ def _read(b, room=None):
             ids = [p['id'] for p in problems if p['kind'] == 'watch']
         elif k == 'wardrobe':
             ids = [p['id'] for p in problems if p['kind'] == 'hidden']
-        elif k == 'load':
-            ids = [p['id'] for p in problems if p['kind'] in ('size', 'broken')]
+        elif k == 'load':                  # 2.1.19: not the empty garages (10.): the game loads that save
+            ids = [p['id'] for p in problems if p['kind'] in ('size', 'broken') and p.get('what') != 'homes']
         elif k == 'kenton':
             ids = [p['id'] for p in problems if p['kind'] == 'kenton']
         elif k == 'full':
@@ -1061,6 +1070,22 @@ def fix(b, ids, room=None):
                       'trial': True, 'line': 'inventory %d repaired (%s: %d; rows written twice, Items listed twice or rows '
                       'under a container that is gone)' % (p['inv'], p['what'], p['n'])}
                      for p in inv_fix] + log
+    # 2.1.19: empty garages still listed (10. at the top) go first, on their own (ParentGuids indices change); the rest is
+    # fixed on the result, as for invrepair above
+    homes = [p for p in todo if p['kind'] == 'broken' and plans[p['id']].get('homes')]
+    if homes:
+        try:
+            b2, _hlog = nv.drop_empty_homes(b)
+        except M.SaveError:
+            raise DoctorError('verify_failed')
+        left = {p['id'] for p in _read(b2, room)[0]['problems']}
+        if _hlog is None or any(p['id'] in left for p in homes) or left - set(by_id):
+            raise DoctorError('verify_failed')         # the finding is gone and nothing new came
+        rest = [p['id'] for p in todo if p not in homes]
+        out, log = fix(b2, rest, room) if rest else (b2, [])
+        return out, [{'what': 'doctor', 'kind': 'broken', 'id': p['id'], 'part': 'homes', 'inv': 0, 'n': p['n'], 'trial': True,
+                      'line': "Lucia - %d empty garage(s) taken off the list of homes with cars, as the game writes them" % p['n']}
+                     for p in homes] + log
     ents, secs, gaps, head, tail = M._load(b)
     i_inv, i_veh = M._sec(ents, M.SEC_INV), M._sec(ents, M.SEC_VEH)
     old = list(secs)

@@ -3562,6 +3562,80 @@ def _swap_gather(st, r):
     return kids, pars, keys
 
 
+# 2.1.19 (the owner's SARC0001, 2026-12-20: after a Replace, the Characters writer refused Lucia's inventory, 'layout'). A car
+# that stood alone in its garage (or alone in personal storage, the pool ...) left that home's ParentGuids entry with nothing
+# under it. The game never writes that: in the 409 distinct saves downloaded from the owner's PS5 (sessions up to 2026-12-20)
+# 3,539 car homes with rows under them have an entry and 10,465 empty ones have none; not one has an entry with nothing under
+# it. The one save this editor sent with such an entry (SARC0004, 3 Dec) came back from the game, all 5,192 rows kept, with
+# that entry gone (the game writes ParentGuids anew when it saves). guns._view (Save Garage) refuses such an inventory
+# (inventory_damaged), so the Characters, Wardrobe and gear, guns, consumables, ammo and garage parts were closed for Lucia.
+# Save Garage's own remove drops it ("the garage the car stood in, once it is empty", PS5-tested there). Now the home a
+# Replace or a Remove empties loses its entry as well; a Garage copy put into the freed spot gives it one again at the end
+# (money._add_cars), as for any garage that had no car. drop_empty_homes repairs a save written before this.
+HOMES = frozenset(money.GARAGES) | {PERSONAL, EXCLUSIVE, POOL}
+
+
+def _emptied(st, rows, kids, pars):
+    """[(ParentGuids index, guid)] of the homes the vehicle rows `rows` stand in that nothing hangs under once `rows` and the
+    main-list rows `kids` are gone (`pars`: the entries that go already). A guid in ParentGuids twice is left as it is."""
+    t = _tree(st)
+    gone = {(K_TABLE, r) for r in rows} | {(money.K_MAIN, x) for x in kids}
+    out = []
+    for r in rows:
+        p = st['cols']['parent'][r]
+        if p in pars or not 0 <= p < len(t['parents']) or any(i == p for i, _ in out):
+            continue
+        g = t['parents'][p]
+        if t['parents'].count(g) == 1 and all(x in gone for x in t['under'].get(p, [])):
+            out.append((p, g))
+    return out
+
+
+def _empty_homes(st):
+    """[(ParentGuids index, guid)] of Lucia's car homes (a garage_0N or slotid_garage row, personal or exclusive storage, the
+    pool) that have an entry in ParentGuids with nothing under it: what a Replace or a Remove before 2.1.19 left."""
+    t = _tree(st)
+    m = t['main']
+    at = {}
+    for i, g in enumerate(t['parents']):
+        at.setdefault(g, []).append(i)
+    out = []
+    for x, g in enumerate(m[money.K_GUID]):
+        if m[money.K_ITEM][x] & 0xffffffff in HOMES or m[money.K_SLOT][x] & 0xffffffff == SLOT_GARAGE:
+            idx = at.get(g, [])
+            if len(idx) == 1 and not t['under'].get(idx[0]):
+                out.append((idx[0], g))
+    return sorted(out)
+
+
+def empty_homes(b):
+    """2.1.19: how many of Lucia's car homes have a ParentGuids entry with nothing under it (0 when the save has no vehicle
+    table this reads). Read only."""
+    try:
+        _, secs, _, _, _, i_inv, i_veh = _sections(b)
+        st = _state(secs[i_inv], secs[i_veh])
+    except (SaveError, ValueError, KeyError, IndexError, TypeError):
+        return 0
+    return len(_empty_homes(st)) if st['why'] != 'layout' and st.get('cols') else 0
+
+
+def drop_empty_homes(b):
+    """2.1.19 repair: those entries taken out of ParentGuids, as the game writes an empty home, and every list's ParentIndex
+    after them shifted down (_drop_vehicles, verified: nothing else changes, no row, record or Items entry).
+    -> (new bytes, log), or (b, None) when there is none."""
+    ents, secs, gaps, head, tail, i_inv, i_veh = _sections(b)
+    st = _state(secs[i_inv], secs[i_veh])
+    if st['why'] == 'layout' or not st.get('cols'):
+        raise SaveError('layout_changed')
+    homes = _empty_homes(st)
+    if not homes:
+        return b, None
+    secs[i_inv], secs[i_veh], log = _drop_vehicles(secs[i_inv], secs[i_veh], st, [], [], [i for i, _ in homes], [],
+                                                   'homes_tidied', tuple(g for _, g in homes))
+    log['homes'] = len(homes)
+    return money._rebuild(head, ents, secs, gaps, tail), log
+
+
 def _street_rows(st):
     """The rows a new phone-list vehicle can be put beside (_state's street rule): out of a garage, in personal storage or
     the pool, with a record."""
@@ -3606,8 +3680,10 @@ def swap_out(inv_txt, veh_txt, guids, policy=None):
         raise SaveError('vehicle_changed')
     where = _where(st['invs'][0], st)
     names = [_car_name(st, r)[1] for r in rows]
-    new_inv, new_veh, log = _drop_vehicles(inv_txt, veh_txt, st, rows, kids, pars, keys, 'cars_replaced')
-    log.update(guids=[str(g) for g in gs], names=names, where=[list(where[r]) for r in rows])
+    homes = _emptied(st, rows, kids, pars)     # 2.1.19: a home left with nothing under it loses its entry, as the game does
+    new_inv, new_veh, log = _drop_vehicles(inv_txt, veh_txt, st, rows, kids, pars + [i for i, _ in homes], keys, 'cars_replaced',
+                                           tuple(g for _, g in homes))
+    log.update(guids=[str(g) for g in gs], names=names, where=[list(where[r]) for r in rows], homes=len(homes))
     return new_inv, new_veh, log
 
 

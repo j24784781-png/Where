@@ -225,7 +225,10 @@
         return row(h, key, '', name, h.esc([h.tv('shcPieces', {n:kits.length}), some(kits)].filter(Boolean).join(' · ')), tag, h.button(h.t('shcCopy'), 'shcMakeOutfit', 'row-btn', !!S.made.get(key)?.busy, `data-who="${n}" data-slot="${slot}"`) + postBtn(h, key, 'row-btn')); };
       const rows = slots.map(({s, pos})=>line(s.slot, `${pos ? h.tv('shcPlace', {n:pos}) : h.t('ozHidden')} · ${s.labelName || h.t('shcOutfit')}`, s.kits, worn && worn.slot === s.slot ? h.t('shcWornTag') : ''));
       if (worn && !slots.some(x=>x.s.slot === worn.slot)) rows.unshift(line(WORN, h.tv('shcWorn', {who}), worn.kits));
-      return box(`${rows.length ? `<ul class="shc-list">${rows.join('')}</ul>` : ''}${slots.length ? '' : `<p class="muted small">${h.esc(h.tv('shcNoOutfits', {who}))}</p>`}`);
+      // 2.1.19 HOOK (Copy all my outfits, Trial; ui/sharehub.js): every saved outfit's code at once, or the ones ticked
+      const all = window.ShareHub?.outfitsBar?.(h, n, slots.map(({s, pos})=>({slot:s.slot, pos, name:s.labelName || '', label:s.label, n:s.kits.length,
+        title:`${pos ? h.tv('shcPlace', {n:pos}) : h.t('ozHidden')} · ${s.labelName || h.t('shcOutfit')}`}))) || '';
+      return box(`${all}${rows.length ? `<ul class="shc-list">${rows.join('')}</ul>` : ''}${slots.length ? '' : `<p class="muted small">${h.esc(h.tv('shcNoOutfits', {who}))}</p>`}`);
     };
     return wrap(one(0) + one(1) + (a.error ? h.button(h.t('shcRetry'), 'shcOeRetry', 'row-btn') : ''));
   }

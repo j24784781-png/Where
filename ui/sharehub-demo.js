@@ -3,7 +3,8 @@
 // GPL-3.0 with the additional terms in NOTICE.md: whoever copies this keeps these two lines.
 //
 // 2.1.8 Trial: the demo's answers for ui/sharehub.js (?mock=1 only; the real page asks the engine): the shapes of
-// POST /api/share_detect, /api/share_card_code and /api/share_car_parts (engine/share_route.py). Codes are read by the demo's
+// POST /api/share_detect, /api/share_card_code and /api/share_car_parts (engine/share_route.py), and (2.1.19)
+// /api/share_outfit_codes (engine/sharecodes.py). Codes are read by the demo's
 // own Share codes reader (window.SaveDemoShare in ui/mock.js), so a code made in the demo reads here as there. Nothing here
 // is sent anywhere.
 window.SaveDemoShareHub = (() => {
@@ -56,5 +57,12 @@ window.SaveDemoShareHub = (() => {
   const share_car_parts = () => ({code:'SGP3-NY34Q-BT35N-8J2HA-G0C7K-SCTDJ-RG000-076SD-FGM00-2KCPQ-RA009-9PBBW-5008C-V5NY2-G0K7', name:'Progen Emerus', id:'emerus', model:'4ee74355', n:PARTS.length,
     parts:PARTS.map(([label, name, code])=>({slot:label.toLowerCase(), label, name, code})), trial:true});
   const share_car_code = b => D().carCode ? D().carCode(b) : {code:'SGV2-demo', short:null};
-  return Object.freeze({detect, card, share_car_parts, share_car_code});
+  // 2.1.19 Copy all my outfits: every saved outfit of the demo's Outfit editor, each with the code the demo's Copy code makes
+  function share_outfit_codes(b) {
+    const nth = b?.who === 1 || b?.who === 'jason' ? 1 : 0, ch = window.SaveDemo.outfitEditor().characters[nth], want = Array.isArray(b?.outfits) ? new Set(b.outfits) : null;
+    const one = s => { try { const r = D().outfitCode({who:nth, outfit:s.slot}); return {slot:s.slot, listed:s.listed !== false, label:r.label, labelName:r.labelName, n:r.kits.length, code:r.code, short:r.short || null, mayRefuse:[], problem:''}; }
+      catch (e) { return {slot:s.slot, listed:s.listed !== false, label:s.label, labelName:s.labelName, n:s.kits.length, code:'', short:null, mayRefuse:[], problem:String(e?.code || 'not_offered')}; } };
+    return {who:nth ? 'jason' : 'lucia', nth, trial:true, outfits:ch.slots.filter(s=>s.kits.length && (!want || want.has(s.slot))).map(one)};
+  }
+  return Object.freeze({detect, card, share_car_parts, share_car_code, share_outfit_codes});
 })();

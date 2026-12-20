@@ -720,6 +720,47 @@ def outfit_code(b, who, slot):
             'mayRefuse': [{'item': k['item'], 'name': k['name']} for k in named if k['item'] in no]}
 
 
+MAX_OUTFITS = 32                        # places one outfit_codes call takes (a character has 11)
+
+
+def outfit_codes(b, who, slots=None):
+    """2.1.19 Trial, "Copy all my outfits" (a user: "copy multiple outfit codes at once"): the code of every saved outfit of
+    character `who` in save b, made one by one by outfit_code (the single Share's own code, nothing new), in the save's order.
+    A saved outfit is an outfit place with pieces (the rows of the Share page's My outfits; what is only worn is none).
+    slots: only these places (a list of 8 hex), None every one. Read only.
+    {'who', 'nth', 'trial', 'outfits': [{'slot', 'listed', 'label', 'labelName', 'n', 'code', 'short', 'mayRefuse',
+    'problem'}]}: 'problem' '' or outfit_code's refusal (then no code). Refuses bad_request, outfits_layout."""
+    w = _who(who)
+    if slots is not None:
+        if not isinstance(slots, list) or len(slots) > MAX_OUTFITS \
+                or not all(isinstance(s, str) and re.fullmatch(r'(?:0x)?[0-9a-fA-F]{8}', s.strip()) for s in slots):
+            raise _err('bad_request', 'outfits')
+        want = {s.strip().lower()[-8:] for s in slots}
+    try:
+        c = next(x for x in OE.read(b)['characters'] if x['key'] == w)
+    except fl.FeatureError:
+        raise
+    except (money.SaveError, KeyError, IndexError, TypeError, ValueError, AttributeError, StopIteration) as e:
+        raise _err('outfits_layout', 'this outfit list cannot be read') from e
+    if c.get('problem'):
+        raise _err('outfits_layout', str(c.get('problem')))
+    out = []
+    for s in c['slots']:
+        slot = str(s.get('slot') or '').lower()
+        if not s.get('kits') or not re.fullmatch(r'[0-9a-f]{8}', slot) or (slots is not None and slot not in want):
+            continue
+        x = {'slot': slot, 'listed': s.get('listed') is not False, 'label': s.get('label'), 'labelName': s.get('labelName'),
+             'n': len(s['kits']), 'code': '', 'short': None, 'mayRefuse': [], 'problem': ''}
+        try:
+            r = outfit_code(b, w, slot)
+            x.update(code=r['code'], short=r['short'], label=r['label'], labelName=r.get('labelName'), n=len(r['kits']),
+                     mayRefuse=r['mayRefuse'])
+        except fl.FeatureError as e:
+            x['problem'] = str(e) or 'not_offered'
+        out.append(x)
+    return {'who': w, 'nth': WHO.index(w), 'trial': True, 'outfits': out}
+
+
 def _below(st, guid):
     """How many rows (any list) hang under the row with this guid, all levels down."""
     t = nv._tree(st)

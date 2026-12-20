@@ -526,10 +526,17 @@ def _in_save(d, h):
         or any(k == h for k, _ in (d.get('now') or {}).get('kits') or ())
 
 
+# 2.1.17 (the owner, 2026-12-20: "Please, whatever I'm sending you, put them with the names"): names a player sent with the item ids,
+# for pieces no card has (a card's name is outfit_builder's: Jason's medical dressings there are "Bandage" with how bloody it is)
+PLAYER_NAMES = {'9bef5c4c': 'Very Bloody Bandage'}
+
+
 def _name(g):
     """A name for a piece no card has: the game's or Save Garage's, else the index of other characters' pieces, else
     six.mics.dev's name of its kind, else None."""
     h = '%08x' % g
+    if h in PLAYER_NAMES:                                # 2.1.17: the names players sent (the owner: "put them with the names")
+        return PLAYER_NAMES[h]
     n = garmentnames.label(g) or (items.ITEMS.get(g) or {}).get('t') or (GW.NOT_OFFERED.get(h) or [None])[0] \
         or (hashdb(g) or ('', ''))[1]                    # 2.1.4: the game's own name, from its item database or the hash database
     if n:

@@ -24,13 +24,14 @@
 //     lookBar(h) the Characters page's "Share a look"     carBtn(h, id, own) the Car Editor's Share
 //     piece(h, n, id, name) / pieces(h, n, list) / post(h, spec) the outfit card's hooks     carParts(h, k) the car window's hook
 //     words(lang) its words (ui/sharehub.locales.js)      text(spec, lang) the Discord text, a pure function
+//     outfitsBar(h, n, list) Share codes' My outfits: Copy all my outfits and Pick outfits (2.1.19)   outfitsText(spec, lang)
 (() => {
   const MAX_TEXT = 32000, HEX8 = /^[0-9a-f]{8}$/, WHO_KEY = ['lucia', 'jason'], HINT = 'axo.shareHub.hint.v1';
   // a text worth reading at once on Ctrl+V: a code head of ours or of Save Garage, or an id of 8 hex digits
   const LOOKS = /(?:^|[^A-Za-z0-9_/-])(?:SG(?:V|P)?\s?\d{1,3}\s?[-‐-―−]|(?:SG|AX)BODY\d[-‐-―−]|AXNPC\d{1,3}-)|(?:^|[^0-9A-Za-z])(?:0[xX])?[0-9a-fA-F]{8}(?![0-9A-Za-z])/;
   // win: 'paste' | 'share' | ''. run: the number of the read on screen (a key of share.js's Add carries it). msgs: card -> what
   // its button did {kind, text, undo, go}. sh: the share window {kind, who, name, what, code, short, pieces, parts, all, busy, error}
-  const S = {win:'', text:'', reading:false, res:null, err:'', clip:'', run:0, msgs:new Map(), busy:-1, sh:null, back:'', forSave:null, hint:null, made:new Map(), parts:new Map()};
+  const S = {win:'', text:'', reading:false, res:null, err:'', clip:'', run:0, msgs:new Map(), busy:-1, sh:null, back:'', forSave:null, hint:null, made:new Map(), parts:new Map(), oc:new Map()};
   const later = fn => { Promise.resolve().then(fn); };
 
   // ---- words (ui/sharehub.locales.js; English for a word a language does not have) --------------------------------------
@@ -47,7 +48,7 @@
   function sync(h) {
     const now = (h.selected ? h.selected() : '') + '|' + (h.rev ? h.rev() : '');
     if (S.forSave === null) { S.forSave = now; return; }
-    if (S.forSave !== now) { S.forSave = now; S.msgs.clear(); S.made.clear(); S.parts.clear(); S.busy = -1; if (S.win === 'share') S.win = ''; S.sh = null; }
+    if (S.forSave !== now) { S.forSave = now; S.msgs.clear(); S.made.clear(); S.parts.clear(); S.oc.clear(); S.busy = -1; if (S.win === 'share') S.win = ''; S.sh = null; }
   }
   const hintOn = () => { if (S.hint === null) { try { S.hint = localStorage.getItem(HINT) !== '1'; } catch { S.hint = true; } } return S.hint; };
   function hintOff() { S.hint = false; try { localStorage.setItem(HINT, '1'); } catch { /* this page only */ } }
@@ -368,6 +369,81 @@
       + `<button type="button" class="shx-link" id="shx-part-${i}" data-action="shxPart" data-k="${k}" data-i="${i}" aria-label="${x(h, 'copyPiece', {name:p.label || p.name})}">${x(h, 'sCopyOne')}</button></li>`).join('')}</ul></div>`;
   }
 
+  // ---- 2.1.19 Trial, Copy all my outfits (a user: "copy multiple outfit codes at once") ---------------------------------------
+  // In Share codes' My outfits (ui/share.js draws it in each character's box): ONE button copies the code of every saved outfit,
+  // and "Pick outfits" shows a tick box for each, to copy only those. Each code is the one the row's own Copy code makes (POST
+  // /api/share_outfit_codes, engine/sharecodes.py outfit_codes: outfit_code for each, in one answer), the short one where there
+  // is one, as Copy for Discord takes it. The text has one line per outfit, its number, its name and its code, ready for
+  // Discord; pasted back (Paste a code, or Share codes' own box) each outfit is a card of its own. Copies only: nothing is
+  // written or posted. S.oc: n -> {open, picked (slots), busy, made: {key, text, n, left, old}, error, list (as drawn)}
+  const GENERIC = 'cbe62f7c';   // the game's own name "Outfit": in the text such an outfit is called by its line's number
+  const ocOf = n => { let st = S.oc.get(n); if (!st) S.oc.set(n, st = {open:false, picked:new Set(), busy:false, made:null, error:'', list:[]}); return st; };
+  const plain = s => String(s ?? '').replace(/[*_`~|>\r\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const ocName = (w, o, i) => (o.label === GENERIC || o.name === 'Outfit' ? '' : plain(o.name)) || fill(w.ocName, {n:i + 1});
+  // the Discord text: pure. spec {whoName, outfits: [{name, label, code}]}: a bold title, one line per outfit (its number, its
+  // name, else "Outfit <its number>", its code in a code box), how to use it
+  function outfitsText(spec, lang = 'en') {
+    const w = words(lang), list = (Array.isArray(spec?.outfits) ? spec.outfits : []).filter(o=>o && typeof o.code === 'string' && o.code);
+    return `**${plain(fill(w.ocHead, {who:spec.whoName || '', n:list.length}))}**\n${list.map((o, i)=>`${i + 1}. ${ocName(w, o, i)}: \`${o.code}\``).join('\n')}\n${w.ocHow}`;
+  }
+  // list: the saved outfits as Share codes' rows show them [{slot, name, label, n, title (the row's own words)}]
+  function outfitsBar(h, n, list) {
+    sync(h);
+    const L = (Array.isArray(list) ? list : []).filter(o=>HEX8.test(String(o?.slot || ''))).slice(0, 32).map(o=>({slot:o.slot, name:String(o.name || ''), label:String(o.label || ''), n:Math.max(0, Math.floor(Number(o.n) || 0)), title:String(o.title || '')}));
+    if (L.length < 2) return '';
+    const st = ocOf(n), w = words(langOf(h)), off = st.busy || !!h.blocked?.();
+    st.list = L;
+    for (const s of [...st.picked]) if (!L.some(o=>o.slot === s)) st.picked.delete(s);   // a place that has no outfit any more
+    const got = st.picked.size, all = got === L.length;
+    const pick = st.open ? `<ul class="shx-oc-list" id="shx-oc-list-${n}" aria-label="${x(h, 'ocPick')}">${L.map((o, i)=>`<li><label class="shx-oc-row" for="shx-oc-${n}-${o.slot}">`
+        + `<input type="checkbox" id="shx-oc-${n}-${o.slot}" data-action="shxOcTick" data-who="${n}" data-slot="${o.slot}" ${st.picked.has(o.slot) ? 'checked' : ''} ${off ? 'disabled' : ''}>`
+        + `<span class="shx-oc-nm">${h.esc(o.title || ocName(w, o, i))}</span><small>${x(h, 'nPieces', {n:o.n})}</small></label></li>`).join('')}</ul>`
+      + `<div class="shx-acts"><button type="button" class="shx-btn main" id="shx-oc-copy-${n}" data-action="shxOcCopy" data-who="${n}" ${got && !off ? '' : 'disabled'}>${h.icon('check')}<span>${x(h, 'ocCopy', {n:got})}</span></button>`
+      + `<button type="button" class="shx-link" id="shx-oc-every-${n}" data-action="shxOcEvery" data-who="${n}" ${off ? 'disabled' : ''}>${x(h, all ? 'ocPickNone' : 'ocPickAll')}</button></div>` : '';
+    const m = st.made, err = st.error ? `<p class="shx-said bad" role="alert">${h.icon('alert')}<span>${h.esc(errText(h, st.error))}</span></p>` : '';
+    const made = m ? `${m.left ? `<p class="shx-said warn">${h.icon('alert')}<span>${x(h, 'ocLeft', {n:m.left})}</span></p>` : ''}${m.old ? `<p class="shx-said warn">${h.icon('alert')}<span>${x(h, 'ocOld')}</span></p>` : ''}`
+      + `<label class="shx-label" for="shx-oc-text-${n}">${x(h, 'ocLabel', {n:m.n})}</label><textarea id="shx-oc-text-${n}" class="text-input shx-code shx-oc-text" rows="4" readonly spellcheck="false">${h.esc(m.text)}</textarea>` : '';
+    return `<div class="shx-oc" id="shx-oc-${n}" role="group" aria-label="${x(h, 'ocAll', {n:L.length})}"><div class="shx-acts">`
+      + `<button type="button" class="shx-btn main" id="shx-oc-all-${n}" data-action="shxOcAll" data-who="${n}" ${off ? 'disabled' : ''}>${h.icon('check')}<span>${st.busy ? x(h, 'ocMaking') : x(h, 'ocAll', {n:L.length})}</span></button>`
+      + `<button type="button" class="shx-btn second" id="shx-oc-pick-${n}" data-action="shxOcPick" data-who="${n}" aria-expanded="${st.open}"${st.open ? ` aria-controls="shx-oc-list-${n}"` : ''}>${h.icon('list')}<span>${x(h, 'ocPick')}</span></button>${trial(h)}</div>`
+      + `<p class="shx-oc-sub">${x(h, 'ocSub')}</p>${pick}${err}${made}</div>`;
+  }
+  // the codes made and copied: all (slots null) or the ones ticked. The same choice again is copied at once (a browser that lets a
+  // page copy only right on a click takes it then)
+  async function ocMake(h, n, slots) {
+    sync(h);
+    const st = ocOf(n), lang = langOf(h);
+    if (st.busy || h.blocked?.()) return;
+    const list = slots ? st.list.filter(o=>slots.includes(o.slot)) : st.list;
+    if (!list.length) return;
+    const key = lang + '|' + (slots ? list.map(o=>o.slot).join(',') : '*');
+    if (st.made?.key === key) { await copy(h, st.made.text, say(h, 'ocDone', {n:st.made.n})); return; }
+    st.busy = true; st.error = ''; st.made = null; h.render();
+    const at = S.forSave, body = {slot:h.selected?.() || '', who:WHO_KEY[n], outfits:slots ? list.map(o=>o.slot) : null};
+    let r = null, err = '';
+    try { r = h.MOCK ? window.SaveDemoShareHub?.share_outfit_codes?.(body) : await h.request('share_outfit_codes', body); }
+    catch (e) { err = String(e?.code || 'failed').slice(0, 60); }
+    if (S.forSave !== at || S.oc.get(n) !== st) return;   // another save, or this one read again: nothing of the one before
+    st.busy = false;
+    const got = new Map((Array.isArray(r?.outfits) ? r.outfits : []).filter(o=>o && HEX8.test(String(o.slot || '')) && typeof o.code === 'string' && /^SG\d/.test(o.code)).map(o=>[o.slot, o]));
+    const rows = list.filter(o=>got.has(o.slot)).map(o=>({...o, code:typeof got.get(o.slot).short === 'string' && /^SG\d/.test(got.get(o.slot).short) ? got.get(o.slot).short : got.get(o.slot).code}));
+    if (!rows.length) { st.error = err || 'share_empty_outfit'; h.render(); return; }
+    const text = outfitsText({whoName:whoName(h, n), outfits:rows}, lang);
+    st.made = {key, text, n:rows.length, left:list.length - rows.length, old:list.some(o=>!!h.outfitWaits?.(n, o.slot))};
+    h.render();
+    await copy(h, text, say(h, 'ocDone', {n:rows.length}));
+  }
+  function ocAction(name, el, h) {
+    const n = Number(el?.dataset?.who) === 1 ? 1 : 0, st = ocOf(n), slot = String(el?.dataset?.slot || '');
+    if (name === 'shxOcAll') void ocMake(h, n, null);
+    else if (name === 'shxOcCopy') { if (st.picked.size) void ocMake(h, n, st.list.filter(o=>st.picked.has(o.slot)).map(o=>o.slot)); }
+    else if (name === 'shxOcPick') { st.open = !st.open; h.render(); if (st.open) later(() => h.find?.(`#shx-oc-list-${n} input`)?.focus?.({preventScroll:true})); }
+    else if (name === 'shxOcTick') { if (HEX8.test(slot) && st.list.some(o=>o.slot === slot) && !st.busy) { if (st.picked.has(slot)) st.picked.delete(slot); else st.picked.add(slot); } h.render(); }
+    else if (name === 'shxOcEvery') { if (!st.busy) { if (st.picked.size === st.list.length) st.picked.clear(); else st.list.forEach(o=>st.picked.add(o.slot)); } h.render(); }
+    else return false;
+    return true;
+  }
+
   // ---- events --------------------------------------------------------------------------------------------------------------
   function action(name, el, h) {
     if (!/^shx[A-Z]/.test(name || '')) return false;
@@ -401,6 +477,7 @@
       case 'shxPiece': { const id = String(el?.dataset?.id || ''); if (HEX8.test(id)) void copy(h, hexOf(id), say(h, 'sOneOk', {name:el.dataset.name || hexOf(id)})); return true; }
       case 'shxPieces': { const ids = String(el?.dataset?.ids || '').split(',').filter(y=>HEX8.test(y)); if (ids.length) void copy(h, ids.map(hexOf).join('\n'), say(h, 'sAllOk')); return true; }
       case 'shxPost': { const m = S.made.get('post'); if (m?.code) void copy(h, text({...m, whoName:whoName(h, m.who)}, langOf(h)), say(h, 'sDiscordOk')); return true; }
+      case 'shxOcAll': case 'shxOcCopy': case 'shxOcPick': case 'shxOcTick': case 'shxOcEvery': return ocAction(name, el, h);   // 2.1.19 Copy all my outfits
       case 'shxPart': { sync(h); const P = S.parts.get((h.selected ? h.selected() : '') + ':' + String(el?.dataset?.k || '')), p = P?.list?.[Number(el?.dataset?.i)]; if (p) void copy(h, p.code, say(h, 'sOneOk', {name:p.label || p.name})); return true; }
       default: return false;
     }
@@ -452,6 +529,6 @@
     if (!S.win) return '';
     return S.win === 'share' ? shareWin(h) : pasteWin(h);
   }
-  function reset() { Object.assign(S, {win:'', text:'', reading:false, res:null, err:'', clip:'', busy:-1, sh:null, back:''}); S.run++; S.msgs.clear(); S.made.clear(); S.parts.clear(); }
-  window.ShareHub = Object.freeze({bar, html, opened, action, carClick, input, key, pasted, reset, lookBar, carBtn, piece, pieces, post, carParts, text, words, _state:S});
+  function reset() { Object.assign(S, {win:'', text:'', reading:false, res:null, err:'', clip:'', busy:-1, sh:null, back:''}); S.run++; S.msgs.clear(); S.made.clear(); S.parts.clear(); S.oc.clear(); }
+  window.ShareHub = Object.freeze({bar, html, opened, action, carClick, input, key, pasted, reset, lookBar, carBtn, piece, pieces, post, carParts, outfitsBar, outfitsText, text, words, _state:S});
 })();

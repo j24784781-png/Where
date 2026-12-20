@@ -132,6 +132,10 @@ _NAMED = tuple((a, re.compile(r, re.I), to) for a, r, to in (
 # the readable name is wrong for what the piece is: Lucia's Dirt Bike helmet ('Dirt Bike jacket'), and headphones of Jason the
 # game itself calls 'Topolski 15 Jersey'. By their 3D model's type word and their wardrobe slot
 _NAME = {'dbde4a3f': 'Motocross helmet', 'a4d436fa': 'Headphones'}
+# 2.1.17 (the owner, 2026-12-20, on a user's list in the Discord: "lets do this"): Jason's three medical dressings of the story
+# (Breakfast Run, Chapter 2) say what they look like, not "Silver 2/3/4"
+_DRESSING = {'0de1725f': 'Clean', '9dad11f8': 'Slightly Bloody', 'da428b22': 'Bloody'}     # (the owner: "whatever I'm sending you, put
+_NAME.update({h: 'Bandage' for h in ('000cd6b6', *_DRESSING)})                                # them with the names")
 # plain words for the ways of wearing the engine has a word for (equip.STATES); no word here: the page says 'Way 2'
 WAYS = {'base': 'Usual', 'down': 'Down', 'raised': 'Raised', 'open': 'Open', 'hooddown': 'Hood down', 'hoodup': 'Hood up', 'hatcapbackwards': 'Backwards',
         'no_belt': 'No belt', 'tucked_short_tshirt': 'Tucked in', 'tucked_mid_tshirt': 'Tucked in, medium', 'tucked_long_tshirt': 'Tucked in, long'}
@@ -250,6 +254,8 @@ def _look(h, g=None):
     label = _label_of(h, g)
     v = GF.VARIANTS.get(h)
     tone = (v and v[1]) or ST._tone(label)
+    if h in _DRESSING:                                       # 2.1.17: how bloody it is (its name stays the game's, in every language)
+        tone, v = _DRESSING[h], None
     if tone and not (v and v[1]):                                # the brackets of a readable name are not always a colour
         tone = re.sub(r'^(mascot )?costume, ', '', tone, flags=re.I)
         tone = None if re.search(r'\b[0-9a-f]{8}$|^costume$|^likely', tone, re.I) else tone[:1].upper() + tone[1:]

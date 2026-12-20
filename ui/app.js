@@ -803,7 +803,7 @@
     if (p.kind === 'trunk') return [tv('docTrunkT',{car:p.car || t('docCar')}), t('docTrunkD'), [p.plate].filter(Boolean).join('')];   // 1.2.7 (Trial): our car with no trunk row
     if (p.kind === 'number') return [tv('docNumT',{car:p.car || t('docCar')}), t('docNumD'), ''];   // 1.2.7 (Trial): two cars, one record number
     if (p.kind === 'miltrack') return [tv('docMilT',{car:p.car || t('docCar')}), t('docMilD'), p.fix ? '' : t(p.why === 'not_parked' ? 'docTrackPark' : 'docTrackNo')];   // 1.2.7 (Trial)
-    if (p.kind === 'broken') return [t('docBrk_' + p.what), t('docBrkD'), p.fix ? '' : t('docBrkNo')];   // 0.6.0: a broken save structure
+    if (p.kind === 'broken') return [t('docBrk_' + p.what), t(p.what === 'homes' ? 'docHomesD' : 'docBrkD'), p.fix ? '' : t('docBrkNo')];   // 0.6.0: a broken save structure (2.1.19 'homes': ours, the game loads it)
     const place = [p.garageName, p.plate].filter(Boolean).join(' · ');
     return [tv('docTrackT',{car:p.car || t('docCar')}), t(p.level === 'tip' ? 'docTrackTip' : 'docTrackD'), p.fix ? place : t(p.why === 'not_parked' ? 'docTrackPark' : 'docTrackNo')];
   }

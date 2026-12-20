@@ -105,7 +105,7 @@ if community is not None and not MAC:
     community.REMEMBER_FILE = DATA / 'community_login.bin'     # 0.7.7b: the free edition remembers its sign-in (DPAPI)
 # GarlicTransfer（Electron）的用户数据目录
 GT_DIR = Path.home() / 'Library' / 'Application Support' / 'garlic-transfer' if MAC else Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
-VERSION = '2.1.18'
+VERSION = '2.1.19'
 PORT = int(os.environ.get('GSE_PORT', '46606'))
 if LINUX:      # 2026-12-10: where GarlicTransfer (Electron) keeps its data on Linux; the GT_DIR line above is Windows and macOS
     _xdg = os.environ.get('XDG_CONFIG_HOME') or ''     # 2026-12-12: a relative one counts as unset (XDG: it is not valid)
@@ -3237,8 +3237,10 @@ class _TattooItems:
 
 def _tattoo_mod():
     from sgx import featurelib, tattoos
+    import player_tattoos
     if not isinstance(tattoos.items, _TattooItems):
         tattoos.items = _TattooItems(tattoos.items)
+    player_tattoos.extend(tattoos)       # 2.1.17 Trial: the tattoos players sent, with their names (engine/player_tattoos.py)
     return tattoos, featurelib.FeatureError
 
 
@@ -3307,8 +3309,9 @@ def tattoos_read(slot_file):
     for who, c in r['characters'].items():
         c['items'] = counts.get({'lucia': 0, 'jason': 1}.get(who))
     tp = tattoo_pics()
+    import player_tattoos
     for o in r.get('offer') or ():
-        o['zone'] = tp['zone'].get(o['id'])
+        o['zone'] = tp['zone'].get(o['id']) or player_tattoos.ZONE.get(o['id'])     # (2.1.17: the body part a player gave)
         if o['id'] in tp['pics']:
             o['pic'], o['credit'] = o['id'], TATTOO_CREDIT
     return r
@@ -5778,6 +5781,22 @@ def share_outfit_code(slot_file, who, outfit):
         raise _share_fail(e)
     except (KeyError, IndexError, TypeError, ValueError):
         raise Fail('not_offered', 'this outfit cannot be read')
+
+
+def share_outfit_codes(slot_file, who, outfits=None):
+    """/api/share_outfit_codes {slot, who, outfits}: 2.1.19 Trial "Copy all my outfits": the code of every saved outfit of one
+    character of the open save (or of the places in outfits), each the code /api/share_outfit_code makes (read only)."""
+    slot = _find_slot(slot_file)
+    if not slot:
+        raise Fail('bad_slot')
+    S, SE = _share()
+    b = _slot_bytes(slot)
+    try:
+        return S.outfit_codes(b, who, outfits)
+    except SE as e:
+        raise _share_fail(e)
+    except (KeyError, IndexError, TypeError, ValueError):
+        raise Fail('not_offered', 'these outfits cannot be read')
 
 
 def share_look_code(who, look):
@@ -10486,6 +10505,8 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, share_scan(body.get('text')))
             if path == '/api/share_outfit_code':  # 0.8.9 Trial: an outfit of the open save as an SG1 code
                 return self._send(200, share_outfit_code(body.get('slot'), body.get('who'), body.get('outfit')))
+            if path == '/api/share_outfit_codes':  # 2.1.19 Trial: Copy all my outfits, every saved outfit's code at once
+                return self._send(200, share_outfit_codes(body.get('slot'), body.get('who'), body.get('outfits')))
             if path == '/api/share_look_code':   # 2026-12-11 Trial: an outfit of our own lists as an SG1 code (no save read)
                 return self._send(200, share_look_code(body.get('who'), body.get('look')))
             if path == '/api/share_kits_code':   # 2026-12-11 Trial: the outfit on the page as an SG1 code (no save read)
@@ -10725,6 +10746,12 @@ def news_seen():
 # What's new: a popup after each update, once. Owner's rule: every update gets notes here; keep them short and organised,
 # only what users notice (no technical details). Newest version first; the popup shows the versions since the last one seen.
 WHATS_NEW = {
+    '2.1.19': [   # 2026-12-20: swap_out drops an emptied garage's entry (+ Save Doctor fix), Copy all my outfits, bandage names + San4San tattoos
+        ('Fixed', 'Replacing or removing a car that was alone in its garage no longer leaves the empty garage listed.'),
+        ('New', 'Save Doctor: a Fix for saves where an empty garage is still listed (Lucia’s clothes and looks work again).'),
+        ('New', 'Share: Copy all my outfits, or pick some, in one click (Trial).'),
+        ('Improved', 'Jason’s bandages have clear names, and five San4San tattoos are in the Tattoo editor (Trial).'),
+    ],
     '2.1.18': [   # 2026-12-20: the last download is read outside the lock (restore_async); the page says busy, not 'not running'
         ('Fixed', 'No more "The app is not running" while the editor reads your last download. It says it is reading.'),
     ],
