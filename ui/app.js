@@ -1812,7 +1812,7 @@
     const sec = (title, lines) => `<section class="about-sec"><h2>${esc(title)}</h2>${lines.filter(Boolean).map(l=>`<p>${l}</p>`).join('')}</section>`;
     const labels = ['via GTA Wiki','via XenoKing','(c) GTABase.com','via six.mics.dev','DKSus17','via Game8.co'].map(l=>`<span class="pic-label">${esc(l)}</span>`).join('');
     return `<header class="card-head"><h1 id="screen-title" tabindex="-1">${esc(t('aboutTitle'))}</h1><p>${esc(t('aboutIntro'))}</p></header><div class="card-body"><div class="actions toolbar">${button(t('toolBack'),'closeView','ghost back-btn')}</div><div class="about">`
-      + sec('Astra XO by JazzBuzz', [`<span class="mono">${esc(US_LINE)}</span>`, esc(t('aboutUsing')), PHONE ? '' : button('Join the Discord','openDiscord','about-dc',!!(exited || quitting))])
+      + sec('Astra XO by JazzBuzz', [`<span class="mono">${esc(US_LINE)}</span>`, esc('This is a changed version, not the official Astra XO: the animated star background is removed.'), esc(t('aboutUsing')), PHONE ? '' : button('Join the Discord','openDiscord','about-dc',!!(exited || quitting))])
       + sec(t('aboutEditor'), [esc(tv('aboutVersion',{v:state?.version || '—'})), esc(t('aboutGpl')), esc(GPL_SOURCE ? tv('aboutSource',{where:GPL_SOURCE}) : t('aboutSourceAsk')), esc(t('aboutGarlic'))])
       + sec('The first version', [esc('This editor started from gta6-save-editor by CoreyLyu76 (GPL-3.0): the local service, the money editor, the GarlicSaves client and the first page. Changed and extended by Astra XO since November 2026.'), '<span class="mono">github.com/CoreyLyu76/gta6-save-editor</span>'])
       + sec(t('aboutNeonTitle'), [esc(t('aboutNeon')), '<span class="mono">github.com/NeonTideVI/neon-tide</span>'])
