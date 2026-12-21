@@ -1,3 +1,7 @@
+> **This is a changed version, not the official Astra XO.** The only change: the animated star background (`ui/galaxy.js`) is removed. Everything else is unchanged. Original: https://github.com/jazzbuzz/astraxo-gta6-save-editor
+>
+> `Astra XO by JazzBuzz (https://github.com/jazzbuzz/astraxo-gta6-save-editor) - Discord: https://discord.gg/vmpcVMerAN`
+
 <div align="center">
 
 <img src="docs/images/banner.png" alt="Astra XO · GTA VI Save Editor for PS5. No jailbreak. Easy to use. Free." width="900">
